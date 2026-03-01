@@ -7,7 +7,8 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'staging', 'test']).default('development'),
   PORT: z.string().default('3001'),
   DATABASE_URL: z.string().url(),
-  DATABASE_SSL: z.enum(['true', 'false', '1', '0']).default('false'),
+  DATABASE_SSL: z.enum(['true', 'false', '1', '0']).default('true'),
+  DATABASE_SSL_VERIFY: z.enum(['true', 'false']).default('false'),
 
   // Logging Configuration
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).optional(),

@@ -12,7 +12,9 @@ export const pool = new Pool({
   idleTimeoutMillis: parseInt(process.env.DB_IDLE_TIMEOUT ?? '30000', 10),
   connectionTimeoutMillis: parseInt(process.env.DB_CONNECT_TIMEOUT ?? '5000', 10),
   statement_timeout: parseInt(process.env.DB_STATEMENT_TIMEOUT ?? '30000', 10),
-  ssl: env.DATABASE_SSL === 'true' || env.DATABASE_SSL === '1' ? { rejectUnauthorized: true } : false,
+  ssl: env.DATABASE_SSL === 'false' || env.DATABASE_SSL === '0'
+    ? false
+    : { rejectUnauthorized: env.DATABASE_SSL_VERIFY !== 'false' },
 });
 
 let consecutiveErrors = 0;
