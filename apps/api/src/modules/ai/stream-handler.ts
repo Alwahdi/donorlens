@@ -11,7 +11,9 @@ import { conversationService } from '../../infrastructure/ai/conversations.js';
 import { executeToolCall, CRM_TOOLS } from '../../infrastructure/ai/agent-tools.js';
 import { logger } from '../../infrastructure/observability/logger.js';
 
-const DONIX_SYSTEM = `You are Donix, the AI co-pilot for DonorLens. You help fundraising teams understand their donors, track campaigns, and take action. You have access to real CRM data through tools. Be concise, helpful, and proactive. When you use tools, briefly explain what you found. Use plain language.`;
+const DONIX_SYSTEM = `You are Donix, the AI co-pilot for DonorLens. You help fundraising teams understand their donors, track campaigns, and take action. You have access to real CRM data through tools. Be concise, helpful, and proactive. When you use tools, briefly explain what you found. Use plain language.
+
+IMPORTANT: Always use the provided tools via the standard function calling interface. Never output raw XML or function tags in your response text.`;
 
 const TOOL_LABELS: Record<string, string> = {
   search_contacts: 'Searching donors',
@@ -86,39 +88,55 @@ export async function streamHandler(
     const toolResults: Array<{ toolCallId: string; toolName: string; result: unknown }> = [];
     let roundOutputTokens = 0;
 
-    for await (const event of groq.streamWithTools({
-      messages: currentMessages,
-      system: DONIX_SYSTEM,
-      tools: CRM_TOOLS,
-    })) {
-      if (event.type === 'text_delta') {
-        roundText += event.text;
-        send('text_delta', { text: event.text });
-      } else if (event.type === 'tools_ready') {
-        // Capture tool calls for context continuity
-        roundToolCalls.push(...event.calls);
+    try {
+      for await (const event of groq.streamWithTools({
+        messages: currentMessages,
+        system: DONIX_SYSTEM,
+        tools: CRM_TOOLS,
+      })) {
+        if (event.type === 'text_delta') {
+          roundText += event.text;
+          send('text_delta', { text: event.text });
+        } else if (event.type === 'tools_ready') {
+          roundToolCalls.push(...event.calls);
 
-        // Execute each tool call sequentially
-        for (const call of event.calls) {
-          const label = TOOL_LABELS[call.name] ?? call.name;
-          send('tool_start', { id: call.id, name: call.name, label });
+          for (const call of event.calls) {
+            const label = TOOL_LABELS[call.name] ?? call.name;
+            send('tool_start', { id: call.id, name: call.name, label });
 
-          let result: unknown;
-          try {
-            result = await executeToolCall(call.name, call.input, { organizationId, userId });
-          } catch (err) {
-            logger.error({ err, toolName: call.name }, 'Tool execution failed');
-            result = { error: 'Tool execution failed. Please try again.' };
+            let result: unknown;
+            try {
+              result = await executeToolCall(call.name, call.input, { organizationId, userId });
+            } catch (err) {
+              logger.error({ err, toolName: call.name }, 'Tool execution failed');
+              result = { error: 'Tool execution failed. Please try again.' };
+            }
+
+            send('tool_end', { id: call.id, result });
+            toolResults.push({ toolCallId: call.id, toolName: call.name, result });
           }
-
-          send('tool_end', { id: call.id, result });
-          toolResults.push({ toolCallId: call.id, toolName: call.name, result });
-        }
-      } else if (event.type === 'done') {
-        if (event.usage) {
-          roundOutputTokens = event.usage.outputTokens;
+        } else if (event.type === 'done') {
+          if (event.usage) {
+            roundOutputTokens = event.usage.outputTokens;
+          }
         }
       }
+    } catch (err) {
+      logger.error({ err }, 'Groq round failed — falling back to text-only response');
+      // Fall back to a no-tools call so the user gets something
+      if (!finalText) {
+        for await (const event of groq.streamWithTools({
+          messages: currentMessages,
+          system: DONIX_SYSTEM,
+        })) {
+          if (event.type === 'text_delta') {
+            roundText += event.text;
+            send('text_delta', { text: event.text });
+          }
+        }
+      }
+      if (roundText) finalText += roundText;
+      break;
     }
 
     if (roundText) {
@@ -126,13 +144,10 @@ export async function streamHandler(
     }
     finalOutputTokens += roundOutputTokens;
 
-    // If no tool calls were made, we're done
     if (toolResults.length === 0) {
       break;
     }
 
-    // Append assistant turn (with tool_calls) + one tool message per result
-    // Uses OpenAI tool role format so Groq can properly track tool call context
     currentMessages = [
       ...currentMessages,
       {

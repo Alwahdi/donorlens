@@ -77,7 +77,7 @@ class GroqProvider {
         model: GROQ_MODEL,
         max_tokens: maxTokens,
         messages: openaiMessages,
-        ...(tools && tools.length > 0 ? { tools: toOpenAITools(tools) } : {}),
+        ...(tools && tools.length > 0 ? { tools: toOpenAITools(tools), tool_choice: 'auto' as const } : {}),
         stream: true,
         stream_options: { include_usage: true },
       });
@@ -151,9 +151,39 @@ class GroqProvider {
         type: 'done',
         ...(inputTokens || outputTokens ? { usage: { inputTokens, outputTokens } } : {}),
       };
-    } catch (error) {
+    } catch (error: any) {
+      // Groq returns 400 tool_use_failed when Llama generates XML-style tool calls
+      // instead of proper OpenAI tool call format. Parse failed_generation to recover.
+      const failedGen = error?.error?.failed_generation as string | undefined;
+      if (error?.error?.code === 'tool_use_failed' && failedGen) {
+        logger.warn({ failedGen }, 'Groq tool_use_failed — attempting to parse failed_generation');
+        const parsed = this.parseFailedGeneration(failedGen);
+        if (parsed) {
+          yield { type: 'tools_ready', calls: [parsed] };
+          yield { type: 'done' };
+          return;
+        }
+      }
+
       logger.error({ err: error }, 'Groq streamWithTools failed');
       throw error;
+    }
+  }
+
+  /**
+   * Parse Groq's failed_generation XML-style tool call format:
+   * <function=tool_name{"key": "value"}</function>
+   * or <function=tool_name {"key": "value"}</function>
+   */
+  private parseFailedGeneration(gen: string): { id: string; name: string; input: Record<string, unknown> } | null {
+    try {
+      const match = gen.match(/<function=(\w+)\s*(\{[\s\S]*?\})\s*<\/function>/);
+      if (!match) return null;
+      const name = match[1];
+      const input = JSON.parse(match[2]);
+      return { id: `call_recovered_${Date.now()}`, name, input };
+    } catch {
+      return null;
     }
   }
 }
