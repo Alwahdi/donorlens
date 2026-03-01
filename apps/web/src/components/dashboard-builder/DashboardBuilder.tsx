@@ -141,7 +141,7 @@ function DashboardBuilderInner() {
       initialFilters={initialData.filters}
       onLayoutChange={handleLayoutChange}
     >
-      <div className="space-y-4">
+      <div className="space-y-4 p-6">
         <DashboardToolbar />
         <DashboardGrid />
       </div>

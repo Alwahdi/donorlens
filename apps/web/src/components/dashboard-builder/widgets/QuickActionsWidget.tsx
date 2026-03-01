@@ -35,18 +35,18 @@ export function QuickActionsWidget() {
   const router = useRouter();
 
   return (
-    <div className="h-full">
-      <h2 className="mb-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-muted-foreground/60">
+    <div className="flex h-full flex-col">
+      <h2 className="mb-1.5 text-[12px] font-semibold uppercase tracking-[0.06em] text-muted-foreground/60">
         Quick Actions
       </h2>
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className="grid min-h-0 flex-1 gap-2 md:grid-cols-3">
         {quickActions.map((action) => {
           const Icon = action.icon;
           return (
             <button
               key={action.title}
               onClick={() => router.push(action.href)}
-              className="group flex items-start gap-3.5 rounded-lg border border-border/70 bg-card p-3 text-left transition-all hover:border-border hover:bg-muted/30"
+              className="group flex items-center gap-3 rounded-lg border border-border/70 bg-card px-3 py-2 text-left transition-all hover:border-border hover:bg-muted/30"
             >
               <div
                 className={cn(
