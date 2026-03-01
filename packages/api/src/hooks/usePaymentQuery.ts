@@ -6,6 +6,7 @@ export function useConnectAccountQuery() {
     queryKey: ['stripe-connect-status'],
     queryFn: () => paymentApi.getConnectStatus(),
     staleTime: 60_000,
+    retry: false,
   });
 }
 

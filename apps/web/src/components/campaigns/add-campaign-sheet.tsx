@@ -556,6 +556,18 @@ function Step3({ form, onNext, onBack, stripeReady }: { form: any; onNext: () =>
         )}
       />
 
+      {!stripeReady && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30 px-4 py-3">
+          <p className="text-sm font-medium text-amber-800 dark:text-amber-300">
+            Stripe is not set up yet
+          </p>
+          <p className="text-xs text-amber-600 dark:text-amber-400 mt-0.5">
+            Save as draft now, then launch after connecting Stripe in{' '}
+            <span className="font-semibold">Settings &gt; Payments</span>.
+          </p>
+        </div>
+      )}
+
       <FormField
         control={form.control}
         name="status"
@@ -592,7 +604,9 @@ function Step3({ form, onNext, onBack, stripeReady }: { form: any; onNext: () =>
                     type="button"
                     disabled={isDisabled}
                     data-selected={field.value === opt.value ? '' : undefined}
-                    onClick={() => !isDisabled && field.onChange(opt.value)}
+                    onClick={() => {
+                      if (!isDisabled) field.onChange(opt.value);
+                    }}
                     className={cn(
                       'text-left rounded-xl border-2 p-3.5 transition-all duration-200',
                       'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50',
