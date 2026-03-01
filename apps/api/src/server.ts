@@ -122,10 +122,10 @@ await server.register(helmet, {
   },
 });
 
-// HTTP to HTTPS redirect in production
+// HTTP to HTTPS redirect in production (trust X-Forwarded-Proto from proxy/LB)
 server.addHook('onRequest', async (request, reply) => {
   if (process.env.NODE_ENV === 'production') {
-    const proto = request.protocol;
+    const proto = (request.headers['x-forwarded-proto'] as string) || request.protocol;
     if (proto === 'http') {
       const httpsUrl = `https://${request.hostname}${request.url}`;
       return reply.redirect(httpsUrl, 301);
