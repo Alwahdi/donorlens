@@ -45,7 +45,7 @@ export function buildCsrfCookie(token: string, domain?: string): string {
     `Max-Age=${60 * 60 * 24 * 30}`, // 30 days
   ];
   if (isProduction) {
-    parts.push('Secure', 'SameSite=Lax');
+    parts.push('Secure', domain ? 'SameSite=None' : 'SameSite=Lax');
   }
   if (domain) {
     parts.push(`Domain=${domain}`);

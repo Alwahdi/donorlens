@@ -34,6 +34,20 @@ const REFRESH_TOKEN_COOKIE = 'dl_refresh_token';
  * Set authentication cookies on response.
  * Also sets a CSRF token cookie (not httpOnly so JS can read it for the double-submit pattern).
  */
+function getCookieDomain(): string {
+  const frontendUrl = process.env.FRONTEND_URL || process.env.ORG_WEB_URL;
+  if (frontendUrl) {
+    try {
+      const hostname = new URL(frontendUrl).hostname;
+      const parts = hostname.split('.');
+      if (parts.length >= 2) return '.' + parts.slice(-2).join('.');
+    } catch {}
+  }
+  return '';
+}
+
+const COOKIE_DOMAIN = isProduction ? getCookieDomain() : '';
+
 function setAuthCookies(
   reply: FastifyReply,
   accessToken: string,
@@ -41,11 +55,13 @@ function setAuthCookies(
   expiresIn: number
 ): void {
   const secureAttr = isProduction ? 'Secure; ' : '';
+  const domainAttr = COOKIE_DOMAIN ? `Domain=${COOKIE_DOMAIN}; ` : '';
+  const sameSite = isProduction ? 'None' : 'Lax';
   const csrfToken = generateCsrfToken();
   reply.header('Set-Cookie', [
-    `${ACCESS_TOKEN_COOKIE}=${accessToken}; HttpOnly; SameSite=Lax; ${secureAttr}Path=/; Max-Age=${expiresIn}`,
-    `${REFRESH_TOKEN_COOKIE}=${refreshToken}; HttpOnly; SameSite=Lax; ${secureAttr}Path=/; Max-Age=${60 * 60 * 24 * 30}`,
-    buildCsrfCookie(csrfToken),
+    `${ACCESS_TOKEN_COOKIE}=${accessToken}; HttpOnly; SameSite=${sameSite}; ${secureAttr}${domainAttr}Path=/; Max-Age=${expiresIn}`,
+    `${REFRESH_TOKEN_COOKIE}=${refreshToken}; HttpOnly; SameSite=${sameSite}; ${secureAttr}${domainAttr}Path=/; Max-Age=${60 * 60 * 24 * 30}`,
+    buildCsrfCookie(csrfToken, COOKIE_DOMAIN),
   ]);
 }
 
@@ -54,10 +70,12 @@ function setAuthCookies(
  */
 function clearAuthCookies(reply: FastifyReply): void {
   const secureAttr = isProduction ? 'Secure; ' : '';
+  const domainAttr = COOKIE_DOMAIN ? `Domain=${COOKIE_DOMAIN}; ` : '';
+  const sameSite = isProduction ? 'None' : 'Lax';
   reply.header('Set-Cookie', [
-    `${ACCESS_TOKEN_COOKIE}=; HttpOnly; SameSite=Lax; ${secureAttr}Path=/; Max-Age=0`,
-    `${REFRESH_TOKEN_COOKIE}=; HttpOnly; SameSite=Lax; ${secureAttr}Path=/; Max-Age=0`,
-    `dl_csrf_token=; SameSite=Lax; ${secureAttr}Path=/; Max-Age=0`,
+    `${ACCESS_TOKEN_COOKIE}=; HttpOnly; SameSite=${sameSite}; ${secureAttr}${domainAttr}Path=/; Max-Age=0`,
+    `${REFRESH_TOKEN_COOKIE}=; HttpOnly; SameSite=${sameSite}; ${secureAttr}${domainAttr}Path=/; Max-Age=0`,
+    `dl_csrf_token=; SameSite=${sameSite}; ${secureAttr}${domainAttr}Path=/; Max-Age=0`,
   ]);
 }
 
