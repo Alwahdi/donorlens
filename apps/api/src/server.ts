@@ -73,6 +73,8 @@ const ALLOWED_ORIGINS = new Set(
     'http://localhost:3003',
     env.FRONTEND_URL,
     env.ORG_WEB_URL,
+    ...(process.env.CORS_ORIGINS?.split(',').map(s => s.trim()) ?? []),
+    ...(process.env.ALLOWED_ORIGINS?.split(',').map(s => s.trim()) ?? []),
   ].filter(Boolean) as string[]
 );
 

@@ -8,10 +8,12 @@ let io: Server | null = null;
 export async function initSocketIO(fastify: FastifyInstance) {
   io = new Server(fastify.server, {
     cors: {
-      origin: '*',
+      origin: (process.env.CORS_ORIGINS || process.env.ALLOWED_ORIGINS || '*').split(',').map(s => s.trim()),
       methods: ['GET', 'POST'],
+      credentials: true,
     },
     path: '/socket.io',
+    transports: ['websocket', 'polling'],
   });
 
   db.schema.createTable('notifications').ifNotExists()

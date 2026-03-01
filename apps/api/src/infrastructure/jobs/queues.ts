@@ -2,27 +2,41 @@ import Bull from 'bull';
 import { env } from '../env.js';
 import { logger } from '../observability/logger.js';
 
-const defaultOptions: Bull.QueueOptions = {
-  redis: env.REDIS_URL || 'redis://localhost:6379',
-  defaultJobOptions: {
-    attempts: 3,
-    backoff: { type: 'exponential', delay: 2000 },
-    removeOnComplete: 100,
-    removeOnFail: false,
-  },
-};
+const redisUrl = env.REDIS_URL;
 
-export const queues = {
-  ai: new Bull('ai', defaultOptions),
-  emails: new Bull('emails', defaultOptions),
-  analytics: new Bull('analytics', defaultOptions),
-  reports: new Bull('reports', defaultOptions),
-  webhooks: new Bull('webhooks', defaultOptions),
-  workflows: new Bull('workflows', defaultOptions),
-};
+interface NoopQueue {
+  add: (...args: any[]) => Promise<any>;
+  process: (...args: any[]) => void;
+  getRepeatableJobs: () => Promise<any[]>;
+  removeRepeatableByKey: (key: string) => Promise<void>;
+  close: () => Promise<void>;
+  on: (...args: any[]) => any;
+}
 
-// Monitor all queues
-Object.entries(queues).forEach(([name, queue]) => {
+function createNoopQueue(name: string): NoopQueue {
+  return {
+    add: async () => ({ id: `noop-${name}` }),
+    process: () => {},
+    getRepeatableJobs: async () => [],
+    removeRepeatableByKey: async () => {},
+    close: async () => {},
+    on: () => {},
+  };
+}
+
+function createQueue(name: string): Bull.Queue | NoopQueue {
+  if (!redisUrl) return createNoopQueue(name);
+
+  const queue = new Bull(name, {
+    redis: redisUrl,
+    defaultJobOptions: {
+      attempts: 3,
+      backoff: { type: 'exponential', delay: 2000 },
+      removeOnComplete: 100,
+      removeOnFail: false,
+    },
+  });
+
   queue.on('completed', (job) => {
     logger.debug({ queueName: name, jobId: job.id }, 'Job completed');
   });
@@ -42,7 +56,22 @@ Object.entries(queues).forEach(([name, queue]) => {
   queue.on('stalled', (job) => {
     logger.warn({ queueName: name, jobId: job.id }, 'Job stalled');
   });
-});
+
+  return queue;
+}
+
+export const queues = {
+  ai: createQueue('ai'),
+  emails: createQueue('emails'),
+  analytics: createQueue('analytics'),
+  reports: createQueue('reports'),
+  webhooks: createQueue('webhooks'),
+  workflows: createQueue('workflows'),
+};
+
+if (!redisUrl) {
+  logger.warn('REDIS_URL not set — job queues disabled (using no-op stubs)');
+}
 
 export async function closeQueues(): Promise<void> {
   await Promise.all(Object.values(queues).map((q) => q.close()));
