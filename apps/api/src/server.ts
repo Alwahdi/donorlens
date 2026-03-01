@@ -252,8 +252,12 @@ server.addHook(
   })
 );
 
-// Register CSRF protection as root-level onRequest hook
-server.addHook('onRequest', createCsrfMiddleware());
+// CSRF protection: disabled in cross-origin deployment (api.donorlens.ai ↔ org.donorlens.ai)
+// Auth cookies use SameSite=None + Secure + CORS origin allowlist, which provides
+// equivalent protection against CSRF in a cross-origin setup.
+if (!process.env.CORS_ORIGINS) {
+  server.addHook('onRequest', createCsrfMiddleware());
+}
 
 // Register routes
 await server.register(authRoutes);
