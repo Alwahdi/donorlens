@@ -472,7 +472,7 @@ function Step2({ form, onNext, onBack }: { form: any; onNext: () => void; onBack
 // Step 3: Settings
 // ---------------------------------------------------------------------------
 
-function Step3({ form, onNext, onBack }: { form: any; onNext: () => void; onBack: () => void }) {
+function Step3({ form, onNext, onBack, stripeReady }: { form: any; onNext: () => void; onBack: () => void; stripeReady: boolean }) {
   const validate = async () => {
     const ok = await form.trigger(['slug', 'imageUrl', 'status']);
     if (ok) onNext();
@@ -881,7 +881,7 @@ export function AddCampaignSheet({ open, onClose, onSuccess, campaign }: AddCamp
                     <Step2 form={form} onNext={() => setStep(3)} onBack={() => setStep(1)} />
                   )}
                   {step === 3 && (
-                    <Step3 form={form} onNext={() => setStep(4)} onBack={() => setStep(2)} />
+                    <Step3 form={form} onNext={() => setStep(4)} onBack={() => setStep(2)} stripeReady={stripeReady} />
                   )}
                   {step === 4 && (
                     <Step4

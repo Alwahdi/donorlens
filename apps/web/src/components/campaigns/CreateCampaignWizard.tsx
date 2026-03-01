@@ -478,10 +478,12 @@ function StepSettings({
   form,
   onNext,
   onBack,
+  stripeReady,
 }: {
   form: any;
   onNext: () => void;
   onBack: () => void;
+  stripeReady: boolean;
 }) {
   const validate = async () => {
     const ok = await form.trigger(['slug', 'imageUrl', 'status']);
@@ -834,7 +836,7 @@ export function CreateCampaignWizard() {
                   <StepGoal form={form} onNext={() => setStep(3)} onBack={() => setStep(1)} />
                 )}
                 {step === 3 && (
-                  <StepSettings form={form} onNext={() => setStep(4)} onBack={() => setStep(2)} />
+                  <StepSettings form={form} onNext={() => setStep(4)} onBack={() => setStep(2)} stripeReady={stripeReady} />
                 )}
                 {step === 4 && (
                   <StepReview
