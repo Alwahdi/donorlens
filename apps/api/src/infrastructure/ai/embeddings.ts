@@ -29,14 +29,17 @@ export interface SimilarityResult<T = unknown> {
 // =============================================================================
 
 class EmbeddingsService {
-  private client: OpenAI;
-  private model: string;
+  private _client: OpenAI | null = null;
+  private model: string = 'text-embedding-3-small';
 
-  constructor() {
-    this.client = new OpenAI({
-      apiKey: env.OPENAI_API_KEY,
-    });
-    this.model = 'text-embedding-3-small'; // 1536 dimensions, cheaper
+  private get client(): OpenAI {
+    if (!this._client) {
+      if (!env.OPENAI_API_KEY) {
+        throw new Error('OPENAI_API_KEY is not configured');
+      }
+      this._client = new OpenAI({ apiKey: env.OPENAI_API_KEY });
+    }
+    return this._client;
   }
 
   /**
