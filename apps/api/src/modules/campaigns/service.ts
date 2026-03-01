@@ -1,7 +1,8 @@
 import { CampaignRepository, campaignRepository } from './repositories/campaign.repository.js';
 import { cache } from '../../infrastructure/cache/redis.js';
 import { eventBus } from '../../infrastructure/events/bus.js';
-import { NotFoundError, ConflictError, BadRequestError } from '../../infrastructure/errors/index.js';
+import { NotFoundError, ConflictError, BadRequestError, ForbiddenError } from '../../infrastructure/errors/index.js';
+import { stripeAccountRepository } from '../payments/repository.js';
 import type { CreateCampaignDto, UpdateCampaignDto, CampaignFiltersDto } from './validation.js';
 import type { PaginationResult } from '../../infrastructure/database/base-repository.js';
 
@@ -72,6 +73,10 @@ export class CampaignService {
 
     if (data.status && data.status !== existing.status) {
       this.validateStatusTransition(existing.status, data.status);
+
+      if (data.status === 'active') {
+        await this.requireStripeSetup(organizationId);
+      }
     }
 
     const updated = await this.repository.update(campaignId, data as any, userId);
@@ -185,6 +190,16 @@ export class CampaignService {
     }
 
     return campaign;
+  }
+
+  private async requireStripeSetup(organizationId: string): Promise<void> {
+    const account = await stripeAccountRepository.findByOrg(organizationId);
+    if (!account?.chargesEnabled) {
+      throw new ForbiddenError(
+        'Stripe must be set up before launching a campaign. Go to Settings > Payments to connect your Stripe account.',
+        'STRIPE_NOT_CONFIGURED'
+      );
+    }
   }
 
   private validateStatusTransition(from: string, to: string): void {

@@ -37,6 +37,7 @@ import {
   CheckCircle2,
   RotateCcw,
   Heart,
+  AlertTriangle,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@dl/ui/lib/utils';
@@ -51,6 +52,7 @@ import { AddCampaignSheet } from '@/components/campaigns/add-campaign-sheet';
 import {
   useCampaignQuery,
   useCampaignMutations,
+  useConnectAccountQuery,
   type Campaign,
   type CampaignStatus,
 } from '@dl/api';
@@ -144,10 +146,12 @@ function StatusChanger({
   status,
   onChangeStatus,
   loading,
+  stripeReady,
 }: {
   status: CampaignStatus;
   onChangeStatus: (s: CampaignStatus) => void;
   loading: boolean;
+  stripeReady: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const cfg = STATUS_CONFIG[status] ?? STATUS_CONFIG.draft;
@@ -177,15 +181,23 @@ function StatusChanger({
           <div className="absolute left-0 top-full z-20 mt-1.5 min-w-[180px] rounded-xl border border-border bg-card shadow-lg shadow-black/10 overflow-hidden">
             {transitions.map((t) => {
               const Icon = t.icon;
+              const needsStripe = t.status === 'active' && !stripeReady;
               return (
                 <button
                   key={t.status}
+                  disabled={needsStripe}
                   onClick={() => {
+                    if (needsStripe) return;
                     if (t.confirm && !window.confirm(t.confirm)) return;
                     onChangeStatus(t.status);
                     setOpen(false);
                   }}
-                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-[13px] font-medium text-foreground transition-colors hover:bg-muted"
+                  className={cn(
+                    "flex w-full items-center gap-2.5 px-3.5 py-2.5 text-[13px] font-medium transition-colors",
+                    needsStripe
+                      ? "text-muted-foreground cursor-not-allowed opacity-50"
+                      : "text-foreground hover:bg-muted"
+                  )}
                 >
                   <Icon
                     className={cn(
@@ -203,6 +215,11 @@ function StatusChanger({
                 </button>
               );
             })}
+            {!stripeReady && transitions.some((t) => t.status === 'active') && (
+              <div className="border-t border-border px-3.5 py-2.5 text-[11px] text-muted-foreground">
+                Set up Stripe in Settings to launch
+              </div>
+            )}
           </div>
         </>
       )}
@@ -358,6 +375,8 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
   const { data: campaignDonations = [], isLoading: donationsLoading } = useDonationsByCampaign(
     apiCampaign?.id
   );
+  const { data: connectAccount } = useConnectAccountQuery();
+  const stripeReady = !!connectAccount?.chargesEnabled;
 
   const handleStatusChange = (status: CampaignStatus) =>
     update.mutate(
@@ -481,6 +500,7 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
                 status={campaign.status}
                 onChangeStatus={handleStatusChange}
                 loading={update.isPending}
+                stripeReady={stripeReady}
               />
             </div>
             <p className="mt-0.5 text-[12px] text-muted-foreground">
@@ -508,7 +528,8 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
             <Button
               size="sm"
               onClick={() => handleStatusChange('active')}
-              disabled={update.isPending}
+              disabled={update.isPending || !stripeReady}
+              title={!stripeReady ? 'Set up Stripe in Settings before launching' : undefined}
               className="bg-emerald-500 hover:bg-emerald-600 text-white"
             >
               <Play className="mr-1.5 h-3.5 w-3.5" />
@@ -529,6 +550,28 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
           {campaign.slug && <ShareButton slug={campaign.slug} />}
         </div>
       </motion.div>
+
+      {/* ── Stripe setup required banner ────────────────────────────────────── */}
+      {!stripeReady && (campaign.status === 'draft' || campaign.status === 'paused') && (
+        <motion.div variants={itemVariants}>
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-500/20 bg-amber-500/[0.06] px-4 py-3">
+            <div className="flex items-center gap-2.5">
+              <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0" />
+              <p className="text-[13px] font-medium text-amber-700 dark:text-amber-400">
+                Connect Stripe to accept donations and launch campaigns
+              </p>
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              className="shrink-0 border-amber-500/30 text-amber-700 dark:text-amber-400 hover:bg-amber-500/10"
+              onClick={() => router.push('/dashboard/settings')}
+            >
+              Set up Stripe
+            </Button>
+          </div>
+        </motion.div>
+      )}
 
       {/* ── Live banner ─────────────────────────────────────────────────────── */}
       {campaign.status === 'active' && campaign.slug && (

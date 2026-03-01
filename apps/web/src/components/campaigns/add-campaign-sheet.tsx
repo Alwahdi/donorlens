@@ -48,7 +48,7 @@ import {
   FormDescription,
 } from '@dl/ui/components/ui/form';
 import { cn } from '@/lib/utils';
-import { useCampaignMutations, type Campaign } from '@dl/api';
+import { useCampaignMutations, useConnectAccountQuery, type Campaign } from '@dl/api';
 import { toast } from 'sonner';
 
 // ---------------------------------------------------------------------------
@@ -577,22 +577,26 @@ function Step3({ form, onNext, onBack }: { form: any; onNext: () => void; onBack
                 {
                   value: 'active',
                   label: 'Launch Now',
-                  description: 'Go live immediately',
+                  description: stripeReady ? 'Go live immediately' : 'Set up Stripe first',
                   icon: Rocket,
+                  disabled: !stripeReady,
                   style:
                     'border-emerald-200 dark:border-emerald-800 hover:border-emerald-400 data-[selected]:border-emerald-500 data-[selected]:bg-emerald-50 dark:data-[selected]:bg-emerald-950/30',
                 },
               ].map((opt) => {
                 const Icon = opt.icon;
+                const isDisabled = 'disabled' in opt && opt.disabled;
                 return (
                   <button
                     key={opt.value}
                     type="button"
+                    disabled={isDisabled}
                     data-selected={field.value === opt.value ? '' : undefined}
-                    onClick={() => field.onChange(opt.value)}
+                    onClick={() => !isDisabled && field.onChange(opt.value)}
                     className={cn(
-                      'text-left rounded-xl border-2 p-3.5 transition-all duration-200 cursor-pointer',
+                      'text-left rounded-xl border-2 p-3.5 transition-all duration-200',
                       'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50',
+                      isDisabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer',
                       opt.style
                     )}
                   >
@@ -763,6 +767,8 @@ export function AddCampaignSheet({ open, onClose, onSuccess, campaign }: AddCamp
   const today = new Date().toISOString().split('T')[0]!;
   const [step, setStep] = useState(1);
   const { create, update } = useCampaignMutations();
+  const { data: connectAccount } = useConnectAccountQuery();
+  const stripeReady = !!connectAccount?.chargesEnabled;
   const isEditing = !!campaign;
 
   const form = useForm<CampaignFormValues>({

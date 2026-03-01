@@ -49,7 +49,7 @@ import {
   FormDescription,
 } from '@dl/ui/components/ui/form';
 import { cn } from '@/lib/utils';
-import { useCampaignMutations } from '@dl/api';
+import { useCampaignMutations, useConnectAccountQuery } from '@dl/api';
 import { toast } from 'sonner';
 
 // ---------------------------------------------------------------------------
@@ -588,8 +588,9 @@ function StepSettings({
                 {
                   value: 'active' as const,
                   label: 'Launch Now',
-                  description: 'Go live immediately',
+                  description: stripeReady ? 'Go live immediately' : 'Set up Stripe first',
                   icon: Rocket,
+                  disabled: !stripeReady,
                   selectedClass:
                     'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30 dark:border-emerald-500',
                   baseClass: 'border-slate-200 dark:border-slate-700 hover:border-emerald-400',
@@ -597,14 +598,17 @@ function StepSettings({
               ].map((opt) => {
                 const selected = field.value === opt.value;
                 const Icon = opt.icon;
+                const isDisabled = 'disabled' in opt && opt.disabled;
                 return (
                   <button
                     key={opt.value}
                     type="button"
-                    onClick={() => field.onChange(opt.value)}
+                    disabled={isDisabled}
+                    onClick={() => !isDisabled && field.onChange(opt.value)}
                     className={cn(
-                      'text-left rounded-xl border-2 p-4 transition-all duration-200 cursor-pointer',
+                      'text-left rounded-xl border-2 p-4 transition-all duration-200',
                       'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50',
+                      isDisabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer',
                       selected ? opt.selectedClass : opt.baseClass
                     )}
                   >
@@ -765,6 +769,8 @@ export function CreateCampaignWizard() {
   const today = new Date().toISOString().split('T')[0]!;
   const [step, setStep] = useState(1);
   const { create } = useCampaignMutations();
+  const { data: connectAccount } = useConnectAccountQuery();
+  const stripeReady = !!connectAccount?.chargesEnabled;
 
   const form = useForm<CampaignFormValues>({
     resolver: zodResolver(campaignSchema),

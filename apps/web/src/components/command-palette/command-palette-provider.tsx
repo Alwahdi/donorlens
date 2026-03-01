@@ -32,13 +32,7 @@ export function CommandPaletteProvider({ children }: CommandPaletteProviderProps
   // Global keyboard listener for Cmd+K / Ctrl+K
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Check if target is an input element
-      const target = e.target as HTMLElement;
-      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) {
-        return;
-      }
-
-      // Cmd+K (Mac) or Ctrl+K (Windows/Linux)
+      // Cmd+K (Mac) or Ctrl+K (Windows/Linux) — always toggle, even from inputs
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
         e.preventDefault();
         toggle();

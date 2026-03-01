@@ -16,6 +16,7 @@ import { useState, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 import { usePathname } from 'next/navigation';
 import { useSocket } from '@/providers/SocketProvider';
+import { useCommandPalette } from '@/components/command-palette/command-palette-provider';
 import { formatDistanceToNow } from 'date-fns';
 import { ScrollArea } from '@dl/ui/components/ui/scroll-area';
 
@@ -66,6 +67,7 @@ export function DashboardHeader() {
   const { user } = useAuth();
   const logout = useLogout();
   const pathname = usePathname();
+  const { toggle: toggleCommandPalette } = useCommandPalette();
   const [isDark, setIsDark] = useState(false);
   const { notifications, unreadCount, markAsRead, markAllAsRead, clearNotification } = useSocket();
 
@@ -101,6 +103,7 @@ export function DashboardHeader() {
       <div className="flex items-center gap-0.5">
         {/* Search — with ⌘K hint */}
         <button
+          onClick={toggleCommandPalette}
           className="group hidden h-8 items-center gap-2 rounded-md border border-border/60 bg-muted/40 px-3 text-[12px] text-muted-foreground transition-all hover:bg-muted hover:text-foreground sm:flex"
           aria-label="Search"
         >
