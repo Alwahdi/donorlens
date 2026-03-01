@@ -19,16 +19,15 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
 ];
 
 export const DEFAULT_WIDGETS: WidgetInstance[] = [
-  { id: 'default-donix', type: 'donix-briefing', x: 0, y: 0, w: 12, h: 4 },
-  { id: 'default-kpi-revenue', type: 'kpi-revenue', x: 0, y: 4, w: 3, h: 1 },
-  { id: 'default-kpi-donors', type: 'kpi-donors', x: 3, y: 4, w: 3, h: 1 },
-  { id: 'default-kpi-campaigns', type: 'kpi-campaigns', x: 6, y: 4, w: 3, h: 1 },
-  { id: 'default-kpi-events', type: 'kpi-events', x: 9, y: 4, w: 3, h: 1 },
-  { id: 'default-impact', type: 'impact-card', x: 0, y: 5, w: 12, h: 1 },
-  { id: 'default-chart-trend', type: 'chart-revenue-trend', x: 0, y: 6, w: 6, h: 3 },
-  { id: 'default-chart-campaign', type: 'chart-campaign-performance', x: 6, y: 6, w: 6, h: 3 },
-  { id: 'default-chart-segments', type: 'chart-donor-segments', x: 0, y: 9, w: 12, h: 3 },
-  { id: 'default-quick-actions', type: 'quick-actions', x: 0, y: 12, w: 12, h: 1 },
+  { id: 'default-kpi-revenue', type: 'kpi-revenue', x: 0, y: 0, w: 3, h: 1 },
+  { id: 'default-kpi-donors', type: 'kpi-donors', x: 3, y: 0, w: 3, h: 1 },
+  { id: 'default-kpi-campaigns', type: 'kpi-campaigns', x: 6, y: 0, w: 3, h: 1 },
+  { id: 'default-kpi-events', type: 'kpi-events', x: 9, y: 0, w: 3, h: 1 },
+  { id: 'default-impact', type: 'impact-card', x: 0, y: 1, w: 12, h: 1 },
+  { id: 'default-chart-trend', type: 'chart-revenue-trend', x: 0, y: 2, w: 6, h: 3 },
+  { id: 'default-chart-campaign', type: 'chart-campaign-performance', x: 6, y: 2, w: 6, h: 3 },
+  { id: 'default-chart-segments', type: 'chart-donor-segments', x: 0, y: 5, w: 12, h: 3 },
+  { id: 'default-quick-actions', type: 'quick-actions', x: 0, y: 8, w: 12, h: 1 },
 ];
 
 export function getCatalogEntry(type: string): WidgetCatalogEntry | undefined {
