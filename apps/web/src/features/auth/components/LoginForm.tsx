@@ -193,7 +193,7 @@ export function LoginForm() {
         setIsNavigating(true);
         const explicit = searchParams.get('redirect');
         const defaultRedirect = response?.data?.user?.isPlatformAdmin ? '/admin' : '/donix';
-        router.push(explicit || defaultRedirect);
+        window.location.href = explicit || defaultRedirect;
       },
       onError: (error: any) => {
         // Simulate rate limiting (in production, this would come from the API)
