@@ -1,0 +1,95 @@
+/**
+ * Enhanced Rate Limiting
+ *
+ * Per-organization rate limiting for fair usage and cost control.
+ */
+
+import type { FastifyRequest } from 'fastify';
+import { logger } from '../observability/logger.js';
+
+/**
+ * AI-specific rate limiting (more restrictive due to cost)
+ * 100 AI requests per hour per org
+ */
+export const aiRateLimit = {
+  max: 100,
+  timeWindow: '1 hour',
+  keyGenerator: (request: FastifyRequest) => {
+    const tenant = (request as any).tenant;
+    if (tenant?.organizationId) {
+      return `ai:org:${tenant.organizationId}`;
+    }
+    return `ai:ip:${request.ip}`;
+  },
+  errorResponseBuilder: (request: FastifyRequest, context: any) => {
+    const tenant = (request as any).tenant;
+    logger.warn(
+      {
+        organizationId: tenant?.organizationId,
+        ip: request.ip,
+        limit: 100,
+      },
+      'AI rate limit exceeded'
+    );
+
+    return {
+      success: false,
+      error: {
+        message: 'AI rate limit exceeded for your organization',
+        code: 'AI_RATE_LIMIT_EXCEEDED',
+        statusCode: 429,
+        retryAfter: context.after,
+      },
+    };
+  },
+};
+
+/**
+ * Donation rate limiting (prevent abuse)
+ * 50 donations per hour per org
+ */
+export const donationRateLimit = {
+  max: 50,
+  timeWindow: '1 hour',
+  keyGenerator: (request: FastifyRequest) => {
+    const tenant = (request as any).tenant;
+    if (tenant?.organizationId) {
+      return `donation:org:${tenant.organizationId}`;
+    }
+    return `donation:ip:${request.ip}`;
+  },
+  errorResponseBuilder: (request: FastifyRequest, context: any) => ({
+    success: false,
+    error: {
+      message: 'Donation rate limit exceeded',
+      code: 'DONATION_RATE_LIMIT_EXCEEDED',
+      statusCode: 429,
+      retryAfter: context.after,
+    },
+  }),
+};
+
+/**
+ * Email rate limiting (prevent spam)
+ * 200 emails per hour per org
+ */
+export const emailRateLimit = {
+  max: 200,
+  timeWindow: '1 hour',
+  keyGenerator: (request: FastifyRequest) => {
+    const tenant = (request as any).tenant;
+    if (tenant?.organizationId) {
+      return `email:org:${tenant.organizationId}`;
+    }
+    return `email:ip:${request.ip}`;
+  },
+  errorResponseBuilder: (request: FastifyRequest, context: any) => ({
+    success: false,
+    error: {
+      message: 'Email rate limit exceeded',
+      code: 'EMAIL_RATE_LIMIT_EXCEEDED',
+      statusCode: 429,
+      retryAfter: context.after,
+    },
+  }),
+};

@@ -1,0 +1,461 @@
+import Fastify from 'fastify';
+import cors from '@fastify/cors';
+import helmet from '@fastify/helmet';
+import rateLimit from '@fastify/rate-limit';
+import swagger from '@fastify/swagger';
+import swaggerUi from '@fastify/swagger-ui';
+import { checkDatabaseHealth, getDatabaseStats } from './infrastructure/database/utils.js';
+import { pool, closeDatabase, getPoolStats } from './infrastructure/database/client.js';
+import { createAuthMiddleware, initOrgValidation } from './infrastructure/auth/middleware.js';
+import { initBlocklist } from './infrastructure/auth/blocklist.js';
+import { initPlatformAdminCache } from './infrastructure/auth/platform-admin.js';
+import { authRoutes } from './modules/auth/routes.js';
+import { mfaRoutes } from './modules/auth/mfa/routes.js';
+import { sessionRoutes } from './modules/auth/sessions/routes.js';
+import { createCsrfMiddleware } from './infrastructure/http/csrf.js';
+import { globalRateLimitConfig } from './infrastructure/http/rate-limit.js';
+import { DomainError, fromZodError } from './infrastructure/errors/index.js';
+import { ZodError } from 'zod';
+import {
+  logger,
+  createContext,
+  runWithContext,
+  extractCorrelationId,
+} from './infrastructure/observability/index.js';
+import { env } from './infrastructure/env.js';
+import { initializeEventHandlers, initializeJobWorkers } from './infrastructure/startup.js';
+import { aiRoutes } from './modules/ai/routes.js';
+import { semanticSearchRoutes } from './modules/search/semantic.js';
+import { contactRoutes } from './modules/contacts/routes.js';
+import { donationRoutes } from './modules/donations/routes.js';
+import { campaignRoutes } from './modules/campaigns/routes.js';
+import { publicCampaignRoutes } from './modules/campaigns/public-routes.js';
+import { organizationRoutes } from './modules/organizations/routes.js';
+import { onboardingRoutes } from './modules/onboarding/routes.js';
+import { eventRoutes } from './modules/events/routes.js';
+import { publicEventRoutes } from './modules/events/public-routes.js';
+import { paymentRoutes } from './modules/payments/routes.js';
+import { reportRoutes } from './modules/reports/index.js';
+import { appUpdatesRoutes } from './modules/updates/routes.js';
+import { dashboardRoutes } from './modules/dashboard/routes.js';
+import { dashboardLayoutRoutes } from './modules/dashboard-layout/routes.js';
+import { notificationRoutes } from './modules/notifications/routes.js';
+import { adminRoutes } from './modules/admin/routes.js';
+import { supportRoutes } from './modules/support/routes.js';
+import { adminSupportRoutes } from './modules/support/admin-routes.js';
+import { initSentry, Sentry } from './infrastructure/observability/sentry.js';
+import { initSocketIO } from './infrastructure/socket.js';
+import { bullBoardRoutes } from './modules/admin/bull-board.js';
+import { segmentRoutes } from './modules/segments/routes.js';
+import { taskRoutes } from './modules/tasks/routes.js';
+import { insightRoutes } from './modules/insights/routes.js';
+import { workflowRoutes } from './modules/workflows/routes.js';
+import { communicationRoutes } from './modules/communications/routes.js';
+import { ontologyRoutes } from './infrastructure/ontology/routes.js';
+
+await initSentry();
+
+// Initialize event handlers and job workers
+await initializeEventHandlers();
+await initializeJobWorkers();
+
+const server = Fastify({
+  logger: false,
+  disableRequestLogging: true,
+  connectionTimeout: 10000,
+  requestTimeout: 30000,
+});
+
+const ALLOWED_ORIGINS = new Set(
+  [
+    'http://localhost:3000',
+    'http://localhost:3002',
+    'http://localhost:3003',
+    env.FRONTEND_URL,
+    env.ORG_WEB_URL,
+  ].filter(Boolean) as string[]
+);
+
+await server.register(cors, {
+  origin: (origin, cb) => {
+    // Allow requests with no origin (e.g., server-to-server, curl)
+    if (!origin) {
+      cb(null, true);
+      return;
+    }
+    // Validate origin against allowlist
+    if (ALLOWED_ORIGINS.has(origin)) {
+      cb(null, true);
+      return;
+    }
+    // Reject unknown origins
+    cb(new Error('CORS not allowed'), false);
+  },
+  methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: [
+    'Content-Type',
+    'Authorization',
+    'x-csrf-token',
+    'x-correlation-id',
+    'Idempotency-Key',
+  ],
+  credentials: true,
+});
+
+await server.register(helmet, {
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'", "'unsafe-inline'", 'https://js.stripe.com'],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      imgSrc: ["'self'", 'data:', 'https:'],
+      connectSrc: ["'self'", 'https://api.stripe.com', 'https://*.supabase.co', 'wss:'],
+      frameSrc: ['https://js.stripe.com', 'https://hooks.stripe.com'],
+    },
+  },
+  hsts: {
+    maxAge: 31536000, // 1 year
+    includeSubDomains: true,
+    preload: true,
+  },
+});
+
+// HTTP to HTTPS redirect in production
+server.addHook('onRequest', async (request, reply) => {
+  if (process.env.NODE_ENV === 'production') {
+    const proto = request.protocol;
+    if (proto === 'http') {
+      const httpsUrl = `https://${request.hostname}${request.url}`;
+      return reply.redirect(httpsUrl, 301);
+    }
+  }
+});
+
+// Global rate limiting
+await server.register(rateLimit, globalRateLimitConfig);
+
+// Swagger/OpenAPI documentation
+await server.register(swagger, {
+  openapi: {
+    info: {
+      title: 'DonationLink API',
+      description: 'API for DonationLink - Modern fundraising platform',
+      version: '1.0.0',
+    },
+    servers: [
+      {
+        url: 'http://localhost:4000',
+        description: 'Development server',
+      },
+    ],
+    components: {
+      securitySchemes: {
+        bearerAuth: {
+          type: 'http',
+          scheme: 'bearer',
+          bearerFormat: 'JWT',
+        },
+      },
+    },
+    security: [{ bearerAuth: [] }],
+  },
+});
+
+await server.register(swaggerUi, {
+  routePrefix: '/docs',
+  uiConfig: {
+    docExpansion: 'list',
+    deepLinking: false,
+  },
+  staticCSP: true,
+  transformSpecification: (swaggerObject) => swaggerObject,
+});
+
+// Request context middleware (for correlation IDs and structured logging)
+server.addHook('onRequest', async (request, reply) => {
+  const correlationId = extractCorrelationId(request.headers as any) || undefined;
+  const context = createContext({ correlationId });
+
+  (request as any).context = context;
+  (request as any).startTime = process.hrtime.bigint();
+
+  reply.header('x-correlation-id', context.correlationId);
+  reply.header('x-request-id', context.requestId);
+});
+
+// Request latency logging
+server.addHook('onResponse', async (request, reply) => {
+  const startTime = (request as any).startTime;
+  if (!startTime) return;
+  const durationMs = Number(process.hrtime.bigint() - startTime) / 1_000_000;
+  const level = durationMs > 5000 ? 'warn' : 'debug';
+  logger[level](
+    {
+      method: request.method,
+      url: request.url,
+      statusCode: reply.statusCode,
+      durationMs: Math.round(durationMs * 100) / 100,
+    },
+    level === 'warn' ? 'Slow request' : 'Request completed'
+  );
+});
+
+// Initialize Redis (optional - graceful degradation if not available)
+let redis: any = null;
+if (env.REDIS_URL) {
+  try {
+    const Redis = (await import('ioredis')).default;
+    redis = new Redis(env.REDIS_URL);
+    logger.info('Redis connected');
+
+    redis.on('error', (err: Error) => {
+      logger.warn({ err }, 'Redis error');
+    });
+  } catch (error) {
+    logger.warn('Redis not available - auth will use PostgreSQL fallback');
+  }
+}
+
+// Initialize auth services
+initBlocklist(redis);
+initOrgValidation(redis, pool);
+initPlatformAdminCache(redis);
+
+// Register authentication middleware as root-level onRequest hook
+// (must use addHook directly — server.register() creates a scoped context
+// and hooks would not apply to routes registered at the root level)
+server.addHook(
+  'onRequest',
+  createAuthMiddleware({
+    secret: env.JWT_SECRET,
+    issuer: env.JWT_ISSUER,
+    audience: env.JWT_AUDIENCE,
+    publicPaths: [
+      '/health/live',
+      '/health/ready',
+      '/docs',
+      '/swagger',
+      '/api/auth/register',
+      '/api/auth/login',
+      '/api/auth/refresh',
+      '/api/auth/forgot-password',
+      '/api/auth/reset-password',
+      '/api/auth/verify-email',
+      '/api/auth/resend-verification',
+      '/public/campaigns',
+      '/public/events',
+      '/api/payments/webhook',
+      '/api/communications/webhook/sendgrid',
+    ],
+  })
+);
+
+// Register CSRF protection as root-level onRequest hook
+server.addHook('onRequest', createCsrfMiddleware());
+
+// Register routes
+await server.register(authRoutes);
+await server.register(mfaRoutes);
+await server.register(sessionRoutes);
+
+// AI & Search routes
+await server.register(aiRoutes);
+await server.register(semanticSearchRoutes);
+
+// Core domain routes
+await server.register(contactRoutes);
+await server.register(donationRoutes);
+await server.register(campaignRoutes);
+await server.register(publicCampaignRoutes);
+await server.register(organizationRoutes);
+await server.register(onboardingRoutes);
+await server.register(eventRoutes);
+await server.register(publicEventRoutes);
+await server.register(paymentRoutes);
+await server.register(reportRoutes);
+await server.register(appUpdatesRoutes);
+await server.register(dashboardRoutes);
+await server.register(dashboardLayoutRoutes);
+await server.register(notificationRoutes);
+await server.register(bullBoardRoutes);
+await server.register(adminRoutes);
+await server.register(supportRoutes);
+await server.register(adminSupportRoutes);
+await server.register(segmentRoutes);
+await server.register(taskRoutes);
+await server.register(insightRoutes);
+await server.register(workflowRoutes);
+await server.register(communicationRoutes);
+await server.register(ontologyRoutes);
+
+// Global error handler for DomainError
+server.setErrorHandler((error, request, reply) => {
+  if (DomainError.isDomainError(error)) {
+    const domainError = error as DomainError;
+    logger.warn(
+      {
+        error: domainError.message,
+        code: domainError.code,
+        statusCode: domainError.statusCode,
+      },
+      'Domain error'
+    );
+    return reply.status(domainError.statusCode).send(domainError.toResponse());
+  }
+
+  if (error instanceof ZodError) {
+    const domainError = fromZodError(error);
+    logger.warn(
+      {
+        error: domainError.message,
+        code: domainError.code,
+        statusCode: domainError.statusCode,
+        details: domainError.details,
+      },
+      'Validation error'
+    );
+    return reply.status(domainError.statusCode).send(domainError.toResponse());
+  }
+
+  // Log unexpected errors
+  Sentry.captureException(error);
+  logger.error({ err: error }, 'Unhandled error');
+
+  // Don't expose internal errors in production
+  if (env.NODE_ENV === 'production') {
+    return reply.status(500).send({
+      error: {
+        message: 'Internal server error',
+        code: 'INTERNAL_ERROR',
+      },
+    });
+  }
+
+  return reply.status(500).send({
+    error: {
+      message: (error as Error).message,
+      code: 'INTERNAL_ERROR',
+    },
+  });
+});
+
+// Liveness probe — process alive, no I/O
+server.get('/health/live', async () => ({
+  status: 'ok',
+  uptime: process.uptime(),
+}));
+
+// Readiness probe — checks DB pool + Redis
+server.get('/health/ready', async (request, reply) => {
+  if (isShuttingDown) {
+    return reply.status(503).send({ status: 'shutting_down' });
+  }
+
+  const dbHealth = await checkDatabaseHealth();
+  const poolStats = getPoolStats();
+  const redisConnected = redis ? redis.status === 'ready' : false;
+  const healthy = dbHealth.healthy && poolStats.healthy;
+
+  return reply.status(healthy ? 200 : 503).send({
+    status: healthy ? 'ok' : 'degraded',
+    timestamp: new Date().toISOString(),
+    database: {
+      healthy: dbHealth.healthy,
+      latency: `${dbHealth.latency}ms`,
+      error: dbHealth.error,
+      pool: poolStats,
+    },
+    redis: {
+      connected: redisConnected,
+    },
+  });
+});
+
+// Simple Prometheus-compatible metrics endpoint
+const requestCount = { total: 0, success: 0, error: 0 };
+
+server.get('/metrics', async () => {
+  const poolStats = getPoolStats();
+  return {
+    process_uptime_seconds: process.uptime(),
+    http_requests_total: requestCount.total,
+    http_requests_success: requestCount.success,
+    http_requests_error: requestCount.error,
+    db_pool_connections: poolStats.totalCount,
+    db_pool_idle: poolStats.idleCount,
+    db_pool_waiting: poolStats.waitingCount,
+  };
+});
+
+// Database stats endpoint (useful for monitoring) — auth-protected
+server.get('/stats', async () => {
+  const stats = await getDatabaseStats();
+  return { stats };
+});
+
+// Graceful shutdown with timeout
+const SHUTDOWN_TIMEOUT_MS = 30000;
+let isShuttingDown = false;
+
+const shutdown = async (signal: string) => {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+
+  logger.info({ signal }, 'Shutdown signal received, draining in-flight requests...');
+
+  const forceExitTimer = setTimeout(() => {
+    logger.fatal('Graceful shutdown timed out, forcing exit');
+    process.exit(1);
+  }, SHUTDOWN_TIMEOUT_MS);
+  forceExitTimer.unref();
+
+  try {
+    await server.close();
+    await closeDatabase();
+    if (redis) {
+      await redis.quit().catch(() => redis.disconnect());
+    }
+    logger.info('Server shutdown complete');
+    clearTimeout(forceExitTimer);
+    process.exit(0);
+  } catch (err) {
+    logger.error({ err }, 'Error during shutdown');
+    clearTimeout(forceExitTimer);
+    process.exit(1);
+  }
+};
+
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
+
+const start = async () => {
+  try {
+    await initSocketIO(server);
+    const port = Number(env.PORT);
+    await server.listen({ port, host: '0.0.0.0' });
+    logger.info(`API Server running on http://localhost:${port}`);
+    logger.info(`Live: http://localhost:${port}/health/live`);
+    logger.info(`Ready: http://localhost:${port}/health/ready`);
+    logger.info(`Stats: http://localhost:${port}/stats`);
+    logger.info(`Auth: http://localhost:${port}/api/auth/*`);
+    logger.info(`MFA: http://localhost:${port}/api/auth/mfa/*`);
+    logger.info(`Sessions: http://localhost:${port}/api/auth/sessions`);
+  } catch (err) {
+    logger.fatal({ err }, 'Failed to start server');
+    process.exit(1);
+  }
+};
+
+process.on('unhandledRejection', (reason) => {
+  Sentry.captureException(reason);
+  logger.fatal({ reason }, 'Unhandled promise rejection');
+  shutdown('unhandledRejection');
+});
+
+process.on('uncaughtException', (err) => {
+  Sentry.captureException(err);
+  logger.fatal({ err }, 'Uncaught exception');
+  shutdown('uncaughtException');
+});
+
+start();

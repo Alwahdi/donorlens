@@ -1,0 +1,23 @@
+FROM node:20-alpine
+RUN npm install -g pnpm@9
+WORKDIR /app
+
+# Install dependencies (cached layer)
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml turbo.json ./
+COPY apps/api/package.json ./apps/api/
+COPY apps/web/package.json ./apps/web/
+COPY packages/shared/package.json ./packages/shared/
+COPY packages/api/package.json ./packages/api/
+COPY packages/ui/package.json ./packages/ui/
+
+# Copy all source
+COPY packages/ ./packages/
+COPY apps/api/ ./apps/api/
+COPY apps/web/ ./apps/web/
+
+RUN pnpm install
+
+# Build shared packages (exports point to dist/)
+RUN pnpm --filter @dl/shared build && \
+    pnpm --filter @dl/api build && \
+    pnpm --filter @dl/ui build

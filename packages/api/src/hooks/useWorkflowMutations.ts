@@ -1,0 +1,63 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { workflowApi } from '../api/workflows';
+import type { CreateWorkflowInput, UpdateWorkflowInput } from '../types/workflows';
+
+export function useWorkflowMutations() {
+  const queryClient = useQueryClient();
+
+  const invalidateList = () => queryClient.invalidateQueries({ queryKey: ['workflows', 'list'] });
+
+  const invalidateWorkflow = (id: string) => {
+    queryClient.invalidateQueries({ queryKey: ['workflows', 'detail', id] });
+    queryClient.invalidateQueries({ queryKey: ['workflows', 'runs', id] });
+  };
+
+  const create = useMutation({
+    mutationFn: (data: CreateWorkflowInput) => workflowApi.create(data),
+    onSuccess: () => {
+      invalidateList();
+    },
+  });
+
+  const update = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: UpdateWorkflowInput }) =>
+      workflowApi.update(id, data),
+    onSuccess: (_, vars) => {
+      invalidateList();
+      invalidateWorkflow(vars.id);
+    },
+  });
+
+  const remove = useMutation({
+    mutationFn: (id: string) => workflowApi.delete(id),
+    onSuccess: () => {
+      invalidateList();
+    },
+  });
+
+  const activate = useMutation({
+    mutationFn: (id: string) => workflowApi.activate(id),
+    onSuccess: (_, id) => {
+      invalidateList();
+      invalidateWorkflow(id);
+    },
+  });
+
+  const pause = useMutation({
+    mutationFn: (id: string) => workflowApi.pause(id),
+    onSuccess: (_, id) => {
+      invalidateList();
+      invalidateWorkflow(id);
+    },
+  });
+
+  const trigger = useMutation({
+    mutationFn: ({ workflowId, contactId }: { workflowId: string; contactId: string }) =>
+      workflowApi.trigger(workflowId, contactId),
+    onSuccess: (_, vars) => {
+      invalidateWorkflow(vars.workflowId);
+    },
+  });
+
+  return { create, update, remove, activate, pause, trigger };
+}

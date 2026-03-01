@@ -1,0 +1,49 @@
+-- Audit Logs
+-- Track all write operations for compliance (SOC2, GDPR, HIPAA), security, debugging
+
+CREATE TABLE IF NOT EXISTS audit_logs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  user_id UUID REFERENCES users(id) ON DELETE SET NULL, -- User who performed action
+
+  -- Action details
+  action VARCHAR(50) NOT NULL, -- 'create', 'update', 'delete', 'read' (sensitive data)
+  resource_type VARCHAR(50) NOT NULL, -- 'contact', 'donation', 'campaign', etc.
+  resource_id UUID, -- ID of the affected resource
+
+  -- Change tracking
+  changes JSONB, -- { before: {...}, after: {...} } for updates
+
+  -- Request context
+  ip_address INET,
+  user_agent TEXT,
+  request_id VARCHAR(100), -- Correlation ID
+
+  -- Metadata
+  metadata JSONB DEFAULT '{}', -- Additional context
+
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Indexes for common queries
+CREATE INDEX IF NOT EXISTS idx_audit_logs_org_created ON audit_logs(organization_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_user_created ON audit_logs(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_resource ON audit_logs(resource_type, resource_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_action ON audit_logs(action, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_created ON audit_logs(created_at DESC);
+
+-- Partial index for recent logs (most queries are for recent data)
+CREATE INDEX IF NOT EXISTS idx_audit_logs_recent
+  ON audit_logs(organization_id, created_at DESC)
+  WHERE created_at > NOW() - INTERVAL '90 days';
+
+-- Partitioning by month (for scalability)
+-- TODO: Consider implementing partitioning when logs exceed 10M rows
+
+-- Comments
+COMMENT ON TABLE audit_logs IS 'Audit trail for all write operations (compliance, security, debugging)';
+COMMENT ON COLUMN audit_logs.action IS 'Type of action: create, update, delete, read (for sensitive data)';
+COMMENT ON COLUMN audit_logs.resource_type IS 'Type of resource affected (contact, donation, campaign, etc.)';
+COMMENT ON COLUMN audit_logs.changes IS 'JSON object with before/after state for updates';
+COMMENT ON COLUMN audit_logs.ip_address IS 'IP address of the client';
+COMMENT ON COLUMN audit_logs.request_id IS 'Correlation ID for tracing requests across services';

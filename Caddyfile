@@ -1,0 +1,13 @@
+:8080 {
+	handle /api/* {
+		reverse_proxy api:3001
+	}
+
+	handle /socket.io/* {
+		reverse_proxy api:3001
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}

@@ -1,0 +1,48 @@
+/**
+ * Application Startup
+ *
+ * Register event handlers and job workers
+ */
+
+import { logger } from './observability/logger.js';
+
+export async function initializeEventHandlers(): Promise<void> {
+  // Import event handlers (they auto-register on import)
+  await import('./events/handlers/embedding-handlers.js');
+  await import('./events/handlers/contact-handlers.js');
+  await import('./events/handlers/donation-handlers.js');
+  await import('./events/handlers/campaign-handlers.js');
+  await import('./events/handlers/organization-handlers.js');
+
+  // Email notification handlers
+  await import('./events/handlers/email/index.js');
+
+  // Workflow event-trigger handler
+  await import('./events/handlers/workflow-trigger-handler.js');
+
+  // Ontology: relationship sync + signal triggers
+  await import('./ontology/sync/relationship-sync.js');
+  await import('./ontology/signals/signal-triggers.js');
+
+  logger.info('Event handlers registered');
+}
+
+export async function initializeJobWorkers(): Promise<void> {
+  // Import job workers (they auto-register on import)
+  await import('./jobs/workers/generate-embedding.worker.js');
+  await import('./jobs/workers/send-email.worker.js');
+  await import('./jobs/workers/scheduled-email.worker.js');
+  await import('./jobs/workers/run-report.worker.js');
+  await import('./jobs/workers/scheduled-report.worker.js');
+  await import('./jobs/workers/refresh-views.worker.js');
+  await import('./jobs/workers/check-overdue-tasks.worker.js');
+  await import('./jobs/workers/generate-insights.worker.js');
+  await import('./jobs/workers/resume-delayed-runs.worker.js');
+  await import('./ontology/jobs/compute-signals.worker.js');
+
+  // Initialize scheduled/repeatable jobs
+  const { initializeScheduledJobs } = await import('./jobs/scheduled-jobs.js');
+  await initializeScheduledJobs();
+
+  logger.info('Job workers registered');
+}

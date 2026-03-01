@@ -1,0 +1,1969 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* =============================================================================
+   DESIGN SYSTEM TOKENS - CRM-Grade Premium SaaS
+   
+   This file establishes the design token foundation for a premium, enterprise-
+   grade interface. All values use CSS custom properties for theming support.
+   ============================================================================= */
+
+/* Keyframe animations */
+@layer base {
+  @keyframes accordion-down {
+    from { height: 0; }
+    to { height: var(--radix-accordion-content-height); }
+  }
+
+  @keyframes accordion-up {
+    from { height: var(--radix-accordion-content-height); }
+    to { height: 0; }
+  }
+
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes fade-out {
+    from { opacity: 1; }
+    to { opacity: 0; }
+  }
+
+  @keyframes slide-in-from-top {
+    from { transform: translateY(-100%); }
+    to { transform: translateY(0); }
+  }
+
+  @keyframes slide-in-from-bottom {
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
+  }
+
+  @keyframes slide-in-from-left {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(0); }
+  }
+
+  @keyframes slide-in-from-right {
+    from { transform: translateX(100%); }
+    to { transform: translateX(0); }
+  }
+
+  @keyframes shimmer {
+    to { transform: translateX(100%); }
+  }
+
+  @keyframes scale-in {
+    from { opacity: 0; transform: scale(0.95); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  @keyframes scale-out {
+    from { opacity: 1; transform: scale(1); }
+    to { opacity: 0; transform: scale(0.95); }
+  }
+}
+
+/* =============================================================================
+   LIGHT THEME — Clean Neutral (Linear / Vercel style)
+   Near-white canvas · white cards · neutral gray sidebar · crisp shadows
+   ============================================================================= */
+:root {
+  /* Font variables */
+  --font-sans: "Inter";
+  --font-heading: "Inter";
+  --font-mono: "JetBrains Mono";
+
+  /* Near-white canvas — barely perceptible cool-neutral, not pure white */
+  --background: 210 17% 98%;           /* #f8f9fb */
+  --foreground: 215 28% 9%;            /* #111820 — near-black, clean */
+
+  --card: 0 0% 100%;                   /* Pure white cards lift off the canvas */
+  --card-foreground: 215 28% 9%;
+
+  --popover: 0 0% 100%;
+  --popover-foreground: 215 28% 9%;
+
+  /* Primary — Deep navy */
+  --primary: 213 73% 28%;              /* #133F71 */
+  --primary-foreground: 0 0% 100%;
+
+  --secondary: 210 16% 93%;            /* #e8ecf0 */
+  --secondary-foreground: 215 22% 22%;
+
+  /* Muted — clean neutral */
+  --muted: 210 14% 95%;                /* #eff1f3 */
+  --muted-foreground: 215 14% 48%;     /* #6b7a8a */
+
+  /* Accent — neutral hover */
+  --accent: 210 16% 92%;               /* #e5e9ed */
+  --accent-foreground: 215 28% 14%;
+
+  /* Semantic */
+  --destructive: 4 72% 51%;
+  --destructive-foreground: 0 0% 100%;
+
+  --success: 160 52% 38%;
+  --success-foreground: 0 0% 100%;
+
+  --warning: 38 88% 46%;
+  --warning-foreground: 0 0% 100%;
+
+  --info: 205 78% 44%;
+  --info-foreground: 0 0% 100%;
+
+  /* Borders — visible without being heavy */
+  --border: 214 14% 88%;               /* #dde2e8 */
+  --input: 214 14% 90%;
+  --ring: 213 73% 28%;
+
+  /* Radius */
+  --radius: 0.375rem;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
+  --radius-2xl: 1rem;
+
+  /* Sidebar — clean neutral gray, clearly distinct from near-white canvas */
+  --sidebar-background: 210 14% 93%;   /* #e8ecf0 — neutral gray panel */
+  --sidebar-foreground: 215 22% 15%;
+  --sidebar-primary: 213 73% 28%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 210 14% 87%;       /* #dce0e5 — hover */
+  --sidebar-accent-foreground: 215 28% 12%;
+  --sidebar-border: 210 12% 83%;       /* #d1d6db */
+  --sidebar-ring: 213 73% 28%;
+
+  /* Active glow */
+  --sidebar-glow-active: 0 0 0 1px hsl(213 73% 28% / 0.12), 0 2px 4px hsl(213 73% 28% / 0.08);
+
+  /* ==========================================================================
+     EXTENDED TOKENS
+     ========================================================================== */
+
+  /* Gradient tokens */
+  --gradient-navy: linear-gradient(135deg, hsl(213 73% 28%) 0%, hsl(220 65% 20%) 100%);
+  --gradient-navy-soft: linear-gradient(135deg, hsl(213 55% 40%) 0%, hsl(213 73% 28%) 100%);
+  --gradient-navy-to-sky: linear-gradient(135deg, hsl(213 73% 28%) 0%, hsl(200 80% 46%) 100%);
+  --gradient-sky: linear-gradient(135deg, hsl(213 60% 55%) 0%, hsl(200 75% 52%) 100%);
+
+  /* Shadows — real depth, neutral-tinted */
+  --shadow-xs: 0 1px 2px 0 hsl(215 20% 10% / 0.07);
+  --shadow-sm: 0 1px 3px 0 hsl(215 20% 10% / 0.09), 0 1px 2px hsl(215 20% 10% / 0.05);
+  --shadow-md: 0 4px 12px -2px hsl(215 20% 10% / 0.12), 0 2px 4px hsl(215 20% 10% / 0.07);
+  --shadow-lg: 0 8px 24px -4px hsl(215 20% 10% / 0.14), 0 3px 8px hsl(215 20% 10% / 0.08);
+  --shadow-xl: 0 16px 40px -6px hsl(215 20% 10% / 0.18), 0 4px 12px hsl(215 20% 10% / 0.09);
+  --shadow-2xl: 0 24px 64px -8px hsl(215 20% 10% / 0.22), 0 8px 20px hsl(215 20% 10% / 0.10);
+
+  --shadow-primary: 0 2px 8px -2px hsl(213 73% 28% / 0.30), 0 1px 3px hsl(213 73% 28% / 0.14);
+  --shadow-accent: 0 2px 8px -2px hsl(205 78% 44% / 0.18);
+  --shadow-success: 0 2px 8px -2px hsl(160 52% 38% / 0.18);
+  --shadow-glow: 0 0 0 1px hsl(213 73% 28% / 0.14), 0 4px 16px -2px hsl(215 20% 10% / 0.12);
+
+  /* Glass */
+  --glass-bg: rgba(248, 249, 251, 0.85);
+  --glass-border: rgba(19, 63, 113, 0.08);
+  --glass-blur: 12px;
+
+  /* Motion tokens */
+  --duration-fast: 100ms;
+  --duration-normal: 150ms;
+  --duration-slow: 200ms;
+  --ease-out: cubic-bezier(0.33, 1, 0.68, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  /* Density variants */
+  --density-compact-py: 0.3125rem;
+  --density-compact-px: 0.5rem;
+  --density-normal-py: 0.5rem;
+  --density-normal-px: 0.75rem;
+  --density-spacious-py: 0.875rem;
+  --density-spacious-px: 1rem;
+
+  /* Spacing scale */
+  --space-0: 0;
+  --space-0-5: 0.125rem;
+  --space-1: 0.25rem;
+  --space-1-5: 0.375rem;
+  --space-2: 0.5rem;
+  --space-2-5: 0.625rem;
+  --space-3: 0.75rem;
+  --space-3-5: 0.875rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-7: 1.75rem;
+  --space-8: 2rem;
+  --space-9: 2.25rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-14: 3.5rem;
+  --space-16: 4rem;
+  --space-20: 5rem;
+  --space-24: 6rem;
+}
+
+/* =============================================================================
+   DARK THEME — High-contrast deep black: vivid electric blue, glassy premium
+   ============================================================================= */
+.dark {
+  --background: 222 55% 4%;            /* #030610 - near-black with blue tint */
+  --foreground: 210 20% 98%;           /* #f7fafc - crisp near-pure white */
+
+  --card: 220 50% 8%;                  /* #090f20 - deep navy card */
+  --card-foreground: 210 20% 98%;
+
+  --popover: 220 48% 10%;             /* #0b1225 - elevated navy */
+  --popover-foreground: 210 20% 98%;
+
+  /* Primary — electric blue: vivid, high contrast on dark bg */
+  --primary: 213 90% 65%;             /* #4d9ef5 - vivid electric blue */
+  --primary-foreground: 222 55% 6%;
+
+  --secondary: 217 45% 13%;           /* #101d30 */
+  --secondary-foreground: 210 20% 85%; /* #c5d8ed */
+
+  --muted: 218 45% 10%;               /* #0c1623 */
+  --muted-foreground: 213 22% 65%;    /* #8db3d0 - readable gray-blue */
+
+  /* Accent — electric tint for hover states */
+  --accent: 213 60% 16%;             /* #102340 - deep blue tint */
+  --accent-foreground: 213 85% 82%;  /* #9dcef9 - bright sky text */
+
+  --destructive: 0 72% 62%;
+  --destructive-foreground: 0 0% 100%;
+
+  --success: 152 60% 52%;
+  --success-foreground: 0 0% 100%;
+
+  --warning: 32 98% 58%;
+  --warning-foreground: 0 0% 100%;
+
+  --info: 200 85% 58%;
+  --info-foreground: 0 0% 100%;
+
+  /* Borders — visible crisp blue-white lines */
+  --border: 215 45% 22%;              /* #172f4a - visible navy border */
+  --input: 215 40% 18%;
+  --ring: 213 90% 65%;
+
+  /* Sidebar — deepest black-navy */
+  --sidebar-background: 222 60% 3%;   /* #030407 */
+  --sidebar-foreground: 210 20% 88%;  /* #d1e4f5 */
+  --sidebar-primary: 213 90% 65%;
+  --sidebar-primary-foreground: 222 55% 6%;
+  --sidebar-accent: 218 50% 11%;      /* #0c1829 - hover bg */
+  --sidebar-accent-foreground: 210 20% 98%;
+  --sidebar-border: 217 45% 14%;
+  --sidebar-ring: 213 90% 65%;
+
+  --sidebar-glow-active: 0 0 0 1px hsl(213 90% 65% / 0.35), 0 2px 12px hsl(213 90% 65% / 0.2);
+
+  /* Gradient tokens */
+  --gradient-navy: linear-gradient(135deg, hsl(213 90% 65%) 0%, hsl(220 70% 42%) 100%);
+  --gradient-navy-soft: linear-gradient(135deg, hsl(213 70% 50%) 0%, hsl(215 70% 32%) 100%);
+  --gradient-navy-to-sky: linear-gradient(135deg, hsl(215 65% 32%) 0%, hsl(200 85% 55%) 100%);
+  --gradient-sky: linear-gradient(135deg, hsl(213 85% 60%) 0%, hsl(200 80% 60%) 100%);
+
+  /* Shadows — dramatic depth with crisp edges */
+  --shadow-xs: 0 1px 2px 0 hsl(222 80% 2% / 0.65);
+  --shadow-sm: 0 1px 4px 0 hsl(222 80% 2% / 0.7);
+  --shadow-md: 0 4px 12px -1px hsl(222 80% 2% / 0.72);
+  --shadow-lg: 0 8px 24px -2px hsl(222 80% 2% / 0.75), 0 0 0 1px hsl(215 45% 22% / 0.5);
+  --shadow-xl: 0 16px 40px -4px hsl(222 80% 2% / 0.8), 0 0 0 1px hsl(215 45% 22% / 0.4);
+  --shadow-2xl: 0 32px 80px -8px hsl(222 80% 2% / 0.9);
+  --shadow-primary: 0 0 0 1px hsl(213 90% 65% / 0.35), 0 4px 20px hsl(213 90% 65% / 0.25);
+  --shadow-accent: 0 0 0 1px hsl(213 90% 65% / 0.2), 0 0 24px hsl(213 90% 65% / 0.12);
+  --shadow-glow: 0 0 0 1px hsl(213 90% 65% / 0.4), 0 4px 24px hsl(213 90% 65% / 0.2);
+
+  /* Glass — premium frosted glass tokens */
+  --glass-bg: rgba(9, 15, 32, 0.55);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-blur: 24px;
+}
+
+/* =============================================================================
+   BASE STYLES
+   ============================================================================= */
+
+* {
+  border-color: hsl(var(--border));
+}
+
+body {
+  background-color: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-feature-settings: "rlig" 1, "calt" 1;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Dark mode: cards are glassy — frosted glass over the dot grid */
+.dark [data-slot="card"],
+.dark .card,
+.dark [class*="Card"] {
+  background: rgba(9, 15, 32, 0.62) !important;
+  backdrop-filter: blur(16px) saturate(1.4);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  border-color: rgba(255, 255, 255, 0.07) !important;
+  box-shadow:
+    0 4px 24px hsl(222 80% 2% / 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+/* =============================================================================
+   DATA TABLE - MODERN CLEAN STYLING
+   ============================================================================= */
+
+/* Container */
+[data-datatable] {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  background: hsl(var(--card));
+}
+
+[data-datatable] table {
+  font-feature-settings: "tnum" 1, "cv02" 1, "cv03" 1, "cv04" 1;
+  border-spacing: 0;
+  border-collapse: separate;
+}
+
+/* Table headers — Linear-style: no uppercase, lowercase semibold */
+[data-datatable] thead {
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: -0.003em;
+  color: hsl(var(--muted-foreground));
+  background: transparent;
+}
+
+[data-datatable] thead th {
+  padding: 0.5rem 0.875rem;
+  border-bottom: 1px solid hsl(var(--border));
+  text-align: left;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+[data-datatable] thead th:first-child {
+  padding-left: 1rem;
+}
+
+[data-datatable] thead th:last-child {
+  padding-right: 1rem;
+}
+
+/* Table body — dense Linear rows */
+[data-datatable] tbody tr {
+  border-bottom: 1px solid hsl(var(--border) / 0.6);
+  transition: background-color 100ms ease;
+  position: relative;
+}
+
+[data-datatable] tbody tr:hover {
+  background: hsl(var(--muted) / 0.4);
+}
+
+[data-datatable] tbody tr:last-child {
+  border-bottom: none;
+}
+
+[data-datatable] tbody td {
+  padding: 0.625rem 0.875rem;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.4;
+  vertical-align: middle;
+  letter-spacing: -0.003em;
+}
+
+[data-datatable] tbody td:first-child {
+  padding-left: 1rem;
+}
+
+[data-datatable] tbody td:last-child {
+  padding-right: 1rem;
+}
+
+/* Remove alternating row colors for cleaner look */
+[data-datatable] tbody tr:nth-child(even) {
+  background: transparent;
+}
+
+/* Checkbox column */
+[data-datatable] [data-column-id="select"] {
+  width: 40px;
+  padding-right: 0.5rem;
+}
+
+/* Actions column */
+[data-datatable] [data-column-id="actions"] {
+  width: 60px;
+  text-align: right;
+}
+
+/* Tabular numbers for better alignment */
+[data-datatable] .tabular-nums {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* Search bar styling */
+[data-datatable] input[type="search"],
+[data-datatable] input[placeholder*="Search"] {
+  height: 2.25rem;
+  padding: 0 0.875rem;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  background: hsl(var(--background));
+  border: 1px solid hsl(var(--border));
+  transition: all 0.15s ease;
+}
+
+[data-datatable] input[type="search"]:focus,
+[data-datatable] input[placeholder*="Search"]:focus {
+  background: hsl(var(--card));
+  border-color: hsl(var(--ring));
+  box-shadow: 0 0 0 3px hsl(var(--ring) / 0.1);
+}
+
+/* Toolbar styling */
+[data-datatable] > div:first-child {
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid hsl(var(--border));
+  background: hsl(var(--muted) / 0.2);
+}
+
+/* Pagination styling */
+[data-datatable] > div:last-child {
+  padding: 0.875rem 1.5rem;
+  border-top: 1px solid hsl(var(--border));
+  background: hsl(var(--muted) / 0.2);
+}
+
+/* Action menu dots */
+[data-datatable] button[aria-label*="menu"],
+[data-datatable] button[aria-label*="actions"] {
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+[data-datatable] tbody tr:hover button[aria-label*="menu"],
+[data-datatable] tbody tr:hover button[aria-label*="actions"] {
+  opacity: 1;
+}
+
+/* Selected row — Linear's purple tint selection */
+[data-datatable] tbody tr[data-selected="true"] {
+  background: hsl(var(--primary) / 0.06);
+}
+
+[data-datatable] tbody tr[data-selected="true"]:hover {
+  background: hsl(var(--primary) / 0.09);
+}
+
+/* Left accent bar on selected row */
+[data-datatable] tbody tr[data-selected="true"]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: hsl(var(--primary));
+  border-radius: 0 1px 1px 0;
+}
+
+/* =============================================================================
+   UTILITY CLASSES
+   ============================================================================= */
+
+/* Accessibility utilities */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+.sr-only-focusable:focus,
+.sr-only-focusable:active {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip: auto;
+  white-space: normal;
+}
+
+/* Skip to main content link */
+.skip-to-main {
+  position: absolute;
+  top: -100vh;
+  left: 0;
+  z-index: 9999;
+  padding: 1rem 1.5rem;
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: 0 0 var(--radius) 0;
+  transition: top var(--duration-fast) var(--ease-out);
+}
+
+.skip-to-main:focus {
+  top: 0;
+}
+
+/* Density utilities for tables, lists, menus */
+.density-compact {
+  --density-py: var(--density-compact-py);
+  --density-px: var(--density-compact-px);
+}
+
+.density-normal {
+  --density-py: var(--density-normal-py);
+  --density-px: var(--density-normal-px);
+}
+
+.density-spacious {
+  --density-py: var(--density-spacious-py);
+  --density-px: var(--density-spacious-px);
+}
+
+/* Smooth transitions for theme switching */
+.theme-transition,
+.theme-transition *,
+.theme-transition *::before,
+.theme-transition *::after {
+  transition: background-color var(--duration-slow) var(--ease-out),
+    border-color var(--duration-slow) var(--ease-out),
+    color var(--duration-slow) var(--ease-out),
+    box-shadow var(--duration-slow) var(--ease-out) !important;
+}
+
+/* Custom scrollbar utilities */
+.scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: hsl(var(--border)) transparent;
+}
+
+.scrollbar-thin::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background: hsl(var(--border));
+  border-radius: 3px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground));
+}
+
+.scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+/* Focus ring utility - using navy ring for enterprise feel */
+.focus-ring {
+  outline: none;
+}
+
+.focus-ring:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+/* Global focus-visible styling with navy ring */
+:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+/* Remove default outline for elements that have custom focus styles */
+button:focus-visible,
+[role="button"]:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px hsl(var(--background)), 0 0 0 3px hsl(var(--ring) / 0.4);
+}
+
+/* =============================================================================
+   FORM INPUT ENHANCEMENTS - Smooth focus & interaction polish
+   ============================================================================= */
+
+/* Base input transitions - applies to all form inputs */
+input,
+textarea,
+select,
+[role="combobox"],
+[data-slot="control"] {
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-normal) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+
+/* Enhanced focus state with subtle glow */
+input:focus,
+textarea:focus,
+select:focus,
+[role="combobox"]:focus,
+[data-slot="control"]:focus-within {
+  border-color: hsl(var(--ring) / 0.5);
+  box-shadow:
+    0 0 0 2px hsl(var(--background)),
+    0 0 0 3px hsl(var(--ring) / 0.25),
+    0 1px 2px 0 hsl(var(--ring) / 0.1);
+}
+
+/* Input hover state - subtle border highlight */
+input:hover:not(:focus):not(:disabled),
+textarea:hover:not(:focus):not(:disabled),
+select:hover:not(:focus):not(:disabled) {
+  border-color: hsl(var(--ring) / 0.3);
+}
+
+/* Form field container - focus-within highlight */
+.form-field-container {
+  transition: background-color var(--duration-fast) var(--ease-out);
+  border-radius: var(--radius-md);
+}
+
+.form-field-container:focus-within {
+  background-color: hsl(var(--ring) / 0.03);
+}
+
+/* =============================================================================
+   AUTOFILL STYLING - Better browser autofill appearance
+   ============================================================================= */
+
+/* Override default yellow autofill background */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+textarea:-webkit-autofill:hover,
+textarea:-webkit-autofill:focus,
+select:-webkit-autofill,
+select:-webkit-autofill:hover,
+select:-webkit-autofill:focus {
+  -webkit-text-fill-color: hsl(var(--foreground));
+  -webkit-box-shadow: 0 0 0 1000px hsl(var(--background)) inset;
+  box-shadow: 0 0 0 1000px hsl(var(--background)) inset;
+  transition: background-color 5000s ease-in-out 0s;
+  border-color: hsl(var(--primary) / 0.3);
+  caret-color: hsl(var(--foreground));
+}
+
+/* Dark mode autofill */
+.dark input:-webkit-autofill,
+.dark input:-webkit-autofill:hover,
+.dark input:-webkit-autofill:focus {
+  -webkit-text-fill-color: hsl(var(--foreground));
+  -webkit-box-shadow: 0 0 0 1000px hsl(var(--card)) inset;
+  box-shadow: 0 0 0 1000px hsl(var(--card)) inset;
+}
+
+/* =============================================================================
+   NPROGRESS - Page loading progress bar
+   ============================================================================= */
+
+#nprogress {
+  pointer-events: none;
+}
+
+#nprogress .bar {
+  background: hsl(var(--primary));
+  position: fixed;
+  z-index: 9999;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  box-shadow: 0 0 10px hsl(var(--primary)), 0 0 5px hsl(var(--primary));
+}
+
+#nprogress .peg {
+  display: block;
+  position: absolute;
+  right: 0;
+  width: 100px;
+  height: 100%;
+  box-shadow: 0 0 15px hsl(var(--primary)), 0 0 10px hsl(var(--primary));
+  opacity: 1;
+  transform: rotate(3deg) translate(0px, -4px);
+}
+
+/* Fancy blur effect */
+@supports (backdrop-filter: blur(1px)) {
+  #nprogress .bar {
+    backdrop-filter: blur(2px);
+  }
+}
+
+/* Glass effect — light mode */
+.glass {
+  background: hsl(var(--background) / 0.8);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.glass-subtle {
+  background: hsl(var(--background) / 0.6);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+/* Glass — dark mode: premium frosted glass with crisp borders & glow */
+.dark .glass {
+  background: rgba(9, 15, 32, 0.52);
+  backdrop-filter: blur(24px) saturate(1.6);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    0 8px 32px hsl(222 80% 2% / 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.2);
+}
+
+.dark .glass-subtle {
+  background: rgba(9, 15, 32, 0.32);
+  backdrop-filter: blur(14px) saturate(1.4);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  box-shadow: 0 4px 16px hsl(222 80% 2% / 0.4);
+}
+
+/* Glass card — elevated surface */
+.glass-card {
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+}
+
+.dark .glass-card {
+  background: rgba(12, 20, 42, 0.7);
+  backdrop-filter: blur(20px) saturate(1.5);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow:
+    0 4px 24px hsl(222 80% 2% / 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+
+/* =============================================================================
+   DOT GRID BACKGROUND — fixed layer, sits behind everything
+   Clean premium pattern used by Linear, Vercel, Resend.
+   The vignette fades dots at the edges so content cards feel grounded.
+   ============================================================================= */
+
+.dot-grid-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+
+  /* ── Light mode dots — neutral, visible on near-white canvas ── */
+  background-image: radial-gradient(
+    circle,
+    hsl(215 18% 62% / 0.35) 1px,
+    transparent 1px
+  );
+  background-size: 22px 22px;
+}
+
+/* Vignette — three gradient overlays fade dots at all edges */
+.dot-grid-bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    /* top-center spotlight (brightest area, most dots visible) */
+    radial-gradient(ellipse 70% 50% at 50% -5%, transparent 0%, hsl(var(--background) / 0.55) 100%),
+    /* left edge */
+    linear-gradient(to right, hsl(var(--background)) 0%, transparent 12%),
+    /* right edge */
+    linear-gradient(to left,  hsl(var(--background)) 0%, transparent 12%),
+    /* bottom edge (strongest — anchors the layout) */
+    linear-gradient(to top,   hsl(var(--background)) 0%, transparent 30%);
+}
+
+/* ── Dark mode dots — visible against deep navy ── */
+.dark .dot-grid-bg {
+  background-image: radial-gradient(
+    circle,
+    hsl(213 70% 65% / 0.38) 1px,
+    transparent 1px
+  );
+}
+
+.dark .dot-grid-bg::after {
+  background:
+    radial-gradient(ellipse 70% 50% at 50% -5%, transparent 0%, hsl(var(--background) / 0.45) 100%),
+    linear-gradient(to right, hsl(var(--background)) 0%, transparent 12%),
+    linear-gradient(to left,  hsl(var(--background)) 0%, transparent 12%),
+    linear-gradient(to top,   hsl(var(--background)) 0%, transparent 25%);
+}
+
+/* ---- Glass panel base — dark mode ---- */
+
+/* Sidebar glass */
+.dark .sidebar-glass {
+  background: rgba(3, 5, 12, 0.72) !important;
+  backdrop-filter: blur(20px) saturate(1.5);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  border-right: 1px solid rgba(255, 255, 255, 0.06) !important;
+}
+
+/* Header glass */
+.dark .header-glass {
+  background: rgba(3, 5, 12, 0.65) !important;
+  backdrop-filter: blur(24px) saturate(1.6);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04), inset 0 -1px 0 rgba(0, 0, 0, 0.15);
+}
+
+/* Light mode glass panels */
+.header-glass {
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  background: rgba(248, 249, 251, 0.88) !important;
+  border-bottom: 1px solid hsl(214 14% 86% / 0.8) !important;
+}
+
+.sidebar-glass {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  background: hsl(var(--sidebar-background) / 0.96) !important;
+  border-right: 1px solid hsl(210 12% 81% / 0.7) !important;
+}
+
+/* =============================================================================
+   BACKGROUND TEXTURES - Organic noise for depth
+   ============================================================================= */
+
+/* Subtle noise texture overlay - use on main containers */
+.bg-noise {
+  position: relative;
+}
+
+.bg-noise::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0.03;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  z-index: 0;
+}
+
+.bg-noise > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Lighter variant for cards */
+.bg-noise-subtle::before {
+  opacity: 0.015;
+}
+
+/* Radial gradient — dark mode: vivid electric blue glow at top */
+.dark .bg-gradient-radial {
+  background: radial-gradient(
+    ellipse at 50% 0%,
+    hsl(213 80% 14%) 0%,
+    hsl(213 60% 8%) 35%,
+    hsl(var(--background)) 70%
+  );
+}
+
+/* Radial gradient — light mode: soft navy wash at top */
+.bg-gradient-radial {
+  background: radial-gradient(
+    ellipse at 50% 0%,
+    hsl(213 55% 93%) 0%,
+    hsl(var(--background)) 65%
+  );
+}
+
+/* Main content gradient — cold blue wash */
+.bg-main-gradient {
+  background:
+    linear-gradient(
+      180deg,
+      hsl(213 55% 91%) 0%,
+      hsl(var(--background)) 380px
+    );
+}
+
+.dark .bg-main-gradient {
+  background:
+    linear-gradient(
+      180deg,
+      hsl(217 60% 9%) 0%,
+      hsl(220 55% 6%) 180px,
+      hsl(var(--background)) 400px
+    );
+}
+
+/* Combined texture + gradient for main app background */
+.bg-app {
+  background-color: hsl(var(--background));
+}
+
+.bg-app::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  opacity: 0.02;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+  z-index: 0;
+}
+
+
+/* =============================================================================
+   MICRO-INTERACTIONS - Production-ready animations
+   ============================================================================= */
+
+/* Card hover effect — Linear-style: border brightens, no lift */
+.card-hover {
+  transition: border-color 150ms ease-out, background-color 150ms ease-out;
+}
+
+.card-hover:hover {
+  border-color: hsl(var(--primary) / 0.25);
+  background-color: hsl(var(--card));
+}
+
+.card-hover:active {
+  background-color: hsl(var(--muted) / 0.5);
+}
+
+/* Card variants — dark mode (subtle tints only) */
+.card-teal {
+  background: hsl(var(--card));
+  border-color: hsl(192 70% 52% / 0.2);
+}
+
+.card-coral {
+  background: hsl(var(--card));
+  border-color: hsl(32 98% 55% / 0.2);
+}
+
+.card-purple {
+  background: hsl(var(--card));
+  border-color: hsl(237 55% 65% / 0.25);
+}
+
+.card-blue {
+  background: hsl(var(--card));
+  border-color: hsl(210 80% 60% / 0.2);
+}
+
+.card-amber {
+  background: hsl(var(--card));
+  border-color: hsl(38 92% 55% / 0.2);
+}
+
+.card-emerald {
+  background: hsl(var(--card));
+  border-color: hsl(152 55% 50% / 0.2);
+}
+
+/* Card variants — light mode */
+:root .card-teal {
+  background: hsl(var(--card));
+  border-color: hsl(192 70% 48% / 0.2);
+}
+
+:root .card-coral {
+  background: hsl(var(--card));
+  border-color: hsl(32 98% 55% / 0.2);
+}
+
+:root .card-purple {
+  background: hsl(var(--card));
+  border-color: hsl(237 55% 59% / 0.25);
+}
+
+:root .card-blue {
+  background: hsl(var(--card));
+  border-color: hsl(210 80% 55% / 0.2);
+}
+
+:root .card-amber {
+  background: hsl(var(--card));
+  border-color: hsl(38 92% 50% / 0.2);
+}
+
+:root .card-emerald {
+  background: hsl(var(--card));
+  border-color: hsl(152 55% 46% / 0.2);
+}
+
+/* Subtle scale on hover (for clickable items) - reduced to 1.01 */
+.hover-scale {
+  transition: transform 150ms ease-out;
+}
+
+.hover-scale:hover {
+  transform: scale(1.01);
+}
+
+.hover-scale:active {
+  transform: scale(0.99);
+}
+
+/* Focus ring animation */
+.focus-ring-animated {
+  outline: none;
+  transition: box-shadow 150ms ease-out;
+}
+
+.focus-ring-animated:focus-visible {
+  box-shadow: 0 0 0 2px hsl(var(--background)), 0 0 0 4px hsl(var(--ring));
+}
+
+/* Link underline animation */
+.link-underline {
+  position: relative;
+  text-decoration: none;
+}
+
+.link-underline::after {
+  content: "";
+  position: absolute;
+  bottom: -2px;
+  left: 0;
+  width: 0;
+  height: 2px;
+  background: hsl(var(--primary));
+  transition: width 200ms ease-out;
+}
+
+.link-underline:hover::after {
+  width: 100%;
+}
+
+/* Fade in on mount (add to elements that should animate in) */
+.animate-in {
+  animation: fadeSlideIn 300ms ease-out forwards;
+}
+
+@keyframes fadeSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Stagger children animation delays */
+.stagger-children > *:nth-child(1) { animation-delay: 0ms; }
+.stagger-children > *:nth-child(2) { animation-delay: 50ms; }
+.stagger-children > *:nth-child(3) { animation-delay: 100ms; }
+.stagger-children > *:nth-child(4) { animation-delay: 150ms; }
+.stagger-children > *:nth-child(5) { animation-delay: 200ms; }
+.stagger-children > *:nth-child(6) { animation-delay: 250ms; }
+.stagger-children > *:nth-child(n+7) { animation-delay: 300ms; }
+
+/* Pulse glow effect (for important CTAs) - reduced spread */
+.pulse-glow {
+  animation: pulseGlow 2s ease-in-out infinite;
+}
+
+@keyframes pulseGlow {
+  0%, 100% {
+    box-shadow: 0 0 0 0 hsl(var(--primary) / 0.3);
+  }
+  50% {
+    box-shadow: 0 0 0 4px hsl(var(--primary) / 0);
+  }
+}
+
+/* Skeleton loading shimmer */
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    hsl(var(--muted)) 0%,
+    hsl(var(--muted-foreground) / 0.1) 50%,
+    hsl(var(--muted)) 100%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.5s ease-in-out infinite;
+}
+
+@keyframes skeleton-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* Fade in with upward motion - for cards and content */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Count up animation - for stat values */
+@keyframes countUp {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Subtle pulse - for notifications and badges */
+@keyframes subtlePulse {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.05);
+  }
+}
+
+/* Animation utility classes - reduced duration for snappier feel */
+.animate-fade-in-up {
+  animation: fadeInUp 0.2s ease-out forwards;
+  opacity: 0;
+}
+
+.animate-count-up {
+  animation: countUp 0.3s ease-out forwards;
+  opacity: 0;
+}
+
+.animate-subtle-pulse {
+  animation: subtlePulse 2s ease-in-out infinite;
+}
+
+/* Page content fade in */
+.animate-page-content {
+  animation: fadeInUp 0.3s ease-out forwards;
+}
+
+/* Heading typography */
+h1, h2,
+.font-heading-bold {
+  font-family: var(--font-family-heading);
+  font-weight: 700;
+}
+
+h3, h4, h5, h6,
+.font-heading {
+  font-family: var(--font-family-heading);
+  font-weight: 500;
+}
+
+/* =============================================================================
+   FUTURISTIC AI-ERA EFFECTS
+   ============================================================================= */
+
+/* Gradient text effect — navy to sky blue */
+.text-gradient {
+  background: linear-gradient(135deg, hsl(213 73% 28%) 0%, hsl(200 80% 46%) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.dark .text-gradient {
+  background: linear-gradient(135deg, hsl(213 65% 65%) 0%, hsl(200 75% 60%) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* Animated gradient border */
+.border-gradient {
+  position: relative;
+  background: hsl(var(--card));
+  border-radius: var(--radius-lg);
+}
+
+.border-gradient::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  background: linear-gradient(135deg, hsl(var(--primary) / 0.5), hsl(var(--accent) / 0.5));
+  z-index: -1;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.border-gradient:hover::before {
+  opacity: 1;
+}
+
+/* Glow text on hover */
+.glow-text:hover {
+  text-shadow: 0 0 20px hsl(var(--primary) / 0.5);
+}
+
+/* Pulsing dot indicator */
+.pulse-dot {
+  position: relative;
+}
+
+.pulse-dot::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 8px;
+  height: 8px;
+  background: hsl(var(--primary));
+  border-radius: 50%;
+  animation: pulse-ring 1.5s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+}
+
+@keyframes pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 hsl(var(--primary) / 0.7);
+  }
+  70% {
+    box-shadow: 0 0 0 10px hsl(var(--primary) / 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 hsl(var(--primary) / 0);
+  }
+}
+
+/* Scanning line effect for loading */
+.scan-line {
+  position: relative;
+  overflow: hidden;
+}
+
+.scan-line::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, hsl(var(--primary) / 0.1), transparent);
+  animation: scan 2s linear infinite;
+}
+
+@keyframes scan {
+  to {
+    left: 100%;
+  }
+}
+
+/* Floating animation for cards */
+.float {
+  animation: float 6s ease-in-out infinite;
+}
+
+@keyframes float {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+/* Matrix-style data rain text (subtle) */
+.data-rain {
+  background-image: linear-gradient(
+    0deg,
+    hsl(var(--primary) / 0.1) 0%,
+    hsl(var(--primary) / 0) 50%
+  );
+  background-size: 100% 200%;
+  animation: data-rain 3s linear infinite;
+}
+
+@keyframes data-rain {
+  0% {
+    background-position: 0 0;
+  }
+  100% {
+    background-position: 0 -200%;
+  }
+}
+
+/* Cyberpunk grid background */
+.cyber-grid {
+  background-image:
+    linear-gradient(hsl(var(--primary) / 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, hsl(var(--primary) / 0.03) 1px, transparent 1px);
+  background-size: 50px 50px;
+}
+
+/* Holographic shimmer effect */
+.holographic {
+  background: linear-gradient(
+    135deg,
+    hsl(var(--primary) / 0.1) 0%,
+    hsl(var(--accent) / 0.1) 25%,
+    hsl(200 80% 50% / 0.1) 50%,
+    hsl(var(--accent) / 0.1) 75%,
+    hsl(var(--primary) / 0.1) 100%
+  );
+  background-size: 400% 400%;
+  animation: holographic 8s ease infinite;
+}
+
+@keyframes holographic {
+  0%, 100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+/* Neon glow effect for important elements */
+.neon-glow {
+  box-shadow:
+    0 0 5px hsl(var(--primary)),
+    0 0 10px hsl(var(--primary) / 0.5),
+    0 0 20px hsl(var(--primary) / 0.3),
+    0 0 40px hsl(var(--primary) / 0.1);
+}
+
+/* Status indicator with glow */
+.status-online {
+  background: hsl(160 70% 45%);
+  box-shadow: 0 0 10px hsl(160 70% 45% / 0.5);
+}
+
+.status-offline {
+  background: hsl(var(--muted-foreground));
+}
+
+.status-busy {
+  background: hsl(var(--accent));
+  box-shadow: 0 0 10px hsl(var(--accent) / 0.5);
+}
+
+/* AI-style typing cursor */
+.ai-cursor::after {
+  content: "▋";
+  animation: blink 1s step-end infinite;
+  color: hsl(var(--primary));
+}
+
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+/* Smooth reveal animation */
+.reveal {
+  animation: reveal 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  opacity: 0;
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.98);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+/* Stagger reveal for lists */
+.reveal-stagger > * {
+  animation: reveal 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  opacity: 0;
+}
+
+.reveal-stagger > *:nth-child(1) { animation-delay: 0.05s; }
+.reveal-stagger > *:nth-child(2) { animation-delay: 0.1s; }
+.reveal-stagger > *:nth-child(3) { animation-delay: 0.15s; }
+.reveal-stagger > *:nth-child(4) { animation-delay: 0.2s; }
+.reveal-stagger > *:nth-child(5) { animation-delay: 0.25s; }
+.reveal-stagger > *:nth-child(6) { animation-delay: 0.3s; }
+.reveal-stagger > *:nth-child(n+7) { animation-delay: 0.35s; }
+
+/* =============================================================================
+   TABLE ROW ANIMATIONS - Smooth data loading
+   ============================================================================= */
+
+/* Row fade-in with subtle slide */
+@keyframes row-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-row-in {
+  animation: row-fade-in 0.2s ease-out forwards;
+  animation-fill-mode: backwards;
+}
+
+/* Content fade transition */
+.content-fade {
+  transition: opacity 0.15s ease-out;
+}
+
+.content-fade-enter {
+  opacity: 0;
+}
+
+.content-fade-enter-active {
+  opacity: 1;
+}
+
+/* Skeleton shimmer - enhanced */
+.skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+  background: hsl(var(--muted));
+}
+
+.skeleton-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    hsl(var(--muted-foreground) / 0.08),
+    transparent
+  );
+  animation: shimmer 1.5s infinite;
+}
+
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* Table loading overlay */
+.table-loading-overlay {
+  position: relative;
+}
+
+.table-loading-overlay::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: hsl(var(--background) / 0.5);
+  backdrop-filter: blur(1px);
+  z-index: 10;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease-out;
+}
+
+.table-loading-overlay.is-loading::before {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Page transition */
+.page-transition {
+  animation: page-fade-in 0.25s ease-out;
+}
+
+@keyframes page-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* =============================================================================
+   FORM ERROR & VALIDATION ANIMATIONS
+   ============================================================================= */
+
+/* Error message fade-in animation */
+@keyframes error-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Apply to error messages - works with existing text-destructive class */
+.form-error,
+p.text-destructive,
+span.text-destructive,
+[data-error-message],
+[role="alert"] {
+  animation: error-fade-in 0.15s var(--ease-out) forwards;
+}
+
+/* Error state for input containers */
+.form-field-error input,
+.form-field-error textarea,
+.form-field-error select,
+[aria-invalid="true"] {
+  border-color: hsl(var(--destructive) / 0.5) !important;
+  background-color: hsl(var(--destructive) / 0.02);
+}
+
+.form-field-error input:focus,
+.form-field-error textarea:focus,
+[aria-invalid="true"]:focus {
+  box-shadow:
+    0 0 0 2px hsl(var(--background)),
+    0 0 0 3px hsl(var(--destructive) / 0.25),
+    0 1px 2px 0 hsl(var(--destructive) / 0.1);
+}
+
+/* Success state for validated fields */
+.form-field-valid input,
+.form-field-valid textarea,
+[aria-invalid="false"][data-touched="true"] {
+  border-color: hsl(var(--success) / 0.4);
+}
+
+/* =============================================================================
+   CONDITIONAL FIELD ANIMATIONS
+   ============================================================================= */
+
+/* Smooth reveal for conditional form sections */
+@keyframes field-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+    max-height: 0;
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    max-height: 500px;
+  }
+}
+
+@keyframes field-hide {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+.field-animate-in {
+  animation: field-reveal 0.2s var(--ease-out) forwards;
+  overflow: hidden;
+}
+
+.field-animate-out {
+  animation: field-hide 0.15s var(--ease-out) forwards;
+}
+
+/* Grid layout smooth transitions */
+.form-grid {
+  display: grid;
+  gap: 1rem;
+  transition: grid-template-rows 0.2s var(--ease-out);
+}
+
+/* Collapsible form section */
+.form-collapsible {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.2s var(--ease-out);
+}
+
+.form-collapsible.is-open {
+  grid-template-rows: 1fr;
+}
+
+.form-collapsible > div {
+  overflow: hidden;
+}
+
+/* =============================================================================
+   BUTTON INTERACTION POLISH
+   ============================================================================= */
+
+/* Primary button - enhanced hover/active states */
+button[type="submit"],
+.btn-primary {
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-normal) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out),
+    opacity var(--duration-fast) var(--ease-out);
+}
+
+button[type="submit"]:hover:not(:disabled),
+.btn-primary:hover:not(:disabled) {
+  box-shadow: var(--shadow-primary);
+  transform: translateY(-1px);
+}
+
+button[type="submit"]:active:not(:disabled),
+.btn-primary:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Secondary/outline button hover */
+button[data-variant="outline"],
+.btn-outline {
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+button[data-variant="outline"]:hover:not(:disabled),
+.btn-outline:hover:not(:disabled) {
+  background-color: hsl(var(--muted));
+  border-color: hsl(var(--border));
+}
+
+/* Button disabled state - consistent opacity */
+button:disabled,
+.btn-disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+/* Loading state - prevent layout shift */
+button .animate-spin {
+  margin-right: 0.5rem;
+}
+
+/* Button icon alignment */
+button svg:not(.animate-spin) {
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+button:hover:not(:disabled) svg:not(.animate-spin) {
+  transform: scale(1.05);
+}
+
+/* =============================================================================
+   FORM SECTION ANIMATIONS
+   ============================================================================= */
+
+/* Stagger form fields on mount */
+.form-stagger > * {
+  animation: field-fade-in 0.2s var(--ease-out) backwards;
+}
+
+.form-stagger > *:nth-child(1) { animation-delay: 0ms; }
+.form-stagger > *:nth-child(2) { animation-delay: 30ms; }
+.form-stagger > *:nth-child(3) { animation-delay: 60ms; }
+.form-stagger > *:nth-child(4) { animation-delay: 90ms; }
+.form-stagger > *:nth-child(5) { animation-delay: 120ms; }
+.form-stagger > *:nth-child(6) { animation-delay: 150ms; }
+.form-stagger > *:nth-child(n+7) { animation-delay: 180ms; }
+
+@keyframes field-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Form actions bar - subtle separator animation */
+.form-actions {
+  position: relative;
+}
+
+.form-actions::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    hsl(var(--border)) 20%,
+    hsl(var(--border)) 80%,
+    transparent 100%
+  );
+}
+
+/* =============================================================================
+   REACT-GRID-LAYOUT — Dashboard widget grid
+   ============================================================================= */
+
+.react-grid-layout {
+  position: relative;
+  transition: height 200ms ease;
+}
+
+.react-grid-item {
+  transition: all 200ms ease;
+  transition-property: left, top, width, height;
+}
+
+.react-grid-item img {
+  pointer-events: none;
+  user-select: none;
+}
+
+.react-grid-item.cssTransforms {
+  transition-property: transform, width, height;
+}
+
+.react-grid-item.resizing {
+  opacity: 0.9;
+  z-index: 1;
+  will-change: width, height;
+}
+
+.react-grid-item.react-draggable-dragging {
+  transition: none;
+  z-index: 3;
+  will-change: transform;
+  box-shadow: var(--shadow-xl);
+  border-radius: var(--radius-xl);
+}
+
+/* Drop placeholder — shows where the widget will land */
+.react-grid-item.react-grid-placeholder {
+  background: hsl(var(--primary) / 0.08);
+  border: 2px dashed hsl(var(--primary) / 0.3);
+  border-radius: var(--radius-xl);
+  opacity: 1;
+  transition-duration: 100ms;
+  z-index: 2;
+  user-select: none;
+}
+
+/* Resize handle — corner grip */
+.react-resizable-handle {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  bottom: 4px;
+  right: 4px;
+  cursor: se-resize;
+  z-index: 20;
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+.react-grid-item:hover .react-resizable-handle,
+.react-grid-item.resizing .react-resizable-handle {
+  opacity: 1;
+}
+
+.react-resizable-handle::after {
+  content: "";
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid hsl(var(--muted-foreground) / 0.5);
+  border-bottom: 2px solid hsl(var(--muted-foreground) / 0.5);
+  border-radius: 0 0 2px 0;
+}
+
+.react-resizable-handle-sw {
+  bottom: 4px;
+  left: 4px;
+  cursor: sw-resize;
+  transform: rotate(90deg);
+}
+
+.react-resizable-handle-se {
+  bottom: 4px;
+  right: 4px;
+  cursor: se-resize;
+}
+
+.react-resizable-handle-nw {
+  top: 4px;
+  left: 4px;
+  cursor: nw-resize;
+  transform: rotate(180deg);
+}
+
+.react-resizable-handle-ne {
+  top: 4px;
+  right: 4px;
+  cursor: ne-resize;
+  transform: rotate(270deg);
+}
+
+.react-resizable-handle-w,
+.react-resizable-handle-e {
+  top: 50%;
+  margin-top: -10px;
+  cursor: ew-resize;
+}
+
+.react-resizable-handle-w {
+  left: 4px;
+  transform: rotate(135deg);
+}
+
+.react-resizable-handle-e {
+  right: 4px;
+  transform: rotate(315deg);
+}
+
+.react-resizable-handle-n,
+.react-resizable-handle-s {
+  left: 50%;
+  margin-left: -10px;
+  cursor: ns-resize;
+}
+
+.react-resizable-handle-n {
+  top: 4px;
+  transform: rotate(225deg);
+}
+
+.react-resizable-handle-s {
+  bottom: 4px;
+  transform: rotate(45deg);
+}
+
+/* =============================================================================
+   DONIX AI ORB — Command Center animations
+   ============================================================================= */
+
+/* Orb breathing - slower, organic feel */
+@keyframes orb-breathe {
+  0%, 100% { transform: scale(1); opacity: 0.9; }
+  50% { transform: scale(1.08); opacity: 1; }
+}
+
+/* Orb thinking - faster, energetic */
+@keyframes orb-think {
+  0%, 100% { transform: scale(1); }
+  25% { transform: scale(1.05); }
+  50% { transform: scale(0.97); }
+  75% { transform: scale(1.03); }
+}
+
+/* Gradient line shimmer for typing indicator */
+@keyframes gradient-shift {
+  0% { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+
+/* Message entrance */
+@keyframes msg-in {
+  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.animate-orb-breathe {
+  animation: orb-breathe 2.5s ease-in-out infinite;
+}
+
+.animate-orb-think {
+  animation: orb-think 1s ease-in-out infinite;
+}
+
+.animate-msg-in {
+  animation: msg-in 0.3s ease-out both;
+}
+
+.animate-gradient-shift {
+  animation: gradient-shift 2s linear infinite;
+  background-size: 200% 100%;
+}
+
+/* =============================================================================
+   WARMTH DOT PULSES — Gamification donor engagement indicators
+   ============================================================================= */
+
+@keyframes warmth-pulse-green {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.55); }
+  60% { box-shadow: 0 0 0 5px rgba(34, 197, 94, 0); }
+}
+
+@keyframes warmth-pulse-amber {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55); }
+  60% { box-shadow: 0 0 0 5px rgba(245, 158, 11, 0); }
+}
+
+@keyframes warmth-pulse-red {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(248, 113, 113, 0.55); }
+  60% { box-shadow: 0 0 0 5px rgba(248, 113, 113, 0); }
+}
+
+.animate-warmth-pulse-green {
+  animation: warmth-pulse-green 2s ease-in-out infinite;
+}
+
+.animate-warmth-pulse-amber {
+  animation: warmth-pulse-amber 2s ease-in-out infinite;
+}
+
+.animate-warmth-pulse-red {
+  animation: warmth-pulse-red 2.5s ease-in-out infinite;
+}

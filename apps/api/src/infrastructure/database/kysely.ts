@@ -1,0 +1,817 @@
+import { Kysely, PostgresDialect, CamelCasePlugin, type Generated } from 'kysely';
+import { pool } from './client.js';
+import type { Organization, User, Contact, Campaign, Donation } from '@dl/shared/types';
+
+// Extended database types with new tables
+export interface Database {
+  organizations: Organization & {
+    deleted_at: Date | null;
+    created_by: string | null;
+    updated_by: string | null;
+  };
+  users: User & {
+    deleted_at: Date | null;
+  };
+  contacts: Contact & {
+    deleted_at: Date | null;
+    created_by: string | null;
+    updated_by: string | null;
+  };
+  campaigns: Campaign & {
+    deleted_at: Date | null;
+    created_by: string | null;
+    updated_by: string | null;
+  };
+  donations: Donation;
+  events: EventRow;
+  event_tickets: EventTicketRow;
+  event_attendees: EventAttendeeRow;
+  // Enterprise features
+  feature_flags: FeatureFlag;
+  audit_logs: AuditLog;
+  idempotency_keys: IdempotencyKey;
+
+  // Payments
+  stripe_accounts: StripeAccountRow;
+  payment_records: PaymentRecordRow;
+  stripe_webhook_events: StripeWebhookEventRow;
+  subscriptions: SubscriptionRow;
+
+  // Reporting Engine
+  report_definitions: ReportDefinitionRow;
+  report_runs: ReportRunRow;
+  report_exports: ReportExportRow;
+  report_schedules: ReportScheduleRow;
+
+  // Materialized views (queryable as read-only tables via Kysely)
+  mv_donor_ytd: MvDonorYtdRow;
+  mv_lybunt: MvLybuntRow;
+  mv_sybunt: MvSybuntRow;
+  mv_campaign_roi: MvCampaignRoiRow;
+  mv_donor_retention: MvDonorRetentionRow;
+  mv_giving_frequency: MvGivingFrequencyRow;
+
+  // Platform administration
+  platform_admins: PlatformAdminRow;
+  admin_audit_logs: AdminAuditLogRow;
+
+  // Other tables
+  sessions: Session;
+  api_keys: ApiKey;
+  webhooks: Webhook;
+  webhook_deliveries: WebhookDelivery;
+
+  // Notifications
+  notifications: NotificationRow;
+
+  // Support System
+  supportTickets: SupportTicketRow;
+  supportTicketMessages: SupportTicketMessageRow;
+  supportChatSessions: SupportChatSessionRow;
+  supportChatMessages: SupportChatMessageRow;
+
+  // Contact Interactions
+  contact_interactions: ContactInteractionRow;
+
+  // App Updates / Changelog
+  app_updates: AppUpdateRow;
+
+  // Segments
+  segments: SegmentRow;
+  segment_members: SegmentMemberRow;
+
+  // Tasks
+  tasks: TaskRow;
+
+  // AI Insights
+  ai_insights: AiInsightRow;
+
+  // Workflows
+  workflows: WorkflowRow;
+  workflow_runs: WorkflowRunRow;
+
+  // Communications
+  email_campaigns: EmailCampaignRow;
+  email_campaign_sends: EmailCampaignSendRow;
+  communication_preferences: CommunicationPreferenceRow;
+
+  // Dashboard Layouts
+  dashboard_layouts: DashboardLayoutRow;
+
+  // Ontology
+  entity_relationships: EntityRelationshipRow;
+  entity_signals: EntitySignalRow;
+}
+
+export interface NotificationRow {
+  id: string;
+  organization_id: string;
+  type: string;
+  title: string;
+  message: string;
+  data: Record<string, unknown> | null;
+  read: boolean;
+  created_at: Date;
+}
+
+export interface SupportTicketRow {
+  id: string;
+  organization_id: string;
+  user_id: string;
+  title: string;
+  description: string;
+  category: string;
+  priority: string;
+  status: string;
+  assigned_to: string | null;
+  created_at: Date;
+  updated_at: Date;
+  resolved_at: Date | null;
+}
+
+export interface SupportTicketMessageRow {
+  id: string;
+  ticket_id: string;
+  user_id: string;
+  is_admin_reply: boolean;
+  message: string;
+  created_at: Date;
+}
+
+export interface SupportChatSessionRow {
+  id: string;
+  organization_id: string;
+  user_id: string;
+  status: string;
+  started_at: Date;
+  ended_at: Date | null;
+}
+
+export interface SupportChatMessageRow {
+  id: string;
+  session_id: string;
+  user_id: string;
+  is_admin_message: boolean;
+  message: string;
+  created_at: Date;
+}
+
+export interface EventRow {
+  id: string;
+  organization_id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  type: string | null;
+  status: string;
+  venue_name: string | null;
+  venue_address: string | null;
+  is_virtual: boolean;
+  virtual_url: string | null;
+  start_date: Date;
+  end_date: Date | null;
+  capacity: number | null;
+  cover_image_url: string | null;
+  registration_required: boolean;
+  registration_deadline: Date | null;
+  campaign_id: string | null;
+  created_at: Date;
+  updated_at: Date;
+  deleted_at: Date | null;
+  created_by: string | null;
+  updated_by: string | null;
+}
+
+export interface EventTicketRow {
+  id: string;
+  event_id: string;
+  name: string;
+  description: string | null;
+  price: number;
+  capacity: number | null;
+  sold_count: number;
+  is_active: boolean;
+  sort_order: number;
+  registration_date: Date | null;
+  created_at: Date;
+  updated_at: Date;
+  created_by: string | null;
+  updated_by: string | null;
+}
+
+export interface EventAttendeeRow {
+  id: string;
+  event_id: string;
+  contact_id: string | null;
+  ticket_id: string | null;
+  first_name: string;
+  last_name: string;
+  email: string;
+  phone: string | null;
+  status: string;
+  registration_date: Date;
+  check_in_date: Date | null;
+  notes: string | null;
+  created_at: Date;
+  updated_at: Date;
+  created_by: string | null;
+  updated_by: string | null;
+}
+
+export interface FeatureFlag {
+  id: string;
+  flag_name: string;
+  description: string | null;
+  enabled: boolean;
+  organization_id: string | null;
+  rollout_percentage: number;
+  metadata: Record<string, any>;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export interface AuditLog {
+  id: string;
+  organization_id: string;
+  user_id: string | null;
+  action: string;
+  resource_type: string;
+  resource_id: string | null;
+  changes: Record<string, any> | null;
+  ip_address: string | null;
+  user_agent: string | null;
+  request_id: string | null;
+  metadata: Record<string, any>;
+  created_at: Date;
+}
+
+export interface IdempotencyKey {
+  id: string;
+  idempotency_key: string;
+  organization_id: string;
+  user_id: string | null;
+  request_method: string;
+  request_path: string;
+  request_body: Record<string, any> | null;
+  status_code: number;
+  response_body: Record<string, any> | null;
+  request_id: string | null;
+  processed_at: Date;
+  created_at: Date;
+  expires_at: Date;
+}
+
+export interface Session {
+  id: string;
+  user_id: string;
+  token_hash: string;
+  expires_at: Date;
+  ip_address: string | null;
+  user_agent: string | null;
+  created_at: Date;
+  last_activity_at: Date;
+}
+
+export interface ApiKey {
+  id: string;
+  organization_id: string;
+  name: string;
+  key_hash: string;
+  scopes: string[];
+  last_used_at: Date | null;
+  expires_at: Date | null;
+  is_active: boolean;
+  created_by: string | null;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export interface Webhook {
+  id: string;
+  organization_id: string;
+  name: string;
+  url: string;
+  events: string[];
+  secret: string | null;
+  is_active: boolean;
+  retry_count: number;
+  timeout_ms: number;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export interface WebhookDelivery {
+  id: string;
+  webhook_id: string;
+  event_type: string;
+  payload: Record<string, any>;
+  response_status: number | null;
+  response_body: string | null;
+  error_message: string | null;
+  attempt_count: number;
+  delivered_at: Date | null;
+  created_at: Date;
+}
+
+export interface StripeAccountRow {
+  id: Generated<string>;
+  organization_id: string;
+  stripe_account_id: string;
+  access_mode: Generated<string>;
+  charges_enabled: Generated<boolean>;
+  payouts_enabled: Generated<boolean>;
+  onboarding_complete: Generated<boolean>;
+  details_submitted: Generated<boolean>;
+  metadata: Generated<Record<string, any>>;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface PaymentRecordRow {
+  id: Generated<string>;
+  organization_id: string;
+  reference_type: string;
+  reference_id: string | null;
+  stripe_payment_intent_id: string | null;
+  stripe_charge_id: string | null;
+  stripe_customer_id: string | null;
+  stripe_account_id: string | null;
+  amount_cents: number;
+  currency: Generated<string>;
+  platform_fee_cents: number | null;
+  status: Generated<string>;
+  failure_code: string | null;
+  failure_message: string | null;
+  refunded_at: Date | null;
+  refund_amount_cents: number | null;
+  stripe_refund_id: string | null;
+  metadata: Generated<Record<string, any>>;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface StripeWebhookEventRow {
+  id: Generated<string>;
+  stripe_event_id: string;
+  event_type: string;
+  livemode: Generated<boolean>;
+  processed_at: Generated<Date>;
+  payload: Record<string, any>;
+}
+
+export interface SubscriptionRow {
+  id: Generated<string>;
+  organization_id: string;
+  stripe_subscription_id: string | null;
+  stripe_customer_id: string;
+  plan: Generated<string>;
+  status: Generated<string>;
+  current_period_start: Date | null;
+  current_period_end: Date | null;
+  trial_ends_at: Date | null;
+  cancel_at_period_end: Generated<boolean>;
+  canceled_at: Date | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+// ── Reporting Engine Row Types ────────────────────────────────────────────────
+
+export interface ReportDefinitionRow {
+  id: Generated<string>;
+  organization_id: string;
+  name: string;
+  description: string | null;
+  report_type: string;
+  parameters: Record<string, any>;
+  is_template: Generated<boolean>;
+  is_public: Generated<boolean>;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+  deleted_at: Date | null;
+  created_by: string | null;
+  updated_by: string | null;
+}
+
+export interface ReportRunRow {
+  id: Generated<string>;
+  organization_id: string;
+  definition_id: string | null;
+  report_type: string;
+  parameters: Record<string, any>;
+  status: Generated<string>;
+  result_rows: number | null;
+  result_summary: Record<string, any> | null;
+  error_message: string | null;
+  started_at: Date | null;
+  completed_at: Date | null;
+  duration_ms: number | null;
+  triggered_by: Generated<string>;
+  created_at: Generated<Date>;
+  created_by: string | null;
+}
+
+export interface ReportExportRow {
+  id: Generated<string>;
+  run_id: string;
+  organization_id: string;
+  format: string;
+  file_key: string;
+  file_size_bytes: number | null;
+  expires_at: Generated<Date>;
+  download_count: Generated<number>;
+  created_at: Generated<Date>;
+}
+
+export interface ReportScheduleRow {
+  id: Generated<string>;
+  organization_id: string;
+  definition_id: string;
+  name: string;
+  cron_expression: string;
+  timezone: Generated<string>;
+  formats: string[];
+  recipient_emails: string[];
+  is_active: Generated<boolean>;
+  last_run_at: Date | null;
+  next_run_at: Date | null;
+  last_run_id: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+  created_by: string | null;
+}
+
+// ── Platform Administration Row Types ─────────────────────────────────────────
+
+export interface PlatformAdminRow {
+  id: Generated<string>;
+  userId: string;
+  grantedAt: Generated<Date>;
+  grantedBy: string | null;
+  notes: string | null;
+}
+
+export interface AdminAuditLogRow {
+  id: Generated<string>;
+  adminUserId: string;
+  action: string;
+  targetType: string;
+  targetId: string | null;
+  details: Generated<Record<string, unknown>>;
+  ipAddress: string | null;
+  userAgent: string | null;
+  createdAt: Generated<Date>;
+}
+
+// ── Materialized View Row Types ───────────────────────────────────────────────
+
+export interface MvDonorYtdRow {
+  organization_id: string;
+  contact_id: string;
+  first_name: string;
+  last_name: string;
+  email: string;
+  donor_status: string | null;
+  fiscal_year: number;
+  gift_count: number;
+  total_given: number;
+  min_gift: number;
+  max_gift: number;
+  avg_gift: number;
+  first_gift_date: Date;
+  last_gift_date: Date;
+  recurring_gift_count: number;
+}
+
+export interface MvLybuntRow {
+  organization_id: string;
+  contact_id: string;
+  first_name: string;
+  last_name: string;
+  email: string;
+  donor_status: string | null;
+  last_year_total: number;
+  last_year_gifts: number;
+  last_gift_date: Date;
+  lybunt_year: number;
+}
+
+export interface MvSybuntRow {
+  organization_id: string;
+  contact_id: string;
+  first_name: string;
+  last_name: string;
+  email: string;
+  donor_status: string | null;
+  lifetime_total: number;
+  lifetime_gifts: number;
+  last_gift_date: Date | null;
+  years_lapsed: number | null;
+}
+
+export interface MvCampaignRoiRow {
+  organization_id: string;
+  campaign_id: string;
+  campaign_name: string;
+  campaign_type: string | null;
+  goal_amount: number | null;
+  start_date: Date | null;
+  end_date: Date | null;
+  status: string;
+  total_gifts: number;
+  unique_donors: number;
+  total_raised: number;
+  avg_gift: number;
+  largest_gift: number;
+  goal_pct: number | null;
+  event_attendees: number;
+  platform_fees_usd: number;
+}
+
+export interface MvDonorRetentionRow {
+  organization_id: string;
+  cohort_year: number;
+  cohort_size: number;
+  retained_donors: number;
+  retention_rate_pct: number;
+  lapsed_donors: number;
+}
+
+export interface MvGivingFrequencyRow {
+  organization_id: string;
+  contact_id: string;
+  years_active: number;
+  total_gifts_ever: number;
+  lifetime_value: number;
+  most_recent_gift: Date;
+  days_since_last_gift: number;
+  donor_segment: string;
+  giving_level: string;
+}
+
+export interface ContactInteractionRow {
+  id: Generated<string>;
+  organization_id: string;
+  contact_id: string;
+  type: string;
+  subject: string;
+  description: string | null;
+  occurred_at: Generated<Date>;
+  follow_up_date: Date | null;
+  follow_up_note: string | null;
+  metadata: Generated<Record<string, any>>;
+  created_by: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface AppUpdateRow {
+  id: Generated<string>;
+  version: string;
+  title: string;
+  content: string;
+  type: string;
+  status: string;
+  published_at: Date | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+  created_by: string | null;
+}
+
+export interface SegmentRow {
+  id: Generated<string>;
+  organization_id: string;
+  name: string;
+  description: string | null;
+  rules: Record<string, any>;
+  is_dynamic: Generated<boolean>;
+  contact_count: Generated<number>;
+  last_computed_at: Date | null;
+  source: Generated<string>;
+  created_by: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+  deleted_at: Date | null;
+}
+
+export interface SegmentMemberRow {
+  segment_id: string;
+  contact_id: string;
+  added_at: Generated<Date>;
+}
+
+export interface TaskRow {
+  id: Generated<string>;
+  organization_id: string;
+  contact_id: string | null;
+  assigned_to: string | null;
+  created_by: string | null;
+  title: string;
+  description: string | null;
+  status: Generated<string>;
+  priority: Generated<string>;
+  due_date: Date | null;
+  completed_at: Date | null;
+  source: Generated<string>;
+  source_ref: string | null;
+  tags: Generated<string[]>;
+  metadata: Generated<Record<string, any>>;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface WorkflowRow {
+  id: Generated<string>;
+  organization_id: string;
+  name: string;
+  description: string | null;
+  status: Generated<string>;
+  trigger_type: string;
+  trigger_config: Generated<Record<string, any>>;
+  steps: Generated<any[]>;
+  template_id: string | null;
+  run_count: Generated<number>;
+  last_run_at: Date | null;
+  created_by: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+  deleted_at: Date | null;
+}
+
+export interface WorkflowRunRow {
+  id: Generated<string>;
+  workflow_id: string;
+  contact_id: string | null;
+  status: Generated<string>;
+  current_step: Generated<number>;
+  step_results: Generated<any[]>;
+  started_at: Generated<Date>;
+  completed_at: Date | null;
+  next_step_at: Date | null;
+  error_message: string | null;
+}
+
+export interface EmailCampaignRow {
+  id: Generated<string>;
+  organization_id: string;
+  name: string;
+  subject: string;
+  from_name: string | null;
+  preview_text: string | null;
+  html_content: string;
+  text_content: string | null;
+  status: Generated<string>;
+  segment_id: string | null;
+  recipient_count: Generated<number>;
+  sent_count: Generated<number>;
+  open_count: Generated<number>;
+  click_count: Generated<number>;
+  bounce_count: Generated<number>;
+  unsubscribe_count: Generated<number>;
+  scheduled_at: Date | null;
+  sent_at: Date | null;
+  created_by: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface EmailCampaignSendRow {
+  id: Generated<string>;
+  campaign_id: string;
+  contact_id: string;
+  email: string;
+  status: Generated<string>;
+  opened_at: Date | null;
+  clicked_at: Date | null;
+  bounced_at: Date | null;
+  sendgrid_message_id: string | null;
+  created_at: Generated<Date>;
+}
+
+export interface CommunicationPreferenceRow {
+  id: Generated<string>;
+  organization_id: string;
+  contact_id: string;
+  email_opted_out: Generated<boolean>;
+  opted_out_at: Date | null;
+}
+
+export interface AiInsightRow {
+  id: Generated<string>;
+  organization_id: string;
+  type: string;
+  title: string;
+  summary: string;
+  details: Generated<Record<string, any>>;
+  severity: Generated<string>;
+  entity_type: string | null;
+  entity_id: string | null;
+  is_read: Generated<boolean>;
+  is_dismissed: Generated<boolean>;
+  action_taken: Generated<boolean>;
+  expires_at: Date | null;
+  created_at: Generated<Date>;
+}
+
+export interface EntityRelationshipRow {
+  id: Generated<string>;
+  organization_id: string;
+  source_type: string;
+  source_id: string;
+  target_type: string;
+  target_id: string;
+  relationship_type: string;
+  strength: Generated<number>;
+  properties: Generated<Record<string, any>>;
+  started_at: Generated<Date>;
+  ended_at: Date | null;
+  last_activity_at: Generated<Date>;
+  created_at: Generated<Date>;
+}
+
+export interface EntitySignalRow {
+  id: Generated<string>;
+  organization_id: string;
+  entity_type: string;
+  entity_id: string;
+  signal_name: string;
+  signal_value: number;
+  signal_metadata: Generated<Record<string, any>>;
+  computed_at: Generated<Date>;
+  expires_at: Date | null;
+}
+
+export interface DashboardLayoutRow {
+  id: Generated<string>;
+  user_id: string;
+  organization_id: string;
+  name: Generated<string>;
+  widgets: Record<string, any>;
+  global_filters: Generated<Record<string, any>>;
+  is_default: Generated<boolean>;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+// Initialize Kysely with connection pool
+export const db = new Kysely<Database>({
+  dialect: new PostgresDialect({
+    pool,
+  }),
+  plugins: [
+    // Converts snake_case to camelCase automatically
+    new CamelCasePlugin(),
+  ],
+  log(event) {
+    if (event.level === 'query') {
+      console.log('📊 Kysely Query:', {
+        sql: event.query.sql,
+        params: event.query.parameters,
+        duration: `${event.queryDurationMillis.toFixed(2)}ms`,
+      });
+    }
+    if (event.level === 'error') {
+      console.error('❌ Kysely Error:', event.error);
+    }
+  },
+});
+
+// Type-safe query helpers
+export type TableName = keyof Database;
+export type RowType<T extends TableName> = Database[T];
+
+// Transaction helper with Kysely
+export async function withTransaction<T>(
+  callback: (trx: Kysely<Database>) => Promise<T>
+): Promise<T> {
+  return await db.transaction().execute(callback);
+}
+
+// Soft delete helper
+export async function softDelete<T extends TableName>(table: T, id: string, userId?: string) {
+  return await (db.updateTable(table) as any)
+    .set({
+      deleted_at: new Date(),
+      updated_by: userId,
+    })
+    .where('id', '=', id)
+    .where('deleted_at', 'is', null)
+    .executeTakeFirst();
+}
+
+// Restore soft-deleted record
+export async function restore<T extends TableName>(table: T, id: string, userId?: string) {
+  return await (db.updateTable(table) as any)
+    .set({
+      deleted_at: null,
+      updated_by: userId,
+    })
+    .where('id', '=', id)
+    .where('deleted_at', 'is not', null)
+    .executeTakeFirst();
+}
+
+// Query builder that excludes soft-deleted records by default
+export function activeRecords<T extends TableName>(table: T) {
+  return (db.selectFrom(table) as any).where('deleted_at', 'is', null);
+}

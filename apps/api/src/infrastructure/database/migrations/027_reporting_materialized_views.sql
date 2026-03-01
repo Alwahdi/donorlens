@@ -1,0 +1,2 @@
+-- No-op: materialized views are now created in 028_recreate_donations_table.sql
+-- (this migration originally ran before the donations table was recreated with the correct schema)

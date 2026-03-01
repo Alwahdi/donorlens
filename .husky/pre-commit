@@ -1,0 +1,3 @@
+#!/usr/bin/env sh
+. /bin/_/husky.sh
+npx lint-staged

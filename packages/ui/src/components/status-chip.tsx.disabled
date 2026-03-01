@@ -1,0 +1,105 @@
+'use client';
+
+import { Chip, type ChipProps } from '@mui/material';
+import {
+  DONATION_STATUS_LABELS,
+  CAMPAIGN_STATUS_LABELS,
+  DONOR_STATUS_LABELS,
+  STATUS_COLORS,
+  STATUS_TOOLTIPS,
+} from '@dl/shared';
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
+import type { DonationStatus, CampaignStatus, DonorStatus } from '@dl/shared';
+
+type StatusType = 'donation' | 'campaign' | 'donor';
+
+interface StatusChipProps extends Omit<ChipProps, 'color' | 'label'> {
+  type: StatusType;
+  status: string;
+  showTooltip?: boolean;
+}
+
+/**
+ * Get label for a status value
+ */
+function getStatusLabel(type: StatusType, status: string): string {
+  switch (type) {
+    case 'donation':
+      return DONATION_STATUS_LABELS[status] ?? status;
+    case 'campaign':
+      return CAMPAIGN_STATUS_LABELS[status] ?? status;
+    case 'donor':
+      return DONOR_STATUS_LABELS[status] ?? status;
+    default:
+      return status;
+  }
+}
+
+/**
+ * Get color for a status value
+ */
+function getStatusColor(type: StatusType, status: string): ChipProps['color'] {
+  const colors = STATUS_COLORS[type];
+  const color = (colors as Record<string, string>)?.[status];
+  return (color as ChipProps['color']) ?? 'default';
+}
+
+/**
+ * Status chip component for displaying entity statuses
+ */
+export function StatusChip({ type, status, size = 'small', showTooltip = true, ...props }: StatusChipProps) {
+  const tooltips = STATUS_TOOLTIPS[type] as Record<string, string> | undefined;
+  const tooltip = tooltips?.[status];
+
+  const chip = (
+    <Chip
+      label={getStatusLabel(type, status)}
+      color={getStatusColor(type, status)}
+      size={size}
+      {...props}
+    />
+  );
+
+  if (showTooltip && tooltip) {
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span>{chip}</span>
+        </TooltipTrigger>
+        <TooltipContent>{tooltip}</TooltipContent>
+      </Tooltip>
+    );
+  }
+
+  return chip;
+}
+
+/**
+ * Donation status chip
+ */
+export function DonationStatusChip({
+  status,
+  ...props
+}: Omit<StatusChipProps, 'type' | 'status'> & { status: DonationStatus }) {
+  return <StatusChip type="donation" status={status} {...props} />;
+}
+
+/**
+ * Campaign status chip
+ */
+export function CampaignStatusChip({
+  status,
+  ...props
+}: Omit<StatusChipProps, 'type' | 'status'> & { status: CampaignStatus }) {
+  return <StatusChip type="campaign" status={status} {...props} />;
+}
+
+/**
+ * Donor status chip
+ */
+export function DonorStatusChip({
+  status,
+  ...props
+}: Omit<StatusChipProps, 'type' | 'status'> & { status: DonorStatus }) {
+  return <StatusChip type="donor" status={status} {...props} />;
+}

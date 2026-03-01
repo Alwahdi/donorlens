@@ -1,0 +1,104 @@
+-- Migration: Create donations table
+-- Description: Donation management with full audit trail
+
+-- Enable UUID extension if not already enabled
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+
+-- =============================================================================
+-- DONATIONS TABLE
+-- =============================================================================
+
+CREATE TABLE donations (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+
+  -- Core fields
+  name VARCHAR(255) NOT NULL,
+  description TEXT,
+
+  -- TODO: Add your custom fields here
+  -- Example:
+  -- status VARCHAR(50) NOT NULL DEFAULT 'active',
+  -- metadata JSONB DEFAULT '{}',
+
+  -- Audit fields
+  created_at TIMESTAMP DEFAULT NOW(),
+  updated_at TIMESTAMP DEFAULT NOW(),
+  deleted_at TIMESTAMP,
+  created_by UUID REFERENCES users(id),
+  updated_by UUID REFERENCES users(id),
+
+  -- Constraints
+  CONSTRAINT donations_org_name_unique UNIQUE (organization_id, name) WHERE deleted_at IS NULL
+);
+
+-- =============================================================================
+-- INDEXES
+-- =============================================================================
+
+-- Multi-tenant isolation (critical for performance)
+CREATE INDEX idx_donations_organization_id ON donations(organization_id) WHERE deleted_at IS NULL;
+
+-- Soft delete support
+CREATE INDEX idx_donations_deleted_at ON donations(deleted_at);
+
+-- Common query patterns
+CREATE INDEX idx_donations_created_at ON donations(created_at DESC);
+CREATE INDEX idx_donations_name ON donations(name) WHERE deleted_at IS NULL;
+
+-- Full-text search (English)
+CREATE INDEX idx_donations_search ON donations
+  USING gin(to_tsvector('english', coalesce(name, '') || ' ' || coalesce(description, '')));
+
+-- TODO: Add custom indexes for your query patterns
+
+-- =============================================================================
+-- TRIGGERS
+-- =============================================================================
+
+-- Auto-update updated_at timestamp
+CREATE OR REPLACE FUNCTION update_donations_updated_at()
+RETURNS TRIGGER AS $$
+BEGIN
+  NEW.updated_at = NOW();
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER donations_updated_at_trigger
+  BEFORE UPDATE ON donations
+  FOR EACH ROW
+  EXECUTE FUNCTION update_donations_updated_at();
+
+-- =============================================================================
+-- ROW LEVEL SECURITY (RLS)
+-- =============================================================================
+
+-- Enable RLS
+ALTER TABLE donations ENABLE ROW LEVEL SECURITY;
+
+-- Policy: Users can only access their organization's data
+CREATE POLICY donations_tenant_isolation ON donations
+  FOR ALL
+  USING (organization_id = current_setting('app.current_organization_id', TRUE)::UUID);
+
+-- Policy: Service role can access all data
+CREATE POLICY donations_service_role ON donations
+  FOR ALL
+  TO service_role
+  USING (true);
+
+-- =============================================================================
+-- GRANTS
+-- =============================================================================
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON donations TO authenticated;
+GRANT ALL ON donations TO service_role;
+
+-- =============================================================================
+-- SEED DATA (Optional)
+-- =============================================================================
+
+-- TODO: Add seed data if needed
+-- INSERT INTO donations (organization_id, name, description) VALUES
+--   ('...', 'Sample Donation', 'Example description');

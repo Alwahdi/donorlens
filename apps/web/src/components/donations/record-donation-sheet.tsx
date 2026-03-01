@@ -1,0 +1,507 @@
+'use client';
+
+import { useState, useMemo } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import {
+  Form,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormControl,
+  FormMessage,
+} from '@dl/ui/components/ui/form';
+import { Input } from '@dl/ui/components/ui/input';
+import { Textarea } from '@dl/ui/components/ui/textarea';
+import { Button } from '@dl/ui/components/ui/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@dl/ui/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@dl/ui/components/ui/popover';
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandSeparator,
+} from '@dl/ui/components/ui/command';
+import { Switch } from '@dl/ui/components/ui/switch';
+import { Label } from '@dl/ui/components/ui/label';
+import { toast } from 'sonner';
+import { Check, ChevronsUpDown, UserPlus, Loader2, RefreshCw } from 'lucide-react';
+import { useDonorListQuery, useDonorMutations } from '@dl/api';
+import type { Donor } from '@dl/api';
+import { EntityFormSheet } from '@/components/ui/entity-form-sheet';
+import { useDonations } from '@/hooks/use-donations';
+
+// ─── Schema ───────────────────────────────────────────────────────────────────
+
+const FREQUENCY_OPTIONS = [
+  { label: 'Monthly', value: 'monthly' as const },
+  { label: 'Quarterly', value: 'quarterly' as const },
+  { label: 'Annually', value: 'annually' as const },
+] as const;
+
+const recordDonationSchema = z.object({
+  donorName: z.string().min(1, 'Donor name is required'),
+  amount: z.coerce
+    .number({ invalid_type_error: 'Enter a valid amount' })
+    .positive('Amount must be positive'),
+  date: z.string().min(1, 'Date is required'),
+  campaign: z.string().optional(),
+  paymentMethod: z.enum(['card', 'bank', 'cash', 'check'], {
+    required_error: 'Payment method is required',
+  }),
+  notes: z.string().optional(),
+  isRecurring: z.boolean().optional(),
+  recurringFrequency: z.enum(['monthly', 'quarterly', 'annually']).optional(),
+});
+
+type RecordDonationValues = z.infer<typeof recordDonationSchema>;
+
+// ─── Component ────────────────────────────────────────────────────────────────
+
+interface RecordDonationSheetProps {
+  open: boolean;
+  onClose: () => void;
+  onSuccess?: (values: RecordDonationValues) => void;
+}
+
+const CAMPAIGNS = [
+  'Annual Fund 2026',
+  'Emergency Relief',
+  'Education Program',
+  'Healthcare Initiative',
+  'Scholarship Fund',
+  'Community Garden',
+];
+
+function getDonorDisplayName(d: Donor) {
+  return [d.firstName, d.lastName].filter(Boolean).join(' ') || 'Unnamed';
+}
+
+export function RecordDonationSheet({ open, onClose, onSuccess }: RecordDonationSheetProps) {
+  const { createDonation } = useDonations();
+  const today = new Date().toISOString().split('T')[0]!;
+
+  const [donorPopoverOpen, setDonorPopoverOpen] = useState(false);
+  const [donorSearch, setDonorSearch] = useState('');
+  const [creatingNewDonor, setCreatingNewDonor] = useState(false);
+  const [newDonorFirstName, setNewDonorFirstName] = useState('');
+  const [newDonorLastName, setNewDonorLastName] = useState('');
+  const [newDonorEmail, setNewDonorEmail] = useState('');
+
+  const { data: donors = [], isLoading: donorsLoading } = useDonorListQuery({ limit: 200 });
+  const { create: createDonorMutation } = useDonorMutations();
+
+  const filteredDonors = useMemo(() => {
+    if (!donorSearch.trim()) return donors;
+    const q = donorSearch.toLowerCase();
+    return donors.filter((d) => {
+      const name = getDonorDisplayName(d).toLowerCase();
+      const email = (d.email || '').toLowerCase();
+      return name.includes(q) || email.includes(q);
+    });
+  }, [donors, donorSearch]);
+
+  const form = useForm<RecordDonationValues>({
+    resolver: zodResolver(recordDonationSchema),
+    defaultValues: {
+      donorName: '',
+      amount: undefined,
+      date: today,
+      campaign: '',
+      paymentMethod: undefined,
+      notes: '',
+    },
+  });
+
+  const { isSubmitting } = form.formState;
+
+  const selectDonor = (donor: Donor) => {
+    form.setValue('donorName', getDonorDisplayName(donor), { shouldValidate: true });
+    setDonorPopoverOpen(false);
+    setDonorSearch('');
+  };
+
+  const handleCreateNewDonor = async () => {
+    if (!newDonorFirstName.trim() && !newDonorLastName.trim()) {
+      toast.error('Please enter at least a first or last name');
+      return;
+    }
+    try {
+      const created = await createDonorMutation.mutateAsync({
+        firstName: newDonorFirstName.trim(),
+        lastName: newDonorLastName.trim(),
+        email: newDonorEmail.trim() || undefined,
+        donorStatus: 'active',
+      });
+      const name = [newDonorFirstName.trim(), newDonorLastName.trim()].filter(Boolean).join(' ');
+      form.setValue('donorName', name, { shouldValidate: true });
+      setCreatingNewDonor(false);
+      setNewDonorFirstName('');
+      setNewDonorLastName('');
+      setNewDonorEmail('');
+      setDonorPopoverOpen(false);
+      setDonorSearch('');
+      toast.success(`Donor "${name}" created`);
+    } catch {
+      toast.error('Failed to create donor');
+    }
+  };
+
+  const resetDonorPicker = () => {
+    setCreatingNewDonor(false);
+    setNewDonorFirstName('');
+    setNewDonorLastName('');
+    setNewDonorEmail('');
+    setDonorSearch('');
+  };
+
+  const isRecurring = form.watch('isRecurring');
+
+  const handleSubmit = form.handleSubmit(async (values) => {
+    try {
+      await createDonation({
+        ...values,
+        amount: Number(values.amount),
+        campaign: values.campaign === 'none' ? undefined : values.campaign,
+        isRecurring: values.isRecurring || false,
+        recurringFrequency: values.isRecurring ? values.recurringFrequency : undefined,
+      });
+      onSuccess?.(values);
+      form.reset({ date: today });
+      resetDonorPicker();
+      onClose();
+    } catch (error) {
+      // Error is handled by mutation hook
+    }
+  });
+
+  return (
+    <EntityFormSheet
+      open={open}
+      onClose={() => {
+        form.reset({ date: today });
+        resetDonorPicker();
+        onClose();
+      }}
+      title="Record Donation"
+      subtitle="Log a new donation transaction"
+      onSubmit={handleSubmit}
+      isSubmitting={isSubmitting}
+      submitLabel="Record Donation"
+    >
+      <Form {...form}>
+        <FormField
+          control={form.control}
+          name="donorName"
+          render={({ field }) => (
+            <FormItem className="flex flex-col">
+              <FormLabel className="text-[12px]">Donor *</FormLabel>
+              <Popover
+                open={donorPopoverOpen}
+                onOpenChange={(v) => {
+                  setDonorPopoverOpen(v);
+                  if (!v) resetDonorPicker();
+                }}
+              >
+                <PopoverTrigger asChild>
+                  <FormControl>
+                    <Button
+                      variant="outline"
+                      role="combobox"
+                      aria-expanded={donorPopoverOpen}
+                      className="h-8 w-full justify-between text-[13px] font-normal"
+                    >
+                      {field.value || (
+                        <span className="text-muted-foreground">Search or create donor...</span>
+                      )}
+                      <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
+                    </Button>
+                  </FormControl>
+                </PopoverTrigger>
+                <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+                  {creatingNewDonor ? (
+                    <div className="p-3 space-y-2">
+                      <p className="text-xs font-medium text-muted-foreground mb-2">New Donor</p>
+                      <div className="grid grid-cols-2 gap-2">
+                        <Input
+                          placeholder="First name"
+                          className="h-8 text-[13px]"
+                          value={newDonorFirstName}
+                          onChange={(e) => setNewDonorFirstName(e.target.value)}
+                          autoFocus
+                        />
+                        <Input
+                          placeholder="Last name"
+                          className="h-8 text-[13px]"
+                          value={newDonorLastName}
+                          onChange={(e) => setNewDonorLastName(e.target.value)}
+                        />
+                      </div>
+                      <Input
+                        placeholder="Email (optional)"
+                        type="email"
+                        className="h-8 text-[13px]"
+                        value={newDonorEmail}
+                        onChange={(e) => setNewDonorEmail(e.target.value)}
+                      />
+                      <div className="flex gap-2 pt-1">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="flex-1 h-7 text-[12px]"
+                          onClick={() => setCreatingNewDonor(false)}
+                        >
+                          Back
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          className="flex-1 h-7 text-[12px]"
+                          onClick={handleCreateNewDonor}
+                          disabled={createDonorMutation.isPending}
+                        >
+                          {createDonorMutation.isPending ? (
+                            <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                          ) : null}
+                          Create
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <Command shouldFilter={false}>
+                      <CommandInput
+                        placeholder="Search donors..."
+                        value={donorSearch}
+                        onValueChange={setDonorSearch}
+                      />
+                      <CommandList>
+                        <CommandEmpty className="py-3 text-center text-xs text-muted-foreground">
+                          {donorsLoading ? 'Loading...' : 'No donors found.'}
+                        </CommandEmpty>
+                        <CommandGroup>
+                          {filteredDonors.slice(0, 50).map((donor) => {
+                            const name = getDonorDisplayName(donor);
+                            const isSelected = field.value === name;
+                            return (
+                              <CommandItem
+                                key={donor.id}
+                                value={donor.id}
+                                onSelect={() => selectDonor(donor)}
+                                className="cursor-pointer"
+                              >
+                                <Check
+                                  className={`mr-2 h-3.5 w-3.5 ${isSelected ? 'opacity-100' : 'opacity-0'}`}
+                                />
+                                <div className="flex-1 min-w-0">
+                                  <span className="text-[13px]">{name}</span>
+                                  {donor.email && (
+                                    <span className="ml-2 text-xs text-muted-foreground truncate">
+                                      {donor.email}
+                                    </span>
+                                  )}
+                                </div>
+                              </CommandItem>
+                            );
+                          })}
+                        </CommandGroup>
+                        <CommandSeparator />
+                        <CommandGroup>
+                          <CommandItem
+                            onSelect={() => {
+                              if (donorSearch.trim()) {
+                                const parts = donorSearch.trim().split(' ');
+                                setNewDonorFirstName(parts[0] || '');
+                                setNewDonorLastName(parts.slice(1).join(' '));
+                              }
+                              setCreatingNewDonor(true);
+                            }}
+                            className="cursor-pointer"
+                          >
+                            <UserPlus className="mr-2 h-3.5 w-3.5" />
+                            <span className="text-[13px]">Create new donor</span>
+                            {donorSearch.trim() && (
+                              <span className="ml-1 text-xs text-muted-foreground">
+                                "{donorSearch.trim()}"
+                              </span>
+                            )}
+                          </CommandItem>
+                        </CommandGroup>
+                      </CommandList>
+                    </Command>
+                  )}
+                </PopoverContent>
+              </Popover>
+              <FormMessage className="text-[11px]" />
+            </FormItem>
+          )}
+        />
+
+        <div className="grid grid-cols-2 gap-3">
+          <FormField
+            control={form.control}
+            name="amount"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel className="text-[12px]">Amount (USD) *</FormLabel>
+                <FormControl>
+                  <Input
+                    type="number"
+                    min={1}
+                    step={1}
+                    placeholder="1000"
+                    className="h-8 text-[13px]"
+                    {...field}
+                  />
+                </FormControl>
+                <FormMessage className="text-[11px]" />
+              </FormItem>
+            )}
+          />
+
+          <FormField
+            control={form.control}
+            name="date"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel className="text-[12px]">Date *</FormLabel>
+                <FormControl>
+                  <Input type="date" className="h-8 text-[13px]" {...field} />
+                </FormControl>
+                <FormMessage className="text-[11px]" />
+              </FormItem>
+            )}
+          />
+        </div>
+
+        <FormField
+          control={form.control}
+          name="paymentMethod"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel className="text-[12px]">Payment Method *</FormLabel>
+              <Select onValueChange={field.onChange} defaultValue={field.value}>
+                <FormControl>
+                  <SelectTrigger className="h-8 text-[13px]">
+                    <SelectValue placeholder="Select method" />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="card">Credit Card</SelectItem>
+                  <SelectItem value="bank">Bank Transfer</SelectItem>
+                  <SelectItem value="cash">Cash</SelectItem>
+                  <SelectItem value="check">Check</SelectItem>
+                </SelectContent>
+              </Select>
+              <FormMessage className="text-[11px]" />
+            </FormItem>
+          )}
+        />
+
+        {/* Recurring toggle */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between rounded-lg border border-border/60 px-3 py-2.5">
+            <div className="flex items-center gap-2">
+              <RefreshCw className="h-3.5 w-3.5 text-muted-foreground" />
+              <Label htmlFor="recurring-toggle" className="text-[12px] font-medium cursor-pointer">
+                Recurring donation
+              </Label>
+            </div>
+            <FormField
+              control={form.control}
+              name="isRecurring"
+              render={({ field }) => (
+                <Switch
+                  id="recurring-toggle"
+                  checked={field.value || false}
+                  onCheckedChange={field.onChange}
+                />
+              )}
+            />
+          </div>
+          {isRecurring && (
+            <FormField
+              control={form.control}
+              name="recurringFrequency"
+              render={({ field }) => (
+                <FormItem>
+                  <div className="flex gap-1.5">
+                    {FREQUENCY_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        className={`flex-1 rounded-md border px-3 py-1.5 text-[12px] font-medium transition-colors ${
+                          field.value === opt.value
+                            ? 'border-primary bg-primary/10 text-primary'
+                            : 'border-border/60 text-muted-foreground hover:border-border hover:text-foreground'
+                        }`}
+                        onClick={() => field.onChange(opt.value)}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                  <FormMessage className="text-[11px]" />
+                </FormItem>
+              )}
+            />
+          )}
+        </div>
+
+        <FormField
+          control={form.control}
+          name="campaign"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel className="text-[12px]">Campaign</FormLabel>
+              <Select onValueChange={field.onChange} defaultValue={field.value}>
+                <FormControl>
+                  <SelectTrigger className="h-8 text-[13px]">
+                    <SelectValue placeholder="General (no campaign)" />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="none">General</SelectItem>
+                  {CAMPAIGNS.map((c) => (
+                    <SelectItem key={c} value={c}>
+                      {c}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <FormMessage className="text-[11px]" />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="notes"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel className="text-[12px]">Notes</FormLabel>
+              <FormControl>
+                <Textarea
+                  placeholder="Any notes about this donation…"
+                  className="min-h-[80px] resize-none text-[13px]"
+                  {...field}
+                />
+              </FormControl>
+              <FormMessage className="text-[11px]" />
+            </FormItem>
+          )}
+        />
+      </Form>
+    </EntityFormSheet>
+  );
+}

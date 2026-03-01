@@ -1,0 +1,315 @@
+'use client';
+
+import { useState, useCallback } from 'react';
+import { loadStripe } from '@stripe/stripe-js';
+import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Loader2, CheckCircle2, XCircle, CreditCard, Lock, RefreshCw } from 'lucide-react';
+import { Button } from '@dl/ui/components/ui/button';
+import { cn } from '@dl/ui/lib/utils';
+import { usePaymentMutations } from '@dl/api';
+import type { RecurringFrequency } from '@dl/api';
+import { formatCurrency } from '@/lib/format';
+
+const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? '');
+
+// ── Frequency selector ────────────────────────────────────────────────────────
+
+type FrequencyOption = {
+  label: string;
+  value: 'one-time' | RecurringFrequency;
+  description: string;
+};
+
+const FREQUENCY_OPTIONS: FrequencyOption[] = [
+  { label: 'One-time', value: 'one-time', description: 'Single donation' },
+  { label: 'Monthly', value: 'monthly', description: 'Billed every month' },
+  { label: 'Quarterly', value: 'quarterly', description: 'Billed every 3 months' },
+  { label: 'Annually', value: 'annually', description: 'Billed once a year' },
+];
+
+function FrequencySelector({
+  value,
+  onChange,
+}: {
+  value: 'one-time' | RecurringFrequency;
+  onChange: (v: 'one-time' | RecurringFrequency) => void;
+}) {
+  return (
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {FREQUENCY_OPTIONS.map((opt) => (
+        <button
+          key={opt.value}
+          type="button"
+          onClick={() => onChange(opt.value)}
+          className={cn(
+            'rounded-lg border px-3 py-2.5 text-left transition-all',
+            value === opt.value
+              ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300'
+              : 'border-border bg-card text-foreground hover:border-emerald-300'
+          )}
+        >
+          <div className="text-sm font-medium">{opt.label}</div>
+          <div className="text-[11px] text-muted-foreground leading-tight">{opt.description}</div>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// ── Inner payment form (rendered inside <Elements>) ───────────────────────────
+
+function PaymentForm({
+  amountCents,
+  frequency,
+  onSuccess,
+  onCancel,
+}: {
+  amountCents: number;
+  frequency: 'one-time' | RecurringFrequency;
+  onSuccess: () => void;
+  onCancel: () => void;
+}) {
+  const stripe = useStripe();
+  const elements = useElements();
+  const [status, setStatus] = useState<'idle' | 'processing' | 'success' | 'error'>('idle');
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const isRecurring = frequency !== 'one-time';
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!stripe || !elements) return;
+
+    setStatus('processing');
+    setErrorMessage(null);
+
+    const { error } = await stripe.confirmPayment({
+      elements,
+      confirmParams: {
+        return_url: window.location.href,
+      },
+      redirect: 'if_required',
+    });
+
+    if (error) {
+      setStatus('error');
+      setErrorMessage(error.message ?? 'Payment failed. Please try again.');
+    } else {
+      setStatus('success');
+      setTimeout(onSuccess, 1500);
+    }
+  }
+
+  if (status === 'success') {
+    return (
+      <motion.div
+        initial={{ opacity: 0, scale: 0.9 }}
+        animate={{ opacity: 1, scale: 1 }}
+        className="flex flex-col items-center justify-center py-10 gap-4 text-center"
+      >
+        <div className="rounded-full bg-emerald-100 dark:bg-emerald-900/30 p-4">
+          <CheckCircle2 className="h-10 w-10 text-emerald-600 dark:text-emerald-400" />
+        </div>
+        <h3 className="text-xl font-semibold">Thank you for your donation!</h3>
+        <p className="text-muted-foreground text-sm">
+          {isRecurring
+            ? `${formatCurrency(amountCents / 100)} will be charged automatically every ${frequency}. You'll receive a receipt by email.`
+            : `${formatCurrency(amountCents / 100)} has been processed successfully. You'll receive a confirmation email shortly.`}
+        </p>
+      </motion.div>
+    );
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="rounded-lg border bg-card p-4">
+        <PaymentElement />
+      </div>
+
+      {isRecurring && (
+        <div className="flex items-start gap-2 text-sm text-muted-foreground p-3 rounded-lg bg-muted/50 border border-border">
+          <RefreshCw className="h-4 w-4 shrink-0 mt-0.5 text-emerald-500" />
+          <span>
+            You'll be charged{' '}
+            <strong className="text-foreground">{formatCurrency(amountCents / 100)}</strong>{' '}
+            automatically every <strong className="text-foreground">{frequency}</strong>. You can
+            cancel at any time.
+          </span>
+        </div>
+      )}
+
+      {status === 'error' && errorMessage && (
+        <div className="flex items-center gap-2 text-destructive text-sm p-3 rounded-lg bg-destructive/10">
+          <XCircle className="h-4 w-4 shrink-0" />
+          {errorMessage}
+        </div>
+      )}
+
+      <div className="flex gap-3">
+        <Button
+          type="button"
+          variant="outline"
+          className="flex-1"
+          onClick={onCancel}
+          disabled={status === 'processing'}
+        >
+          Cancel
+        </Button>
+        <Button
+          type="submit"
+          className="flex-1"
+          disabled={!stripe || !elements || status === 'processing'}
+        >
+          {status === 'processing' ? (
+            <>
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" /> Processing...
+            </>
+          ) : (
+            <>
+              <Lock className="h-4 w-4 mr-2" />{' '}
+              {isRecurring
+                ? `Give ${formatCurrency(amountCents / 100)} / ${frequency}`
+                : `Pay ${formatCurrency(amountCents / 100)}`}
+            </>
+          )}
+        </Button>
+      </div>
+
+      <div className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+        <Lock className="h-3 w-3" />
+        Secured by Stripe
+      </div>
+    </form>
+  );
+}
+
+// ── Public-facing checkout modal ──────────────────────────────────────────────
+
+interface DonationCheckoutProps {
+  donationId: string;
+  amountCents: number;
+  donorEmail?: string;
+  donorName?: string;
+  campaignId?: string;
+  onSuccess?: () => void;
+  onCancel?: () => void;
+  className?: string;
+}
+
+export function DonationCheckout({
+  donationId,
+  amountCents,
+  donorEmail,
+  donorName,
+  campaignId,
+  onSuccess,
+  onCancel,
+  className,
+}: DonationCheckoutProps) {
+  const [frequency, setFrequency] = useState<'one-time' | RecurringFrequency>('one-time');
+  const [clientSecret, setClientSecret] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { createDonationIntent } = usePaymentMutations();
+
+  const isRecurring = frequency !== 'one-time';
+
+  const initPayment = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    createDonationIntent.mutate(
+      {
+        donationId,
+        amountCents,
+        donorEmail,
+        donorName,
+        campaignId,
+        isRecurring,
+        recurringFrequency: isRecurring ? (frequency as RecurringFrequency) : undefined,
+      },
+      {
+        onSuccess: (data) => setClientSecret(data.clientSecret),
+        onError: (err) => {
+          setError(err.message || 'Failed to initialize payment');
+          setLoading(false);
+        },
+        onSettled: () => setLoading(false),
+      }
+    );
+  }, [donationId, amountCents, donorEmail, donorName, campaignId, frequency, isRecurring]);
+
+  if (!clientSecret) {
+    return (
+      <div className={cn('space-y-4', className)}>
+        <div className="space-y-2">
+          <p className="text-sm font-medium text-foreground">Donation frequency</p>
+          <FrequencySelector value={frequency} onChange={setFrequency} />
+        </div>
+
+        {error && (
+          <div className="flex items-center gap-2 text-destructive text-sm p-3 rounded-lg bg-destructive/10">
+            <XCircle className="h-4 w-4 shrink-0" />
+            {error}
+          </div>
+        )}
+        <Button className="w-full" size="lg" onClick={initPayment} disabled={loading}>
+          {loading ? (
+            <>
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" /> Loading...
+            </>
+          ) : (
+            <>
+              {isRecurring ? (
+                <>
+                  <RefreshCw className="h-4 w-4 mr-2" /> Give {formatCurrency(amountCents / 100)} /{' '}
+                  {frequency}
+                </>
+              ) : (
+                <>
+                  <CreditCard className="h-4 w-4 mr-2" /> Pay {formatCurrency(amountCents / 100)}
+                </>
+              )}
+            </>
+          )}
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <AnimatePresence mode="wait">
+      <motion.div
+        key="checkout"
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: -10 }}
+        className={className}
+      >
+        <Elements
+          stripe={stripePromise}
+          options={{
+            clientSecret,
+            appearance: {
+              theme: 'stripe',
+              variables: {
+                colorPrimary: '#10b981',
+                borderRadius: '8px',
+              },
+            },
+          }}
+        >
+          <PaymentForm
+            amountCents={amountCents}
+            frequency={frequency}
+            onSuccess={onSuccess ?? (() => {})}
+            onCancel={() => {
+              setClientSecret(null);
+              onCancel?.();
+            }}
+          />
+        </Elements>
+      </motion.div>
+    </AnimatePresence>
+  );
+}

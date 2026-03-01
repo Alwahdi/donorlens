@@ -1,0 +1,122 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: donorlens
+      POSTGRES_USER: donorlens
+      POSTGRES_PASSWORD: donorlens_dev
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./scripts/docker-init-db.sql:/docker-entrypoint-initdb.d/00-init-roles.sql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U donorlens']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    working_dir: /app
+    command: ['pnpm', '--filter', '@dl/api-server', 'db:migrate']
+    env_file: docker.env.api
+    environment:
+      DATABASE_URL: postgresql://donorlens:donorlens_dev@postgres:5432/donorlens
+    volumes:
+      - ./apps/api/src:/app/apps/api/src
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    working_dir: /app
+    command: ['pnpm', '--filter', '@dl/api-server', 'dev']
+    ports:
+      - '3001:3001'
+    env_file: docker.env.api
+    environment:
+      NODE_ENV: development
+      PORT: 3001
+      HOST: 0.0.0.0
+      DATABASE_URL: postgresql://donorlens:donorlens_dev@postgres:5432/donorlens
+      REDIS_URL: redis://redis:6379
+      CORS_ORIGINS: http://localhost:8080,http://localhost:3000
+      FRONTEND_URL: http://localhost:8080
+    volumes:
+      - ./apps/api/src:/app/apps/api/src
+      - ./packages/shared/src:/app/packages/shared/src
+      - ./packages/api/src:/app/packages/api/src
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD-SHELL', 'node -e "fetch(\"http://localhost:3001/health/live\").then(r=>{if(!r.ok)throw r;process.exit(0)}).catch(()=>process.exit(1))"']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    working_dir: /app
+    command: ['pnpm', '--filter', '@dl/web', 'dev']
+    ports:
+      - '3000:3000'
+    env_file: docker.env.web
+    environment:
+      NODE_ENV: development
+      NEXT_PUBLIC_API_URL: ''
+      HOSTNAME: 0.0.0.0
+    volumes:
+      - ./apps/web/src:/app/apps/web/src
+      - ./apps/web/public:/app/apps/web/public
+      - ./packages/shared/src:/app/packages/shared/src
+      - ./packages/api/src:/app/packages/api/src
+      - ./packages/ui/src:/app/packages/ui/src
+    depends_on:
+      api:
+        condition: service_healthy
+
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - '8080:8080'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile
+    depends_on:
+      - api
+      - web
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate --url http://caddy:8080
+    depends_on:
+      - caddy
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
