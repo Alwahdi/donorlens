@@ -836,36 +836,52 @@ export function AddCampaignSheet({ open, onClose, onSuccess, campaign }: AddCamp
     onClose();
   };
 
-  const handleSubmit = form.handleSubmit(async (values) => {
-    const payload = {
-      name: values.name,
-      description: values.description || undefined,
-      type: values.type,
-      goal_amount: values.goalAmount,
-      start_date: values.startDate,
-      end_date: values.endDate || undefined,
-      image_url: values.imageUrl || undefined,
-      status: values.status,
-    };
+  const handleSubmit = form.handleSubmit(
+    async (values) => {
+      try {
+        const payload = {
+          name: values.name,
+          description: values.description || undefined,
+          type: values.type,
+          goal_amount: values.goalAmount,
+          start_date: values.startDate,
+          end_date: values.endDate || undefined,
+          image_url: values.imageUrl || undefined,
+          status: values.status,
+        };
 
-    if (isEditing) {
-      await update.mutateAsync({ id: campaign.id, data: { ...payload, slug: values.slug } });
-      toast.success(`Campaign "${values.name}" updated`);
-    } else {
-      await create.mutateAsync(payload);
-      toast.success(
-        `Campaign "${values.name}" ${values.status === 'active' ? 'launched' : 'saved as draft'}`,
-        {
-          description:
-            values.status === 'active'
-              ? 'Your campaign is now live and accepting donations.'
-              : 'You can launch it from the campaigns page when ready.',
+        if (isEditing) {
+          await update.mutateAsync({ id: campaign.id, data: { ...payload, slug: values.slug } });
+          toast.success(`Campaign "${values.name}" updated`);
+        } else {
+          await create.mutateAsync(payload);
+          toast.success(
+            `Campaign "${values.name}" ${values.status === 'active' ? 'launched' : 'saved as draft'}`,
+            {
+              description:
+                values.status === 'active'
+                  ? 'Your campaign is now live and accepting donations.'
+                  : 'You can launch it from the campaigns page when ready.',
+            }
+          );
         }
-      );
+        onSuccess?.(values);
+        handleClose();
+      } catch (err: any) {
+        toast.error(err?.message || 'Failed to save campaign. Please try again.');
+      }
+    },
+    (errors) => {
+      const firstError = Object.entries(errors)[0];
+      if (firstError) {
+        const [field, error] = firstError;
+        toast.error(`Validation error: ${error?.message || field}`);
+        if (['name', 'type', 'description'].includes(field)) setStep(1);
+        else if (['goalAmount', 'startDate', 'endDate'].includes(field)) setStep(2);
+        else if (['slug', 'imageUrl', 'status'].includes(field)) setStep(3);
+      }
     }
-    onSuccess?.(values);
-    handleClose();
-  });
+  );
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && handleClose()}>

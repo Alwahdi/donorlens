@@ -806,30 +806,47 @@ export function CreateCampaignWizard() {
 
   const { isSubmitting } = form.formState;
 
-  const handleSubmit = form.handleSubmit(async (values) => {
-    await create.mutateAsync({
-      name: values.name,
-      description: values.description || undefined,
-      type: values.type,
-      goal_amount: values.goalAmount,
-      start_date: values.startDate,
-      end_date: values.endDate || undefined,
-      image_url: values.imageUrl || undefined,
-      status: values.status,
-    });
+  const handleSubmit = form.handleSubmit(
+    async (values) => {
+      try {
+        await create.mutateAsync({
+          name: values.name,
+          description: values.description || undefined,
+          type: values.type,
+          goal_amount: values.goalAmount,
+          start_date: values.startDate,
+          end_date: values.endDate || undefined,
+          image_url: values.imageUrl || undefined,
+          status: values.status,
+        });
 
-    toast.success(
-      `Campaign "${values.name}" ${values.status === 'active' ? 'launched 🚀' : 'saved as draft'}`,
-      {
-        description:
-          values.status === 'active'
-            ? 'Your campaign is now live and accepting donations.'
-            : 'You can launch it from the campaigns page when ready.',
+        toast.success(
+          `Campaign "${values.name}" ${values.status === 'active' ? 'launched' : 'saved as draft'}`,
+          {
+            description:
+              values.status === 'active'
+                ? 'Your campaign is now live and accepting donations.'
+                : 'You can launch it from the campaigns page when ready.',
+          }
+        );
+
+        router.push('/dashboard/campaigns');
+      } catch (err: any) {
+        toast.error(err?.message || 'Failed to create campaign. Please try again.');
       }
-    );
-
-    router.push('/dashboard/campaigns');
-  });
+    },
+    (errors) => {
+      const firstError = Object.entries(errors)[0];
+      if (firstError) {
+        const [field, error] = firstError;
+        toast.error(`Validation error: ${error?.message || field}`);
+        // Navigate to the step that has the error
+        if (['name', 'type', 'description'].includes(field)) setStep(1);
+        else if (['goalAmount', 'startDate', 'endDate'].includes(field)) setStep(2);
+        else if (['slug', 'imageUrl', 'status'].includes(field)) setStep(3);
+      }
+    }
+  );
 
   return (
     <div className="space-y-8">
