@@ -46,7 +46,7 @@ export const importExportApi = {
   },
 
   async execute(jobId: string): Promise<ImportResult> {
-    return apiClient.post<ImportResult>(`/api/import/${jobId}/execute`);
+    return apiClient.post<ImportResult>(`/api/import/${jobId}/execute`, {});
   },
 
   async getJob(jobId: string): Promise<ImportJob> {
