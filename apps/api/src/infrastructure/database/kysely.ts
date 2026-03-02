@@ -101,6 +101,9 @@ export interface Database {
   // Ontology
   entity_relationships: EntityRelationshipRow;
   entity_signals: EntitySignalRow;
+
+  // Import/Export
+  import_jobs: ImportJobRow;
 }
 
 export interface NotificationRow {
@@ -739,6 +742,27 @@ export interface EntitySignalRow {
   signal_metadata: Generated<Record<string, any>>;
   computed_at: Generated<Date>;
   expires_at: Date | null;
+}
+
+export interface ImportJobRow {
+  id: Generated<string>;
+  organization_id: string;
+  entity_type: string;
+  status: Generated<string>;
+  file_name: string;
+  total_rows: Generated<number>;
+  valid_rows: Generated<number>;
+  invalid_rows: Generated<number>;
+  imported_rows: Generated<number>;
+  skipped_rows: Generated<number>;
+  updated_rows: Generated<number>;
+  error_rows: Generated<number>;
+  column_mapping: Generated<Record<string, any>>;
+  duplicate_strategy: Generated<string>;
+  validation_errors: Generated<any[]>;
+  created_by: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
 }
 
 export interface DashboardLayoutRow {

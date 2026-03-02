@@ -1,0 +1,173 @@
+import { FastifyInstance } from 'fastify';
+import multipart from '@fastify/multipart';
+import { requireAuth, requirePermission } from '../../infrastructure/auth/index.js';
+import { requireTenantContext } from '../../infrastructure/tenant/context.js';
+import { Permission } from '../../infrastructure/auth/permissions.js';
+import { sendSuccess, sendCreated, sendPaginated, calculatePaginationMeta } from '../../infrastructure/http/response.js';
+import { auditLog } from '../../infrastructure/audit/middleware.js';
+import { importExportService } from './service.js';
+import {
+  uploadSchema,
+  applyMappingSchema,
+  exportSchema,
+  importHistoryFiltersSchema,
+} from './validation.js';
+
+export async function importExportRoutes(app: FastifyInstance) {
+  // Register multipart in this plugin scope only
+  await app.register(multipart, {
+    limits: {
+      fileSize: 10 * 1024 * 1024, // 10MB
+      files: 1,
+    },
+  });
+
+  // ─── Upload & Preview ──────────────────────────────────────────────────
+  app.post(
+    '/api/import/upload',
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.CONTACT_IMPORT),
+        auditLog('import_job', 'create'),
+      ],
+    },
+    async (request, reply) => {
+      const { organizationId, userId } = request.tenant!;
+
+      const data = await request.file();
+      if (!data) {
+        return reply.status(400).send({ success: false, error: { message: 'No file uploaded', code: 'NO_FILE' } });
+      }
+
+      const buffer = await data.toBuffer();
+      const entityType = (data.fields.entityType as any)?.value;
+      const parsed = uploadSchema.parse({ entityType });
+
+      const preview = await importExportService.uploadAndPreview(
+        organizationId,
+        userId,
+        parsed.entityType,
+        data.filename,
+        buffer
+      );
+
+      return sendCreated(reply, preview);
+    }
+  );
+
+  // ─── Apply Column Mapping ──────────────────────────────────────────────
+  app.put(
+    '/api/import/:jobId/mapping',
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.CONTACT_IMPORT),
+      ],
+    },
+    async (request, reply) => {
+      const { organizationId } = request.tenant!;
+      const { jobId } = request.params as { jobId: string };
+      const body = applyMappingSchema.parse(request.body);
+
+      const result = await importExportService.applyMapping(
+        organizationId,
+        jobId,
+        body.columnMapping,
+        body.duplicateStrategy
+      );
+
+      return sendSuccess(reply, result);
+    }
+  );
+
+  // ─── Execute Import ────────────────────────────────────────────────────
+  app.post(
+    '/api/import/:jobId/execute',
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.CONTACT_IMPORT),
+        auditLog('import_job', 'update'),
+      ],
+    },
+    async (request, reply) => {
+      const { organizationId, userId } = request.tenant!;
+      const { jobId } = request.params as { jobId: string };
+
+      const result = await importExportService.executeImport(organizationId, jobId, userId);
+      return sendSuccess(reply, result);
+    }
+  );
+
+  // ─── Import History ────────────────────────────────────────────────────
+  app.get(
+    '/api/import/history',
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.CONTACT_IMPORT),
+      ],
+    },
+    async (request, reply) => {
+      const { organizationId } = request.tenant!;
+      const { page, limit } = importHistoryFiltersSchema.parse(request.query);
+
+      const { data, total } = await importExportService.getHistory(organizationId, page, limit);
+      const meta = calculatePaginationMeta(page, limit, total);
+      return sendPaginated(reply, data, meta);
+    }
+  );
+
+  // ─── Get Single Import Job ─────────────────────────────────────────────
+  app.get(
+    '/api/import/:jobId',
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.CONTACT_IMPORT),
+      ],
+    },
+    async (request, reply) => {
+      const { organizationId } = request.tenant!;
+      const { jobId } = request.params as { jobId: string };
+
+      const job = await importExportService.getJob(organizationId, jobId);
+      return sendSuccess(reply, job);
+    }
+  );
+
+  // ─── Export ────────────────────────────────────────────────────────────
+  app.post(
+    '/api/export',
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.CONTACT_EXPORT),
+        auditLog('export', 'read'),
+      ],
+    },
+    async (request, reply) => {
+      const { organizationId } = request.tenant!;
+      const body = exportSchema.parse(request.body);
+
+      const { buffer, contentType, fileName } = await importExportService.exportData(
+        organizationId,
+        body.entityType,
+        body.format,
+        body.filters
+      );
+
+      return reply
+        .header('Content-Type', contentType)
+        .header('Content-Disposition', `attachment; filename="${fileName}"`)
+        .send(buffer);
+    }
+  );
+}
