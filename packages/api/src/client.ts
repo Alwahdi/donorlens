@@ -28,7 +28,7 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   const method = (options.method ?? 'GET').toUpperCase();
   const isMutation = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
 
-  const hasBody = method !== 'GET' && method !== 'DELETE' && method !== 'HEAD';
+  const hasBody = options.body !== undefined && options.body !== null;
   const headers: HeadersInit = {
     ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
     ...options.headers,
