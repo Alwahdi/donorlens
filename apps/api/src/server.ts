@@ -1,5 +1,6 @@
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
+import compress from '@fastify/compress';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import swagger from '@fastify/swagger';
@@ -105,6 +106,8 @@ await server.register(cors, {
   credentials: true,
 });
 
+await server.register(compress, { global: true });
+
 await server.register(helmet, {
   contentSecurityPolicy: {
     directives: {
@@ -126,6 +129,7 @@ await server.register(helmet, {
 // HTTP to HTTPS redirect in production (trust X-Forwarded-Proto from proxy/LB)
 server.addHook('onRequest', async (request, reply) => {
   if (process.env.NODE_ENV === 'production') {
+    if (request.url.startsWith('/health/')) return;
     const proto = (request.headers['x-forwarded-proto'] as string) || request.protocol;
     if (proto === 'http') {
       const httpsUrl = `https://${request.hostname}${request.url}`;
@@ -253,12 +257,9 @@ server.addHook(
   })
 );
 
-// CSRF protection: disabled in cross-origin deployment (api.donorlens.ai ↔ org.donorlens.ai)
-// Auth cookies use SameSite=None + Secure + CORS origin allowlist, which provides
-// equivalent protection against CSRF in a cross-origin setup.
-if (!process.env.CORS_ORIGINS) {
-  server.addHook('onRequest', createCsrfMiddleware());
-}
+// CSRF protection (double-submit cookie pattern)
+// Excluded paths (webhooks, public routes, auth login/register) are handled internally
+server.addHook('onRequest', createCsrfMiddleware());
 
 // Register routes
 await server.register(authRoutes);

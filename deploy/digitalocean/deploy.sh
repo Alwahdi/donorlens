@@ -57,12 +57,19 @@ if ! docker compose -f "$COMPOSE_FILE" run --rm migrate; then
   exit 1
 fi
 
-# ---- Restart services (web first, then api) ----------------------------------
-log "Restarting web..."
-docker compose -f "$COMPOSE_FILE" up -d --no-deps web
+# ---- Ensure infrastructure services are running ------------------------------
+log "Ensuring postgres and redis are running..."
+docker compose -f "$COMPOSE_FILE" up -d postgres redis
 
+log "Waiting for infrastructure health..."
+sleep 10
+
+# ---- Restart application services -------------------------------------------
 log "Restarting api..."
 docker compose -f "$COMPOSE_FILE" up -d --no-deps api
+
+log "Restarting web..."
+docker compose -f "$COMPOSE_FILE" up -d --no-deps web
 
 # ---- Health check verification -----------------------------------------------
 check_health() {
@@ -71,7 +78,7 @@ check_health() {
   local attempt=0
 
   while [ $attempt -lt $HEALTH_RETRIES ]; do
-    if wget -qO- "$url" &>/dev/null; then
+    if curl -sf -o /dev/null "$url"; then
       log "$service is healthy."
       return 0
     fi
