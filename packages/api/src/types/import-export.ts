@@ -38,6 +38,8 @@ export interface ImportFieldDef {
   type: 'string' | 'number' | 'date' | 'email' | 'enum';
   enumValues?: string[];
   aliases: string[];
+  transform?: string;
+  virtual?: boolean;
 }
 
 export interface PreviewRow {
@@ -46,6 +48,9 @@ export interface PreviewRow {
   valid: boolean;
   errors: ValidationError[];
 }
+
+export type MappingConfidence = 'high' | 'medium' | 'low';
+export type MappingSource = 'ai' | 'preset' | 'alias';
 
 export interface ImportPreview {
   jobId: string;
@@ -58,6 +63,24 @@ export interface ImportPreview {
   headers: string[];
   preview: PreviewRow[];
   availableFields: ImportFieldDef[];
+  mappingConfidence?: Record<string, MappingConfidence>;
+  mappingSource?: MappingSource;
+}
+
+export interface PlatformPreset {
+  id: string;
+  name: string;
+  logo?: string;
+  entityMappings: Partial<Record<ImportEntityType, Record<string, string>>>;
+}
+
+export interface DataQualitySuggestion {
+  type: 'mixed_dates' | 'duplicates' | 'outliers' | 'inconsistent_casing' | 'empty_values' | 'ai_pattern';
+  severity: 'info' | 'warning' | 'error';
+  field?: string;
+  message: string;
+  affectedRows?: number[];
+  suggestion?: string;
 }
 
 export interface ImportResult {

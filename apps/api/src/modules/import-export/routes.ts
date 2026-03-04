@@ -6,6 +6,7 @@ import { Permission } from '../../infrastructure/auth/permissions.js';
 import { sendSuccess, sendCreated, sendPaginated, calculatePaginationMeta } from '../../infrastructure/http/response.js';
 import { auditLog } from '../../infrastructure/audit/middleware.js';
 import { importExportService } from './service.js';
+import { listPresets } from './platform-presets.js';
 import {
   uploadSchema,
   applyMappingSchema,
@@ -21,6 +22,21 @@ export async function importExportRoutes(app: FastifyInstance) {
       files: 1,
     },
   });
+
+  // ─── Platform Presets ─────────────────────────────────────────────────
+  app.get(
+    '/api/import/presets',
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.CONTACT_IMPORT),
+      ],
+    },
+    async (_request, reply) => {
+      return sendSuccess(reply, listPresets());
+    }
+  );
 
   // ─── Upload & Preview ──────────────────────────────────────────────────
   app.post(
@@ -43,14 +59,16 @@ export async function importExportRoutes(app: FastifyInstance) {
 
       const buffer = await data.toBuffer();
       const entityType = (data.fields.entityType as any)?.value;
-      const parsed = uploadSchema.parse({ entityType });
+      const presetId = (data.fields.presetId as any)?.value || undefined;
+      const parsed = uploadSchema.parse({ entityType, presetId });
 
       const preview = await importExportService.uploadAndPreview(
         organizationId,
         userId,
         parsed.entityType,
         data.filename,
-        buffer
+        buffer,
+        parsed.presetId
       );
 
       return sendCreated(reply, preview);
@@ -139,6 +157,25 @@ export async function importExportRoutes(app: FastifyInstance) {
 
       const job = await importExportService.getJob(organizationId, jobId);
       return sendSuccess(reply, job);
+    }
+  );
+
+  // ─── Analyze Data Quality ─────────────────────────────────────────────
+  app.post(
+    '/api/import/:jobId/analyze',
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.CONTACT_IMPORT),
+      ],
+    },
+    async (request, reply) => {
+      const { organizationId } = request.tenant!;
+      const { jobId } = request.params as { jobId: string };
+
+      const suggestions = await importExportService.analyzeImportData(organizationId, jobId);
+      return sendSuccess(reply, suggestions);
     }
   );
 

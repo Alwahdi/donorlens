@@ -1,6 +1,7 @@
 import type { ImportFieldDef, EntityType } from './types.js';
 
 const contactFields: ImportFieldDef[] = [
+  { key: 'fullName', label: 'Full Name', required: false, type: 'string', aliases: ['full_name', 'name', 'donor_name', 'constituent_name', 'contact_name', 'display_name'], virtual: true },
   { key: 'firstName', label: 'First Name', required: false, type: 'string', aliases: ['first_name', 'fname', 'given name', 'given_name', 'first'] },
   { key: 'lastName', label: 'Last Name', required: false, type: 'string', aliases: ['last_name', 'lname', 'surname', 'family name', 'family_name', 'last'] },
   { key: 'email', label: 'Email', required: true, type: 'email', aliases: ['email_address', 'e-mail', 'mail', 'email address'] },

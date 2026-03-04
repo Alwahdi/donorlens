@@ -7,6 +7,9 @@ import { CsvExporter } from '../reports/exporters/csv-exporter.js';
 import { XlsxExporter } from '../reports/exporters/xlsx-exporter.js';
 import { NotFoundError, BadRequestError } from '../../infrastructure/errors/index.js';
 import { logger } from '../../infrastructure/observability/index.js';
+import { applyFieldTransform, splitFullName } from './transforms.js';
+import { getPresetMapping } from './platform-presets.js';
+import { aiDetectMapping } from './ai-mapper.js';
 import type {
   EntityType,
   ExportFormat,
@@ -16,6 +19,9 @@ import type {
   ValidationError,
   ParsedFileData,
   DuplicateStrategy,
+  MappingConfidence,
+  MappingSource,
+  DataQualitySuggestion,
 } from './types.js';
 import type { ReportResult, ColumnDefinition } from '../reports/types.js';
 
@@ -49,7 +55,8 @@ export class ImportExportService {
     userId: string,
     entityType: EntityType,
     fileName: string,
-    buffer: Buffer
+    buffer: Buffer,
+    presetId?: string
   ): Promise<ImportPreview> {
     if (buffer.length > MAX_FILE_SIZE) {
       throw new BadRequestError('File exceeds 10MB limit', 'FILE_TOO_LARGE');
@@ -73,7 +80,38 @@ export class ImportExportService {
       throw new BadRequestError(`File exceeds ${MAX_ROWS.toLocaleString()} row limit`, 'TOO_MANY_ROWS');
     }
 
-    const suggestedMapping = autoDetectMapping(parsed.headers, entityType);
+    // Mapping priority: preset → AI → alias-based
+    let suggestedMapping: Record<string, string>;
+    let mappingConfidence: Record<string, MappingConfidence> | undefined;
+    let mappingSource: MappingSource | undefined;
+
+    if (presetId) {
+      const presetMapping = getPresetMapping(presetId, entityType);
+      if (presetMapping) {
+        suggestedMapping = this.applyPresetMapping(parsed.headers, presetMapping);
+        mappingSource = 'preset';
+      } else {
+        suggestedMapping = autoDetectMapping(parsed.headers, entityType);
+        mappingSource = 'alias';
+      }
+    } else {
+      // Try AI mapping first
+      try {
+        const aiResult = await aiDetectMapping(parsed.headers, parsed.rows.slice(0, 5), entityType);
+        if (aiResult) {
+          suggestedMapping = aiResult.mapping;
+          mappingConfidence = aiResult.confidence;
+          mappingSource = 'ai';
+        } else {
+          suggestedMapping = autoDetectMapping(parsed.headers, entityType);
+          mappingSource = 'alias';
+        }
+      } catch {
+        suggestedMapping = autoDetectMapping(parsed.headers, entityType);
+        mappingSource = 'alias';
+      }
+    }
+
     const { validRows, invalidRows, previewRows, errors } = this.validateRows(
       parsed.rows.slice(0, PREVIEW_ROWS),
       suggestedMapping,
@@ -113,6 +151,8 @@ export class ImportExportService {
       headers: parsed.headers,
       preview: previewRows,
       availableFields: fieldMaps[entityType],
+      mappingConfidence,
+      mappingSource,
     };
   }
 
@@ -276,7 +316,13 @@ export class ImportExportService {
     _offset: number
   ): { validRows: number; invalidRows: number; previewRows: PreviewRow[]; errors: ValidationError[] } {
     const fields = fieldMaps[entityType];
-    const requiredFields = fields.filter((f) => f.required);
+    const realFields = fields.filter((f) => !f.virtual);
+    const requiredFields = realFields.filter((f) => f.required);
+    const fieldMap = new Map(fields.map((f) => [f.key, f]));
+
+    // Check if fullName is mapped but firstName/lastName aren't
+    const mappedTargets = new Set(Object.values(mapping));
+    const needsNameSplit = mappedTargets.has('fullName') && !mappedTargets.has('firstName') && !mappedTargets.has('lastName');
 
     let validCount = 0;
     let invalidCount = 0;
@@ -289,8 +335,22 @@ export class ImportExportService {
       const mapped: Record<string, any> = {};
 
       for (const [srcCol, targetField] of Object.entries(mapping)) {
-        const val = row[srcCol]?.trim() ?? '';
+        let val = row[srcCol]?.trim() ?? '';
+        const fieldDef = fieldMap.get(targetField);
+        if (fieldDef && val) {
+          val = applyFieldTransform(val, fieldDef);
+        }
         mapped[targetField] = val;
+      }
+
+      // Auto-split fullName → firstName + lastName
+      if (needsNameSplit && mapped.fullName) {
+        const split = splitFullName(mapped.fullName);
+        if (split) {
+          mapped.firstName = split.firstName;
+          mapped.lastName = split.lastName;
+        }
+        delete mapped.fullName;
       }
 
       for (const req of requiredFields) {
@@ -299,7 +359,7 @@ export class ImportExportService {
         }
       }
 
-      for (const field of fields) {
+      for (const field of realFields) {
         const val = mapped[field.key];
         if (!val || val === '') continue;
 
@@ -352,13 +412,31 @@ export class ImportExportService {
     entityType: EntityType
   ): { validMapped: Record<string, any>[] } {
     const fields = fieldMaps[entityType];
-    const requiredFields = fields.filter((f) => f.required);
+    const realFields = fields.filter((f) => !f.virtual);
+    const requiredFields = realFields.filter((f) => f.required);
+    const fieldMap = new Map(fields.map((f) => [f.key, f]));
+    const mappedTargets = new Set(Object.values(mapping));
+    const needsNameSplit = mappedTargets.has('fullName') && !mappedTargets.has('firstName') && !mappedTargets.has('lastName');
     const validMapped: Record<string, any>[] = [];
 
     for (const row of rows) {
       const mapped: Record<string, any> = {};
       for (const [srcCol, targetField] of Object.entries(mapping)) {
-        mapped[targetField] = row[srcCol]?.trim() ?? '';
+        let val = row[srcCol]?.trim() ?? '';
+        const fieldDef = fieldMap.get(targetField);
+        if (fieldDef && val) {
+          val = applyFieldTransform(val, fieldDef);
+        }
+        mapped[targetField] = val;
+      }
+
+      if (needsNameSplit && mapped.fullName) {
+        const split = splitFullName(mapped.fullName);
+        if (split) {
+          mapped.firstName = split.firstName;
+          mapped.lastName = split.lastName;
+        }
+        delete mapped.fullName;
       }
 
       const hasRequired = requiredFields.every((f) => mapped[f.key] && mapped[f.key] !== '');
@@ -656,6 +734,32 @@ export class ImportExportService {
     }).execute();
 
     return 'imported';
+  }
+
+  async analyzeImportData(orgId: string, jobId: string): Promise<DataQualitySuggestion[]> {
+    const job = await importJobRepository.findById(orgId, jobId);
+    if (!job) throw new NotFoundError('Import job not found', 'IMPORT_JOB_NOT_FOUND');
+
+    const stored = parsedDataStore.get(jobId);
+    if (!stored) throw new BadRequestError('File data expired. Please re-upload.', 'DATA_EXPIRED');
+
+    const entityType = job.entityType as EntityType;
+    const { analyzeDataQuality } = await import('./ai-cleaner.js');
+    return analyzeDataQuality(stored.rows, job.columnMapping, entityType);
+  }
+
+  private applyPresetMapping(
+    headers: string[],
+    presetMapping: Record<string, string>
+  ): Record<string, string> {
+    const result: Record<string, string> = {};
+    for (const header of headers) {
+      const normalized = header.toLowerCase().trim();
+      if (presetMapping[normalized]) {
+        result[header] = presetMapping[normalized]!;
+      }
+    }
+    return result;
   }
 
   private async fetchExportData(

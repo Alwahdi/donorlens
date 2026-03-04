@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 export const uploadSchema = z.object({
   entityType: z.enum(['contacts', 'donations', 'campaigns', 'events']),
+  presetId: z.string().optional(),
 });
 
 export const applyMappingSchema = z.object({

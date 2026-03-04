@@ -37,6 +37,43 @@ export async function isPlatformAdmin(userId: string): Promise<boolean> {
   return isAdmin;
 }
 
+export async function seedPlatformAdmins(emails: string): Promise<void> {
+  const adminEmails = emails
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+
+  if (adminEmails.length === 0) return;
+
+  const { rows: existingAdmins } = await pool.query(
+    'SELECT 1 FROM platform_admins LIMIT 1'
+  );
+
+  if (existingAdmins.length > 0) {
+    logger.debug('Platform admins already exist, skipping seed');
+    return;
+  }
+
+  for (const email of adminEmails) {
+    const { rows } = await pool.query(
+      'SELECT id FROM users WHERE LOWER(email) = $1',
+      [email]
+    );
+
+    if (rows.length === 0) {
+      logger.warn({ email }, 'Seed admin email not found in users table — will retry on next startup');
+      continue;
+    }
+
+    await pool.query(
+      `INSERT INTO platform_admins (user_id, notes) VALUES ($1, $2) ON CONFLICT (user_id) DO NOTHING`,
+      [rows[0].id, 'Auto-seeded via SEED_ADMIN_EMAILS']
+    );
+
+    logger.info({ email }, 'Platform admin seeded');
+  }
+}
+
 export async function requirePlatformAdmin(
   request: FastifyRequest,
   reply: FastifyReply

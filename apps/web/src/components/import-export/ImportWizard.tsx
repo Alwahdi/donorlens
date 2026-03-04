@@ -6,7 +6,7 @@ import { Card, CardContent } from '@dl/ui/components/ui/card';
 import { Button } from '@dl/ui/components/ui/button';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { useImportExportMutations } from '@dl/api';
-import type { ImportEntityType, DuplicateStrategy, ImportPreview, ImportResult, PreviewRow } from '@dl/api';
+import type { ImportEntityType, DuplicateStrategy, ImportPreview, ImportResult, PreviewRow, MappingConfidence, DataQualitySuggestion } from '@dl/api';
 import { EntitySelectStep } from './steps/EntitySelectStep';
 import { FileUploadStep } from './steps/FileUploadStep';
 import { ColumnMappingStep } from './steps/ColumnMappingStep';
@@ -26,9 +26,12 @@ const STEP_LABELS: Record<Step, string> = {
 export function ImportWizard() {
   const [step, setStep] = useState<Step>('entity');
   const [entityType, setEntityType] = useState<ImportEntityType | null>(null);
+  const [presetId, setPresetId] = useState<string | undefined>(undefined);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [mapping, setMapping] = useState<Record<string, string>>({});
+  const [mappingConfidence, setMappingConfidence] = useState<Record<string, MappingConfidence> | undefined>(undefined);
+  const [mappingSource, setMappingSource] = useState<'ai' | 'preset' | 'alias' | undefined>(undefined);
   const [duplicateStrategy, setDuplicateStrategy] = useState<DuplicateStrategy>('skip');
   const [mappingResult, setMappingResult] = useState<{
     validRows: number;
@@ -37,7 +40,7 @@ export function ImportWizard() {
   } | null>(null);
   const [importResult, setImportResult] = useState<ImportResult | null>(null);
 
-  const { upload, applyMapping, execute } = useImportExportMutations();
+  const { upload, applyMapping, execute, analyze } = useImportExportMutations();
 
   const stepIndex = STEP_ORDER.indexOf(step);
 
@@ -47,16 +50,18 @@ export function ImportWizard() {
       setSelectedFile(file);
 
       try {
-        const result = await upload.mutateAsync({ file, entityType });
+        const result = await upload.mutateAsync({ file, entityType, presetId });
         setPreview(result);
         setMapping(result.suggestedMapping);
+        setMappingConfidence(result.mappingConfidence);
+        setMappingSource(result.mappingSource);
         setStep('mapping');
         toast.success(`Parsed ${result.totalRows} rows`);
       } catch (err: any) {
         toast.error(err.message || 'Failed to upload file');
       }
     },
-    [entityType, upload]
+    [entityType, presetId, upload]
   );
 
   const handleApplyMapping = useCallback(async () => {
@@ -95,9 +100,12 @@ export function ImportWizard() {
   const handleReset = () => {
     setStep('entity');
     setEntityType(null);
+    setPresetId(undefined);
     setSelectedFile(null);
     setPreview(null);
     setMapping({});
+    setMappingConfidence(undefined);
+    setMappingSource(undefined);
     setDuplicateStrategy('skip');
     setMappingResult(null);
     setImportResult(null);
@@ -149,7 +157,12 @@ export function ImportWizard() {
       <Card>
         <CardContent className="pt-6">
           {step === 'entity' && (
-            <EntitySelectStep value={entityType} onChange={setEntityType} />
+            <EntitySelectStep
+              value={entityType}
+              onChange={setEntityType}
+              presetId={presetId}
+              onPresetChange={setPresetId}
+            />
           )}
           {step === 'upload' && (
             <FileUploadStep
@@ -166,6 +179,8 @@ export function ImportWizard() {
               availableFields={preview.availableFields}
               duplicateStrategy={duplicateStrategy}
               onDuplicateStrategyChange={setDuplicateStrategy}
+              mappingConfidence={mappingConfidence}
+              mappingSource={mappingSource}
             />
           )}
           {step === 'preview' && preview && (
@@ -176,6 +191,8 @@ export function ImportWizard() {
               invalidRows={mappingResult?.invalidRows ?? preview.invalidRows}
               isExecuting={execute.isPending}
               onExecute={handleExecute}
+              jobId={preview.jobId}
+              analyzeMutation={analyze}
             />
           )}
           {step === 'result' && importResult && entityType && (

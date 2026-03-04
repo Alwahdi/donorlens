@@ -7,6 +7,8 @@ import type {
   ApplyMappingResult,
   ExportInput,
   ImportEntityType,
+  PlatformPreset,
+  DataQualitySuggestion,
 } from '../types/import-export';
 
 function getCsrfToken(): string | null {
@@ -16,10 +18,15 @@ function getCsrfToken(): string | null {
 }
 
 export const importExportApi = {
-  async upload(file: File, entityType: ImportEntityType): Promise<ImportPreview> {
+  async getPresets(): Promise<PlatformPreset[]> {
+    return apiClient.get<PlatformPreset[]>('/api/import/presets');
+  },
+
+  async upload(file: File, entityType: ImportEntityType, presetId?: string): Promise<ImportPreview> {
     const formData = new FormData();
     formData.append('file', file);
     formData.append('entityType', entityType);
+    if (presetId) formData.append('presetId', presetId);
 
     const headers: Record<string, string> = {};
     const csrf = getCsrfToken();
@@ -56,6 +63,10 @@ export const importExportApi = {
   async getHistory(page = 1, limit = 20): Promise<ImportJob[]> {
     const data = await apiClient.get<ImportJob[]>(`/api/import/history?page=${page}&limit=${limit}`);
     return Array.isArray(data) ? data : [];
+  },
+
+  async analyze(jobId: string): Promise<DataQualitySuggestion[]> {
+    return apiClient.post<DataQualitySuggestion[]>(`/api/import/${jobId}/analyze`, {});
   },
 
   async exportData(input: ExportInput): Promise<Blob> {

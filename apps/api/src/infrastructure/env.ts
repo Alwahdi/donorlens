@@ -67,6 +67,9 @@ const envSchema = z.object({
 
   SENTRY_DSN: z.string().url().optional(),
   APP_VERSION: z.string().optional(),
+
+  // Platform admin seed (comma-separated emails, checked on startup)
+  SEED_ADMIN_EMAILS: z.string().optional(),
 });
 
 export const env = envSchema.parse(process.env);

@@ -3,8 +3,8 @@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@dl/ui/components/ui/select';
 import { Badge } from '@dl/ui/components/ui/badge';
 import { Label } from '@dl/ui/components/ui/label';
-import { ArrowRight, CheckCircle2, MinusCircle } from 'lucide-react';
-import type { ImportFieldDef, DuplicateStrategy } from '@dl/api';
+import { ArrowRight, CheckCircle2, MinusCircle, Sparkles, FileStack } from 'lucide-react';
+import type { ImportFieldDef, DuplicateStrategy, MappingConfidence } from '@dl/api';
 
 interface Props {
   headers: string[];
@@ -13,6 +13,22 @@ interface Props {
   availableFields: ImportFieldDef[];
   duplicateStrategy: DuplicateStrategy;
   onDuplicateStrategyChange: (strategy: DuplicateStrategy) => void;
+  mappingConfidence?: Record<string, MappingConfidence>;
+  mappingSource?: 'ai' | 'preset' | 'alias';
+}
+
+function ConfidenceDot({ level }: { level: MappingConfidence }) {
+  const colors: Record<MappingConfidence, string> = {
+    high: 'bg-green-500',
+    medium: 'bg-yellow-500',
+    low: 'bg-orange-500',
+  };
+  return (
+    <span
+      className={`inline-block w-2 h-2 rounded-full ${colors[level]}`}
+      title={`${level} confidence`}
+    />
+  );
 }
 
 export function ColumnMappingStep({
@@ -22,6 +38,8 @@ export function ColumnMappingStep({
   availableFields,
   duplicateStrategy,
   onDuplicateStrategyChange,
+  mappingConfidence,
+  mappingSource,
 }: Props) {
   const mappedFields = new Set(Object.values(mapping));
   const requiredFields = availableFields.filter((f) => f.required);
@@ -46,6 +64,24 @@ export function ColumnMappingStep({
         </p>
       </div>
 
+      {mappingSource === 'ai' && (
+        <div className="flex items-center gap-2 rounded-md border border-blue-500/50 bg-blue-500/10 p-3 text-sm">
+          <Sparkles className="h-4 w-4 text-blue-500 shrink-0" />
+          <p className="text-blue-700">
+            AI-suggested mappings — please verify before proceeding.
+          </p>
+        </div>
+      )}
+
+      {mappingSource === 'preset' && (
+        <div className="flex items-center gap-2 rounded-md border border-green-500/50 bg-green-500/10 p-3 text-sm">
+          <FileStack className="h-4 w-4 text-green-600 shrink-0" />
+          <p className="text-green-700">
+            Mappings pre-filled from platform preset. Adjust as needed.
+          </p>
+        </div>
+      )}
+
       {missingRequired.length > 0 && (
         <div className="rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm">
           <p className="font-medium text-amber-600">Missing required fields:</p>
@@ -62,6 +98,7 @@ export function ColumnMappingStep({
       <div className="space-y-2 max-h-[400px] overflow-y-auto pr-2">
         {headers.map((header) => {
           const isMapped = !!mapping[header];
+          const confidence = mappingConfidence?.[header];
           return (
             <div key={header} className="flex items-center gap-3 p-2 rounded-md bg-muted/30">
               <div className="flex-1 min-w-0">
@@ -93,9 +130,12 @@ export function ColumnMappingStep({
                   </SelectContent>
                 </Select>
               </div>
-              <div className="w-5 shrink-0">
+              <div className="w-5 shrink-0 flex items-center justify-center gap-1">
                 {isMapped ? (
-                  <CheckCircle2 className="h-4 w-4 text-green-500" />
+                  <>
+                    {confidence && <ConfidenceDot level={confidence} />}
+                    <CheckCircle2 className="h-4 w-4 text-green-500" />
+                  </>
                 ) : (
                   <MinusCircle className="h-4 w-4 text-muted-foreground/40" />
                 )}

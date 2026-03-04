@@ -1,9 +1,11 @@
 'use client';
 
-import { CheckCircle2, XCircle, AlertTriangle, Loader2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { CheckCircle2, XCircle, AlertTriangle, Loader2, ChevronDown, ChevronUp, Info, ShieldAlert } from 'lucide-react';
 import { Button } from '@dl/ui/components/ui/button';
 import { Badge } from '@dl/ui/components/ui/badge';
-import type { PreviewRow } from '@dl/api';
+import type { PreviewRow, DataQualitySuggestion } from '@dl/api';
+import type { UseMutationResult } from '@tanstack/react-query';
 
 interface Props {
   preview: PreviewRow[];
@@ -12,9 +14,26 @@ interface Props {
   invalidRows: number;
   isExecuting: boolean;
   onExecute: () => void;
+  jobId: string;
+  analyzeMutation: UseMutationResult<DataQualitySuggestion[], Error, string>;
 }
 
-export function PreviewStep({ preview, totalRows, validRows, invalidRows, isExecuting, onExecute }: Props) {
+const severityConfig = {
+  info: { icon: Info, color: 'text-blue-500', bg: 'bg-blue-500/10', border: 'border-blue-500/30' },
+  warning: { icon: AlertTriangle, color: 'text-amber-500', bg: 'bg-amber-500/10', border: 'border-amber-500/30' },
+  error: { icon: ShieldAlert, color: 'text-red-500', bg: 'bg-red-500/10', border: 'border-red-500/30' },
+};
+
+export function PreviewStep({ preview, totalRows, validRows, invalidRows, isExecuting, onExecute, jobId, analyzeMutation }: Props) {
+  const [qualityExpanded, setQualityExpanded] = useState(true);
+  const suggestions = analyzeMutation.data;
+
+  useEffect(() => {
+    if (!analyzeMutation.data && !analyzeMutation.isPending && !analyzeMutation.isError) {
+      analyzeMutation.mutate(jobId);
+    }
+  }, [jobId]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
     <div className="space-y-4">
       <div>
@@ -37,6 +56,68 @@ export function PreviewStep({ preview, totalRows, validRows, invalidRows, isExec
           <div className="text-center">
             <p className="text-2xl font-bold text-red-500">{invalidRows}</p>
             <p className="text-xs text-muted-foreground">Invalid</p>
+          </div>
+        )}
+      </div>
+
+      {/* Data Quality Section */}
+      <div className="rounded-lg border">
+        <button
+          onClick={() => setQualityExpanded(!qualityExpanded)}
+          className="flex items-center justify-between w-full p-3 text-sm font-medium hover:bg-muted/30 transition-colors"
+        >
+          <span className="flex items-center gap-2">
+            Data Quality
+            {analyzeMutation.isPending && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
+            {suggestions && suggestions.length > 0 && (
+              <Badge variant="secondary" className="text-xs">
+                {suggestions.length} {suggestions.length === 1 ? 'suggestion' : 'suggestions'}
+              </Badge>
+            )}
+            {suggestions && suggestions.length === 0 && (
+              <Badge variant="secondary" className="text-xs text-green-600">
+                No issues found
+              </Badge>
+            )}
+          </span>
+          {qualityExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+        </button>
+        {qualityExpanded && (
+          <div className="border-t px-3 pb-3">
+            {analyzeMutation.isPending && (
+              <div className="flex items-center gap-2 py-3 text-sm text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Analyzing data quality...
+              </div>
+            )}
+            {analyzeMutation.isError && (
+              <p className="py-3 text-sm text-muted-foreground">Unable to analyze data quality.</p>
+            )}
+            {suggestions && suggestions.length === 0 && (
+              <div className="flex items-center gap-2 py-3 text-sm text-green-600">
+                <CheckCircle2 className="h-4 w-4" />
+                Data looks good — no issues detected.
+              </div>
+            )}
+            {suggestions && suggestions.length > 0 && (
+              <div className="space-y-2 pt-2">
+                {suggestions.map((s, i) => {
+                  const config = severityConfig[s.severity];
+                  const Icon = config.icon;
+                  return (
+                    <div key={i} className={`flex items-start gap-2 p-2 rounded-md text-sm ${config.bg} border ${config.border}`}>
+                      <Icon className={`h-4 w-4 mt-0.5 shrink-0 ${config.color}`} />
+                      <div className="min-w-0">
+                        <p>{s.message}</p>
+                        {s.suggestion && (
+                          <p className="text-xs text-muted-foreground mt-0.5">{s.suggestion}</p>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
       </div>

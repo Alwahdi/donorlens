@@ -1,6 +1,8 @@
 'use client';
 
-import { Users, DollarSign, Megaphone, CalendarDays } from 'lucide-react';
+import { useState } from 'react';
+import { Users, DollarSign, Megaphone, CalendarDays, ChevronDown, ChevronUp, X } from 'lucide-react';
+import { useImportPresetsQuery } from '@dl/api';
 import type { ImportEntityType } from '@dl/api';
 
 const ENTITY_OPTIONS: { type: ImportEntityType; label: string; description: string; icon: React.ReactNode }[] = [
@@ -13,9 +15,14 @@ const ENTITY_OPTIONS: { type: ImportEntityType; label: string; description: stri
 interface Props {
   value: ImportEntityType | null;
   onChange: (type: ImportEntityType) => void;
+  presetId?: string;
+  onPresetChange: (presetId: string | undefined) => void;
 }
 
-export function EntitySelectStep({ value, onChange }: Props) {
+export function EntitySelectStep({ value, onChange, presetId, onPresetChange }: Props) {
+  const [showPresets, setShowPresets] = useState(!!presetId);
+  const { data: presets } = useImportPresetsQuery();
+
   return (
     <div className="space-y-4">
       <div>
@@ -40,6 +47,50 @@ export function EntitySelectStep({ value, onChange }: Props) {
             </div>
           </button>
         ))}
+      </div>
+
+      {/* Platform Presets */}
+      <div className="pt-2">
+        <button
+          type="button"
+          onClick={() => setShowPresets(!showPresets)}
+          className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
+        >
+          {showPresets ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+          Importing from another platform?
+        </button>
+
+        {showPresets && presets && (
+          <div className="mt-3 space-y-2">
+            <p className="text-xs text-muted-foreground">
+              Select your source platform for automatic column mapping:
+            </p>
+            {presetId && (
+              <button
+                onClick={() => onPresetChange(undefined)}
+                className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-md bg-primary/10 text-primary"
+              >
+                {presets.find((p) => p.id === presetId)?.name}
+                <X className="h-3 w-3" />
+              </button>
+            )}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {presets.map((preset) => (
+                <button
+                  key={preset.id}
+                  onClick={() => onPresetChange(preset.id === presetId ? undefined : preset.id)}
+                  className={`px-3 py-2 text-sm rounded-md border text-left transition-colors ${
+                    presetId === preset.id
+                      ? 'border-primary bg-primary/10 text-primary'
+                      : 'border-border hover:bg-accent/50'
+                  }`}
+                >
+                  {preset.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

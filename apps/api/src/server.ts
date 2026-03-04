@@ -8,7 +8,7 @@ import { checkDatabaseHealth, getDatabaseStats } from './infrastructure/database
 import { pool, closeDatabase, getPoolStats } from './infrastructure/database/client.js';
 import { createAuthMiddleware, initOrgValidation } from './infrastructure/auth/middleware.js';
 import { initBlocklist } from './infrastructure/auth/blocklist.js';
-import { initPlatformAdminCache } from './infrastructure/auth/platform-admin.js';
+import { initPlatformAdminCache, seedPlatformAdmins } from './infrastructure/auth/platform-admin.js';
 import { authRoutes } from './modules/auth/routes.js';
 import { mfaRoutes } from './modules/auth/mfa/routes.js';
 import { sessionRoutes } from './modules/auth/sessions/routes.js';
@@ -438,6 +438,11 @@ process.on('SIGINT', () => shutdown('SIGINT'));
 
 const start = async () => {
   try {
+    // Seed platform admins on first run (only if no admins exist yet)
+    if (env.SEED_ADMIN_EMAILS) {
+      await seedPlatformAdmins(env.SEED_ADMIN_EMAILS);
+    }
+
     await initSocketIO(server);
     const port = Number(env.PORT);
     await server.listen({ port, host: '0.0.0.0' });
