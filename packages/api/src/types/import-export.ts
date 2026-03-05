@@ -106,8 +106,18 @@ export interface ApplyMappingResult {
   errors: ValidationError[];
 }
 
+export interface EntityTypeDetection {
+  entityType: ImportEntityType;
+  confidence: number;
+  scores: Record<ImportEntityType, number>;
+}
+
 export interface ExportInput {
   entityType: ImportEntityType;
   format: ImportExportFormat;
   filters?: Record<string, any>;
+}
+
+export interface SmartImportPreview extends ImportPreview {
+  detectedType?: EntityTypeDetection;
 }

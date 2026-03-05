@@ -58,9 +58,9 @@ export async function importExportRoutes(app: FastifyInstance) {
       }
 
       const buffer = await data.toBuffer();
-      const entityType = (data.fields.entityType as any)?.value;
+      const entityType = (data.fields.entityType as any)?.value || undefined;
       const presetId = (data.fields.presetId as any)?.value || undefined;
-      const parsed = uploadSchema.parse({ entityType, presetId });
+      const parsed = uploadSchema.parse({ entityType: entityType || undefined, presetId });
 
       const preview = await importExportService.uploadAndPreview(
         organizationId,
@@ -94,7 +94,8 @@ export async function importExportRoutes(app: FastifyInstance) {
         organizationId,
         jobId,
         body.columnMapping,
-        body.duplicateStrategy
+        body.duplicateStrategy,
+        body.entityType
       );
 
       return sendSuccess(reply, result);

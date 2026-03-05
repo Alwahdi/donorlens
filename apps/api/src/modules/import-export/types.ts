@@ -102,3 +102,9 @@ export interface ParsedFileData {
   headers: string[];
   rows: Record<string, string>[];
 }
+
+export interface EntityTypeDetection {
+  entityType: EntityType;
+  confidence: number;
+  scores: Record<EntityType, number>;
+}

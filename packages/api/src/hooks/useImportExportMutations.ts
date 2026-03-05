@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { importExportApi } from '../api/import-export';
-import type { ImportEntityType, ApplyMappingInput, ExportInput } from '../types/import-export';
+import type { ImportEntityType, ApplyMappingInput } from '../types/import-export';
 
 export const importExportKeys = {
   all: ['import-export'] as const,
@@ -36,12 +36,12 @@ export function useImportExportMutations() {
   const queryClient = useQueryClient();
 
   const upload = useMutation({
-    mutationFn: ({ file, entityType, presetId }: { file: File; entityType: ImportEntityType; presetId?: string }) =>
+    mutationFn: ({ file, entityType, presetId }: { file: File; entityType?: ImportEntityType; presetId?: string }) =>
       importExportApi.upload(file, entityType, presetId),
   });
 
   const applyMapping = useMutation({
-    mutationFn: ({ jobId, input }: { jobId: string; input: ApplyMappingInput }) =>
+    mutationFn: ({ jobId, input }: { jobId: string; input: ApplyMappingInput & { entityType?: ImportEntityType } }) =>
       importExportApi.applyMapping(jobId, input),
   });
 
@@ -49,6 +49,11 @@ export function useImportExportMutations() {
     mutationFn: (jobId: string) => importExportApi.execute(jobId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: importExportKeys.history() });
+      queryClient.invalidateQueries({ queryKey: ['donors'] });
+      queryClient.invalidateQueries({ queryKey: ['campaigns', 'list'] });
+      queryClient.invalidateQueries({ queryKey: ['events', 'list'] });
+      queryClient.invalidateQueries({ queryKey: ['donations'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] });
     },
   });
 
@@ -57,7 +62,8 @@ export function useImportExportMutations() {
   });
 
   const exportData = useMutation({
-    mutationFn: (input: ExportInput) => importExportApi.exportData(input),
+    mutationFn: (input: { entityType: ImportEntityType; format: 'csv' | 'xlsx'; filters?: Record<string, any> }) =>
+      importExportApi.exportData(input),
   });
 
   return { upload, applyMapping, execute, analyze, exportData };

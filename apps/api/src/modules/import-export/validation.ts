@@ -1,13 +1,14 @@
 import { z } from 'zod';
 
 export const uploadSchema = z.object({
-  entityType: z.enum(['contacts', 'donations', 'campaigns', 'events']),
+  entityType: z.enum(['contacts', 'donations', 'campaigns', 'events']).optional(),
   presetId: z.string().optional(),
 });
 
 export const applyMappingSchema = z.object({
   columnMapping: z.record(z.string(), z.string()),
   duplicateStrategy: z.enum(['skip', 'update', 'create']).default('skip'),
+  entityType: z.enum(['contacts', 'donations', 'campaigns', 'events']).optional(),
 });
 
 export const exportSchema = z.object({

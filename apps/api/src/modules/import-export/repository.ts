@@ -89,6 +89,7 @@ export class ImportJobRepository {
       columnMapping: Record<string, string>;
       duplicateStrategy: string;
       validationErrors: ValidationError[];
+      entityType: string;
     }>
   ): Promise<void> {
     const set: Record<string, any> = {
@@ -104,6 +105,7 @@ export class ImportJobRepository {
     if (extras?.columnMapping !== undefined) set.column_mapping = sql`${JSON.stringify(extras.columnMapping)}::jsonb`;
     if (extras?.duplicateStrategy !== undefined) set.duplicate_strategy = extras.duplicateStrategy;
     if (extras?.validationErrors !== undefined) set.validation_errors = sql`${JSON.stringify(extras.validationErrors)}::jsonb`;
+    if (extras?.entityType !== undefined) set.entity_type = extras.entityType;
 
     await (db.updateTable('import_jobs') as any)
       .set(set)

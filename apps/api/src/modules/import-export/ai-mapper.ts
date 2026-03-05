@@ -1,7 +1,7 @@
 import { env } from '../../infrastructure/env.js';
 import { logger } from '../../infrastructure/observability/index.js';
 import { fieldMaps } from './field-maps.js';
-import type { EntityType, MappingConfidence } from './types.js';
+import type { EntityType, MappingConfidence, EntityTypeDetection } from './types.js';
 
 export interface AIMappingResult {
   mapping: Record<string, string>;
@@ -10,6 +10,57 @@ export interface AIMappingResult {
 }
 
 const AI_TIMEOUT_MS = 10_000;
+
+export async function aiDetectEntityType(
+  headers: string[],
+  sampleRows: Record<string, string>[]
+): Promise<EntityTypeDetection | null> {
+  if (!env.ANTHROPIC_API_KEY || env.ANTHROPIC_API_KEY.includes('your-')) return null;
+
+  const entityTypes: EntityType[] = ['contacts', 'donations', 'campaigns', 'events'];
+  const fieldSummary = entityTypes.map((et) => {
+    const fields = fieldMaps[et].filter((f) => !f.virtual).map((f) => f.key).join(', ');
+    return `- ${et}: ${fields}`;
+  }).join('\n');
+
+  const sampleText = sampleRows.slice(0, 3).map((row, i) => `Row ${i + 1}: ${JSON.stringify(row)}`).join('\n');
+
+  const prompt = `You are a data classification assistant. Given CSV headers and sample data, determine what type of data this file contains.
+
+Possible types:
+${fieldSummary}
+
+File headers: ${JSON.stringify(headers)}
+
+Sample data:
+${sampleText}
+
+Respond with ONLY valid JSON:
+{"entityType": "contacts"|"donations"|"campaigns"|"events", "confidence": 0.0-1.0}`;
+
+  try {
+    const { anthropic } = await import('../../infrastructure/ai/providers/anthropic.js');
+    const resultPromise = anthropic.complete({ messages: [{ role: 'user', content: prompt }], temperature: 0, maxTokens: 128 });
+    const timeoutPromise = new Promise<never>((_, reject) => setTimeout(() => reject(new Error('AI timeout')), AI_TIMEOUT_MS));
+    const response = await Promise.race([resultPromise, timeoutPromise]);
+
+    let jsonStr = response.trim();
+    const codeBlockMatch = jsonStr.match(/```(?:json)?\s*([\s\S]*?)```/);
+    if (codeBlockMatch) jsonStr = codeBlockMatch[1]!.trim();
+
+    const parsed = JSON.parse(jsonStr) as { entityType: string; confidence: number };
+    if (!entityTypes.includes(parsed.entityType as EntityType)) return null;
+
+    return {
+      entityType: parsed.entityType as EntityType,
+      confidence: Math.min(1, Math.max(0, parsed.confidence)),
+      scores: { contacts: 0, donations: 0, campaigns: 0, events: 0, [parsed.entityType]: parsed.confidence * 10 },
+    };
+  } catch (err) {
+    logger.warn({ err }, 'AI entity type detection failed');
+    return null;
+  }
+}
 
 export async function aiDetectMapping(
   headers: string[],

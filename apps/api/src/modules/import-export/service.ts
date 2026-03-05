@@ -1,6 +1,6 @@
 import { db, withTransaction } from '../../infrastructure/database/kysely.js';
 import { importJobRepository } from './repository.js';
-import { fieldMaps, autoDetectMapping } from './field-maps.js';
+import { fieldMaps, autoDetectMapping, detectEntityTypeFromHeaders } from './field-maps.js';
 import { parseCsv } from './parsers/csv-parser.js';
 import { parseXlsx } from './parsers/xlsx-parser.js';
 import { CsvExporter } from '../reports/exporters/csv-exporter.js';
@@ -9,7 +9,7 @@ import { NotFoundError, BadRequestError } from '../../infrastructure/errors/inde
 import { logger } from '../../infrastructure/observability/index.js';
 import { applyFieldTransform, splitFullName } from './transforms.js';
 import { getPresetMapping } from './platform-presets.js';
-import { aiDetectMapping } from './ai-mapper.js';
+import { aiDetectMapping, aiDetectEntityType } from './ai-mapper.js';
 import { cache } from '../../infrastructure/cache/redis.js';
 import type {
   EntityType,
@@ -23,6 +23,8 @@ import type {
   MappingConfidence,
   MappingSource,
   DataQualitySuggestion,
+  EntityTypeDetection,
+  ImportFieldDef,
 } from './types.js';
 import type { ReportResult, ColumnDefinition } from '../reports/types.js';
 
@@ -57,11 +59,11 @@ export class ImportExportService {
   async uploadAndPreview(
     orgId: string,
     userId: string,
-    entityType: EntityType,
+    entityType: EntityType | undefined,
     fileName: string,
     buffer: Buffer,
     presetId?: string
-  ): Promise<ImportPreview> {
+  ): Promise<ImportPreview & { detectedType?: EntityTypeDetection }> {
     if (buffer.length > MAX_FILE_SIZE) {
       throw new BadRequestError('File exceeds 10MB limit', 'FILE_TOO_LARGE');
     }
@@ -84,6 +86,32 @@ export class ImportExportService {
       throw new BadRequestError(`File exceeds ${MAX_ROWS.toLocaleString()} row limit`, 'TOO_MANY_ROWS');
     }
 
+    // Auto-detect entity type if not provided
+    let detectedType: EntityTypeDetection | undefined;
+    if (!entityType) {
+      const heuristic = detectEntityTypeFromHeaders(parsed.headers, parsed.rows.slice(0, 10));
+
+      // If heuristic confidence is low, try AI detection
+      if (heuristic.confidence < 0.6) {
+        try {
+          const aiDetection = await aiDetectEntityType(parsed.headers, parsed.rows.slice(0, 5));
+          if (aiDetection && aiDetection.confidence > heuristic.confidence) {
+            detectedType = aiDetection;
+            entityType = aiDetection.entityType;
+          } else {
+            detectedType = heuristic;
+            entityType = heuristic.entityType;
+          }
+        } catch {
+          detectedType = heuristic;
+          entityType = heuristic.entityType;
+        }
+      } else {
+        detectedType = heuristic;
+        entityType = heuristic.entityType;
+      }
+    }
+
     // Mapping priority: preset → AI → alias-based
     let suggestedMapping: Record<string, string>;
     let mappingConfidence: Record<string, MappingConfidence> | undefined;
@@ -99,7 +127,6 @@ export class ImportExportService {
         mappingSource = 'alias';
       }
     } else {
-      // Try AI mapping first
       try {
         const aiResult = await aiDetectMapping(parsed.headers, parsed.rows.slice(0, 5), entityType);
         if (aiResult) {
@@ -155,6 +182,7 @@ export class ImportExportService {
       availableFields: fieldMaps[entityType],
       mappingConfidence,
       mappingSource,
+      detectedType,
     };
   }
 
@@ -162,33 +190,46 @@ export class ImportExportService {
     orgId: string,
     jobId: string,
     columnMapping: Record<string, string>,
-    duplicateStrategy: DuplicateStrategy
-  ): Promise<{ validRows: number; invalidRows: number; preview: PreviewRow[]; errors: ValidationError[] }> {
+    duplicateStrategy: DuplicateStrategy,
+    entityTypeOverride?: EntityType
+  ): Promise<{ validRows: number; invalidRows: number; preview: PreviewRow[]; errors: ValidationError[]; availableFields?: ImportFieldDef[] }> {
     const job = await importJobRepository.findById(orgId, jobId);
     if (!job) throw new NotFoundError('Import job not found', 'IMPORT_JOB_NOT_FOUND');
 
     const stored = await getJobData(jobId);
     if (!stored) throw new BadRequestError('File data expired. Please re-upload.', 'DATA_EXPIRED');
 
-    const entityType = job.entityType as EntityType;
+    const entityType = entityTypeOverride || job.entityType as EntityType;
+    const entityTypeChanged = entityTypeOverride && entityTypeOverride !== job.entityType;
+
+    // If entity type changed, re-map columns
+    let finalMapping = columnMapping;
+    if (entityTypeChanged) {
+      finalMapping = autoDetectMapping(stored.headers, entityType);
+    }
+
     const { validRows, invalidRows, previewRows, errors } = this.validateRows(
       stored.rows,
-      columnMapping,
+      finalMapping,
       entityType,
       0
     );
 
-    await importJobRepository.updateStatus(jobId, 'ready', { validRows, invalidRows }, {
-      columnMapping,
+    const extras: Record<string, any> = {
+      columnMapping: finalMapping,
       duplicateStrategy,
       validationErrors: errors.slice(0, 500),
-    });
+    };
+    if (entityTypeChanged) extras.entityType = entityType;
+
+    await importJobRepository.updateStatus(jobId, 'ready', { validRows, invalidRows }, extras);
 
     return {
       validRows,
       invalidRows,
       preview: previewRows.slice(0, PREVIEW_ROWS),
       errors: errors.slice(0, 500),
+      ...(entityTypeChanged ? { availableFields: fieldMaps[entityType] } : {}),
     };
   }
 

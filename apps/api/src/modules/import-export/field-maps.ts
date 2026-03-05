@@ -1,4 +1,4 @@
-import type { ImportFieldDef, EntityType } from './types.js';
+import type { ImportFieldDef, EntityType, EntityTypeDetection } from './types.js';
 
 const contactFields: ImportFieldDef[] = [
   { key: 'fullName', label: 'Full Name', required: false, type: 'string', aliases: ['full_name', 'name', 'donor_name', 'constituent_name', 'contact_name', 'display_name'], virtual: true },
@@ -88,4 +88,63 @@ export function autoDetectMapping(
   }
 
   return mapping;
+}
+
+export function detectEntityTypeFromHeaders(
+  headers: string[],
+  sampleRows?: Record<string, string>[]
+): EntityTypeDetection {
+  const normalized = headers.map((h) => h.toLowerCase().trim().replace(/[^a-z0-9_]/g, '_'));
+  const scores: Record<EntityType, number> = { contacts: 0, donations: 0, campaigns: 0, events: 0 };
+
+  for (const entityType of Object.keys(fieldMaps) as EntityType[]) {
+    const fields = fieldMaps[entityType];
+    for (const norm of normalized) {
+      for (const field of fields) {
+        if (norm === field.key.toLowerCase()) {
+          scores[entityType] += field.required ? 3 : 1;
+          break;
+        }
+        for (const alias of field.aliases) {
+          if (norm === alias.replace(/[^a-z0-9_]/g, '_')) {
+            scores[entityType] += field.required ? 3 : 1;
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  // Boost scores based on discriminating header patterns
+  const headerStr = normalized.join(' ');
+  if (/amount|gift|donation_amount|gift_amount|total_given/.test(headerStr)) scores.donations += 5;
+  if (/donor_email|donor_name|contact_email/.test(headerStr)) scores.donations += 3;
+  if (/is_recurring|recurring|payment_method/.test(headerStr)) scores.donations += 4;
+  if (/first_?name|last_?name|full_?name|phone|email/.test(headerStr)) scores.contacts += 3;
+  if (/donor_status|address_?line|postal_?code|zip/.test(headerStr)) scores.contacts += 4;
+  if (/goal_?amount|campaign_?name|campaign_?type/.test(headerStr)) scores.campaigns += 5;
+  if (/venue|capacity|is_virtual|virtual_url|event_?type|event_?name/.test(headerStr)) scores.events += 5;
+  if (/start_?date|end_?date/.test(headerStr)) {
+    scores.campaigns += 1;
+    scores.events += 1;
+  }
+
+  // Check sample data for patterns (e.g., currency values suggest donations)
+  if (sampleRows && sampleRows.length > 0) {
+    const allValues = sampleRows.flatMap((r) => Object.values(r));
+    const hasCurrencyValues = allValues.some((v) => /^\$?\d+[\d,.]*$/.test(v?.trim() || ''));
+    const hasEmailLike = allValues.some((v) => /@/.test(v || ''));
+    if (hasCurrencyValues && hasEmailLike) scores.donations += 2;
+    else if (hasEmailLike && !hasCurrencyValues) scores.contacts += 2;
+  }
+
+  const sorted = (Object.entries(scores) as [EntityType, number][]).sort((a, b) => b[1] - a[1]);
+  const [best, second] = sorted;
+  const confidence = best![1] === 0 ? 0 : Math.min(1, best![1] / (best![1] + (second?.[1] || 0)));
+
+  return {
+    entityType: best![0],
+    confidence,
+    scores,
+  };
 }

@@ -18,7 +18,7 @@ export default function ImportExportPage() {
         <div>
           <h1 className="text-3xl font-bold">Import / Export</h1>
           <p className="text-muted-foreground mt-1">
-            Bulk import contacts, donations, campaigns, and events or export your data
+            Drop any file to import — we'll figure out the rest
           </p>
         </div>
 

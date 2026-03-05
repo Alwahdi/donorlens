@@ -9,6 +9,7 @@ import type {
   ImportEntityType,
   PlatformPreset,
   DataQualitySuggestion,
+  SmartImportPreview,
 } from '../types/import-export';
 
 function getCsrfToken(): string | null {
@@ -22,10 +23,10 @@ export const importExportApi = {
     return apiClient.get<PlatformPreset[]>('/api/import/presets');
   },
 
-  async upload(file: File, entityType: ImportEntityType, presetId?: string): Promise<ImportPreview> {
+  async upload(file: File, entityType?: ImportEntityType, presetId?: string): Promise<SmartImportPreview> {
     const formData = new FormData();
     formData.append('file', file);
-    formData.append('entityType', entityType);
+    if (entityType) formData.append('entityType', entityType);
     if (presetId) formData.append('presetId', presetId);
 
     const headers: Record<string, string> = {};
@@ -48,8 +49,11 @@ export const importExportApi = {
     return json.data;
   },
 
-  async applyMapping(jobId: string, input: ApplyMappingInput): Promise<ApplyMappingResult> {
-    return apiClient.put<ApplyMappingResult>(`/api/import/${jobId}/mapping`, input);
+  async applyMapping(
+    jobId: string,
+    input: ApplyMappingInput & { entityType?: ImportEntityType }
+  ): Promise<ApplyMappingResult & { availableFields?: any[] }> {
+    return apiClient.put<ApplyMappingResult & { availableFields?: any[] }>(`/api/import/${jobId}/mapping`, input);
   },
 
   async execute(jobId: string): Promise<ImportResult> {
