@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { requireAuth } from '../../infrastructure/auth/index.js';
@@ -156,7 +157,7 @@ async function adminSupportRoutes(fastify: FastifyInstance) {
       const [ticketMessage] = await db
         .insertInto('supportTicketMessages')
         .values({
-          id: crypto.randomUUID(),
+          id: randomUUID(),
           ticket_id: id,
           user_id: adminUserId,
           message,
@@ -244,7 +245,7 @@ async function adminSupportRoutes(fastify: FastifyInstance) {
       const [chatMessage] = await db
         .insertInto('supportChatMessages')
         .values({
-          id: crypto.randomUUID(),
+          id: randomUUID(),
           session_id: id,
           user_id: adminUserId,
           message,

@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { FastifyInstance } from 'fastify';
 import { requireAuth } from '../../infrastructure/auth/index.js';
 import { requireTenantContext } from '../../infrastructure/tenant/context.js';
@@ -114,7 +115,7 @@ export async function createNotification(input: CreateNotificationInput) {
   const notification = await db
     .insertInto('notifications')
     .values({
-      id: crypto.randomUUID(),
+      id: randomUUID(),
       organization_id: input.organizationId,
       type: input.type,
       title: input.title,

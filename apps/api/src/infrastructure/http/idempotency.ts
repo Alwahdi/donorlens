@@ -17,6 +17,7 @@
  *   });
  */
 
+import { randomUUID } from 'crypto';
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import { db } from '../database/kysely.js';
 import { logger } from '../observability/logger.js';
@@ -115,7 +116,7 @@ export async function storeIdempotencyResponse(
     await db
       .insertInto('idempotency_keys')
       .values({
-        id: crypto.randomUUID(),
+        id: randomUUID(),
         idempotency_key: key,
         organization_id: organizationId,
         user_id: user?.id,
@@ -204,7 +205,7 @@ export async function withIdempotency<T>(
   await db
     .insertInto('idempotency_keys')
     .values({
-      id: crypto.randomUUID(),
+      id: randomUUID(),
       idempotency_key: key,
       organization_id: organizationId,
       user_id: (request as any).user?.id,

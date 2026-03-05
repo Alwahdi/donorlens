@@ -8,6 +8,7 @@
  * - Cost control
  */
 
+import { randomUUID } from 'crypto';
 import { db } from '../database/kysely.js';
 import { cache } from '../cache/redis.js';
 import { logger } from '../observability/logger.js';
@@ -207,7 +208,7 @@ export class FeatureFlagService {
     const flag = await db
       .insertInto('feature_flags')
       .values({
-        id: crypto.randomUUID(),
+        id: randomUUID(),
         flag_name: data.flagName,
         description: data.description,
         enabled: data.enabled ?? false,

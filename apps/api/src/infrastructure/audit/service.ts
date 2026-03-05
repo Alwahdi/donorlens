@@ -7,6 +7,7 @@
  * - Debugging
  */
 
+import { randomUUID } from 'crypto';
 import { db } from '../database/kysely.js';
 import { logger } from '../observability/logger.js';
 import type { FastifyRequest } from 'fastify';
@@ -50,7 +51,7 @@ export class AuditService {
       await db
         .insertInto('audit_logs')
         .values({
-          id: crypto.randomUUID(),
+          id: randomUUID(),
           organization_id: entry.organizationId,
           user_id: entry.userId,
           action: entry.action,

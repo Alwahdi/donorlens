@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { FastifyInstance } from 'fastify';
 import { requireAuth } from '../../infrastructure/auth/index.js';
 import { requireTenantContext } from '../../infrastructure/tenant/context.js';
@@ -167,7 +168,7 @@ async function supportRoutes(fastify: FastifyInstance) {
       const [ticket] = await db
         .insertInto('supportTickets')
         .values({
-          id: crypto.randomUUID(),
+          id: randomUUID(),
           organization_id: organizationId,
           user_id: userId,
           title,
@@ -261,7 +262,7 @@ async function supportRoutes(fastify: FastifyInstance) {
       const [ticketMessage] = await db
         .insertInto('supportTicketMessages')
         .values({
-          id: crypto.randomUUID(),
+          id: randomUUID(),
           ticket_id: ticketId,
           user_id: userId,
           message,
@@ -306,7 +307,7 @@ async function supportRoutes(fastify: FastifyInstance) {
       const [session] = await db
         .insertInto('supportChatSessions')
         .values({
-          id: crypto.randomUUID(),
+          id: randomUUID(),
           organization_id: organizationId,
           user_id: userId,
           status: 'waiting',
@@ -406,7 +407,7 @@ async function supportRoutes(fastify: FastifyInstance) {
       const [chatMessage] = await db
         .insertInto('supportChatMessages')
         .values({
-          id: crypto.randomUUID(),
+          id: randomUUID(),
           session_id: id,
           user_id: userId,
           message,
