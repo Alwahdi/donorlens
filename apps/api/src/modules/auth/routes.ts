@@ -37,11 +37,26 @@ const REFRESH_TOKEN_COOKIE = 'dl_refresh_token';
  * Set authentication cookies on response.
  * Also sets a CSRF token cookie (not httpOnly so JS can read it for the double-submit pattern).
  */
+function isIpAddress(hostname: string): boolean {
+  return /^\d{1,3}(\.\d{1,3}){3}$/.test(hostname) || hostname === 'localhost';
+}
+
+function useSecureCookies(): boolean {
+  const frontendUrl = process.env.FRONTEND_URL || process.env.ORG_WEB_URL;
+  if (frontendUrl) {
+    try {
+      return new URL(frontendUrl).protocol === 'https:';
+    } catch {}
+  }
+  return isProduction;
+}
+
 function getCookieDomain(): string {
   const frontendUrl = process.env.FRONTEND_URL || process.env.ORG_WEB_URL;
   if (frontendUrl) {
     try {
       const hostname = new URL(frontendUrl).hostname;
+      if (isIpAddress(hostname)) return '';
       const parts = hostname.split('.');
       if (parts.length >= 2) return '.' + parts.slice(-2).join('.');
     } catch {}
@@ -49,6 +64,7 @@ function getCookieDomain(): string {
   return '';
 }
 
+const SECURE_COOKIES = useSecureCookies();
 const COOKIE_DOMAIN = isProduction ? getCookieDomain() : '';
 
 function setAuthCookies(
@@ -57,14 +73,14 @@ function setAuthCookies(
   refreshToken: string,
   expiresIn: number
 ): void {
-  const secureAttr = isProduction ? 'Secure; ' : '';
+  const secureAttr = SECURE_COOKIES ? 'Secure; ' : '';
   const domainAttr = COOKIE_DOMAIN ? `Domain=${COOKIE_DOMAIN}; ` : '';
-  const sameSite = isProduction ? 'None' : 'Lax';
+  const sameSite = SECURE_COOKIES ? 'None' : 'Lax';
   const csrfToken = generateCsrfToken();
   reply.header('Set-Cookie', [
     `${ACCESS_TOKEN_COOKIE}=${accessToken}; HttpOnly; SameSite=${sameSite}; ${secureAttr}${domainAttr}Path=/; Max-Age=${expiresIn}`,
     `${REFRESH_TOKEN_COOKIE}=${refreshToken}; HttpOnly; SameSite=${sameSite}; ${secureAttr}${domainAttr}Path=/; Max-Age=${60 * 60 * 24 * 30}`,
-    buildCsrfCookie(csrfToken, COOKIE_DOMAIN),
+    buildCsrfCookie(csrfToken, COOKIE_DOMAIN, SECURE_COOKIES),
   ]);
 }
 
@@ -72,9 +88,9 @@ function setAuthCookies(
  * Clear authentication cookies on response
  */
 function clearAuthCookies(reply: FastifyReply): void {
-  const secureAttr = isProduction ? 'Secure; ' : '';
+  const secureAttr = SECURE_COOKIES ? 'Secure; ' : '';
   const domainAttr = COOKIE_DOMAIN ? `Domain=${COOKIE_DOMAIN}; ` : '';
-  const sameSite = isProduction ? 'None' : 'Lax';
+  const sameSite = SECURE_COOKIES ? 'None' : 'Lax';
   reply.header('Set-Cookie', [
     `${ACCESS_TOKEN_COOKIE}=; HttpOnly; SameSite=${sameSite}; ${secureAttr}${domainAttr}Path=/; Max-Age=0`,
     `${REFRESH_TOKEN_COOKIE}=; HttpOnly; SameSite=${sameSite}; ${secureAttr}${domainAttr}Path=/; Max-Age=0`,

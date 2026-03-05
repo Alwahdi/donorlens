@@ -37,14 +37,14 @@ export function generateCsrfToken(): string {
   return randomBytes(32).toString('hex');
 }
 
-export function buildCsrfCookie(token: string, domain?: string): string {
-  const isProduction = process.env.NODE_ENV === 'production';
+export function buildCsrfCookie(token: string, domain?: string, secure?: boolean): string {
+  const useSecure = secure ?? process.env.NODE_ENV === 'production';
   const parts = [
     `${CSRF_COOKIE_NAME}=${token}`,
     'Path=/',
     `Max-Age=${60 * 60 * 24 * 30}`, // 30 days
   ];
-  if (isProduction) {
+  if (useSecure) {
     parts.push('Secure', domain ? 'SameSite=None' : 'SameSite=Lax');
   }
   if (domain) {
