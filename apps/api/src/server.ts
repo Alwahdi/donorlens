@@ -108,6 +108,8 @@ await server.register(cors, {
 
 await server.register(compress, { global: true });
 
+const frontendIsHttps = (process.env.FRONTEND_URL || '').startsWith('https://');
+
 await server.register(helmet, {
   contentSecurityPolicy: {
     directives: {
@@ -119,24 +121,24 @@ await server.register(helmet, {
       frameSrc: ['https://js.stripe.com', 'https://hooks.stripe.com'],
     },
   },
-  hsts: {
-    maxAge: 31536000, // 1 year
+  hsts: frontendIsHttps ? {
+    maxAge: 31536000,
     includeSubDomains: true,
     preload: true,
-  },
+  } : false,
 });
 
-// HTTP to HTTPS redirect in production (trust X-Forwarded-Proto from proxy/LB)
-server.addHook('onRequest', async (request, reply) => {
-  if (process.env.NODE_ENV === 'production') {
+// HTTP to HTTPS redirect in production — only when frontend is on HTTPS
+if (frontendIsHttps) {
+  server.addHook('onRequest', async (request, reply) => {
     if (request.url.startsWith('/health/')) return;
     const proto = (request.headers['x-forwarded-proto'] as string) || request.protocol;
     if (proto === 'http') {
       const httpsUrl = `https://${request.hostname}${request.url}`;
       return reply.redirect(httpsUrl, 301);
     }
-  }
-});
+  });
+}
 
 // Global rate limiting
 await server.register(rateLimit, globalRateLimitConfig);
