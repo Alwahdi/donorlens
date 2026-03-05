@@ -172,6 +172,10 @@ export const logger = {
       getLogger().fatal(context as LogContext, msg as string);
     }
   },
+
+  child(bindings: Record<string, unknown>) {
+    return getLogger().child(bindings);
+  },
 };
 
 // =============================================================================
