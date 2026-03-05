@@ -22,9 +22,11 @@ export class EncryptionService {
     const keyHex = encryptionKey || env.ENCRYPTION_KEY;
 
     if (!keyHex) {
-      logger.warn('ENCRYPTION_KEY not set, using default (NOT FOR PRODUCTION)');
-      // Generate a random key for development
-      this.key = crypto.randomBytes(KEY_LENGTH);
+      if (process.env.NODE_ENV === 'test') {
+        this.key = Buffer.alloc(KEY_LENGTH, 0);
+      } else {
+        throw new Error('ENCRYPTION_KEY environment variable is required');
+      }
     } else {
       this.key = Buffer.from(keyHex, 'hex');
 

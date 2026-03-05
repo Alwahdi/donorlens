@@ -101,7 +101,7 @@ export async function revokeAllUserTokens(
  * @returns true if the token should be rejected
  */
 export async function isUserTokenRevoked(userId: string, tokenIssuedAt: number): Promise<boolean> {
-  if (!_redis) return false;
+  if (!_redis) return true;
 
   const key = `${USER_REVOKE_PREFIX}${userId}`;
   const revokedAt = await _redis.get(key);

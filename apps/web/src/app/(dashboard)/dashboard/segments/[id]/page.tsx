@@ -24,6 +24,8 @@ import {
   type Segment,
 } from '@dl/api';
 import type { RuleGroup, Rule } from '@dl/api';
+import { useActionDeps } from '@/lib/actions/use-action-deps';
+import { segmentCapabilities } from '@/lib/actions/modules/segments';
 import {
   Sheet,
   SheetContent,
@@ -106,7 +108,11 @@ export default function SegmentDetailPage({
   const { data: contacts } = useSegmentContactsQuery(params.id);
   const { refresh, update } = useSegmentMutations();
 
-  const [editOpen, setEditOpen] = useState(false);
+  const actionDeps = useActionDeps({
+    mutations: { refresh },
+  });
+  const { sheetState } = actionDeps;
+
   const [editName, setEditName] = useState('');
   const [editDescription, setEditDescription] = useState('');
   const [editRules, setEditRules] = useState<RuleGroup>({ combinator: 'and', rules: [] });
@@ -118,7 +124,7 @@ export default function SegmentDetailPage({
     const rules =
       typeof segment.rules === 'string' ? JSON.parse(segment.rules) : segment.rules;
     setEditRules(rules);
-    setEditOpen(true);
+    sheetState.openSheet('edit-segment', segment);
   };
 
   const handleRefresh = async () => {
@@ -143,7 +149,7 @@ export default function SegmentDetailPage({
         },
       });
       toast.success('Segment updated');
-      setEditOpen(false);
+      sheetState.closeSheet('edit-segment');
     } catch (err: any) {
       toast.error(err.message ?? 'Failed to update segment');
     }
@@ -269,7 +275,7 @@ export default function SegmentDetailPage({
         )}
       </motion.div>
 
-      <Sheet open={editOpen} onOpenChange={(o) => !o && setEditOpen(false)}>
+      <Sheet open={sheetState.isOpen('edit-segment')} onOpenChange={(o) => !o && sheetState.closeSheet('edit-segment')}>
         <SheetContent className="flex flex-col p-0 sm:max-w-lg gap-0">
           <SheetHeader className="shrink-0 border-b border-border/60 px-6 py-4">
             <SheetTitle className="text-[15px] font-semibold">Edit Segment</SheetTitle>
@@ -317,7 +323,7 @@ export default function SegmentDetailPage({
               variant="outline"
               size="sm"
               className="text-[13px]"
-              onClick={() => setEditOpen(false)}
+              onClick={() => sheetState.closeSheet('edit-segment')}
             >
               Cancel
             </Button>

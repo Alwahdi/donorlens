@@ -1,5 +1,6 @@
 import { Kysely, PostgresDialect, CamelCasePlugin, type Generated } from 'kysely';
 import { pool } from './client.js';
+import { logger } from '../observability/logger.js';
 import type { Organization, User, Contact, Campaign, Donation } from '@dl/shared/types';
 
 // Extended database types with new tables
@@ -787,15 +788,14 @@ export const db = new Kysely<Database>({
     new CamelCasePlugin(),
   ],
   log(event) {
-    if (event.level === 'query') {
-      console.log('📊 Kysely Query:', {
+    if (event.level === 'query' && process.env.NODE_ENV !== 'production') {
+      logger.debug({
         sql: event.query.sql,
-        params: event.query.parameters,
         duration: `${event.queryDurationMillis.toFixed(2)}ms`,
-      });
+      }, 'Kysely query');
     }
     if (event.level === 'error') {
-      console.error('❌ Kysely Error:', event.error);
+      logger.error({ error: event.error }, 'Kysely error');
     }
   },
 });

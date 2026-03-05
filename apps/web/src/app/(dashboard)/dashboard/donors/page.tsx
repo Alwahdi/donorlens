@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import {
   DataTable,
@@ -10,23 +9,15 @@ import {
   TabsList,
   TabsTrigger,
   TabsContent,
-  type ActionDef,
-  type BulkActionDef,
   type ColumnDef,
 } from '@dl/ui/components/ui';
 import {
   Plus,
-  Eye,
-  Pencil,
-  Trash2,
-  Mail,
   Users,
-  Download,
   DollarSign,
   TrendingUp,
   UserCheck,
 } from 'lucide-react';
-import { toast } from 'sonner';
 import { EmptyState } from '@/components/ui/empty-state';
 import { StatCard } from '@/components/ui/stat-card';
 import { formatCurrency, formatDate } from '@/lib/format';
@@ -37,6 +28,8 @@ import { DonorDetailPanel } from '@/components/donors/donor-detail-panel';
 import { useDonorListQuery, useDonorMutations, type Donor } from '@dl/api';
 import { usePermissions } from '@/hooks/usePermissions';
 import { Permission } from '@/lib/permissions';
+import { useActions, useActionDeps } from '@/lib/actions';
+import { donorCapabilities } from '@/lib/actions/modules/donors';
 
 const STATUS_CONFIG: Record<string, { label: string; dot: string; badge: string }> = {
   active: {
@@ -83,10 +76,7 @@ function getAvatarColor(name: string): string {
 }
 
 export default function DonorsPage() {
-  const router = useRouter();
   const [globalFilter, setGlobalFilter] = useState('');
-  const [addDonorOpen, setAddDonorOpen] = useState(false);
-  const [editDonor, setEditDonor] = useState<Donor | null>(null);
   const [peekDonor, setPeekDonor] = useState<Donor | null>(null);
   const [tab, setTab] = useState('overview');
 
@@ -94,7 +84,13 @@ export default function DonorsPage() {
   const { remove } = useDonorMutations();
   const { can } = usePermissions();
   const canCreate = can(Permission.CONTACT_CREATE);
-  const canDelete = can(Permission.CONTACT_DELETE);
+
+  const actionDeps = useActionDeps({ mutations: { remove } });
+  const { sheetState } = actionDeps;
+  const { forRow, forBulk } = useActions(donorCapabilities);
+
+  const rowActions = useMemo(() => forRow(actionDeps), [forRow, actionDeps]);
+  const bulkActions = useMemo(() => forBulk(actionDeps), [forBulk, actionDeps]);
 
   const stats = useMemo(() => {
     const active = donors.filter((d) => d.donorStatus === 'active');
@@ -119,95 +115,6 @@ export default function DonorsPage() {
     }
     return counts;
   }, [donors]);
-
-  const rowActions: ActionDef<Donor>[] = [
-    {
-      id: 'view',
-      label: 'View Details',
-      icon: Eye,
-      onAction: (d) => router.push(`/dashboard/donors/${d.id}`),
-    },
-    {
-      id: 'edit',
-      label: 'Edit Donor',
-      icon: Pencil,
-      onAction: (d) => setEditDonor(d),
-    },
-    {
-      id: 'email',
-      label: 'Send Email',
-      icon: Mail,
-      onAction: (d) => {
-        toast.info(`Sending email to ${d.email}`);
-      },
-    },
-    ...(canDelete
-      ? [
-          {
-            id: 'delete',
-            label: 'Delete Donor',
-            icon: Trash2,
-            variant: 'destructive' as const,
-            onAction: (d: Donor) =>
-              remove.mutate(d.id, {
-                onSuccess: () => toast.success(`${d.firstName} ${d.lastName} deleted`),
-                onError: () => toast.error('Failed to delete donor'),
-              }),
-          },
-        ]
-      : []),
-  ];
-
-  const bulkActions: BulkActionDef<Donor>[] = [
-    {
-      id: 'export',
-      label: 'Export Selected',
-      icon: Download,
-      onAction: (rows) => {
-        const headers = ['First Name', 'Last Name', 'Email', 'Phone', 'Status', 'Total Given'];
-        const csvRows = rows.map(r =>
-          [r.firstName, r.lastName, r.email, r.phone, r.donorStatus, r.totalGiven].join(',')
-        );
-        const csv = [headers.join(','), ...csvRows].join('\n');
-        const blob = new Blob([csv], { type: 'text/csv' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `donors-export-${new Date().toISOString().split('T')[0]}.csv`;
-        a.click();
-        URL.revokeObjectURL(url);
-        toast.success(`Exported ${rows.length} donors`);
-      },
-    },
-    {
-      id: 'email-all',
-      label: 'Email All',
-      icon: Mail,
-      onAction: (rows) => {
-        const emails = rows.map(r => r.email).filter(Boolean).join(',');
-        if (!emails) {
-          toast.error('No email addresses found for selected donors');
-          return;
-        }
-        window.open(`mailto:${emails}`);
-      },
-    },
-    ...(canDelete
-      ? [
-          {
-            id: 'delete-all',
-            label: 'Delete Selected',
-            icon: Trash2,
-            variant: 'destructive' as const,
-            onAction: (rows: Donor[]) => {
-              if (!window.confirm(`Delete ${rows.length} donors? This action cannot be undone.`)) return;
-              rows.forEach((d) => remove.mutate(d.id));
-              toast.success(`Deleting ${rows.length} donors`);
-            },
-          },
-        ]
-      : []),
-  ];
 
   const columns: ColumnDef<Donor>[] = [
     {
@@ -322,7 +229,7 @@ export default function DonorsPage() {
           </p>
         </div>
         {canCreate && (
-          <Button size="sm" onClick={() => setAddDonorOpen(true)}>
+          <Button size="sm" onClick={() => sheetState.openSheet('add-donor')}>
             <Plus className="mr-1.5 h-3.5 w-3.5" />
             Add Donor
           </Button>
@@ -452,7 +359,7 @@ export default function DonorsPage() {
                   title="No donors yet"
                   description="Add your first donor to get started"
                   action={
-                    <Button size="sm" onClick={() => setAddDonorOpen(true)}>
+                    <Button size="sm" onClick={() => sheetState.openSheet('add-donor')}>
                       <Plus className="mr-1.5 h-3.5 w-3.5" />
                       Add Donor
                     </Button>
@@ -465,12 +372,15 @@ export default function DonorsPage() {
         </Tabs>
       </motion.div>
 
-      <AddDonorSheet open={addDonorOpen} onClose={() => setAddDonorOpen(false)} />
+      <AddDonorSheet
+        open={sheetState.isOpen('add-donor') && !sheetState.getData('add-donor')}
+        onClose={() => sheetState.closeSheet('add-donor')}
+      />
 
       <AddDonorSheet
-        open={!!editDonor}
-        onClose={() => setEditDonor(null)}
-        donor={editDonor ?? undefined}
+        open={sheetState.isOpen('add-donor') && !!sheetState.getData('add-donor')}
+        onClose={() => sheetState.closeSheet('add-donor')}
+        donor={sheetState.getData<Donor>('add-donor') ?? undefined}
       />
 
       <DonorDetailPanel
@@ -495,13 +405,13 @@ export default function DonorsPage() {
         onEdit={(d) => {
           setPeekDonor(null);
           const full = donors.find((x) => x.id === d.id);
-          if (full) setEditDonor(full);
+          if (full) sheetState.openSheet('add-donor', full);
         }}
         onDelete={(d) => {
           setPeekDonor(null);
           remove.mutate(d.id, {
-            onSuccess: () => toast.success(`${d.firstName} ${d.lastName} deleted`),
-            onError: () => toast.error('Failed to delete donor'),
+            onSuccess: () => actionDeps.toast.success(`${d.firstName} ${d.lastName} deleted`),
+            onError: () => actionDeps.toast.error('Failed to delete donor'),
           });
         }}
       />

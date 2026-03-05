@@ -44,7 +44,12 @@ export async function handleSendGridWebhook(
 ) {
   const verificationKey = env.SENDGRID_WEBHOOK_VERIFICATION_KEY;
 
-  if (verificationKey) {
+  if (!verificationKey) {
+    logger.error('SENDGRID_WEBHOOK_VERIFICATION_KEY not configured — rejecting webhook');
+    return reply.status(503).send({ error: 'Webhook verification not configured' });
+  }
+
+  {
     const signature = request.headers['x-twilio-email-event-webhook-signature'] as string;
     const timestamp = request.headers['x-twilio-email-event-webhook-timestamp'] as string;
 
@@ -147,11 +152,10 @@ async function incrementCampaignStat(
   campaignId: string,
   field: 'sent_count' | 'open_count' | 'click_count' | 'bounce_count' | 'unsubscribe_count'
 ): Promise<void> {
-  const campaign = await emailCampaignRepository.findById(campaignId);
-  if (!campaign) return;
-
-  const camelField = field.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
-  const current = Number(campaign[camelField] ?? campaign[field] ?? 0);
-
-  await emailCampaignRepository.updateStats(campaignId, { [field]: current + 1 });
+  const { db } = await import('../../infrastructure/database/kysely.js');
+  await db
+    .updateTable('email_campaigns' as any)
+    .set((eb: any) => ({ [field]: eb(field, '+', 1) }))
+    .where('id', '=', campaignId)
+    .execute();
 }

@@ -5,11 +5,12 @@
  */
 
 import crypto from 'crypto';
-import speakeasy from 'speakeasy';
+import * as OTPAuth from 'otpauth';
 import QRCode from 'qrcode';
 import type { DatabaseConnection } from '../../../infrastructure/database/client-adapter.js';
 import { createServiceLogger } from '../../../infrastructure/observability/index.js';
 import { NotFoundError, BadRequestError } from '../../../infrastructure/errors/index.js';
+import { encryption } from '../../../infrastructure/encryption/service.js';
 
 const logger = createServiceLogger('mfa-totp');
 
@@ -70,26 +71,30 @@ export class TOTPService {
       throw new BadRequestError('MFA is already enabled for this user', 'MFA_ALREADY_ENABLED');
     }
 
-    const secret = speakeasy.generateSecret({ length: 20 });
-    const qrCodeUrl = speakeasy.otpauthURL({
-      secret: secret.base32,
-      label: userEmail,
+    const otpSecret = new OTPAuth.Secret({ size: 20 });
+    const totp = new OTPAuth.TOTP({
       issuer: this.appName,
-      encoding: 'base32',
+      label: userEmail,
+      algorithm: 'SHA1',
+      digits: 6,
+      period: 30,
+      secret: otpSecret,
     });
+    const qrCodeUrl = totp.toString();
     const qrCodeDataUrl = await QRCode.toDataURL(qrCodeUrl);
     const recoveryCodes = this.generateRecoveryCodes(10);
+    const base32Secret = otpSecret.base32;
 
     if (existing) {
       await this.updateMFASecret(userId, {
-        secret: secret.base32,
+        secret: base32Secret,
         enabled: false,
         verifiedAt: null,
       });
     } else {
       await this.createMFASecret({
         userId,
-        secret: secret.base32,
+        secret: base32Secret,
         algorithm: 'SHA1',
         digits: 6,
         period: 30,
@@ -102,7 +107,7 @@ export class TOTPService {
     logger.info({ userId, email: userEmail }, 'MFA enrollment generated');
 
     return {
-      secret: secret.base32,
+      secret: base32Secret,
       qrCodeUrl,
       qrCodeDataUrl,
       recoveryCodes,
@@ -119,14 +124,15 @@ export class TOTPService {
       throw new BadRequestError('MFA is already enabled', 'MFA_ALREADY_ENABLED');
     }
 
-    const isValid = speakeasy.totp.verify({
-      secret: mfaSecret.secret,
-      encoding: 'base32',
-      token: code,
-      window: 1,
+    const totp = new OTPAuth.TOTP({
+      secret: OTPAuth.Secret.fromBase32(mfaSecret.secret),
+      algorithm: 'SHA1',
+      digits: 6,
+      period: 30,
     });
+    const delta = totp.validate({ token: code, window: 1 });
 
-    if (!isValid) {
+    if (delta === null) {
       logger.warn({ userId }, 'Invalid TOTP code during enrollment');
       return false;
     }
@@ -162,14 +168,15 @@ export class TOTPService {
       return false;
     }
 
-    const isValid = speakeasy.totp.verify({
-      secret: mfaSecret.secret,
-      encoding: 'base32',
-      token: code,
-      window: 1,
+    const totp = new OTPAuth.TOTP({
+      secret: OTPAuth.Secret.fromBase32(mfaSecret.secret),
+      algorithm: 'SHA1',
+      digits: 6,
+      period: 30,
     });
+    const delta = totp.validate({ token: code, window: 1 });
 
-    if (!isValid) {
+    if (delta === null) {
       logger.warn({ userId }, 'Invalid TOTP code during challenge');
       return false;
     }
@@ -271,10 +278,16 @@ export class TOTPService {
     }
 
     const row = result.rows[0];
+    let secret = row.secret;
+    try {
+      secret = encryption.decrypt(row.secret);
+    } catch {
+      // Plaintext secret (pre-encryption migration) — use as-is
+    }
     return {
       id: row.id,
       userId: row.user_id,
-      secret: row.secret,
+      secret,
       algorithm: row.algorithm,
       digits: row.digits,
       period: row.period,
@@ -297,7 +310,7 @@ export class TOTPService {
     await this.db.query(
       `INSERT INTO mfa_secrets (user_id, secret, algorithm, digits, period, enabled)
        VALUES ($1, $2, $3, $4, $5, $6)`,
-      [data.userId, data.secret, data.algorithm, data.digits, data.period, data.enabled]
+      [data.userId, encryption.encrypt(data.secret), data.algorithm, data.digits, data.period, data.enabled]
     );
   }
 
@@ -316,7 +329,7 @@ export class TOTPService {
 
     if (data.secret !== undefined) {
       updates.push(`secret = $${paramIndex++}`);
-      values.push(data.secret);
+      values.push(encryption.encrypt(data.secret));
     }
     if (data.enabled !== undefined) {
       updates.push(`enabled = $${paramIndex++}`);
@@ -350,7 +363,7 @@ export class TOTPService {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
       let code = '';
       for (let j = 0; j < 16; j++) {
-        code += chars[Math.floor(Math.random() * chars.length)];
+        code += chars[crypto.randomInt(chars.length)];
       }
       codes.push(code);
     }

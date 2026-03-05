@@ -1,7 +1,8 @@
 'use client';
 
 import { use, Suspense, useState, useEffect } from 'react';
-import { loadStripe } from '@stripe/stripe-js';
+import Image from 'next/image';
+import type { Stripe } from '@stripe/stripe-js';
 import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js';
 import {
   Calendar,
@@ -19,7 +20,15 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import { formatCurrency } from '@/lib/format';
 
-const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? '');
+let stripePromise: Promise<Stripe | null> | null = null;
+function getStripe() {
+  if (!stripePromise) {
+    stripePromise = import('@stripe/stripe-js').then((m) =>
+      m.loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? '')
+    );
+  }
+  return stripePromise;
+}
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
 
@@ -279,10 +288,12 @@ function EventPageInner({ orgSlug, eventSlug }: { orgSlug: string; eventSlug: st
       {/* Hero */}
       <div className="relative overflow-hidden" style={{ minHeight: 'min(60vh, 480px)' }}>
         {event.cover_image_url ? (
-          <img
+          <Image
             src={event.cover_image_url}
             alt={event.name}
-            className="absolute inset-0 h-full w-full object-cover"
+            fill
+            className="object-cover"
+            priority
           />
         ) : null}
         <div
@@ -309,10 +320,12 @@ function EventPageInner({ orgSlug, eventSlug }: { orgSlug: string; eventSlug: st
             className="absolute top-6 left-5 sm:left-8 flex items-center gap-2"
           >
             {event.org_logo ? (
-              <img
+              <Image
                 src={event.org_logo}
-                alt={event.org_name}
-                className="h-7 w-7 rounded-lg object-cover"
+                alt={event.org_name ?? ''}
+                width={28}
+                height={28}
+                className="rounded-lg object-cover"
               />
             ) : (
               <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-violet-500/20 ring-1 ring-violet-400/30">
@@ -615,7 +628,7 @@ function EventPageInner({ orgSlug, eventSlug }: { orgSlug: string; eventSlug: st
                 className="rounded-2xl border border-white/[0.07] bg-white/[0.04] p-5"
               >
                 <Elements
-                  stripe={stripePromise}
+                  stripe={getStripe()}
                   options={{
                     clientSecret,
                     appearance: {

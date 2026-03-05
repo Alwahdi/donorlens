@@ -143,7 +143,7 @@ export class OrganizationService {
 
   private async invalidateListCache(organizationId: string): Promise<void> {
     const pattern = `organizations:list:${organizationId}:*`;
-    await (cache as any).deletePattern?.(pattern);
+    await cache.deletePattern(pattern);
   }
 }
 

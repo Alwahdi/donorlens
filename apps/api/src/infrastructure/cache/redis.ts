@@ -23,6 +23,7 @@ export interface CacheService {
   del(key: string): Promise<void>;
   has(key: string): Promise<boolean>;
   clear(pattern?: string): Promise<void>;
+  deletePattern(pattern: string): Promise<void>;
   disconnect(): Promise<void>;
   getOrSet<T>(key: string, factory: () => Promise<T>, ttl?: number): Promise<T>;
 }
@@ -144,18 +145,41 @@ class RedisCacheService implements CacheService {
 
   async clear(pattern?: string): Promise<void> {
     if (!this.client) return;
+    const searchPattern = pattern ? this.buildKey(pattern) : `${this.prefix}*`;
+    await this.scanAndDelete(searchPattern);
+  }
+
+  async deletePattern(pattern: string): Promise<void> {
+    if (!this.client) return;
+    await this.scanAndDelete(this.buildKey(pattern));
+  }
+
+  private async scanAndDelete(match: string): Promise<void> {
+    if (!this.client) return;
 
     try {
-      const searchPattern = pattern ? this.buildKey(pattern) : `${this.prefix}*`;
+      const stream = this.client.scanStream({ match, count: 100 });
+      let totalDeleted = 0;
 
-      const keys = await this.client.keys(searchPattern);
+      await new Promise<void>((resolve, reject) => {
+        stream.on('data', (keys: string[]) => {
+          if (keys.length === 0) return;
+          totalDeleted += keys.length;
+          const pipeline = this.client!.pipeline();
+          for (const key of keys) {
+            pipeline.del(key);
+          }
+          pipeline.exec().catch(reject);
+        });
+        stream.on('end', resolve);
+        stream.on('error', reject);
+      });
 
-      if (keys.length > 0) {
-        await this.client.del(...keys);
-        logger.info({ count: keys.length }, 'Cache cleared');
+      if (totalDeleted > 0) {
+        logger.info({ count: totalDeleted, match }, 'Cache cleared via SCAN');
       }
     } catch (error) {
-      logger.error({ err: error, pattern }, 'Cache clear failed');
+      logger.error({ err: error, match }, 'Cache scan-delete failed');
     }
   }
 
@@ -263,9 +287,15 @@ class InMemoryCacheService implements CacheService {
       return;
     }
 
-    const searchPattern = this.buildKey(pattern);
-    const regex = new RegExp(searchPattern.replace('*', '.*'));
+    this.deleteByGlob(this.buildKey(pattern));
+  }
 
+  async deletePattern(pattern: string): Promise<void> {
+    this.deleteByGlob(this.buildKey(pattern));
+  }
+
+  private deleteByGlob(globPattern: string): void {
+    const regex = new RegExp('^' + globPattern.replace(/\*/g, '.*') + '$');
     for (const key of this.cache.keys()) {
       if (regex.test(key)) {
         this.cache.delete(key);

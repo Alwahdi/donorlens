@@ -1,6 +1,6 @@
 'use client';
 
-import { use, useState } from 'react';
+import { use } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { DetailPageShell, DetailPageHeader, DetailTabs } from '@dl/ui/components';
@@ -41,13 +41,14 @@ import {
   CalendarClock,
   Ban,
 } from 'lucide-react';
-import { toast } from 'sonner';
 import { formatCurrency, formatDate, formatRelativeDate } from '@/lib/format';
 import { getAvatarColor, getInitials } from '@/lib/avatar';
 import { ActivityTimeline, type Activity } from '@/components/timeline/activity-timeline';
 import { AiInsightBanner } from '@/components/ui/ai-insight-banner';
 import { DetailInfoList, DetailInfoRow } from '@/components/ui/detail-info-list';
 import { useDonation, useDonations, useCancelRecurringDonation } from '@/hooks/use-donations';
+import { useActionDeps } from '@/lib/actions/use-action-deps';
+import { donationCapabilities } from '@/lib/actions/modules/donations';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -222,11 +223,18 @@ function generateActivities(donation: {
 export default function DonationDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
-  const [deleteOpen, setDeleteOpen] = useState(false);
 
   const { data: donation, isLoading, isError } = useDonation(id);
   const { donations: allDonations, deleteDonation } = useDonations();
   const cancelRecurring = useCancelRecurringDonation();
+
+  const actionDeps = useActionDeps({
+    mutations: {
+      remove: { mutate: deleteDonation, mutateAsync: deleteDonation },
+      cancelRecurring: cancelRecurring,
+    },
+  });
+  const { sheetState } = actionDeps;
 
   if (isLoading) {
     return (
@@ -262,88 +270,26 @@ export default function DonationDetailPage({ params }: { params: Promise<{ id: s
       await deleteDonation(donation.id);
       router.push('/dashboard/donations');
     } catch {
-      // Toast handled by hook
+      // handled by hook
     }
   };
 
-  // ─── Secondary actions dropdown ──────────────────────────────────────────
-  const secondaryActions = [
-    ...(donation.receiptNumber
-      ? [
-          {
-            label: 'Download Receipt',
-            icon: <Download className="h-3.5 w-3.5" />,
-            onClick: () => {
-              toast.success(`Downloading ${donation.receiptNumber}`);
-            },
-          },
-          {
-            label: 'Resend Receipt Email',
-            icon: <Mail className="h-3.5 w-3.5" />,
-            onClick: () => {
-              toast.success('Receipt email resent');
-            },
-          },
-        ]
-      : []),
-    ...(donation.status === 'pending'
-      ? [
-          {
-            label: 'Mark as Paid',
-            icon: <CheckCheck className="h-3.5 w-3.5" />,
-            onClick: () => {
-              toast.success('Donation marked as paid');
-            },
-          },
-        ]
-      : []),
-    ...(donation.status === 'completed'
-      ? [
-          {
-            label: 'Issue Refund',
-            icon: <RefreshCcw className="h-3.5 w-3.5" />,
-            onClick: () => {
-              toast.info('Refund flow started');
-            },
-          },
-        ]
-      : []),
-    ...(donation.status === 'failed'
-      ? [
-          {
-            label: 'Retry Payment',
-            icon: <RefreshCcw className="h-3.5 w-3.5" />,
-            onClick: () => {
-              toast.info('Retrying payment…');
-            },
-          },
-        ]
-      : []),
-    ...(donation.isRecurring && donation.stripeSubscriptionId
-      ? [
-          {
-            label: 'Cancel Recurring',
-            icon: <Ban className="h-3.5 w-3.5" />,
-            variant: 'destructive' as const,
-            onClick: async () => {
-              if (
-                confirm(
-                  `Cancel recurring ${FREQUENCY_LABELS[donation.recurringFrequency || ''] || ''} donation of ${formatCurrency(donation.amount)}?`
-                )
-              ) {
-                await cancelRecurring.mutateAsync(donation.stripeSubscriptionId!);
-              }
-            },
-          },
-        ]
-      : []),
-    {
-      label: 'Delete Donation',
-      icon: <Trash2 className="h-3.5 w-3.5" />,
-      variant: 'destructive' as const,
-      onClick: () => setDeleteOpen(true),
-    },
-  ];
+  // ─── Secondary actions from capability schema ───────────────────────────
+  const secondaryActions = donationCapabilities.groups
+    .flatMap((g) => g.actions)
+    .filter((a) => a.scope === 'single' && a.id !== 'view-details' && a.id !== 'create')
+    .filter((a) => !a.isAvailable || a.isAvailable(donation))
+    .map((a) => {
+      const Icon = a.icon;
+      return {
+        label: a.label,
+        icon: <Icon className="h-3.5 w-3.5" />,
+        ...(a.variant === 'destructive' ? { variant: 'destructive' as const } : {}),
+        onClick: a.id === 'delete'
+          ? () => sheetState.openSheet('delete-donation')
+          : () => a.execute(donation, actionDeps),
+      };
+    });
 
   const tabs = [
     {
@@ -463,7 +409,10 @@ export default function DonationDetailPage({ params }: { params: Promise<{ id: s
                     variant="outline"
                     className="shrink-0 border-amber-500/30 text-amber-700 dark:text-amber-400 hover:bg-amber-500/10 text-[12px]"
                     onClick={() => {
-                      toast.success('Donation marked as paid');
+                      const action = donationCapabilities.groups
+                        .flatMap((g) => g.actions)
+                        .find((a) => a.id === 'mark-paid');
+                      action?.execute(donation, actionDeps);
                     }}
                   >
                     <CheckCheck className="mr-1.5 h-3.5 w-3.5" />
@@ -489,7 +438,10 @@ export default function DonationDetailPage({ params }: { params: Promise<{ id: s
                     variant="outline"
                     className="shrink-0 border-red-500/30 text-red-700 dark:text-red-400 hover:bg-red-500/10 text-[12px]"
                     onClick={() => {
-                      toast.info('Retry notification sent');
+                      const action = donationCapabilities.groups
+                        .flatMap((g) => g.actions)
+                        .find((a) => a.id === 'retry-payment');
+                      action?.execute(donation, actionDeps);
                     }}
                   >
                     <RefreshCcw className="mr-1.5 h-3.5 w-3.5" />
@@ -577,10 +529,11 @@ export default function DonationDetailPage({ params }: { params: Promise<{ id: s
                       variant="outline"
                       className="w-full border-red-500/30 text-red-600 dark:text-red-400 hover:bg-red-500/10 text-[12px]"
                       disabled={cancelRecurring.isPending}
-                      onClick={async () => {
-                        if (confirm(`Cancel this recurring donation?`)) {
-                          await cancelRecurring.mutateAsync(donation.stripeSubscriptionId!);
-                        }
+                      onClick={() => {
+                        const action = donationCapabilities.groups
+                          .flatMap((g) => g.actions)
+                          .find((a) => a.id === 'cancel-recurring');
+                        action?.execute(donation, actionDeps);
                       }}
                     >
                       {cancelRecurring.isPending ? (
@@ -653,7 +606,10 @@ export default function DonationDetailPage({ params }: { params: Promise<{ id: s
                       variant="outline"
                       className="flex-1 text-[12px]"
                       onClick={() => {
-                        toast.success(`Downloading ${donation.receiptNumber}`);
+                        const action = donationCapabilities.groups
+                          .flatMap((g) => g.actions)
+                          .find((a) => a.id === 'download-receipt');
+                        action?.execute(donation, actionDeps);
                       }}
                     >
                       <Download className="mr-1.5 h-3 w-3" />
@@ -664,7 +620,10 @@ export default function DonationDetailPage({ params }: { params: Promise<{ id: s
                       variant="outline"
                       className="flex-1 text-[12px]"
                       onClick={() => {
-                        toast.success('Receipt email resent');
+                        const action = donationCapabilities.groups
+                          .flatMap((g) => g.actions)
+                          .find((a) => a.id === 'resend-receipt');
+                        action?.execute(donation, actionDeps);
                       }}
                     >
                       <Mail className="mr-1.5 h-3 w-3" />
@@ -713,7 +672,7 @@ export default function DonationDetailPage({ params }: { params: Promise<{ id: s
       <DetailTabs tabs={tabs} defaultTab="overview" />
 
       {/* Delete confirm dialog */}
-      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+      <AlertDialog open={sheetState.isOpen('delete-donation')} onOpenChange={(open) => !open && sheetState.closeSheet('delete-donation')}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this donation?</AlertDialogTitle>

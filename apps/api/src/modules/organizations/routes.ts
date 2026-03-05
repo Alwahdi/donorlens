@@ -61,6 +61,10 @@ export async function organizationRoutes(app: FastifyInstance) {
       const { organizationId } = request.tenant!;
       const { id } = request.params as { id: string };
 
+      if (id !== organizationId) {
+        return sendForbidden(reply, 'Access denied to this organization');
+      }
+
       const organization = await organizationService.getOrganization(id);
       return sendSuccess(reply, organization);
     }
@@ -110,6 +114,11 @@ export async function organizationRoutes(app: FastifyInstance) {
     async (request, reply) => {
       const { organizationId, userId } = request.tenant!;
       const { id } = request.params as { id: string };
+
+      if (id !== organizationId) {
+        return sendForbidden(reply, 'Access denied to this organization');
+      }
+
       const data = updateOrganizationSchema.parse(request.body);
 
       const organization = await organizationService.updateOrganization(id, data, userId);
@@ -133,6 +142,10 @@ export async function organizationRoutes(app: FastifyInstance) {
     async (request, reply) => {
       const { organizationId, userId } = request.tenant!;
       const { id } = request.params as { id: string };
+
+      if (id !== organizationId) {
+        return sendForbidden(reply, 'Access denied to this organization');
+      }
 
       await organizationService.deleteOrganization(id, userId);
       return reply.code(204).send();

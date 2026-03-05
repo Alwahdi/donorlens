@@ -19,6 +19,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { donorApi, campaignApi, eventApi } from '@dl/api';
+import { useActionDeps } from '@/lib/actions';
 
 const RECENT_ITEMS_KEY = 'dl-command-palette-recent';
 const MAX_RECENT_ITEMS = 5;
@@ -66,8 +67,9 @@ export function CommandPalette() {
     }
   }, [open]);
 
-  // Create command actions with router
-  const actions = useMemo(() => createCommandActions(router), [router]);
+  // Create command actions with router and action deps
+  const actionDeps = useActionDeps();
+  const actions = useMemo(() => createCommandActions(router, actionDeps), [router, actionDeps]);
 
   // Debounced live search
   const performSearch = useCallback(async (query: string) => {

@@ -3,7 +3,7 @@ import { cache } from '../../infrastructure/cache/redis.js';
 import { eventBus } from '../../infrastructure/events/bus.js';
 import { NotFoundError } from '../../infrastructure/errors/index.js';
 import { generateReceiptPdf } from '../../infrastructure/pdf/receipt.js';
-import { db } from '../../infrastructure/database/kysely.js';
+import { db, withTransaction } from '../../infrastructure/database/kysely.js';
 import type { CreateDonationDto, UpdateDonationDto, DonationFiltersDto } from './validation.js';
 import type { PaginationResult } from '../../infrastructure/database/base-repository.js';
 import type { Donation, InsertDonation } from '@dl/shared/types';
@@ -90,95 +90,95 @@ export class DonationService {
     data: CreateDonationDto,
     userId: string
   ): Promise<any> {
-    // 1. Find or create Contact
-    let contactId: string | null = null;
-
-    // Simple name split for first/last
     const nameParts = data.donorName.trim().split(' ');
     const firstName = nameParts[0];
     const lastName = nameParts.slice(1).join(' ') || '';
 
-    // Try to find existing contact by name (naive, but works for simple case)
-    // Ideally we would search by email if provided, but form only has name currently
-    // We'll search by name combo
-    const existingContact = await db
-      .selectFrom('contacts')
-      .where('organization_id', '=', organizationId)
-      .where('first_name', 'ilike', firstName)
-      .where('last_name', 'ilike', lastName)
-      .select('id')
-      .executeTakeFirst();
+    const donation = await withTransaction(async (trx) => {
+      // 1. Find or create Contact
+      let contactId: string | null = null;
 
-    if (existingContact) {
-      contactId = existingContact.id;
-    } else {
-      // Create new contact
-      const newContact = await db
-        .insertInto('contacts')
-        .values({
-          id: randomUUID(),
-          organization_id: organizationId,
-          first_name: firstName,
-          last_name: lastName,
-          donor_status: 'active',
-          total_given: 0,
-          total_gifts: 0,
-          tags: [],
-          custom_fields: {},
-          created_at: new Date(),
-          updated_at: new Date(),
-          created_by: userId,
-          updated_by: userId,
-        })
-        .returning('id')
-        .executeTakeFirstOrThrow();
-      contactId = newContact.id;
-    }
-
-    // 2. Resolve Campaign ID if name provided
-    let campaignId: string | null = null;
-    if (data.campaign && data.campaign !== 'none') {
-      const campaign = await db
-        .selectFrom('campaigns')
+      const existingContact = await trx
+        .selectFrom('contacts')
         .where('organization_id', '=', organizationId)
-        .where('name', '=', data.campaign)
+        .where('first_name', 'ilike', firstName)
+        .where('last_name', 'ilike', lastName)
         .select('id')
         .executeTakeFirst();
-      if (campaign) campaignId = campaign.id;
-    }
 
-    // 3. Create Donation
-    const donation = await this.repository.create(
-      {
-        organization_id: organizationId,
-        contact_id: contactId,
-        campaign_id: campaignId,
-        amount: data.amount,
-        currency: 'USD',
-        payment_method: data.paymentMethod,
-        date: new Date(data.date),
-        status: 'completed',
-        notes: data.notes,
-        receipt_number: `RCP-${new Date().getFullYear()}-${crypto.randomUUID().split('-')[0].toUpperCase()}`,
-        is_recurring: data.isRecurring ?? false,
-        recurring_frequency: data.isRecurring ? (data.recurringFrequency ?? null) : null,
-      } as any,
-      userId
-    );
+      if (existingContact) {
+        contactId = existingContact.id;
+      } else {
+        const newContact = await trx
+          .insertInto('contacts')
+          .values({
+            id: randomUUID(),
+            organization_id: organizationId,
+            first_name: firstName,
+            last_name: lastName,
+            donor_status: 'active',
+            total_given: 0,
+            total_gifts: 0,
+            tags: [],
+            custom_fields: {},
+            created_at: new Date(),
+            updated_at: new Date(),
+            created_by: userId,
+            updated_by: userId,
+          })
+          .returning('id')
+          .executeTakeFirstOrThrow();
+        contactId = newContact.id;
+      }
 
-    // 4. Update Contact Totals (background)
-    // TODO: Move to event listener
-    await db
-      .updateTable('contacts')
-      .set((eb) => ({
-        total_given: eb('total_given', '+', data.amount),
-        total_gifts: eb('total_gifts', '+', 1),
-        last_gift_date: new Date(data.date),
-      }))
-      .where('id', '=', contactId)
-      .execute();
+      // 2. Resolve Campaign ID if name provided
+      let campaignId: string | null = null;
+      if (data.campaign && data.campaign !== 'none') {
+        const campaign = await trx
+          .selectFrom('campaigns')
+          .where('organization_id', '=', organizationId)
+          .where('name', '=', data.campaign)
+          .select('id')
+          .executeTakeFirst();
+        if (campaign) campaignId = campaign.id;
+      }
 
-    // Publish domain event
+      // 3. Create Donation
+      const donationRow = await trx
+        .insertInto('donations')
+        .values({
+          organization_id: organizationId,
+          contact_id: contactId,
+          campaign_id: campaignId,
+          amount: data.amount,
+          currency: 'USD',
+          payment_method: data.paymentMethod,
+          date: new Date(data.date),
+          status: 'completed',
+          notes: data.notes ?? null,
+          receipt_number: `RCP-${new Date().getFullYear()}-${randomUUID().split('-')[0].toUpperCase()}`,
+          is_recurring: data.isRecurring ?? false,
+          recurring_frequency: data.isRecurring ? (data.recurringFrequency ?? null) : null,
+          created_by: userId,
+          updated_by: userId,
+        } as any)
+        .returningAll()
+        .executeTakeFirstOrThrow();
+
+      // 4. Update Contact Totals
+      await trx
+        .updateTable('contacts')
+        .set((eb) => ({
+          total_given: eb('total_given', '+', data.amount),
+          total_gifts: eb('total_gifts', '+', 1),
+          last_gift_date: new Date(data.date),
+        }))
+        .where('id', '=', contactId)
+        .execute();
+
+      return donationRow;
+    });
+
     await eventBus.publish('donation.created', {
       donationId: donation.id,
       organizationId,
@@ -303,7 +303,7 @@ export class DonationService {
 
   private async invalidateListCache(organizationId: string): Promise<void> {
     const pattern = `donations:list:${organizationId}:*`;
-    await (cache as any).deletePattern?.(pattern);
+    await cache.deletePattern(pattern);
   }
 }
 

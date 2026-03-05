@@ -9,6 +9,7 @@ import {
 } from './repositories/event-attendee.repository.js';
 import { cache } from '../../infrastructure/cache/redis.js';
 import { eventBus } from '../../infrastructure/events/bus.js';
+import { withTransaction } from '../../infrastructure/database/kysely.js';
 import {
   NotFoundError,
   ConflictError,
@@ -184,11 +185,13 @@ export class EventService {
       }
     }
 
-    const attendee = await this.attendeeRepo.create({ ...data, event_id: eventId }, userId);
-
-    if (data.ticket_id) {
-      await this.ticketRepo.incrementSoldCount(data.ticket_id, 1);
-    }
+    const attendee = await withTransaction(async (trx) => {
+      const row = await this.attendeeRepo.create({ ...data, event_id: eventId }, userId);
+      if (data.ticket_id) {
+        await this.ticketRepo.incrementSoldCount(data.ticket_id, 1);
+      }
+      return row;
+    });
 
     await eventBus.publish('event.attendee_registered', {
       eventId,
@@ -235,11 +238,13 @@ export class EventService {
       throw new NotFoundError('Attendee not found', 'ATTENDEE_NOT_FOUND');
     }
 
-    const updated = await this.attendeeRepo.update(attendeeId, { status: 'cancelled' }, userId);
-
-    if (attendee.ticketId && attendee.status === 'registered') {
-      await this.ticketRepo.incrementSoldCount(attendee.ticketId, -1);
-    }
+    const updated = await withTransaction(async (trx) => {
+      const row = await this.attendeeRepo.update(attendeeId, { status: 'cancelled' }, userId);
+      if (attendee.ticketId && attendee.status === 'registered') {
+        await this.ticketRepo.incrementSoldCount(attendee.ticketId, -1);
+      }
+      return row;
+    });
 
     await eventBus.publish('event.attendee_canceled', {
       eventId,
@@ -263,7 +268,7 @@ export class EventService {
 
   private async invalidateListCache(organizationId: string): Promise<void> {
     // deletePattern is optional on CacheService (Redis-only)
-    await (cache as any).deletePattern?.(`events:list:${organizationId}:*`);
+    await cache.deletePattern(`events:list:${organizationId}:*`);
   }
 }
 

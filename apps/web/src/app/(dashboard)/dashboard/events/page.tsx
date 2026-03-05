@@ -11,15 +11,10 @@ import {
   TabsList,
   TabsTrigger,
   TabsContent,
-  type ActionDef,
-  type BulkActionDef,
   type ColumnDef,
 } from '@dl/ui/components/ui';
 import {
   Plus,
-  Eye,
-  Trash2,
-  Download,
   Calendar,
   Users,
   TrendingUp,
@@ -31,7 +26,6 @@ import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
-  SendHorizonal,
   Copy,
   Check,
 } from 'lucide-react';
@@ -45,6 +39,9 @@ import { useEventListQuery, useEventMutations, type Event } from '@dl/api';
 import { useCurrentUser } from '@/hooks/useAuth';
 import { usePermissions } from '@/hooks/usePermissions';
 import { Permission } from '@/lib/permissions';
+import { useActions } from '@/lib/actions/use-actions';
+import { useActionDeps } from '@/lib/actions/use-action-deps';
+import { eventCapabilities } from '@/lib/actions/modules/events';
 
 type EventStatus = 'draft' | 'published' | 'cancelled' | 'completed';
 
@@ -388,17 +385,18 @@ export default function EventsPage() {
   const orgSlug = user?.orgSlug ?? '';
   const { can } = usePermissions();
   const canCreate = can(Permission.EVENT_CREATE);
-  const canDelete = can(Permission.EVENT_DELETE);
 
-  const changeStatus = (id: string, name: string, status: EventStatus) => {
-    update.mutate(
-      { id, data: { status } },
-      {
-        onSuccess: () => toast.success(`${name} → ${status}`),
-        onError: (err: any) => toast.error(err?.message || 'Failed to update'),
-      }
-    );
-  };
+  const actionDeps = useActionDeps({
+    mutations: { update, remove },
+  });
+  // Extend deps with orgSlug for share actions
+  const extendedDeps = useMemo(
+    () => ({ ...actionDeps, orgSlug }),
+    [actionDeps, orgSlug],
+  );
+  const { forRow, forBulk } = useActions(eventCapabilities);
+  const rowActions = useMemo(() => forRow(extendedDeps), [forRow, extendedDeps]);
+  const bulkActions = useMemo(() => forBulk(extendedDeps), [forBulk, extendedDeps]);
 
   const now = new Date();
   const quarterStart = new Date(now.getFullYear(), Math.floor(now.getMonth() / 3) * 3, 1);
@@ -424,69 +422,6 @@ export default function EventsPage() {
     for (const e of events) counts[e.status] = (counts[e.status] ?? 0) + 1;
     return counts;
   }, [events]);
-
-  const rowActions: ActionDef<Event>[] = [
-    {
-      id: 'view',
-      label: 'View Details',
-      icon: Eye,
-      onAction: (e) => router.push(`/dashboard/events/${e.id}`),
-    },
-    {
-      id: 'publish',
-      label: 'Publish',
-      icon: SendHorizonal,
-      onAction: (e) => changeStatus(e.id, e.name, 'published' as EventStatus),
-      isAvailable: (e) => e.status !== 'published',
-    },
-    {
-      id: 'unpublish',
-      label: 'Revert to Draft',
-      icon: Clock,
-      onAction: (e) => changeStatus(e.id, e.name, 'draft' as EventStatus),
-      isAvailable: (e) => e.status === 'published',
-    },
-    {
-      id: 'complete',
-      label: 'Mark Complete',
-      icon: CheckCircle2,
-      onAction: (e) => changeStatus(e.id, e.name, 'completed' as EventStatus),
-      isAvailable: (e) => e.status === 'published',
-    },
-    {
-      id: 'cancel',
-      label: 'Cancel Event',
-      icon: XCircle,
-      onAction: (e) => changeStatus(e.id, e.name, 'cancelled' as EventStatus),
-      isAvailable: (e) => e.status !== 'cancelled',
-      variant: 'destructive',
-    },
-    ...(canDelete
-      ? [
-          {
-            id: 'delete',
-            label: 'Delete',
-            icon: Trash2,
-            onAction: (e: Event) => {
-              if (window.confirm(`Delete "${e.name}"?`))
-                remove.mutate(e.id, { onSuccess: () => toast.success('Event deleted') });
-            },
-            variant: 'destructive' as const,
-          },
-        ]
-      : []),
-  ];
-
-  const bulkActions: BulkActionDef<Event>[] = [
-    {
-      id: 'export',
-      label: 'Export Selected',
-      icon: Download,
-      onAction: (rows) => {
-        toast.success(`Exporting ${rows.length} events`);
-      },
-    },
-  ];
 
   const columns: ColumnDef<Event>[] = [
     {

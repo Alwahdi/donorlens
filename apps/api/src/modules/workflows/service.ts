@@ -181,7 +181,7 @@ export class WorkflowService {
   }
 
   private async invalidateListCache(organizationId: string): Promise<void> {
-    await (cache as any).deletePattern?.(`workflows:list:${organizationId}:*`);
+    await cache.deletePattern(`workflows:list:${organizationId}:*`);
   }
 }
 

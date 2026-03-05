@@ -8,7 +8,7 @@ import {
   webhookEventRepository,
 } from './repository.js';
 import { eventAttendeeRepository } from '../events/repositories/event-attendee.repository.js';
-import { db } from '../../infrastructure/database/kysely.js';
+import { db, withTransaction } from '../../infrastructure/database/kysely.js';
 import { emailService } from '../../infrastructure/email/index.js';
 import { queues } from '../../infrastructure/jobs/queues.js';
 import { logger } from '../../infrastructure/observability/index.js';
@@ -261,43 +261,46 @@ async function dispatchWebhookEvent(event: Stripe.Event) {
             .executeTakeFirst()
         : null;
 
-      // Create a new donation record for this recurring payment
-      const newDonation = await db
-        .insertInto('donations')
-        .values({
-          organization_id: organizationId,
-          campaign_id: (originalDonation as any)?.campaignId ?? null,
-          contact_id: (originalDonation as any)?.contactId ?? null,
-          amount: (invoice.amount_paid ?? 0) / 100,
-          currency: invoice.currency ?? 'usd',
-          status: 'completed',
-          payment_method: 'card',
-          stripe_payment_intent_id:
+      // Create donation + payment record atomically
+      const newDonation = await withTransaction(async (trx) => {
+        const donation = await trx
+          .insertInto('donations')
+          .values({
+            organization_id: organizationId,
+            campaign_id: (originalDonation as any)?.campaignId ?? null,
+            contact_id: (originalDonation as any)?.contactId ?? null,
+            amount: (invoice.amount_paid ?? 0) / 100,
+            currency: invoice.currency ?? 'usd',
+            status: 'completed',
+            payment_method: 'card',
+            stripe_payment_intent_id:
+              typeof invoiceAny.payment_intent === 'string'
+                ? invoiceAny.payment_intent
+                : (invoiceAny.payment_intent?.id ?? null),
+            is_recurring: true,
+            recurring_frequency: recurringFrequency ?? null,
+            stripe_subscription_id: sub,
+            date: new Date(),
+          } as any)
+          .returningAll()
+          .executeTakeFirstOrThrow();
+
+        await paymentRepository.create({
+          organizationId,
+          referenceType: 'donation',
+          referenceId: donation.id,
+          stripePaymentIntentId:
             typeof invoiceAny.payment_intent === 'string'
               ? invoiceAny.payment_intent
-              : (invoiceAny.payment_intent?.id ?? null),
-          is_recurring: true,
-          recurring_frequency: recurringFrequency ?? null,
-          stripe_subscription_id: sub,
-          date: new Date(),
-        } as any)
-        .returningAll()
-        .executeTakeFirstOrThrow();
+              : (invoiceAny.payment_intent?.id ?? undefined),
+          amountCents: invoice.amount_paid ?? 0,
+          currency: invoice.currency ?? 'usd',
+          platformFeeCents: Math.round((invoice.amount_paid ?? 0) * PLATFORM_FEE_PERCENT),
+          status: 'succeeded',
+          metadata: { stripeInvoiceId: invoice.id },
+        });
 
-      // Create payment record
-      await paymentRepository.create({
-        organizationId,
-        referenceType: 'donation',
-        referenceId: newDonation.id,
-        stripePaymentIntentId:
-          typeof invoiceAny.payment_intent === 'string'
-            ? invoiceAny.payment_intent
-            : (invoiceAny.payment_intent?.id ?? undefined),
-        amountCents: invoice.amount_paid ?? 0,
-        currency: invoice.currency ?? 'usd',
-        platformFeeCents: Math.round((invoice.amount_paid ?? 0) * PLATFORM_FEE_PERCENT),
-        status: 'succeeded',
-        metadata: { stripeInvoiceId: invoice.id },
+        return donation;
       });
 
       await handleDonationReceipt(newDonation.id, organizationId).catch((err) =>

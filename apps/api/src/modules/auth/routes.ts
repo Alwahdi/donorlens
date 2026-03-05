@@ -15,6 +15,9 @@ import { generateCsrfToken, buildCsrfCookie } from '../../infrastructure/http/cs
 import { pool } from '../../infrastructure/database/client.js';
 import { eventBus } from '../../infrastructure/events/bus.js';
 import { DomainEvents } from '../../infrastructure/events/domain-events.js';
+import { logger as rootLogger } from '../../infrastructure/observability/index.js';
+
+const logger = rootLogger.child({ module: 'auth' });
 
 const isProduction = process.env.NODE_ENV === 'production';
 
@@ -187,7 +190,7 @@ async function provisionUser(userId: string, email: string, name?: string): Prom
     [organizationId]
   );
 
-  console.log(`✅ Provisioned user ${userId} → org ${organizationId}`);
+  logger.info({ userId, organizationId }, 'User provisioned');
   return organizationId;
 }
 
@@ -233,7 +236,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         });
 
         if (error) {
-          console.warn('Registration failed:', error.message);
+          logger.warn({ code: error.code }, 'Registration failed');
           return reply.status(400).send({
             error: 'Registration failed',
             message: 'Unable to create account. Please try again or use a different email.',
@@ -242,13 +245,13 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         }
 
         const userId = data.user!.id;
-        console.log('✅ User registered:', userId);
+        logger.info({ userId }, 'User registered');
 
         // Provision internal user + default org
         try {
           await provisionUser(userId, email, name);
         } catch (err) {
-          console.error('Provisioning error (non-fatal):', err);
+          logger.error({ err }, 'Provisioning error (non-fatal)');
         }
 
         // Publish user.registered event for welcome email
@@ -262,7 +265,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
           },
         });
       } catch (error) {
-        console.error('Registration error:', error);
+        logger.error({ err: error }, 'Registration error');
         return reply.status(500).send({
           error: 'Internal server error',
           message: 'Registration failed',
@@ -303,7 +306,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         });
 
         if (error) {
-          console.warn('Login failed:', error.message);
+          logger.warn({ code: error.code }, 'Login failed');
           return reply.status(401).send({
             error: {
               message: 'Invalid email or password',
@@ -312,13 +315,13 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
           });
         }
 
-        console.log('✅ User logged in:', data.user?.id);
+        logger.info({ userId: data.user?.id }, 'User logged in');
 
         // Ensure the user is provisioned in the internal DB (idempotent)
         try {
           await provisionUser(data.user.id, data.user.email!, data.user.user_metadata?.name);
         } catch (err) {
-          console.error('Provisioning error (non-fatal):', err);
+          logger.error({ err }, 'Provisioning error (non-fatal)');
         }
 
         // Set httpOnly cookies for token storage
@@ -338,7 +341,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
           );
           isPlatformAdmin = (adminCheck.rows[0] as any).is_admin === true;
         } catch (err) {
-          console.error('Platform admin check failed (non-fatal):', err);
+          logger.error({ err }, 'Platform admin check failed (non-fatal)');
         }
 
         return reply.send({
@@ -356,7 +359,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
           },
         });
       } catch (error) {
-        console.error('Login error:', error);
+        logger.error({ err: error }, 'Login error');
         return reply.status(500).send({
           error: {
             message: 'Internal server error',
@@ -399,7 +402,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
 
         return reply.status(204).send();
       } catch (error) {
-        console.error('Logout error:', error);
+        logger.error({ err: error }, 'Logout error');
         // Still clear cookies even on error
         clearAuthCookies(reply);
         return reply.status(204).send(); // Still return success
@@ -440,7 +443,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         );
         isPlatformAdmin = (adminResult.rows[0] as any).is_admin === true;
       } catch (err) {
-        console.error('Platform admin check failed (non-fatal):', err);
+        logger.error({ err }, 'Platform admin check failed (non-fatal)');
       }
 
       if (user.organizationId) {
@@ -479,7 +482,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
           }
         } catch (err) {
           // Non-fatal — degrade gracefully
-          console.error('Failed to fetch org status for /me:', err);
+          logger.error({ err }, 'Failed to fetch org status for /me');
         }
       }
 
@@ -554,7 +557,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         },
       });
     } catch (error) {
-      console.error('Token refresh error:', error);
+      logger.error({ err: error }, 'Token refresh error');
       return reply.status(500).send({
         error: 'Internal server error',
         message: 'Token refresh failed',
@@ -583,7 +586,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       // Clear the caller's own cookies
       clearAuthCookies(reply);
 
-      console.log('✅ All sessions revoked for user:', user.id);
+      logger.info({ userId: user.id }, 'All sessions revoked');
 
       return reply.send({
         data: { message: 'All sessions have been revoked. Please log in again.' },
@@ -626,9 +629,9 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
 
         // Don't reveal if email exists for security
         if (error) {
-          console.warn('Password reset request failed:', error.message);
+          logger.warn('Password reset request failed');
         } else {
-          console.log('✅ Password reset email sent to:', email);
+          logger.info('Password reset email sent');
         }
 
         // Always return success to prevent email enumeration
@@ -638,7 +641,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
           },
         });
       } catch (error) {
-        console.error('Forgot password error:', error);
+        logger.error({ err: error }, 'Forgot password error');
         return reply.status(500).send({
           error: 'Internal server error',
           message: 'Failed to send password reset email',
@@ -683,7 +686,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         });
 
         if (error) {
-          console.warn('Password reset failed:', error.message);
+          logger.warn('Password reset failed');
           return reply.status(400).send({
             error: 'Password reset failed',
             message: 'Invalid or expired reset token. Please request a new password reset.',
@@ -691,7 +694,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
           });
         }
 
-        console.log('✅ Password reset successful for user:', data.user?.id);
+        logger.info({ userId: data.user?.id }, 'Password reset successful');
 
         return reply.send({
           data: {
@@ -700,7 +703,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
           },
         });
       } catch (error) {
-        console.error('Reset password error:', error);
+        logger.error({ err: error }, 'Reset password error');
         return reply.status(500).send({
           error: 'Internal server error',
           message: 'Password reset failed',
@@ -745,7 +748,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         });
 
         if (error) {
-          console.warn('Email verification failed:', error.message);
+          logger.warn('Email verification failed');
           return reply.status(400).send({
             error: 'Verification failed',
             message: 'Invalid or expired verification token. Please request a new verification email.',
@@ -753,7 +756,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
           });
         }
 
-        console.log('✅ Email verified for user:', data.user?.id);
+        logger.info({ userId: data.user?.id }, 'Email verified');
 
         // Set auth cookies if session was created
         if (data.session) {
@@ -776,7 +779,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
           },
         });
       } catch (error) {
-        console.error('Verify email error:', error);
+        logger.error({ err: error }, 'Verify email error');
         return reply.status(500).send({
           error: 'Internal server error',
           message: 'Email verification failed',
@@ -849,7 +852,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         });
 
         if (updateError) {
-          console.error('Password update failed:', updateError.message);
+          logger.error('Password update failed');
           return reply.status(400).send({
             error: 'Failed to update password',
             message: updateError.message,
@@ -872,7 +875,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
           data: { message: 'Password changed successfully. Other sessions have been revoked.' },
         });
       } catch (error) {
-        console.error('Change password error:', error);
+        logger.error({ err: error }, 'Change password error');
         return reply.status(500).send({
           error: 'Internal server error',
           message: 'Password change failed',
@@ -926,10 +929,9 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         });
 
         if (error) {
-          console.warn('Resend verification failed:', error.message);
-          // Don't reveal if email doesn't exist
+          logger.warn('Resend verification failed');
         } else {
-          console.log('✅ Verification email resent to:', email);
+          logger.info('Verification email resent');
         }
 
         // Always return success
@@ -939,7 +941,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
           },
         });
       } catch (error) {
-        console.error('Resend verification error:', error);
+        logger.error({ err: error }, 'Resend verification error');
         return reply.status(500).send({
           error: 'Internal server error',
           message: 'Failed to resend verification email',

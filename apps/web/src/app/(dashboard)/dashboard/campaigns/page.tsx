@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
+import Image from 'next/image';
 import { motion } from 'framer-motion';
 import {
   DataTable,
@@ -16,8 +17,6 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  type ActionDef,
-  type BulkActionDef,
   type ColumnDef,
 } from '@dl/ui/components/ui';
 import {
@@ -30,7 +29,6 @@ import {
   Calendar,
   Target,
   Sparkles,
-  ArrowRight,
   Users,
   CheckCircle2,
   PauseCircle,
@@ -38,15 +36,13 @@ import {
   Megaphone,
   Play,
   Pause,
-  Link as LinkIcon,
-  LayoutGrid,
-  List,
-  MoreHorizontal,
   Copy,
   ExternalLink,
   Image as ImageIcon,
+  LayoutGrid,
+  List,
+  MoreHorizontal,
 } from 'lucide-react';
-import { toast } from 'sonner';
 import { StatCard } from '@/components/ui/stat-card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { cn } from '@dl/ui/lib/utils';
@@ -61,6 +57,8 @@ import {
 import { AddCampaignSheet } from '@/components/campaigns/add-campaign-sheet';
 import { usePermissions } from '@/hooks/usePermissions';
 import { Permission } from '@/lib/permissions';
+import { useActions, useActionDeps } from '@/lib/actions';
+import { campaignCapabilities } from '@/lib/actions/modules/campaigns';
 
 function calculateProgress(raised: number, goal: number): number {
   return goal > 0 ? Math.min((raised / goal) * 100, 100) : 0;
@@ -169,14 +167,19 @@ export default function CampaignsPage() {
   const [globalFilter, setGlobalFilter] = useState('');
   const [tab, setTab] = useState('overview');
   const [viewMode, setViewMode] = useState<'table' | 'gallery'>('gallery');
-  const [editCampaign, setEditCampaign] = useState<Campaign | undefined>(undefined);
-  const [editOpen, setEditOpen] = useState(false);
 
   const { data: campaigns = [], isLoading } = useCampaignListQuery({ limit: 100 });
   const { update, remove, clone } = useCampaignMutations();
   const { can } = usePermissions();
   const canCreate = can(Permission.CAMPAIGN_CREATE);
   const canDelete = can(Permission.CAMPAIGN_DELETE);
+
+  const actionDeps = useActionDeps({ mutations: { update, remove, clone } });
+  const { sheetState } = actionDeps;
+  const { forRow, forBulk } = useActions(campaignCapabilities);
+
+  const rowActions = useMemo(() => forRow(actionDeps), [forRow, actionDeps]);
+  const bulkActions = useMemo(() => forBulk(actionDeps), [forBulk, actionDeps]);
 
   useEffect(() => {
     const hasMilestone = campaigns.some(
@@ -208,147 +211,17 @@ export default function CampaignsPage() {
     return counts;
   }, [campaigns]);
 
-  const changeStatus = (c: Campaign, status: CampaignStatus) =>
-    update.mutate(
-      { id: c.id, data: { status } },
-      {
-        onSuccess: () =>
-          toast.success(
-            status === 'active'
-              ? `${c.name} is now live!`
-              : status === 'paused'
-                ? `${c.name} paused`
-                : status === 'completed'
-                  ? `${c.name} marked complete`
-                  : `${c.name} updated`
-          ),
-        onError: (err: any) => toast.error(err.message || 'Failed to update'),
-      }
-    );
-
-  const handleDelete = (c: Campaign) => {
-    if (!window.confirm(`Delete "${c.name}"? This action cannot be undone.`)) return;
-    remove.mutate(c.id, {
-      onSuccess: () => toast.success(`${c.name} deleted`),
-      onError: (err: any) => toast.error(err.message || 'Failed to delete campaign'),
-    });
-  };
-
-  const handleClone = (c: Campaign) => {
-    clone.mutate(c.id, {
-      onSuccess: (cloned) => toast.success(`Created "${cloned.name}" as draft`),
-      onError: (err: any) => toast.error(err.message || 'Failed to clone campaign'),
-    });
+  // Helper to execute a capability action by id for the gallery card menus
+  const execAction = (actionId: string, campaign: Campaign) => {
+    const action = campaignCapabilities.groups
+      .flatMap((g) => g.actions)
+      .find((a) => a.id === actionId);
+    if (action) action.execute(campaign, actionDeps);
   };
 
   const appUrl =
     process.env.NEXT_PUBLIC_APP_URL ||
     (typeof window !== 'undefined' ? window.location.origin : '');
-
-  const rowActions: ActionDef<Campaign>[] = [
-    {
-      id: 'view',
-      label: 'View Details',
-      icon: Eye,
-      onAction: (c) => router.push(`/dashboard/campaigns/${c.id}`),
-    },
-    {
-      id: 'edit',
-      label: 'Edit Campaign',
-      icon: Pencil,
-      onAction: (c) => {
-        setEditCampaign(c);
-        setEditOpen(true);
-      },
-    },
-    {
-      id: 'clone',
-      label: 'Duplicate',
-      icon: Copy,
-      onAction: handleClone,
-    },
-    {
-      id: 'launch',
-      label: 'Launch Campaign',
-      icon: Play,
-      isAvailable: (c) => c.status === 'draft',
-      onAction: (c) => changeStatus(c, 'active' as CampaignStatus),
-    },
-    {
-      id: 'pause',
-      label: 'Pause Campaign',
-      icon: Pause,
-      isAvailable: (c) => c.status === 'active',
-      onAction: (c) => changeStatus(c, 'paused' as CampaignStatus),
-    },
-    {
-      id: 'resume',
-      label: 'Resume Campaign',
-      icon: Play,
-      isAvailable: (c) => c.status === 'paused',
-      onAction: (c) => changeStatus(c, 'active' as CampaignStatus),
-    },
-    {
-      id: 'copy-link',
-      label: 'Copy Public Link',
-      icon: LinkIcon,
-      onAction: (c) => {
-        navigator.clipboard
-          .writeText(`${appUrl}/c/${c.slug}`)
-          .then(() => toast.success('Link copied!'))
-          .catch(() => toast.error('Failed to copy'));
-      },
-    },
-    ...(canDelete
-      ? [
-          {
-            id: 'delete',
-            label: 'Delete Campaign',
-            icon: Trash2,
-            variant: 'destructive' as const,
-            onAction: handleDelete,
-          },
-        ]
-      : []),
-  ];
-
-  const bulkActions: BulkActionDef<Campaign>[] = [
-    {
-      id: 'export',
-      label: 'Export Selected',
-      icon: Download,
-      onAction: (rows) => {
-        const headers = ['Name', 'Status', 'Type', 'Goal', 'Raised', 'Donors', 'Start Date', 'End Date'];
-        const csvRows = rows.map(r =>
-          [r.name, r.status, r.type, r.goalAmount, r.raisedAmount, r.donorCount, r.startDate, r.endDate].join(',')
-        );
-        const csv = [headers.join(','), ...csvRows].join('\n');
-        const blob = new Blob([csv], { type: 'text/csv' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `campaigns-export-${new Date().toISOString().split('T')[0]}.csv`;
-        a.click();
-        URL.revokeObjectURL(url);
-        toast.success(`Exported ${rows.length} campaigns`);
-      },
-    },
-    ...(canDelete
-      ? [
-          {
-            id: 'delete-all',
-            label: 'Delete Selected',
-            icon: Trash2,
-            variant: 'destructive' as const,
-            onAction: (rows: Campaign[]) => {
-              if (!window.confirm(`Delete ${rows.length} campaigns? This cannot be undone.`)) return;
-              rows.forEach((c) => remove.mutate(c.id));
-              toast.success(`Deleting ${rows.length} campaigns`);
-            },
-          },
-        ]
-      : []),
-  ];
 
   const columns: ColumnDef<Campaign>[] = [
     {
@@ -524,7 +397,6 @@ export default function CampaignsPage() {
 
           {/* ── Overview ─────────────────────────────────────────── */}
           <TabsContent value="overview" className="space-y-5">
-            {/* AI Insight — data-driven */}
             {insightNode && (
               <div className="relative overflow-hidden rounded-lg border border-primary/[0.18] bg-primary/[0.03] px-4 py-3">
                 <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-primary/[0.06] via-transparent to-transparent" />
@@ -544,7 +416,6 @@ export default function CampaignsPage() {
               </div>
             )}
 
-            {/* KPI cards — no fake trends */}
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <StatCard
                 title="Active Campaigns"
@@ -573,7 +444,6 @@ export default function CampaignsPage() {
               />
             </div>
 
-            {/* Status breakdown */}
             <div className="grid gap-3 sm:grid-cols-4">
               {(
                 Object.entries(STATUS_CONFIG) as [
@@ -611,7 +481,6 @@ export default function CampaignsPage() {
 
           {/* ── All Campaigns ─────────────────────────────────────── */}
           <TabsContent value="campaigns" className="space-y-3">
-            {/* View toggle */}
             <div className="flex items-center justify-between">
               <p className="text-[12px] text-muted-foreground">
                 {campaigns.length} campaign{campaigns.length !== 1 ? 's' : ''}
@@ -705,17 +574,17 @@ export default function CampaignsPage() {
                       {/* Image / gradient header */}
                       <div className="relative h-36 overflow-hidden bg-gradient-to-br from-primary/8 via-primary/4 to-transparent">
                         {c.imageUrl ? (
-                          <img
+                          <Image
                             src={c.imageUrl}
                             alt={c.name}
-                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                            fill
+                            className="object-cover transition-transform duration-300 group-hover:scale-105"
                           />
                         ) : (
                           <div className="flex h-full items-center justify-center">
                             <ImageIcon className="h-10 w-10 text-muted-foreground/20" />
                           </div>
                         )}
-                        {/* Status badge overlay */}
                         <div className="absolute top-2.5 left-2.5">
                           <span
                             className={cn(
@@ -727,7 +596,7 @@ export default function CampaignsPage() {
                             {cfg.label}
                           </span>
                         </div>
-                        {/* Actions menu */}
+                        {/* Actions menu — uses capability actions */}
                         <div className="absolute top-2.5 right-2.5 opacity-0 group-hover:opacity-100 transition-opacity">
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
@@ -739,64 +608,42 @@ export default function CampaignsPage() {
                               </button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-                              <DropdownMenuItem
-                                onClick={() => router.push(`/dashboard/campaigns/${c.id}`)}
-                              >
+                              <DropdownMenuItem onClick={() => execAction('view-details', c)}>
                                 <Eye className="mr-2 h-3.5 w-3.5" />
                                 View Details
                               </DropdownMenuItem>
-                              <DropdownMenuItem
-                                onClick={() => {
-                                  setEditCampaign(c);
-                                  setEditOpen(true);
-                                }}
-                              >
+                              <DropdownMenuItem onClick={() => execAction('edit', c)}>
                                 <Pencil className="mr-2 h-3.5 w-3.5" />
                                 Edit
                               </DropdownMenuItem>
-                              <DropdownMenuItem onClick={() => handleClone(c)}>
+                              <DropdownMenuItem onClick={() => execAction('clone', c)}>
                                 <Copy className="mr-2 h-3.5 w-3.5" />
                                 Duplicate
                               </DropdownMenuItem>
                               {c.status === 'draft' && (
-                                <DropdownMenuItem
-                                  onClick={() => changeStatus(c, 'active' as CampaignStatus)}
-                                >
+                                <DropdownMenuItem onClick={() => execAction('launch', c)}>
                                   <Play className="mr-2 h-3.5 w-3.5" />
                                   Launch
                                 </DropdownMenuItem>
                               )}
                               {c.status === 'active' && (
-                                <DropdownMenuItem
-                                  onClick={() => changeStatus(c, 'paused' as CampaignStatus)}
-                                >
+                                <DropdownMenuItem onClick={() => execAction('pause', c)}>
                                   <Pause className="mr-2 h-3.5 w-3.5" />
                                   Pause
                                 </DropdownMenuItem>
                               )}
                               {c.status === 'paused' && (
-                                <DropdownMenuItem
-                                  onClick={() => changeStatus(c, 'active' as CampaignStatus)}
-                                >
+                                <DropdownMenuItem onClick={() => execAction('resume', c)}>
                                   <Play className="mr-2 h-3.5 w-3.5" />
                                   Resume
                                 </DropdownMenuItem>
                               )}
                               <DropdownMenuSeparator />
-                              <DropdownMenuItem
-                                onClick={() => {
-                                  navigator.clipboard
-                                    .writeText(`${appUrl}/c/${c.slug}`)
-                                    .then(() => toast.success('Link copied!'))
-                                    .catch(() => toast.error('Failed to copy'));
-                                }}
-                              >
+                              <DropdownMenuItem onClick={() => execAction('copy-link', c)}>
                                 <Copy className="mr-2 h-3.5 w-3.5" />
                                 Copy Link
                               </DropdownMenuItem>
-                              <DropdownMenuItem
-                                onClick={() => window.open(`${appUrl}/c/${c.slug}`, '_blank')}
-                              >
+                              <DropdownMenuItem onClick={() => execAction('open-public', c)}>
                                 <ExternalLink className="mr-2 h-3.5 w-3.5" />
                                 Open Public Page
                               </DropdownMenuItem>
@@ -805,7 +652,7 @@ export default function CampaignsPage() {
                                   <DropdownMenuSeparator />
                                   <DropdownMenuItem
                                     className="text-destructive focus:text-destructive"
-                                    onClick={() => handleDelete(c)}
+                                    onClick={() => execAction('delete', c)}
                                   >
                                     <Trash2 className="mr-2 h-3.5 w-3.5" />
                                     Delete
@@ -815,7 +662,6 @@ export default function CampaignsPage() {
                             </DropdownMenuContent>
                           </DropdownMenu>
                         </div>
-                        {/* Progress overlay at bottom of image */}
                         <div className="absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-black/40 to-transparent" />
                         <div className="absolute bottom-2 left-2.5 right-2.5">
                           <Progress
@@ -832,7 +678,6 @@ export default function CampaignsPage() {
 
                       {/* Card body */}
                       <div className="flex flex-1 flex-col gap-3 p-4">
-                        {/* Title + type */}
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex-1 min-w-0">
                             <h3 className="text-[14px] font-semibold text-foreground leading-snug truncate">
@@ -869,7 +714,6 @@ export default function CampaignsPage() {
                           </span>
                         </div>
 
-                        {/* Fundraising stats */}
                         <div className="space-y-1.5">
                           <div className="flex items-center justify-between text-[12px]">
                             <span className="font-semibold tabular-nums text-foreground">
@@ -890,7 +734,6 @@ export default function CampaignsPage() {
                           />
                         </div>
 
-                        {/* Bottom stats row */}
                         <div className="mt-auto flex items-center gap-3 border-t border-border/40 pt-3">
                           <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                             <Users className="h-3 w-3" />
@@ -1017,12 +860,9 @@ export default function CampaignsPage() {
 
       {/* Edit Campaign Sheet */}
       <AddCampaignSheet
-        open={editOpen}
-        onClose={() => {
-          setEditOpen(false);
-          setEditCampaign(undefined);
-        }}
-        campaign={editCampaign}
+        open={sheetState.isOpen('edit-campaign')}
+        onClose={() => sheetState.closeSheet('edit-campaign')}
+        campaign={sheetState.getData<Campaign>('edit-campaign') ?? undefined}
       />
     </motion.div>
   );

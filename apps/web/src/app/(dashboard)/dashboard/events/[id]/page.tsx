@@ -49,6 +49,8 @@ import type {
   UpdateTicketInput,
   EventType,
 } from '@dl/api';
+import { useActionDeps } from '@/lib/actions/use-action-deps';
+import { eventCapabilities } from '@/lib/actions/modules/events';
 
 // ── Status config ─────────────────────────────────────────────────────────────
 
@@ -723,7 +725,6 @@ export default function EventDetailPage({ params }: { params: Promise<{ id: stri
   const { id } = use(params);
   const router = useRouter();
   const [tab, setTab] = useState<Tab>('overview');
-  const [editEventOpen, setEditEventOpen] = useState(false);
   const [editingTicket, setEditingTicket] = useState<EventTicket | null>(null);
   const [attendeeFilter, setAttendeeFilter] = useState('');
 
@@ -733,6 +734,11 @@ export default function EventDetailPage({ params }: { params: Promise<{ id: stri
   const { data: attendees = [] } = useEventAttendeesQuery(id);
   const { data: tickets = [] } = useEventTicketsQuery(id);
   const { update, updateTicket, checkInAttendee, cancelAttendee } = useEventMutations();
+
+  const actionDeps = useActionDeps({
+    mutations: { update, remove: { mutate: () => {}, mutateAsync: async () => {} } },
+  });
+  const { sheetState } = actionDeps;
 
   const handleStatusChange = (newStatus: EventStatus) => {
     update.mutate(
@@ -750,7 +756,7 @@ export default function EventDetailPage({ params }: { params: Promise<{ id: stri
       {
         onSuccess: () => {
           toast.success('Event updated');
-          setEditEventOpen(false);
+          sheetState.closeSheet('edit-event');
         },
         onError: (err: any) => toast.error(err?.message || 'Failed to update event'),
       }
@@ -853,7 +859,7 @@ export default function EventDetailPage({ params }: { params: Promise<{ id: stri
 
         <div className="flex items-center gap-2 shrink-0">
           {/* Edit button */}
-          <Button size="sm" variant="outline" onClick={() => setEditEventOpen(true)}>
+          <Button size="sm" variant="outline" onClick={() => sheetState.openSheet('edit-event', event)}>
             <Pencil className="mr-1.5 h-3.5 w-3.5" />
             Edit
           </Button>
@@ -1189,10 +1195,10 @@ export default function EventDetailPage({ params }: { params: Promise<{ id: stri
       </motion.div>
 
       {/* Edit event sheet */}
-      {editEventOpen && (
+      {sheetState.isOpen('edit-event') && (
         <EditEventSheet
           event={event}
-          onClose={() => setEditEventOpen(false)}
+          onClose={() => sheetState.closeSheet('edit-event')}
           onSave={handleSaveEvent}
           saving={update.isPending}
         />

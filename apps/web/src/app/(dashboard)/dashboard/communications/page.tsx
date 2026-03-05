@@ -37,6 +37,8 @@ import { containerVariants, itemVariants } from '@/lib/motion';
 import { useEmailCampaignListQuery, useCommunicationMutations } from '@dl/api';
 import type { EmailCampaign, EmailCampaignStatus } from '@dl/api';
 import { formatDate } from '@/lib/format';
+import { useActionDeps } from '@/lib/actions/use-action-deps';
+import { communicationCapabilities } from '@/lib/actions/modules/communications';
 
 const PAGE_SIZE = 12;
 
@@ -151,13 +153,21 @@ export default function CommunicationsPage() {
   const router = useRouter();
   const [statusFilter, setStatusFilter] = useState<EmailCampaignStatus | undefined>();
   const [page, setPage] = useState(1);
-  const [deleteTarget, setDeleteTarget] = useState<EmailCampaign | null>(null);
-
   const { data: campaigns = [], isLoading, isError, refetch } = useEmailCampaignListQuery({
     limit: 100,
     status: statusFilter,
   });
-  const { deleteCampaign } = useCommunicationMutations();
+  const { deleteCampaign, sendCampaign } = useCommunicationMutations();
+
+  const actionDeps = useActionDeps({
+    mutations: {
+      remove: { mutate: deleteCampaign.mutate, mutateAsync: deleteCampaign.mutateAsync },
+      send: { mutate: sendCampaign.mutate, mutateAsync: sendCampaign.mutateAsync },
+    },
+  });
+  const { sheetState } = actionDeps;
+
+  const deleteTarget = sheetState.getData<EmailCampaign>('delete-campaign');
 
   const totalPages = Math.max(1, Math.ceil(campaigns.length / PAGE_SIZE));
   const paginatedCampaigns = useMemo(
@@ -167,11 +177,11 @@ export default function CommunicationsPage() {
 
   const handleDeleteConfirm = () => {
     if (!deleteTarget) return;
-    deleteCampaign.mutate(deleteTarget.id, {
-      onSuccess: () => toast.success('Campaign deleted'),
-      onError: (err: any) => toast.error(err?.message || 'Failed to delete campaign'),
-    });
-    setDeleteTarget(null);
+    const action = communicationCapabilities.groups
+      .flatMap((g) => g.actions)
+      .find((a) => a.id === 'delete');
+    action?.execute(deleteTarget, actionDeps);
+    sheetState.closeSheet('delete-campaign');
   };
 
   const statuses: (EmailCampaignStatus | undefined)[] = [undefined, 'draft', 'sent', 'sending', 'scheduled', 'failed'];
@@ -270,7 +280,7 @@ export default function CommunicationsPage() {
                   key={campaign.id}
                   campaign={campaign}
                   onView={() => router.push(`/dashboard/communications/${campaign.id}`)}
-                  onDelete={() => setDeleteTarget(campaign)}
+                  onDelete={() => sheetState.openSheet('delete-campaign', campaign)}
                 />
               ))}
             </div>
@@ -318,7 +328,7 @@ export default function CommunicationsPage() {
         )}
       </motion.div>
 
-      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+      <AlertDialog open={sheetState.isOpen('delete-campaign')} onOpenChange={(open) => !open && sheetState.closeSheet('delete-campaign')}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete campaign?</AlertDialogTitle>

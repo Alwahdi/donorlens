@@ -173,9 +173,23 @@ export const CRM_TOOLS: AITool[] = [
     },
   },
   {
-    name: 'send_email',
+    name: 'draft_email',
     description:
-      'Send an email to a contact via SendGrid. Use draft_personalized_email first to generate content, then send_email to deliver it.',
+      'Draft an email to a contact for human review. Returns a preview — the email is NOT sent. Use confirm_send_email to actually send after approval.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        contactId: { type: 'string', description: 'Contact UUID to send to' },
+        subject: { type: 'string', description: 'Email subject line' },
+        body: { type: 'string', description: 'Email body (HTML or plain text)' },
+      },
+      required: ['contactId', 'subject', 'body'],
+    },
+  },
+  {
+    name: 'confirm_send_email',
+    description:
+      'Actually send a previously drafted email. Only call this after the user has reviewed and approved the draft.',
     input_schema: {
       type: 'object',
       properties: {
@@ -505,7 +519,30 @@ Return JSON with keys: subject (string), body (string with proper paragraphs).`;
       return { to: contact.email, subject, body };
     }
 
-    case 'send_email': {
+    case 'draft_email': {
+      const { contactId, subject, body } = parameters as {
+        contactId: string;
+        subject: string;
+        body: string;
+      };
+      const contact = await contactRepository.findById(contactId);
+      if (!contact || contact.organizationId !== context.organizationId) {
+        throw new Error('Contact not found');
+      }
+      if (!contact.email) {
+        throw new Error('Contact has no email address');
+      }
+
+      return {
+        draft: true,
+        to: contact.email,
+        subject,
+        body,
+        message: 'Email drafted for review. Call confirm_send_email to send.',
+      };
+    }
+
+    case 'confirm_send_email': {
       const { contactId, subject, body } = parameters as {
         contactId: string;
         subject: string;

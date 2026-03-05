@@ -10,16 +10,10 @@ import {
   TabsList,
   TabsTrigger,
   TabsContent,
-  type ActionDef,
-  type BulkActionDef,
   type ColumnDef,
 } from '@dl/ui/components/ui';
 import {
   Plus,
-  Eye,
-  Receipt,
-  Download,
-  Trash2,
   DollarSign,
   TrendingUp,
   ArrowDownToLine,
@@ -35,9 +29,7 @@ import {
   ArrowRight,
   RefreshCw,
   CalendarClock,
-  Ban,
 } from 'lucide-react';
-import { toast } from 'sonner';
 import { StatCard } from '@/components/ui/stat-card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { cn } from '@dl/ui/lib/utils';
@@ -53,6 +45,9 @@ import {
 } from '@/hooks/use-donations';
 import { usePermissions } from '@/hooks/usePermissions';
 import { Permission } from '@/lib/permissions';
+import { useActions } from '@/lib/actions/use-actions';
+import { useActionDeps } from '@/lib/actions/use-action-deps';
+import { donationCapabilities } from '@/lib/actions/modules/donations';
 
 type DonationStatus = 'completed' | 'pending' | 'failed' | 'refunded';
 type PaymentMethod = 'card' | 'bank' | 'cash' | 'check';
@@ -128,11 +123,32 @@ export default function DonationsPage() {
   const cancelRecurring = useCancelRecurringDonation();
   const [globalFilter, setGlobalFilter] = useState('');
   const [recurringFilter, setRecurringFilter] = useState('');
-  const [recordOpen, setRecordOpen] = useState(false);
   const [tab, setTab] = useState('overview');
   const { can } = usePermissions();
   const canCreate = can(Permission.DONATION_CREATE);
-  const canDelete = can(Permission.DONATION_DELETE);
+
+  const deleteMutation = useMemo(
+    () => ({ mutate: deleteDonation, mutateAsync: deleteDonation }),
+    [deleteDonation],
+  );
+  const actionDeps = useActionDeps({
+    mutations: {
+      remove: deleteMutation,
+      cancelRecurring: cancelRecurring,
+    },
+  });
+  const { sheetState } = actionDeps;
+  const { forRow, forBulk } = useActions(donationCapabilities);
+  const rowActions = useMemo(() => forRow(actionDeps), [forRow, actionDeps]);
+  const bulkActions = useMemo(() => forBulk(actionDeps), [forBulk, actionDeps]);
+
+  const recurringRowActions = useMemo(
+    () =>
+      forRow(actionDeps).filter(
+        (a) => a.id === 'view-details' || a.id === 'cancel-recurring',
+      ),
+    [forRow, actionDeps],
+  );
 
   const stats = useMemo(() => {
     const completed = donations.filter((d: any) => d.status === 'completed');
@@ -192,112 +208,6 @@ export default function DonationsPage() {
       .sort((a, b) => b.amount - a.amount)
       .slice(0, 6);
   }, [donations]);
-
-  const handleDelete = async (d: Donation) => {
-    try {
-      if (confirm(`Are you sure you want to delete the donation from ${d.donorName}?`)) {
-        await deleteDonation(d.id);
-      }
-    } catch (error) {
-      // Toast handled by hook
-    }
-  };
-
-  const handleCancelRecurring = async (d: Donation) => {
-    if (!d.stripeSubscriptionId) {
-      toast.error('No subscription found for this donation');
-      return;
-    }
-    if (
-      confirm(
-        `Cancel recurring ${FREQUENCY_LABELS[d.recurringFrequency || ''] || ''} donation of ${formatCurrency(d.amount)} from ${d.donorName}?`
-      )
-    ) {
-      await cancelRecurring.mutateAsync(d.stripeSubscriptionId);
-    }
-  };
-
-  const rowActions: ActionDef<Donation>[] = [
-    {
-      id: 'view',
-      label: 'View Details',
-      icon: Eye,
-      onAction: (d) => router.push(`/dashboard/donations/${d.id}`),
-    },
-    {
-      id: 'receipt',
-      label: 'Download Receipt',
-      icon: Receipt,
-      onAction: (d) => {
-        d.receiptNumber
-          ? toast.success(`Downloading ${d.receiptNumber}`)
-          : toast.error('No receipt available');
-      },
-    },
-    ...(canDelete
-      ? [
-          {
-            id: 'delete',
-            label: 'Delete Donation',
-            icon: Trash2,
-            variant: 'destructive' as const,
-            onAction: handleDelete,
-          },
-        ]
-      : []),
-  ];
-
-  const recurringRowActions: ActionDef<Donation>[] = [
-    {
-      id: 'view',
-      label: 'View Details',
-      icon: Eye,
-      onAction: (d) => router.push(`/dashboard/donations/${d.id}`),
-    },
-    {
-      id: 'cancel',
-      label: 'Cancel Subscription',
-      icon: Ban,
-      variant: 'destructive',
-      onAction: handleCancelRecurring,
-    },
-  ];
-
-  const bulkActions: BulkActionDef<Donation>[] = [
-    {
-      id: 'export',
-      label: 'Export Selected',
-      icon: Download,
-      onAction: (rows) => {
-        const headers = ['Date', 'Donor', 'Amount', 'Campaign', 'Status'];
-        const csvRows = rows.map(r => [r.date, r.donorName, r.amount, r.campaign, r.status].join(','));
-        const csv = [headers.join(','), ...csvRows].join('\n');
-        const blob = new Blob([csv], { type: 'text/csv' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `donations-export-${new Date().toISOString().split('T')[0]}.csv`;
-        a.click();
-        URL.revokeObjectURL(url);
-        toast.success(`Exported ${rows.length} donations`);
-      },
-    },
-    ...(canDelete
-      ? [
-          {
-            id: 'delete-all',
-            label: 'Delete Selected',
-            icon: Trash2,
-            variant: 'destructive' as const,
-            onAction: (rows: Donation[]) => {
-              if (!window.confirm(`Delete ${rows.length} donations? This action cannot be undone.`)) return;
-              rows.forEach((d) => deleteDonation(d.id));
-              toast.success(`Deleting ${rows.length} donations`);
-            },
-          },
-        ]
-      : []),
-  ];
 
   const columns: ColumnDef<Donation>[] = [
     {
@@ -498,13 +408,13 @@ export default function DonationsPage() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => toast.success('Exporting donations...')}
+            onClick={() => actionDeps.toast.success('Exporting donations...')}
           >
             <ArrowDownToLine className="mr-1.5 h-3.5 w-3.5" />
             Export
           </Button>
           {canCreate && (
-            <Button size="sm" onClick={() => setRecordOpen(true)}>
+            <Button size="sm" onClick={() => sheetState.openSheet('record-donation')}>
               <Plus className="mr-1.5 h-3.5 w-3.5" />
               Record Donation
             </Button>
@@ -653,7 +563,7 @@ export default function DonationsPage() {
                   title="No donations yet"
                   description="Record your first donation to get started"
                   action={
-                    <Button size="sm" onClick={() => setRecordOpen(true)}>
+                    <Button size="sm" onClick={() => sheetState.openSheet('record-donation')}>
                       <Plus className="mr-1.5 h-3.5 w-3.5" />
                       Record Donation
                     </Button>
@@ -725,7 +635,7 @@ export default function DonationsPage() {
                   title="No recurring donations"
                   description="When donors set up recurring gifts, they'll appear here"
                   action={
-                    <Button size="sm" onClick={() => setRecordOpen(true)}>
+                    <Button size="sm" onClick={() => sheetState.openSheet('record-donation')}>
                       <Plus className="mr-1.5 h-3.5 w-3.5" />
                       Record Donation
                     </Button>
@@ -802,7 +712,7 @@ export default function DonationsPage() {
         </Tabs>
       </motion.div>
 
-      <RecordDonationSheet open={recordOpen} onClose={() => setRecordOpen(false)} />
+      <RecordDonationSheet open={sheetState.isOpen('record-donation')} onClose={() => sheetState.closeSheet('record-donation')} />
     </motion.div>
   );
 }

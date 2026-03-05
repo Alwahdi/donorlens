@@ -134,6 +134,7 @@ export class DonationRepository extends BaseRepository<'donations', any> {
         sql`plainto_tsquery('english', ${searchQuery})`
       )
       .selectAll()
+      .limit(100)
       .execute();
   }
 }

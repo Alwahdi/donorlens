@@ -36,7 +36,6 @@ import {
   CheckSquare,
   Circle,
 } from 'lucide-react';
-import { toast } from 'sonner';
 import {
   BarChart,
   Bar,
@@ -45,7 +44,7 @@ import {
   Tooltip as RechartsTooltip,
   ResponsiveContainer,
 } from 'recharts';
-import { format, subMonths, startOfMonth, isBefore, isAfter, isToday, parseISO } from 'date-fns';
+import { format, subMonths, startOfMonth, isBefore, isToday, parseISO } from 'date-fns';
 import { formatCurrency, formatDate, formatRelativeDate } from '@/lib/format';
 import { cn } from '@dl/ui/lib/utils';
 import { getInitials, getAvatarColor } from '@/lib/avatar';
@@ -64,6 +63,8 @@ import {
   type Task,
 } from '@dl/api';
 import { useDonationsByContact, type Donation } from '@/hooks/use-donations';
+import { useActionDeps } from '@/lib/actions';
+import { donorCapabilities } from '@/lib/actions/modules/donors';
 
 // ─── Status config ─────────────────────────────────────────────────────────────
 
@@ -125,10 +126,7 @@ function useGivingChartData(donations: Donation[]) {
 export default function DonorProfilePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
-  const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [logInteractionOpen, setLogInteractionOpen] = useState(false);
-  const [interactionType, setInteractionType] = useState<InteractionType | undefined>();
   const [donationFilter, setDonationFilter] = useState('');
 
   const { data: donor, isLoading, error } = useDonorQuery(id);
@@ -139,6 +137,9 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
   });
   const { data: contactTasks = [], isLoading: tasksLoading } = useContactTasksQuery(id);
   const { complete: completeTask } = useTaskMutations();
+
+  const actionDeps = useActionDeps({ mutations: { remove } });
+  const { sheetState } = actionDeps;
 
   const chartData = useGivingChartData(donations);
 
@@ -174,16 +175,15 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
   const handleDelete = () => {
     remove.mutate(donor.id, {
       onSuccess: () => {
-        toast.success(`${fullName} deleted`);
+        actionDeps.toast.success(`${fullName} deleted`);
         router.push('/dashboard/donors');
       },
-      onError: () => toast.error('Failed to delete donor'),
+      onError: () => actionDeps.toast.error('Failed to delete donor'),
     });
   };
 
   const openLogInteraction = (type?: InteractionType) => {
-    setInteractionType(type);
-    setLogInteractionOpen(true);
+    sheetState.openSheet('log-interaction', type ? { type, contactId: id } : { contactId: id });
   };
 
   // Build follow-ups from interactions with follow_up_date
@@ -852,7 +852,7 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
           {
             label: 'Edit',
             icon: <Pencil className="mr-1.5 h-3.5 w-3.5" />,
-            onClick: () => setEditOpen(true),
+            onClick: () => sheetState.openSheet('add-donor', donor),
           },
         ]}
         secondaryActions={[
@@ -869,7 +869,12 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
           {
             label: 'Export',
             icon: <Download className="h-3.5 w-3.5" />,
-            onClick: () => toast.success('Exporting donor data…'),
+            onClick: () => {
+              const exportAction = donorCapabilities.groups
+                .find((g) => g.intent === 'export')
+                ?.actions.find((a) => a.id === 'export-single');
+              if (exportAction) exportAction.execute(donor, actionDeps);
+            },
           },
           {
             label: 'Delete Donor',
@@ -881,13 +886,17 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
 
       <DetailTabs tabs={tabs} defaultTab="overview" />
 
-      <AddDonorSheet open={editOpen} onClose={() => setEditOpen(false)} donor={donor} />
+      <AddDonorSheet
+        open={sheetState.isOpen('add-donor')}
+        onClose={() => sheetState.closeSheet('add-donor')}
+        donor={sheetState.getData('add-donor') as any ?? undefined}
+      />
 
       <LogInteractionSheet
-        open={logInteractionOpen}
-        onClose={() => setLogInteractionOpen(false)}
+        open={sheetState.isOpen('log-interaction')}
+        onClose={() => sheetState.closeSheet('log-interaction')}
         contactId={id}
-        defaultType={interactionType}
+        defaultType={(sheetState.getData<{ type?: InteractionType }>('log-interaction'))?.type}
       />
 
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>

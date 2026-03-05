@@ -20,6 +20,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { useSegmentListQuery, type Segment } from '@dl/api';
 import { CreateSegmentSheet } from '@/components/segments/CreateSegmentSheet';
 import { formatRelativeDate } from '@/lib/format';
+import { useActionDeps } from '@/lib/actions/use-action-deps';
 
 const PAGE_SIZE = 12;
 
@@ -40,9 +41,9 @@ const SOURCE_LABEL: Record<string, { label: string; color: string }> = {
 
 export default function SegmentsPage() {
   const router = useRouter();
-  const [showCreate, setShowCreate] = useState(false);
   const [page, setPage] = useState(1);
   const { data: segments, isLoading, isError, refetch } = useSegmentListQuery();
+  const { sheetState } = useActionDeps();
 
   const totalPages = Math.max(1, Math.ceil((segments?.length ?? 0) / PAGE_SIZE));
   const paginatedSegments = useMemo(
@@ -66,7 +67,7 @@ export default function SegmentsPage() {
             Rule-based donor segmentation
           </p>
         </div>
-        <Button size="sm" className="text-[13px]" onClick={() => setShowCreate(true)}>
+        <Button size="sm" className="text-[13px]" onClick={() => sheetState.openSheet('create-segment')}>
           <Plus className="mr-1.5 h-3.5 w-3.5" />
           New Segment
         </Button>
@@ -99,7 +100,7 @@ export default function SegmentsPage() {
             title="No segments yet"
             description="Create your first segment to group and target contacts based on rules."
             action={
-              <Button size="sm" className="text-[13px]" onClick={() => setShowCreate(true)}>
+              <Button size="sm" className="text-[13px]" onClick={() => sheetState.openSheet('create-segment')}>
                 <Plus className="mr-1.5 h-3.5 w-3.5" />
                 Create Segment
               </Button>
@@ -207,8 +208,8 @@ export default function SegmentsPage() {
       )}
 
       <CreateSegmentSheet
-        open={showCreate}
-        onClose={() => setShowCreate(false)}
+        open={sheetState.isOpen('create-segment')}
+        onClose={() => sheetState.closeSheet('create-segment')}
         onSuccess={() => refetch()}
       />
     </motion.div>

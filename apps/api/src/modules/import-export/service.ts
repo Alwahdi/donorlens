@@ -10,6 +10,7 @@ import { logger } from '../../infrastructure/observability/index.js';
 import { applyFieldTransform, splitFullName } from './transforms.js';
 import { getPresetMapping } from './platform-presets.js';
 import { aiDetectMapping } from './ai-mapper.js';
+import { cache } from '../../infrastructure/cache/redis.js';
 import type {
   EntityType,
   ExportFormat,
@@ -29,24 +30,27 @@ const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 const MAX_ROWS = 50_000;
 const BATCH_SIZE = 500;
 const PREVIEW_ROWS = 50;
-const STORE_TTL_MS = 30 * 60 * 1000; // 30min
+const IMPORT_STORE_TTL = 1800; // 30min in seconds
 
 interface StoredJob {
   rows: Record<string, string>[];
   headers: string[];
-  createdAt: number;
 }
 
-// In-memory store for parsed file data (keyed by jobId)
-const parsedDataStore = new Map<string, StoredJob>();
+function importCacheKey(jobId: string): string {
+  return `import:${jobId}`;
+}
 
-function cleanExpiredJobs() {
-  const now = Date.now();
-  for (const [key, val] of parsedDataStore) {
-    if (now - val.createdAt > STORE_TTL_MS) {
-      parsedDataStore.delete(key);
-    }
-  }
+async function storeJobData(jobId: string, data: StoredJob): Promise<void> {
+  await cache.set(importCacheKey(jobId), data, IMPORT_STORE_TTL);
+}
+
+async function getJobData(jobId: string): Promise<StoredJob | null> {
+  return cache.get<StoredJob>(importCacheKey(jobId));
+}
+
+async function deleteJobData(jobId: string): Promise<void> {
+  await cache.del(importCacheKey(jobId));
 }
 
 export class ImportExportService {
@@ -133,11 +137,9 @@ export class ImportExportService {
       createdBy: userId,
     });
 
-    cleanExpiredJobs();
-    parsedDataStore.set(job.id, {
+    await storeJobData(job.id, {
       rows: parsed.rows,
       headers: parsed.headers,
-      createdAt: Date.now(),
     });
 
     return {
@@ -165,7 +167,7 @@ export class ImportExportService {
     const job = await importJobRepository.findById(orgId, jobId);
     if (!job) throw new NotFoundError('Import job not found', 'IMPORT_JOB_NOT_FOUND');
 
-    const stored = parsedDataStore.get(jobId);
+    const stored = await getJobData(jobId);
     if (!stored) throw new BadRequestError('File data expired. Please re-upload.', 'DATA_EXPIRED');
 
     const entityType = job.entityType as EntityType;
@@ -197,7 +199,7 @@ export class ImportExportService {
       throw new BadRequestError('Import job is not in a valid state for execution', 'INVALID_JOB_STATE');
     }
 
-    const stored = parsedDataStore.get(jobId);
+    const stored = await getJobData(jobId);
     if (!stored) throw new BadRequestError('File data expired. Please re-upload.', 'DATA_EXPIRED');
 
     await importJobRepository.updateStatus(jobId, 'processing');
@@ -242,7 +244,7 @@ export class ImportExportService {
         { validationErrors: importErrors.slice(0, 500) }
       );
 
-      parsedDataStore.delete(jobId);
+      await deleteJobData(jobId);
 
       return {
         jobId,
@@ -740,7 +742,7 @@ export class ImportExportService {
     const job = await importJobRepository.findById(orgId, jobId);
     if (!job) throw new NotFoundError('Import job not found', 'IMPORT_JOB_NOT_FOUND');
 
-    const stored = parsedDataStore.get(jobId);
+    const stored = await getJobData(jobId);
     if (!stored) throw new BadRequestError('File data expired. Please re-upload.', 'DATA_EXPIRED');
 
     const entityType = job.entityType as EntityType;

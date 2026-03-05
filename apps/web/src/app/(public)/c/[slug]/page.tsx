@@ -3,7 +3,7 @@
 import { use, Suspense, useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { usePublicCampaignQuery } from '@dl/api';
-import { loadStripe } from '@stripe/stripe-js';
+import type { Stripe } from '@stripe/stripe-js';
 import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js';
 import { paymentApi } from '@dl/api';
 import {
@@ -25,7 +25,15 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import { formatCurrency, formatDate } from '@/lib/format';
 
-const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? '');
+let stripePromise: Promise<Stripe | null> | null = null;
+function getStripe() {
+  if (!stripePromise) {
+    stripePromise = import('@stripe/stripe-js').then((m) =>
+      m.loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? '')
+    );
+  }
+  return stripePromise;
+}
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -593,7 +601,7 @@ function DonationPanel({ slug, onClose }: { slug: string; onClose: () => void })
             transition={{ duration: 0.2 }}
           >
             <Elements
-              stripe={stripePromise}
+              stripe={getStripe()}
               options={{
                 clientSecret,
                 appearance: {

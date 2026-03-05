@@ -57,6 +57,8 @@ import {
   type CampaignStatus,
 } from '@dl/api';
 import { useDonationsByCampaign, type Donation } from '@/hooks/use-donations';
+import { useActionDeps } from '@/lib/actions';
+import { campaignCapabilities } from '@/lib/actions/modules/campaigns';
 
 // ─── Columns ──────────────────────────────────────────────────────────────────
 
@@ -366,7 +368,6 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
   const { id } = use(params);
   const router = useRouter();
   const [tab, setTab] = useState<Tab>('overview');
-  const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [donorFilter, setDonorFilter] = useState('');
 
@@ -377,6 +378,16 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
   );
   const { data: connectAccount } = useConnectAccountQuery();
   const stripeReady = !!connectAccount?.chargesEnabled;
+
+  const actionDeps = useActionDeps({ mutations: { update, remove, clone } });
+  const { sheetState } = actionDeps;
+
+  const execAction = (actionId: string, campaign: Campaign) => {
+    const action = campaignCapabilities.groups
+      .flatMap((g) => g.actions)
+      .find((a) => a.id === actionId);
+    if (action) action.execute(campaign, actionDeps);
+  };
 
   const handleStatusChange = (status: CampaignStatus) =>
     update.mutate(
@@ -537,7 +548,7 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
             </Button>
           )}
 
-          <Button size="sm" variant="outline" onClick={() => setEditOpen(true)}>
+          <Button size="sm" variant="outline" onClick={() => sheetState.openSheet('edit-campaign', apiCampaign)}>
             <Pencil className="mr-1.5 h-3.5 w-3.5" />
             Edit
           </Button>
@@ -876,11 +887,11 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
         {tab === 'timeline' && <ActivityTimeline activities={activities} />}
       </motion.div>
 
-      {/* Edit sheet — now passes campaign data for edit mode */}
+      {/* Edit sheet — uses shared sheet state */}
       <AddCampaignSheet
-        open={editOpen}
-        onClose={() => setEditOpen(false)}
-        campaign={apiCampaign}
+        open={sheetState.isOpen('edit-campaign')}
+        onClose={() => sheetState.closeSheet('edit-campaign')}
+        campaign={sheetState.getData<Campaign>('edit-campaign') ?? apiCampaign}
       />
 
       {/* Delete confirm — now calls real API */}

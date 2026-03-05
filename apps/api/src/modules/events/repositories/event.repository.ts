@@ -19,6 +19,7 @@ export class EventRepository extends BaseRepository<'events', any> {
         sql`plainto_tsquery('english', ${searchQuery})`
       )
       .selectAll()
+      .limit(100)
       .execute();
   }
 
@@ -136,7 +137,7 @@ export class EventRepository extends BaseRepository<'events', any> {
     if (filters.type) query = query.where('e.type', '=', filters.type);
     if (filters.campaignId) query = query.where('e.campaign_id', '=', filters.campaignId);
 
-    return query.orderBy('e.start_date', 'asc').execute();
+    return query.orderBy('e.start_date', 'asc').limit(100).execute();
   }
 }
 

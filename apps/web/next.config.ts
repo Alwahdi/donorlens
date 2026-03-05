@@ -5,6 +5,9 @@ const config: NextConfig = {
   reactStrictMode: true,
   output: 'standalone',
   transpilePackages: ['@dl/shared', '@dl/ui', '@dl/api'],
+  images: {
+    remotePatterns: [{ protocol: 'https', hostname: '**' }],
+  },
   eslint: {
     ignoreDuringBuilds: true,
   },

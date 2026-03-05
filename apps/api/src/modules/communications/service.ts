@@ -190,7 +190,7 @@ export class CommunicationService {
   }
 
   private async invalidateListCache(organizationId: string): Promise<void> {
-    await (cache as any).deletePattern?.(`campaigns:email:${organizationId}:*`);
+    await cache.deletePattern(`campaigns:email:${organizationId}:*`);
   }
 }
 

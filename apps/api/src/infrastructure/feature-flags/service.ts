@@ -283,7 +283,7 @@ export class FeatureFlagService {
     const patterns = [`feature-flag:${flag}:*`, `feature-flags:enabled:*`];
 
     for (const pattern of patterns) {
-      await (cache as any).deletePattern?.(pattern);
+      await cache.deletePattern(pattern);
     }
   }
 

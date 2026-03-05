@@ -31,6 +31,8 @@ import { containerVariants, itemVariants } from '@/lib/motion';
 import { useEmailCampaignDetailQuery, useEmailCampaignStatsQuery, useCommunicationMutations } from '@dl/api';
 import type { EmailCampaignStatus } from '@dl/api';
 import { formatDate } from '@/lib/format';
+import { useActionDeps } from '@/lib/actions/use-action-deps';
+import { communicationCapabilities } from '@/lib/actions/modules/communications';
 import { CampaignStatsDisplay } from '@/components/communications/CampaignStats';
 import { EmailEditor } from '@/components/communications/EmailEditor';
 import { EmailPreview } from '@/components/communications/EmailPreview';
@@ -84,10 +86,17 @@ export default function CampaignDetailPage() {
   const router = useRouter();
   const { data: campaign, isLoading } = useEmailCampaignDetailQuery(id);
   const { data: stats } = useEmailCampaignStatsQuery(id);
-  const { sendCampaign, updateCampaign } = useCommunicationMutations();
+  const { sendCampaign, updateCampaign, deleteCampaign } = useCommunicationMutations();
+
+  const actionDeps = useActionDeps({
+    mutations: {
+      remove: { mutate: deleteCampaign.mutate, mutateAsync: deleteCampaign.mutateAsync },
+      send: { mutate: sendCampaign.mutate, mutateAsync: sendCampaign.mutateAsync },
+    },
+  });
+  const { sheetState } = actionDeps;
 
   const [activeTab, setActiveTab] = useState<DetailTab>('details');
-  const [sendConfirmOpen, setSendConfirmOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editName, setEditName] = useState('');
   const [editSubject, setEditSubject] = useState('');
@@ -96,10 +105,13 @@ export default function CampaignDetailPage() {
   const [editHtmlContent, setEditHtmlContent] = useState('');
 
   const handleSendConfirm = async () => {
-    setSendConfirmOpen(false);
+    sheetState.closeSheet('send-campaign');
+    if (!campaign) return;
+    const action = communicationCapabilities.groups
+      .flatMap((g) => g.actions)
+      .find((a) => a.id === 'send-campaign');
     try {
-      await sendCampaign.mutateAsync(id);
-      toast.success('Campaign is being sent');
+      await action?.execute(campaign, actionDeps);
     } catch (err: any) {
       toast.error(err?.message || 'Failed to send campaign');
     }
@@ -236,7 +248,7 @@ export default function CampaignDetailPage() {
           {canSend && !isEditing && (
             <Button
               size="sm"
-              onClick={() => setSendConfirmOpen(true)}
+              onClick={() => sheetState.openSheet('send-campaign')}
               disabled={sendCampaign.isPending}
             >
               <Send className="mr-1.5 h-3.5 w-3.5" />
@@ -367,7 +379,7 @@ export default function CampaignDetailPage() {
           <CampaignStatsDisplay stats={stats} />
         </motion.div>
       )}
-      <AlertDialog open={sendConfirmOpen} onOpenChange={setSendConfirmOpen}>
+      <AlertDialog open={sheetState.isOpen('send-campaign')} onOpenChange={(open) => !open && sheetState.closeSheet('send-campaign')}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Send Campaign</AlertDialogTitle>

@@ -63,7 +63,7 @@ export class InsightService {
   }
 
   private async invalidateCache(organizationId: string): Promise<void> {
-    await (cache as any).deletePattern?.(`insights:*:${organizationId}:*`);
+    await cache.deletePattern(`insights:*:${organizationId}:*`);
     await cache.del(`insights:unread:${organizationId}`);
   }
 }
