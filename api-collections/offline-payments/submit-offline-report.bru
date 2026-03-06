@@ -1,0 +1,37 @@
+meta {
+  name: Submit Offline Report
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{BASE_URL}}/public/campaigns/{{CAMPAIGN_SLUG}}/offline-report
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "donorName": "John Doe",
+    "donorEmail": "john@example.com",
+    "paymentMethod": "zelle",
+    "amountCents": 10000,
+    "transactionRef": "ZEL-789"
+  }
+}
+
+tests {
+  test("status is 201", function() {
+    expect(res.getStatus()).to.equal(201);
+  });
+
+  test("report has id", function() {
+    expect(res.getBody().data.id).to.be.a('string');
+  });
+}
+
+script:post-response {
+  if (res.getStatus() === 201) {
+    bru.setVar("REPORT_ID", res.getBody().data.id);
+  }
+}

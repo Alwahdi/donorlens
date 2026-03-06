@@ -1,0 +1,25 @@
+meta {
+  name: Get Pending Count
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{BASE_URL}}/api/donations/pending-review/count
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{AUTH_TOKEN}}
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("count is a number", function() {
+    expect(res.getBody().data.count).to.be.a('number');
+  });
+}

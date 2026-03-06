@@ -27,7 +27,10 @@
     "seed:dev": "tsx apps/api/src/scripts/seed.ts development",
     "seed:demo": "tsx apps/api/src/scripts/seed.ts demo",
     "seed:test": "tsx apps/api/src/scripts/seed.ts test",
-    "seed:clear": "tsx apps/api/src/scripts/seed.ts development --clear"
+    "seed:clear": "tsx apps/api/src/scripts/seed.ts development --clear",
+    "test:feature": "tsx tools/scripts/test-feature.ts",
+    "api:test": "cd api-collections && npx @usebruno/cli run . --env local",
+    "api:test:feature": "cd api-collections && npx @usebruno/cli run"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.3",

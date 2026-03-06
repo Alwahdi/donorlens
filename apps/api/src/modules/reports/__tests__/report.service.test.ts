@@ -11,6 +11,7 @@ vi.mock('../../../infrastructure/cache/redis.js', () => ({
     del: vi.fn(),
     getOrSet: vi.fn(),
     clear: vi.fn(),
+    deletePattern: vi.fn(),
   },
 }));
 

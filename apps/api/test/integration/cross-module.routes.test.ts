@@ -135,6 +135,15 @@ vi.mock('../../src/infrastructure/auth/verified-org.middleware.js', () => ({
   requireVerifiedOrg: async () => {},
 }));
 
+vi.mock('../../src/modules/contacts/interaction.service.js', () => ({
+  interactionService: {
+    listInteractions: vi.fn(),
+    createInteraction: vi.fn(),
+    deleteInteraction: vi.fn(),
+    getUpcomingFollowUpCount: vi.fn().mockResolvedValue(0),
+  },
+}));
+
 // ---------------------------------------------------------------------------
 // Imports (after mocks)
 // ---------------------------------------------------------------------------
@@ -164,7 +173,7 @@ const CONTACT_ID = 'contact-uuid-001';
 const DONATION_ID = 'donation-uuid-001';
 const CAMPAIGN_ID = 'campaign-uuid-001';
 const EVENT_ID = 'event-uuid-001';
-const TICKET_ID = 'ticket-uuid-001';
+const TICKET_ID = '00000000-0000-4000-8000-000000000001';
 const ATTENDEE_ID = 'attendee-uuid-001';
 
 const mockContact = {

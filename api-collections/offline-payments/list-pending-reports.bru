@@ -1,0 +1,26 @@
+meta {
+  name: List Pending Reports
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{BASE_URL}}/api/donations/pending-review
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{AUTH_TOKEN}}
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("response has data and meta", function() {
+    expect(res.getBody().data).to.be.an('array');
+    expect(res.getBody().meta).to.have.property('total');
+  });
+}

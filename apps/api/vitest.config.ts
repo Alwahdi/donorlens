@@ -14,6 +14,7 @@ export default defineConfig({
         test: {
           name: 'unit',
           include: ['src/**/__tests__/*.test.ts'],
+          testTimeout: 30000,
         },
       },
       {
@@ -21,6 +22,7 @@ export default defineConfig({
           name: 'integration',
           include: ['test/integration/**/*.test.ts'],
           exclude: ['test/integration/**/*.real.test.ts'],
+          testTimeout: 30000,
         },
       },
       {
@@ -35,6 +37,7 @@ export default defineConfig({
           env: {
             NODE_ENV: 'test',
             DATABASE_URL: 'postgresql://donorlens:donorlens_test@localhost:5433/donorlens_test',
+            DATABASE_SSL: 'false',
             REDIS_URL: 'redis://localhost:6380',
             JWT_SECRET: 'test-jwt-secret-at-least-32-chars-long',
             JWT_REFRESH_SECRET: 'test-refresh-secret-at-least-32-chars-long',

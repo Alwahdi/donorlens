@@ -25,6 +25,7 @@ vi.mock('../../../infrastructure/cache/redis.js', () => ({
     get: vi.fn(),
     set: vi.fn(),
     del: vi.fn(),
+    deletePattern: vi.fn(),
   },
 }));
 
@@ -194,6 +195,8 @@ describe('SegmentService', () => {
       const updated = { ...mockSegment, name: 'New Name' };
       mockRepo.findById.mockResolvedValueOnce(mockSegment);
       mockRepo.update.mockResolvedValueOnce(updated);
+      mockRepo.getMatchingContactIds.mockResolvedValueOnce(['c1', 'c2']);
+      mockRepo.setMembers.mockResolvedValueOnce(undefined);
       mockBus.publish.mockResolvedValueOnce(undefined);
       mockCache.clear.mockResolvedValue(undefined);
 

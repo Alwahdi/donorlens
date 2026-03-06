@@ -26,6 +26,7 @@ import { insightRoutes } from '../../src/modules/insights/routes.js';
 import { workflowRoutes } from '../../src/modules/workflows/routes.js';
 import { communicationRoutes } from '../../src/modules/communications/routes.js';
 import { dashboardLayoutRoutes } from '../../src/modules/dashboard-layout/routes.js';
+import { offlinePaymentRoutes } from '../../src/modules/offline-payments/routes.js';
 import { TEST_JWT_SECRET, TEST_JWT_ISSUER } from './auth.helper.js';
 
 const PUBLIC_PATHS = [
@@ -95,6 +96,7 @@ export async function buildTestApp(): Promise<FastifyInstance> {
   await app.register(workflowRoutes);
   await app.register(communicationRoutes);
   await app.register(dashboardLayoutRoutes);
+  await app.register(offlinePaymentRoutes);
 
   await app.ready();
   return app;
@@ -141,6 +143,7 @@ export async function buildRealTestApp(): Promise<FastifyInstance> {
   await app.register(workflowRoutes);
   await app.register(communicationRoutes);
   await app.register(dashboardLayoutRoutes);
+  await app.register(offlinePaymentRoutes);
 
   // Lazily import optional routes that may fail if dependencies aren't available
   try {

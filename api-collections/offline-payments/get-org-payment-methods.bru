@@ -1,0 +1,25 @@
+meta {
+  name: Get Org Payment Methods
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{BASE_URL}}/api/organizations/payment-methods
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{AUTH_TOKEN}}
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("response has data array", function() {
+    expect(res.getBody().data).to.be.an('array');
+  });
+}

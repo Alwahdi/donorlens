@@ -1,5 +1,6 @@
 import ExcelJS from 'exceljs';
 import type { ParsedFileData } from '../types.js';
+import { cleanParsedData } from './clean.js';
 
 export async function parseXlsx(buffer: Buffer): Promise<ParsedFileData> {
   const wb = new ExcelJS.Workbook();
@@ -43,5 +44,5 @@ export async function parseXlsx(buffer: Buffer): Promise<ParsedFileData> {
     if (hasValue) rows.push(record);
   }
 
-  return { headers: headers.filter(Boolean), rows };
+  return cleanParsedData({ headers: headers.filter(Boolean), rows });
 }

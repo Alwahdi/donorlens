@@ -1,0 +1,32 @@
+meta {
+  name: Review Confirm
+  type: http
+  seq: 9
+}
+
+patch {
+  url: {{BASE_URL}}/api/donations/pending-review/{{REPORT_ID}}/review
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{AUTH_TOKEN}}
+}
+
+body:json {
+  {
+    "action": "confirm",
+    "notes": "Verified via bank statement"
+  }
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("review status is confirmed", function() {
+    expect(res.getBody().data.reviewStatus).to.equal('confirmed');
+  });
+}

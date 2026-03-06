@@ -478,10 +478,120 @@ export async function seedWorkflowRun(
 }
 
 // =============================================================================
+// Payment Method & Offline Report Seeding
+// =============================================================================
+
+export interface SeededPaymentMethod {
+  id: string;
+  organizationId: string;
+  method: string;
+  enabled: boolean;
+}
+
+export async function seedPaymentMethod(
+  organizationId: string,
+  overrides?: Partial<{
+    id: string;
+    method: string;
+    enabled: boolean;
+    displayName: string;
+    instructions: string;
+    accountIdentifier: string;
+    checkPayableTo: string;
+    checkMailAddress: string;
+    sortOrder: number;
+  }>
+): Promise<SeededPaymentMethod> {
+  const id = overrides?.id || randomUUID();
+  const method = overrides?.method || 'check';
+  const enabled = overrides?.enabled ?? true;
+
+  await pool.query(
+    `INSERT INTO organization_payment_methods (id, organization_id, method, enabled, display_name, instructions, account_identifier, check_payable_to, check_mail_address, sort_order, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW(), NOW())`,
+    [
+      id,
+      organizationId,
+      method,
+      enabled,
+      overrides?.displayName ?? null,
+      overrides?.instructions ?? null,
+      overrides?.accountIdentifier ?? null,
+      overrides?.checkPayableTo ?? null,
+      overrides?.checkMailAddress ?? null,
+      overrides?.sortOrder ?? 0,
+    ]
+  );
+
+  return { id, organizationId, method, enabled };
+}
+
+export interface SeededOfflineReport {
+  id: string;
+  organizationId: string;
+  campaignId: string | null;
+  donorName: string;
+  amountCents: number;
+  reviewStatus: string;
+}
+
+export async function seedOfflineReport(
+  organizationId: string,
+  overrides?: Partial<{
+    id: string;
+    campaignId: string;
+    donorName: string;
+    donorEmail: string;
+    donorPhone: string;
+    paymentMethod: string;
+    amountCents: number;
+    transactionRef: string;
+    paidAt: Date;
+    notes: string;
+    reviewStatus: string;
+    reviewedBy: string;
+    reviewNotes: string;
+    donationId: string;
+  }>
+): Promise<SeededOfflineReport> {
+  const id = overrides?.id || randomUUID();
+  const donorName = overrides?.donorName || 'Test Donor';
+  const amountCents = overrides?.amountCents || 5000;
+  const reviewStatus = overrides?.reviewStatus || 'pending';
+  const campaignId = overrides?.campaignId ?? null;
+
+  await pool.query(
+    `INSERT INTO offline_payment_reports (id, organization_id, campaign_id, donor_name, donor_email, donor_phone, payment_method, amount_cents, transaction_ref, paid_at, notes, review_status, reviewed_by, review_notes, donation_id, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, NOW(), NOW())`,
+    [
+      id,
+      organizationId,
+      campaignId,
+      donorName,
+      overrides?.donorEmail ?? null,
+      overrides?.donorPhone ?? null,
+      overrides?.paymentMethod || 'zelle',
+      amountCents,
+      overrides?.transactionRef ?? null,
+      overrides?.paidAt ?? new Date(),
+      overrides?.notes ?? null,
+      reviewStatus,
+      overrides?.reviewedBy ?? null,
+      overrides?.reviewNotes ?? null,
+      overrides?.donationId ?? null,
+    ]
+  );
+
+  return { id, organizationId, campaignId, donorName, amountCents, reviewStatus };
+}
+
+// =============================================================================
 // Cleanup
 // =============================================================================
 
 const TRUNCATE_ORDER = [
+  'offline_payment_reports',
+  'organization_payment_methods',
   'workflow_runs',
   'workflows',
   'segment_members',

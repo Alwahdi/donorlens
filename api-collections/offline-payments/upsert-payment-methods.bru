@@ -1,0 +1,45 @@
+meta {
+  name: Upsert Payment Methods
+  type: http
+  seq: 2
+}
+
+put {
+  url: {{BASE_URL}}/api/organizations/payment-methods
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{AUTH_TOKEN}}
+}
+
+body:json {
+  {
+    "configs": [
+      {
+        "method": "zelle",
+        "enabled": true,
+        "displayName": "Zelle",
+        "accountIdentifier": "pay@example.org"
+      },
+      {
+        "method": "check",
+        "enabled": true,
+        "displayName": "Check",
+        "checkPayableTo": "Example Org",
+        "checkMailAddress": "123 Main St"
+      }
+    ]
+  }
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns configured methods", function() {
+    expect(res.getBody().data.length).to.be.greaterThan(0);
+  });
+}

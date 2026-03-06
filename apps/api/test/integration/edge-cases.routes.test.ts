@@ -64,6 +64,15 @@ vi.mock('../../src/modules/events/service.js', () => ({
   },
 }));
 
+vi.mock('../../src/modules/contacts/interaction.service.js', () => ({
+  interactionService: {
+    listInteractions: vi.fn(),
+    createInteraction: vi.fn(),
+    deleteInteraction: vi.fn(),
+    getUpcomingFollowUpCount: vi.fn().mockResolvedValue(0),
+  },
+}));
+
 // ---------------------------------------------------------------------------
 // Infrastructure Mocks
 // ---------------------------------------------------------------------------

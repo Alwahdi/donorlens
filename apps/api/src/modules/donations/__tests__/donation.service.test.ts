@@ -20,6 +20,7 @@ vi.mock('../../../infrastructure/cache/redis.js', () => ({
     get: vi.fn(),
     set: vi.fn(),
     del: vi.fn(),
+    deletePattern: vi.fn(),
   },
 }));
 
@@ -44,7 +45,10 @@ vi.mock('../../../infrastructure/database/kysely.js', () => {
         },
       }
     );
-  return { db: createChainProxy() };
+  return {
+    db: createChainProxy(),
+    withTransaction: vi.fn().mockImplementation(async (fn: any) => fn(createChainProxy())),
+  };
 });
 
 vi.mock('../../../infrastructure/pdf/receipt.js', () => ({
@@ -142,20 +146,16 @@ describe('DonationService', () => {
     };
 
     it('creates and returns donation', async () => {
-      mockRepo.create.mockResolvedValueOnce(mockDonation);
+      mockExecuteTakeFirstOrThrow.mockResolvedValue(mockDonation);
       mockBus.publish.mockResolvedValueOnce(undefined);
 
       const result = await service.createDonation(ORG_ID, createDto as any, USER_ID);
 
-      expect(mockRepo.create).toHaveBeenCalledWith(
-        expect.objectContaining({ organization_id: ORG_ID }),
-        USER_ID
-      );
       expect(result).toEqual(mockDonation);
     });
 
     it('publishes donation.created event', async () => {
-      mockRepo.create.mockResolvedValueOnce(mockDonation);
+      mockExecuteTakeFirstOrThrow.mockResolvedValue(mockDonation);
       mockBus.publish.mockResolvedValueOnce(undefined);
 
       await service.createDonation(ORG_ID, createDto as any, USER_ID);

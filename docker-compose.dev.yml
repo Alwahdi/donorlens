@@ -36,7 +36,9 @@ services:
     command: ['pnpm', '--filter', '@dl/api-server', 'db:migrate']
     env_file: docker.env.api
     environment:
+      NODE_ENV: development
       DATABASE_URL: postgresql://donorlens:donorlens_dev@postgres:5432/donorlens
+      DATABASE_SSL: 'false'
     volumes:
       - ./apps/api/src:/app/apps/api/src
     depends_on:
@@ -58,6 +60,7 @@ services:
       PORT: 3001
       HOST: 0.0.0.0
       DATABASE_URL: postgresql://donorlens:donorlens_dev@postgres:5432/donorlens
+      DATABASE_SSL: 'false'
       REDIS_URL: redis://redis:6379
       CORS_ORIGINS: http://localhost:8080,http://localhost:3000
       FRONTEND_URL: http://localhost:8080

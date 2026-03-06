@@ -46,6 +46,16 @@ vi.mock('../../src/infrastructure/http/idempotency.js', () => ({
   requireIdempotencyKey: () => async () => {},
 }));
 
+// Mock interaction service (used by GET /api/contacts/:id)
+vi.mock('../../src/modules/contacts/interaction.service.js', () => ({
+  interactionService: {
+    listInteractions: vi.fn(),
+    createInteraction: vi.fn(),
+    deleteInteraction: vi.fn(),
+    getUpcomingFollowUpCount: vi.fn().mockResolvedValue(0),
+  },
+}));
+
 import { contactService } from '../../src/modules/contacts/service.js';
 import { NotFoundError } from '../../src/infrastructure/errors/index.js';
 import { buildTestApp } from '../helpers/server.helper.js';

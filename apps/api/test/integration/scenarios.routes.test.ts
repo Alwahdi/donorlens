@@ -135,6 +135,15 @@ vi.mock('../../src/infrastructure/auth/verified-org.middleware.js', () => ({
   requireVerifiedOrg: async () => {},
 }));
 
+vi.mock('../../src/modules/contacts/interaction.service.js', () => ({
+  interactionService: {
+    listInteractions: vi.fn(),
+    createInteraction: vi.fn(),
+    deleteInteraction: vi.fn(),
+    getUpcomingFollowUpCount: vi.fn().mockResolvedValue(0),
+  },
+}));
+
 // ---------------------------------------------------------------------------
 // Imports (after mocks)
 // ---------------------------------------------------------------------------
@@ -796,8 +805,8 @@ describe('Scenario: Donor Lifecycle Management', () => {
 // Create multiple campaigns → record donations across campaigns → verify isolation
 // ===========================================================================
 describe('Scenario: Multi-Campaign Fundraising', () => {
-  const CAMP_A = 'camp-annual';
-  const CAMP_B = 'camp-building';
+  const CAMP_A = '00000000-0000-4000-8000-000000000010';
+  const CAMP_B = '00000000-0000-4000-8000-000000000011';
 
   it('create two campaigns', async () => {
     campaigns.createCampaign
@@ -867,7 +876,7 @@ describe('Scenario: Multi-Campaign Fundraising', () => {
         amount: 5000,
         date: '2026-02-01',
         paymentMethod: 'card',
-        campaign: 'Annual Fund',
+        campaign: CAMP_A,
       }),
     });
     expect(res1.statusCode).toBe(201);
@@ -881,7 +890,7 @@ describe('Scenario: Multi-Campaign Fundraising', () => {
         amount: 50000,
         date: '2026-02-02',
         paymentMethod: 'bank',
-        campaign: 'Building Campaign',
+        campaign: CAMP_B,
       }),
     });
     expect(res2.statusCode).toBe(201);
@@ -895,7 +904,7 @@ describe('Scenario: Multi-Campaign Fundraising', () => {
         amount: 10000,
         date: '2026-02-03',
         paymentMethod: 'check',
-        campaign: 'Annual Fund',
+        campaign: CAMP_A,
       }),
     });
     expect(res3.statusCode).toBe(201);

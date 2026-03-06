@@ -146,12 +146,22 @@ describe('GET /api/organizations/:id', () => {
 
     const res = await app.inject({
       method: 'GET',
-      url: `/api/organizations/${ORG_UUID}`,
+      url: `/api/organizations/${ORG_ID}`,
       headers: { Authorization: `Bearer ${ownerToken()}` },
     });
 
     expect(res.statusCode).toBe(200);
     expect(res.json().data.id).toBe(ORG_UUID);
+  });
+
+  it('403 for cross-org access', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/organizations/other-org-id',
+      headers: { Authorization: `Bearer ${ownerToken()}` },
+    });
+
+    expect(res.statusCode).toBe(403);
   });
 
   it('404 when organization not found', async () => {
@@ -161,7 +171,7 @@ describe('GET /api/organizations/:id', () => {
 
     const res = await app.inject({
       method: 'GET',
-      url: '/api/organizations/nonexistent-id',
+      url: `/api/organizations/${ORG_ID}`,
       headers: { Authorization: `Bearer ${ownerToken()}` },
     });
 
@@ -245,7 +255,7 @@ describe('PUT /api/organizations/:id', () => {
   it('403 with viewer token (no ORG_UPDATE)', async () => {
     const res = await app.inject({
       method: 'PUT',
-      url: `/api/organizations/${ORG_UUID}`,
+      url: `/api/organizations/${ORG_ID}`,
       headers: {
         Authorization: `Bearer ${viewerToken()}`,
         'Content-Type': 'application/json',
@@ -264,7 +274,7 @@ describe('PUT /api/organizations/:id', () => {
 
     const res = await app.inject({
       method: 'PUT',
-      url: `/api/organizations/${ORG_UUID}`,
+      url: `/api/organizations/${ORG_ID}`,
       headers: {
         Authorization: `Bearer ${ownerToken()}`,
         'Content-Type': 'application/json',
@@ -279,7 +289,7 @@ describe('PUT /api/organizations/:id', () => {
   it('422 with invalid body (empty name)', async () => {
     const res = await app.inject({
       method: 'PUT',
-      url: `/api/organizations/${ORG_UUID}`,
+      url: `/api/organizations/${ORG_ID}`,
       headers: {
         Authorization: `Bearer ${ownerToken()}`,
         'Content-Type': 'application/json',
@@ -290,6 +300,20 @@ describe('PUT /api/organizations/:id', () => {
     expect(res.statusCode).toBe(422);
   });
 
+  it('403 for cross-org update', async () => {
+    const res = await app.inject({
+      method: 'PUT',
+      url: '/api/organizations/other-org-id',
+      headers: {
+        Authorization: `Bearer ${ownerToken()}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ name: 'Something' }),
+    });
+
+    expect(res.statusCode).toBe(403);
+  });
+
   it('404 when organization not found', async () => {
     mockService.updateOrganization.mockRejectedValueOnce(
       new NotFoundError('Organization not found', 'ORGANIZATION_NOT_FOUND')
@@ -297,7 +321,7 @@ describe('PUT /api/organizations/:id', () => {
 
     const res = await app.inject({
       method: 'PUT',
-      url: '/api/organizations/nonexistent',
+      url: `/api/organizations/${ORG_ID}`,
       headers: {
         Authorization: `Bearer ${ownerToken()}`,
         'Content-Type': 'application/json',
@@ -316,7 +340,7 @@ describe('DELETE /api/organizations/:id', () => {
   it('403 with viewer token (no ORG_DELETE)', async () => {
     const res = await app.inject({
       method: 'DELETE',
-      url: `/api/organizations/${ORG_UUID}`,
+      url: `/api/organizations/${ORG_ID}`,
       headers: { Authorization: `Bearer ${viewerToken()}` },
     });
 
@@ -328,11 +352,21 @@ describe('DELETE /api/organizations/:id', () => {
 
     const res = await app.inject({
       method: 'DELETE',
-      url: `/api/organizations/${ORG_UUID}`,
+      url: `/api/organizations/${ORG_ID}`,
       headers: { Authorization: `Bearer ${ownerToken()}` },
     });
 
     expect(res.statusCode).toBe(204);
+  });
+
+  it('403 for cross-org delete', async () => {
+    const res = await app.inject({
+      method: 'DELETE',
+      url: '/api/organizations/other-org-id',
+      headers: { Authorization: `Bearer ${ownerToken()}` },
+    });
+
+    expect(res.statusCode).toBe(403);
   });
 
   it('404 when organization not found', async () => {
@@ -342,7 +376,7 @@ describe('DELETE /api/organizations/:id', () => {
 
     const res = await app.inject({
       method: 'DELETE',
-      url: '/api/organizations/nonexistent',
+      url: `/api/organizations/${ORG_ID}`,
       headers: { Authorization: `Bearer ${ownerToken()}` },
     });
 
@@ -352,7 +386,7 @@ describe('DELETE /api/organizations/:id', () => {
   it('401 with expired token', async () => {
     const res = await app.inject({
       method: 'DELETE',
-      url: `/api/organizations/${ORG_UUID}`,
+      url: `/api/organizations/${ORG_ID}`,
       headers: { Authorization: `Bearer ${createExpiredToken()}` },
     });
 

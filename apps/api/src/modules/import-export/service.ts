@@ -1,6 +1,7 @@
 import { db, withTransaction } from '../../infrastructure/database/kysely.js';
 import { importJobRepository } from './repository.js';
-import { fieldMaps, autoDetectMapping, detectEntityTypeFromHeaders } from './field-maps.js';
+import { fieldMaps, autoDetectMapping, detectEntityTypeFromHeaders, isCustomFieldTarget, isDirectColumn } from './field-maps.js';
+import { filterCoreHeaders, summarizeClassification } from './column-classifier.js';
 import { parseCsv } from './parsers/csv-parser.js';
 import { parseXlsx } from './parsers/xlsx-parser.js';
 import { CsvExporter } from '../reports/exporters/csv-exporter.js';
@@ -26,6 +27,7 @@ import type {
   EntityTypeDetection,
   ImportFieldDef,
 } from './types.js';
+import type { ColumnClassificationSummary } from './column-classifier.js';
 import type { ReportResult, ColumnDefinition } from '../reports/types.js';
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
@@ -63,7 +65,7 @@ export class ImportExportService {
     fileName: string,
     buffer: Buffer,
     presetId?: string
-  ): Promise<ImportPreview & { detectedType?: EntityTypeDetection }> {
+  ): Promise<ImportPreview & { detectedType?: EntityTypeDetection; columnClassification?: ColumnClassificationSummary }> {
     if (buffer.length > MAX_FILE_SIZE) {
       throw new BadRequestError('File exceeds 10MB limit', 'FILE_TOO_LARGE');
     }
@@ -86,15 +88,26 @@ export class ImportExportService {
       throw new BadRequestError(`File exceeds ${MAX_ROWS.toLocaleString()} row limit`, 'TOO_MANY_ROWS');
     }
 
-    // Auto-detect entity type if not provided
+    // Step 1: Classify columns — filter noise before detection/mapping
+    const classification = summarizeClassification(parsed.headers);
+    const { coreHeaders } = filterCoreHeaders(parsed.headers);
+
+    logger.info({
+      fileName,
+      totalHeaders: parsed.headers.length,
+      coreHeaders: coreHeaders.length,
+      skippedHeaders: classification.skipped,
+      breakdown: classification.breakdown,
+    }, 'Column classification complete');
+
+    // Step 2: Auto-detect entity type if not provided (using core headers only)
     let detectedType: EntityTypeDetection | undefined;
     if (!entityType) {
       const heuristic = detectEntityTypeFromHeaders(parsed.headers, parsed.rows.slice(0, 10));
 
-      // If heuristic confidence is low, try AI detection
       if (heuristic.confidence < 0.6) {
         try {
-          const aiDetection = await aiDetectEntityType(parsed.headers, parsed.rows.slice(0, 5));
+          const aiDetection = await aiDetectEntityType(coreHeaders, parsed.rows.slice(0, 5));
           if (aiDetection && aiDetection.confidence > heuristic.confidence) {
             detectedType = aiDetection;
             entityType = aiDetection.entityType;
@@ -112,7 +125,7 @@ export class ImportExportService {
       }
     }
 
-    // Mapping priority: preset → AI → alias-based
+    // Step 3: Mapping priority — preset → AI (core headers only) → alias-based
     let suggestedMapping: Record<string, string>;
     let mappingConfidence: Record<string, MappingConfidence> | undefined;
     let mappingSource: MappingSource | undefined;
@@ -123,7 +136,7 @@ export class ImportExportService {
         suggestedMapping = this.applyPresetMapping(parsed.headers, presetMapping);
         mappingSource = 'preset';
       } else {
-        suggestedMapping = autoDetectMapping(parsed.headers, entityType);
+        suggestedMapping = autoDetectMapping(coreHeaders, entityType);
         mappingSource = 'alias';
       }
     } else {
@@ -134,11 +147,11 @@ export class ImportExportService {
           mappingConfidence = aiResult.confidence;
           mappingSource = 'ai';
         } else {
-          suggestedMapping = autoDetectMapping(parsed.headers, entityType);
+          suggestedMapping = autoDetectMapping(coreHeaders, entityType);
           mappingSource = 'alias';
         }
       } catch {
-        suggestedMapping = autoDetectMapping(parsed.headers, entityType);
+        suggestedMapping = autoDetectMapping(coreHeaders, entityType);
         mappingSource = 'alias';
       }
     }
@@ -183,6 +196,7 @@ export class ImportExportService {
       mappingConfidence,
       mappingSource,
       detectedType,
+      columnClassification: classification,
     };
   }
 
@@ -202,10 +216,10 @@ export class ImportExportService {
     const entityType = entityTypeOverride || job.entityType as EntityType;
     const entityTypeChanged = entityTypeOverride && entityTypeOverride !== job.entityType;
 
-    // If entity type changed, re-map columns
     let finalMapping = columnMapping;
     if (entityTypeChanged) {
-      finalMapping = autoDetectMapping(stored.headers, entityType);
+      const { coreHeaders } = filterCoreHeaders(stored.headers);
+      finalMapping = autoDetectMapping(coreHeaders, entityType);
     }
 
     const { validRows, invalidRows, previewRows, errors } = this.validateRows(
@@ -360,12 +374,14 @@ export class ImportExportService {
   ): { validRows: number; invalidRows: number; previewRows: PreviewRow[]; errors: ValidationError[] } {
     const fields = fieldMaps[entityType];
     const realFields = fields.filter((f) => !f.virtual);
-    const requiredFields = realFields.filter((f) => f.required);
     const fieldMap = new Map(fields.map((f) => [f.key, f]));
 
-    // Check if fullName is mapped but firstName/lastName aren't
     const mappedTargets = new Set(Object.values(mapping));
     const needsNameSplit = mappedTargets.has('fullName') && !mappedTargets.has('firstName') && !mappedTargets.has('lastName');
+
+    // For contacts: require at least one identifying field (email OR firstName+lastName)
+    const isContactImport = entityType === 'contacts';
+    const requiredFields = realFields.filter((f) => f.required);
 
     let validCount = 0;
     let invalidCount = 0;
@@ -386,7 +402,7 @@ export class ImportExportService {
         mapped[targetField] = val;
       }
 
-      // Auto-split fullName → firstName + lastName
+      // Auto-split fullName -> firstName + lastName
       if (needsNameSplit && mapped.fullName) {
         const split = splitFullName(mapped.fullName);
         if (split) {
@@ -396,9 +412,18 @@ export class ImportExportService {
         delete mapped.fullName;
       }
 
-      for (const req of requiredFields) {
-        if (!mapped[req.key] || mapped[req.key] === '') {
-          rowErrors.push({ row: i + 1, field: req.key, message: `${req.label} is required` });
+      // Flexible validation for contacts: need email OR name
+      if (isContactImport) {
+        const hasEmail = mapped.email && mapped.email !== '';
+        const hasName = (mapped.firstName && mapped.firstName !== '') || (mapped.lastName && mapped.lastName !== '');
+        if (!hasEmail && !hasName) {
+          rowErrors.push({ row: i + 1, field: 'email', message: 'Contact needs at least an email or a name' });
+        }
+      } else {
+        for (const req of requiredFields) {
+          if (!mapped[req.key] || mapped[req.key] === '') {
+            rowErrors.push({ row: i + 1, field: req.key, message: `${req.label} is required` });
+          }
         }
       }
 
@@ -456,10 +481,11 @@ export class ImportExportService {
   ): { validMapped: Record<string, any>[] } {
     const fields = fieldMaps[entityType];
     const realFields = fields.filter((f) => !f.virtual);
-    const requiredFields = realFields.filter((f) => f.required);
     const fieldMap = new Map(fields.map((f) => [f.key, f]));
     const mappedTargets = new Set(Object.values(mapping));
     const needsNameSplit = mappedTargets.has('fullName') && !mappedTargets.has('firstName') && !mappedTargets.has('lastName');
+    const isContactImport = entityType === 'contacts';
+    const requiredFields = realFields.filter((f) => f.required);
     const validMapped: Record<string, any>[] = [];
 
     for (const row of rows) {
@@ -482,8 +508,28 @@ export class ImportExportService {
         delete mapped.fullName;
       }
 
-      const hasRequired = requiredFields.every((f) => mapped[f.key] && mapped[f.key] !== '');
-      if (hasRequired) validMapped.push(mapped);
+      // Collect custom fields for contacts
+      if (isContactImport) {
+        const customFields: Record<string, any> = {};
+        for (const [key, val] of Object.entries(mapped)) {
+          if (val && val !== '' && isCustomFieldTarget(entityType, key)) {
+            customFields[key] = val;
+          }
+        }
+        if (Object.keys(customFields).length > 0) {
+          mapped._customFields = customFields;
+        }
+      }
+
+      // Flexible validation: contacts need email OR name
+      if (isContactImport) {
+        const hasEmail = mapped.email && mapped.email !== '';
+        const hasName = (mapped.firstName && mapped.firstName !== '') || (mapped.lastName && mapped.lastName !== '');
+        if (hasEmail || hasName) validMapped.push(mapped);
+      } else {
+        const hasRequired = requiredFields.every((f) => mapped[f.key] && mapped[f.key] !== '');
+        if (hasRequired) validMapped.push(mapped);
+      }
     }
 
     return { validMapped };
@@ -544,43 +590,62 @@ export class ImportExportService {
     strategy: DuplicateStrategy,
     userId: string
   ): Promise<'imported' | 'skipped' | 'updated'> {
+    // Duplicate detection: match on email if present, else on firstName+lastName
+    let existing: any = null;
     if (row.email) {
-      const existing = await trx
+      existing = await trx
         .selectFrom('contacts')
-        .select('id')
+        .select(['id', 'custom_fields'])
         .where('organization_id', '=', orgId)
         .where('email', '=', row.email)
         .where('deleted_at', 'is', null)
         .executeTakeFirst();
+    } else if (row.firstName && row.lastName) {
+      existing = await trx
+        .selectFrom('contacts')
+        .select(['id', 'custom_fields'])
+        .where('organization_id', '=', orgId)
+        .where('first_name', '=', row.firstName)
+        .where('last_name', '=', row.lastName)
+        .where('deleted_at', 'is', null)
+        .executeTakeFirst();
+    }
 
-      if (existing) {
-        if (strategy === 'skip') return 'skipped';
-        if (strategy === 'update') {
-          await trx
-            .updateTable('contacts')
-            .set({
-              first_name: row.firstName || undefined,
-              last_name: row.lastName || undefined,
-              phone: row.phone || undefined,
-              address_line1: row.addressLine1 || undefined,
-              address_line2: row.addressLine2 || undefined,
-              city: row.city || undefined,
-              state: row.state || undefined,
-              postal_code: row.postalCode || undefined,
-              country: row.country || undefined,
-              donor_status: row.donorStatus || undefined,
-              notes: row.notes || undefined,
-              updated_by: userId,
-              updated_at: new Date(),
-            })
-            .where('id', '=', existing.id)
-            .execute();
-          return 'updated';
-        }
+    if (existing) {
+      if (strategy === 'skip') return 'skipped';
+      if (strategy === 'update') {
+        // Merge custom fields
+        const existingCustom = typeof existing.customFields === 'string'
+          ? JSON.parse(existing.customFields)
+          : (existing.customFields ?? existing.custom_fields ?? {});
+        const mergedCustom = { ...existingCustom, ...(row._customFields || {}) };
+
+        await trx
+          .updateTable('contacts')
+          .set({
+            first_name: row.firstName || undefined,
+            last_name: row.lastName || undefined,
+            phone: row.phone || undefined,
+            address_line1: row.addressLine1 || undefined,
+            address_line2: row.addressLine2 || undefined,
+            city: row.city || undefined,
+            state: row.state || undefined,
+            postal_code: row.postalCode || undefined,
+            country: row.country || undefined,
+            donor_status: row.donorStatus || undefined,
+            notes: row.notes || undefined,
+            custom_fields: JSON.stringify(mergedCustom),
+            updated_by: userId,
+            updated_at: new Date(),
+          })
+          .where('id', '=', existing.id)
+          .execute();
+        return 'updated';
       }
     }
 
     const tags = row.tags ? row.tags.split(',').map((t: string) => t.trim()).filter(Boolean) : [];
+    const customFields = row._customFields || {};
 
     await trx.insertInto('contacts').values({
       organization_id: orgId,
@@ -597,7 +662,7 @@ export class ImportExportService {
       donor_status: row.donorStatus || 'prospect',
       notes: row.notes || null,
       tags,
-      custom_fields: {},
+      custom_fields: JSON.stringify(customFields),
       created_by: userId,
       updated_by: userId,
     }).execute();
@@ -613,12 +678,25 @@ export class ImportExportService {
     userId: string
   ): Promise<'imported' | 'skipped' | 'updated'> {
     let contactId: string | null = null;
+
+    // Try to find contact by email first, then by name
     if (row.contactEmail) {
       const contact = await trx
         .selectFrom('contacts')
         .select('id')
         .where('organization_id', '=', orgId)
         .where('email', '=', row.contactEmail)
+        .where('deleted_at', 'is', null)
+        .executeTakeFirst();
+      contactId = contact?.id ?? null;
+    }
+    if (!contactId && row.contactFirstName && row.contactLastName) {
+      const contact = await trx
+        .selectFrom('contacts')
+        .select('id')
+        .where('organization_id', '=', orgId)
+        .where('first_name', '=', row.contactFirstName)
+        .where('last_name', '=', row.contactLastName)
         .where('deleted_at', 'is', null)
         .executeTakeFirst();
       contactId = contact?.id ?? null;

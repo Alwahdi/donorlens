@@ -206,7 +206,7 @@ describe('POST /api/auth/register', () => {
     expect(res.statusCode).toBe(400);
   });
 
-  it('201 success with session (cookies set)', async () => {
+  it('201 success — account created, redirects to login', async () => {
     mockSupabaseAuth.signUp.mockResolvedValueOnce({
       data: {
         user: { id: 'new-user-id', email: 'new@example.com', user_metadata: { name: 'New' } },
@@ -229,14 +229,11 @@ describe('POST /api/auth/register', () => {
 
     expect(res.statusCode).toBe(201);
     const body = res.json();
-    expect(body.data.accessToken).toBe('access-tok');
-    expect(body.data.user.id).toBe('new-user-id');
-    // Cookies should be set
-    const cookies = res.headers['set-cookie'];
-    expect(cookies).toBeDefined();
+    expect(body.data.message).toContain('Account created');
+    expect(body.data.redirectTo).toBe('/login');
   });
 
-  it('200 when email confirmation required (no session)', async () => {
+  it('201 when email confirmation required (no session)', async () => {
     mockSupabaseAuth.signUp.mockResolvedValueOnce({
       data: {
         user: { id: 'pending-user', email: 'pending@example.com' },
@@ -244,6 +241,7 @@ describe('POST /api/auth/register', () => {
       },
       error: null,
     });
+    mockPool.query.mockResolvedValue({ rows: [] });
 
     const res = await app.inject({
       method: 'POST',
@@ -252,9 +250,9 @@ describe('POST /api/auth/register', () => {
       body: JSON.stringify({ email: 'pending@example.com', password: 'password123' }),
     });
 
-    expect(res.statusCode).toBe(200);
+    expect(res.statusCode).toBe(201);
     const body = res.json();
-    expect(body.data.requiresConfirmation).toBe(true);
+    expect(body.data.message).toContain('Account created');
   });
 
   it('400 when supabase returns error', async () => {
@@ -393,8 +391,9 @@ describe('GET /api/auth/me', () => {
   });
 
   it('200 with user data', async () => {
-    // Mock org + onboarding queries
+    // Mock: 1) platform_admins check, 2) org verification, 3) onboarding
     mockPool.query
+      .mockResolvedValueOnce({ rows: [{ is_admin: false }] })
       .mockResolvedValueOnce({
         rows: [{ verification_status: 'verified', slug: 'test-org' }],
       })
@@ -426,7 +425,11 @@ describe('GET /api/auth/me', () => {
   });
 
   it('200 with unverified org defaults', async () => {
-    mockPool.query.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [] });
+    // Mock: 1) platform_admins check, 2) org query (empty), 3) onboarding query (empty)
+    mockPool.query
+      .mockResolvedValueOnce({ rows: [{ is_admin: false }] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] });
 
     const res = await app.inject({
       method: 'GET',

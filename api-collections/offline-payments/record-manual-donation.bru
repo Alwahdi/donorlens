@@ -1,0 +1,43 @@
+meta {
+  name: Record Manual Donation
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{BASE_URL}}/api/donations/manual
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{AUTH_TOKEN}}
+}
+
+body:json {
+  {
+    "donorName": "Jane Smith",
+    "donorEmail": "jane@example.com",
+    "amount": 250.00,
+    "date": "2026-01-15",
+    "paymentMethod": "check",
+    "checkNumber": "1234",
+    "notes": "Annual gala gift"
+  }
+}
+
+tests {
+  test("status is 201", function() {
+    expect(res.getStatus()).to.equal(201);
+  });
+
+  test("has Location header", function() {
+    expect(res.getHeader('location')).to.include('/api/donations/');
+  });
+}
+
+script:post-response {
+  if (res.getStatus() === 201) {
+    bru.setVar("DONATION_ID", res.getBody().data.id);
+  }
+}

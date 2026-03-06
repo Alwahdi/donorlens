@@ -1,0 +1,32 @@
+meta {
+  name: Review Reject
+  type: http
+  seq: 10
+}
+
+patch {
+  url: {{BASE_URL}}/api/donations/pending-review/{{REPORT_ID}}/review
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{AUTH_TOKEN}}
+}
+
+body:json {
+  {
+    "action": "reject",
+    "notes": "Could not verify payment"
+  }
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("review status is rejected", function() {
+    expect(res.getBody().data.reviewStatus).to.equal('rejected');
+  });
+}

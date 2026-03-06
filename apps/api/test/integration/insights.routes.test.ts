@@ -176,13 +176,19 @@ describe('GET /api/insights', () => {
     expect(res.json().data).toHaveLength(2);
   });
 
-  it('403 with viewer role', async () => {
+  it('200 with viewer role (has INSIGHT_READ)', async () => {
+    const page = {
+      data: [],
+      pagination: { total: 0, page: 1, limit: 20, totalPages: 0 },
+    };
+    mockService.listInsights.mockResolvedValueOnce(page);
+
     const res = await app.inject({
       method: 'GET',
       url: '/api/insights',
       headers: { Authorization: `Bearer ${viewerToken()}` },
     });
-    expect(res.statusCode).toBe(403);
+    expect(res.statusCode).toBe(200);
   });
 });
 
@@ -198,13 +204,15 @@ describe('PATCH /api/insights/:id/read', () => {
     expect(res.statusCode).toBe(401);
   });
 
-  it('403 with viewer role', async () => {
+  it('200 with viewer role (has INSIGHT_READ)', async () => {
+    mockService.markRead.mockResolvedValueOnce({ ...mockInsight, isRead: true });
+
     const res = await app.inject({
       method: 'PATCH',
       url: `/api/insights/${INSIGHT_ID}/read`,
       headers: { Authorization: `Bearer ${viewerToken()}` },
     });
-    expect(res.statusCode).toBe(403);
+    expect(res.statusCode).toBe(200);
   });
 
   it('200 marks insight as read', async () => {
@@ -246,13 +254,15 @@ describe('PATCH /api/insights/:id/dismiss', () => {
     expect(res.statusCode).toBe(401);
   });
 
-  it('403 with viewer role', async () => {
+  it('200 with viewer role (has INSIGHT_READ)', async () => {
+    mockService.dismissInsight.mockResolvedValueOnce({ ...mockInsight, isDismissed: true });
+
     const res = await app.inject({
       method: 'PATCH',
       url: `/api/insights/${INSIGHT_ID}/dismiss`,
       headers: { Authorization: `Bearer ${viewerToken()}` },
     });
-    expect(res.statusCode).toBe(403);
+    expect(res.statusCode).toBe(200);
   });
 
   it('200 dismisses insight', async () => {
@@ -294,13 +304,15 @@ describe('POST /api/insights/generate', () => {
     expect(res.statusCode).toBe(401);
   });
 
-  it('403 with viewer role', async () => {
+  it('200 with viewer role (has INSIGHT_READ)', async () => {
+    mockService.generateInsights.mockResolvedValueOnce({ generated: 0 });
+
     const res = await app.inject({
       method: 'POST',
       url: '/api/insights/generate',
       headers: { Authorization: `Bearer ${viewerToken()}` },
     });
-    expect(res.statusCode).toBe(403);
+    expect(res.statusCode).toBe(200);
   });
 
   it('200 generates insights', async () => {

@@ -57,8 +57,8 @@ const mockContact = {
 };
 
 describe('CRM_TOOLS', () => {
-  it('defines 8 tools', () => {
-    expect(CRM_TOOLS).toHaveLength(8);
+  it('defines 15 tools', () => {
+    expect(CRM_TOOLS).toHaveLength(15);
   });
 
   it('each tool has name, description, and input_schema', () => {

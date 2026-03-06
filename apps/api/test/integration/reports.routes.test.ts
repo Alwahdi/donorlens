@@ -119,7 +119,8 @@ describe('Reports Routes', () => {
       });
       expect(res.statusCode).toBe(201);
       const body = JSON.parse(res.body);
-      expect(body.data.id).toBe('run-1');
+      expect(body.data.runId).toBe('run-1');
+      expect(body.data.status).toBe('pending');
     });
 
     it('401 without auth', async () => {

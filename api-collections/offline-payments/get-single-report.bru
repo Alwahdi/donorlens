@@ -1,0 +1,29 @@
+meta {
+  name: Get Single Report
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{BASE_URL}}/api/donations/pending-review/{{REPORT_ID}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{AUTH_TOKEN}}
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("report has expected fields", function() {
+    const data = res.getBody().data;
+    expect(data).to.have.property('id');
+    expect(data).to.have.property('donorName');
+    expect(data).to.have.property('amountCents');
+    expect(data).to.have.property('reviewStatus');
+  });
+}

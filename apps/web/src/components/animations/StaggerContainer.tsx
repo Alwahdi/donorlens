@@ -2,6 +2,7 @@
 
 import { ReactNode } from 'react';
 import { motion } from 'framer-motion';
+import { useMotionReady } from '@/lib/motion';
 
 interface StaggerContainerProps {
   children: ReactNode;
@@ -14,9 +15,11 @@ export function StaggerContainer({
   staggerDelay = 0.1,
   className,
 }: StaggerContainerProps) {
+  const ready = useMotionReady();
+
   return (
     <motion.div
-      initial="hidden"
+      initial={ready ? 'hidden' : false}
       animate="visible"
       variants={{
         hidden: { opacity: 0 },
