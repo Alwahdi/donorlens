@@ -1,5 +1,6 @@
 import * as React from 'react';
-import { Body, Container, Head, Heading, Hr, Html, Preview, Section, Text } from '@react-email/components';
+import { Section, Text, Hr } from '@react-email/components';
+import { EmailLayout } from './EmailLayout.js';
 import * as styles from './shared-styles.js';
 
 export interface OverdueTasksEmailProps {
@@ -9,47 +10,55 @@ export interface OverdueTasksEmailProps {
 }
 
 export function OverdueTasksEmail({ userName, taskCount, tasks }: OverdueTasksEmailProps) {
+  const hiddenCount = taskCount - tasks.length;
+
   return (
-    <Html>
-      <Head />
-      <Preview>You have {taskCount} overdue task{taskCount === 1 ? '' : 's'}</Preview>
-      <Body style={styles.body}>
-        <Container style={styles.container}>
-          <Heading style={styles.heading}>Overdue Tasks</Heading>
-          <Text style={styles.paragraph}>Hi {userName},</Text>
-          <Text style={styles.paragraph}>
-            You have <strong>{taskCount}</strong> overdue task{taskCount === 1 ? '' : 's'} that need{taskCount === 1 ? 's' : ''} your attention:
+    <EmailLayout
+      preview={`You have ${taskCount} overdue task${taskCount === 1 ? '' : 's'} requiring attention`}
+      banner={{ text: 'Action Required', style: styles.bannerWarning }}
+    >
+      <Text style={styles.greeting}>Hi {userName},</Text>
+
+      <Section style={styles.warningBox}>
+        <Text style={{ margin: 0, fontSize: '14px' }}>
+          You have <strong>{taskCount}</strong> overdue task{taskCount === 1 ? '' : 's'} that{' '}
+          {taskCount === 1 ? 'needs' : 'need'} your attention. Please review and complete{' '}
+          {taskCount === 1 ? 'it' : 'them'} at your earliest convenience.
+        </Text>
+      </Section>
+
+      <Section style={styles.dataCard}>
+        <table style={styles.table}>
+          <thead>
+            <tr>
+              <th style={styles.tableHeaderCell}>Task</th>
+              <th style={{ ...styles.tableHeaderCell, width: '30%' }}>Due Date</th>
+            </tr>
+          </thead>
+          <tbody>
+            {tasks.map((task, i) => (
+              <tr key={i}>
+                <td style={styles.tableValue}>{task.title}</td>
+                <td style={{ ...styles.tableValue, color: styles.brand.error, fontWeight: 500 }}>
+                  {task.dueDate}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        {hiddenCount > 0 && (
+          <Text style={{ ...styles.paragraphSmall, marginTop: '12px', marginBottom: 0 }}>
+            ...and {hiddenCount} more overdue task{hiddenCount === 1 ? '' : 's'}
           </Text>
-          <Section style={styles.receiptBox}>
-            <table style={styles.table}>
-              <thead>
-                <tr>
-                  <th style={{ ...styles.tableLabel, textAlign: 'left' as const }}>Task</th>
-                  <th style={{ ...styles.tableLabel, textAlign: 'left' as const }}>Due</th>
-                </tr>
-              </thead>
-              <tbody>
-                {tasks.map((task, i) => (
-                  <tr key={i}>
-                    <td style={styles.tableValue}>{task.title}</td>
-                    <td style={styles.tableValue}>{task.dueDate}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {taskCount > tasks.length && (
-              <Text style={{ ...styles.paragraph, fontSize: '13px', color: '#64748b' }}>
-                ...and {taskCount - tasks.length} more
-              </Text>
-            )}
-          </Section>
-          <Text style={styles.paragraph}>
-            Please log in to DonorLens to review and complete these tasks.
-          </Text>
-          <Hr style={styles.hr} />
-          <Text style={styles.footer}>This is an automated reminder from DonorLens.</Text>
-        </Container>
-      </Body>
-    </Html>
+        )}
+      </Section>
+
+      <Hr style={styles.hrLight} />
+
+      <Text style={styles.paragraphSmall}>
+        This is an automated reminder from DonorLens. Log in to your dashboard to manage your tasks.
+      </Text>
+    </EmailLayout>
   );
 }

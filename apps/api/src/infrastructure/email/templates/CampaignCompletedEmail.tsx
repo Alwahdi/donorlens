@@ -1,5 +1,6 @@
 import * as React from 'react';
-import { Body, Container, Head, Heading, Hr, Html, Preview, Section, Text } from '@react-email/components';
+import { Section, Text, Hr } from '@react-email/components';
+import { EmailLayout } from './EmailLayout.js';
 import * as styles from './shared-styles.js';
 
 export interface CampaignCompletedEmailProps {
@@ -9,35 +10,51 @@ export interface CampaignCompletedEmailProps {
   donorCount: number;
 }
 
-export function CampaignCompletedEmail({ organizationName, campaignName, totalRaised, donorCount }: CampaignCompletedEmailProps) {
+export function CampaignCompletedEmail({
+  organizationName,
+  campaignName,
+  totalRaised,
+  donorCount,
+}: CampaignCompletedEmailProps) {
   return (
-    <Html>
-      <Head />
-      <Preview>Campaign completed: {campaignName}</Preview>
-      <Body style={styles.body}>
-        <Container style={styles.container}>
-          <Heading style={styles.heading}>Campaign Complete</Heading>
-          <Text style={styles.paragraph}>
-            <strong>{campaignName}</strong> has been completed. Here's a summary:
-          </Text>
-          <Section style={styles.receiptBox}>
-            <table style={styles.table}>
-              <tbody>
-                <tr>
-                  <td style={styles.tableLabel}>Total Raised</td>
-                  <td style={{ ...styles.tableValue, color: '#10b981', fontWeight: 700, fontSize: '18px' }}>{totalRaised}</td>
-                </tr>
-                <tr>
-                  <td style={styles.tableLabel}>Donors</td>
-                  <td style={styles.tableValue}>{donorCount}</td>
-                </tr>
-              </tbody>
-            </table>
-          </Section>
-          <Hr style={styles.hr} />
-          <Text style={styles.footer}>{organizationName} — Powered by DonorLens</Text>
-        </Container>
-      </Body>
-    </Html>
+    <EmailLayout
+      preview={`Campaign complete: ${campaignName} raised ${totalRaised}`}
+      banner={{ text: 'Campaign Complete', style: styles.bannerNeutral }}
+      footerText={organizationName}
+    >
+      <Text style={styles.heroLabel}>Total Raised</Text>
+      <Text style={styles.heroMetric}>{totalRaised}</Text>
+
+      <Hr style={styles.hr} />
+
+      <Text style={styles.heading}>{campaignName}</Text>
+      <Text style={styles.paragraph}>
+        This campaign has officially concluded. Here is a summary of the results achieved through
+        the generosity of your donor community.
+      </Text>
+
+      <Section style={styles.dataCard}>
+        <table style={styles.statGrid}>
+          <tbody>
+            <tr>
+              <td style={styles.statCell}>
+                <Text style={{ ...styles.statValue, color: styles.brand.primary }}>{totalRaised}</Text>
+                <Text style={styles.statLabel}>Total Raised</Text>
+              </td>
+              <td style={styles.statCell}>
+                <Text style={styles.statValue}>{donorCount.toLocaleString()}</Text>
+                <Text style={styles.statLabel}>Donors</Text>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </Section>
+
+      <Hr style={styles.hrLight} />
+
+      <Text style={styles.paragraphSmall}>
+        This is an automated notification from DonorLens on behalf of {organizationName}.
+      </Text>
+    </EmailLayout>
   );
 }

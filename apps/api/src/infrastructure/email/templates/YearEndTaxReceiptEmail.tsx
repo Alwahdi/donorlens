@@ -1,7 +1,7 @@
 import * as React from 'react';
-import { Body, Container, Head, Heading, Hr, Html, Preview, Section, Text } from '@react-email/components';
+import { Section, Text, Hr } from '@react-email/components';
+import { EmailLayout } from './EmailLayout.js';
 import * as styles from './shared-styles.js';
-import { UnsubscribeFooter } from './UnsubscribeFooter.js';
 
 export interface YearEndTaxReceiptEmailProps {
   donorName: string;
@@ -23,74 +23,58 @@ export function YearEndTaxReceiptEmail({
   unsubscribeUrl,
 }: YearEndTaxReceiptEmailProps) {
   return (
-    <Html>
-      <Head />
-      <Preview>{year} Giving Summary — {organizationName}</Preview>
-      <Body style={styles.body}>
-        <Container style={styles.container}>
-          <Heading style={styles.heading}>{year} Giving Summary</Heading>
-          <Text style={styles.greeting}>Dear {donorName},</Text>
-          <Text style={styles.paragraph}>
-            Thank you for your generous support of <strong>{organizationName}</strong> in {year}.
-            Below is a summary of your contributions.
-          </Text>
+    <EmailLayout
+      preview={`${year} Giving Summary — ${totalGiven} to ${organizationName}`}
+      banner={{ text: 'Tax Receipt', style: styles.bannerNeutral }}
+      footerText={organizationName}
+      unsubscribeUrl={unsubscribeUrl}
+    >
+      <Text style={styles.heroLabel}>{year} Total Giving</Text>
+      <Text style={styles.heroMetric}>{totalGiven}</Text>
 
-          <Section style={styles.receiptBox}>
-            <table style={styles.table}>
-              <tbody>
-                <tr>
-                  <td style={styles.tableLabel}>Year</td>
-                  <td style={styles.tableValue}>{year}</td>
-                </tr>
-                <tr>
-                  <td style={styles.tableLabel}>Total Given</td>
-                  <td style={{ ...styles.tableValue, fontWeight: 700, fontSize: '18px', color: '#10b981' }}>
-                    {totalGiven}
-                  </td>
-                </tr>
-                <tr>
-                  <td style={styles.tableLabel}>Donations</td>
-                  <td style={styles.tableValue}>{donations.length}</td>
-                </tr>
-              </tbody>
-            </table>
-          </Section>
+      <Hr style={styles.hr} />
 
-          <Text style={styles.subheading}>Donation Details</Text>
-          <Section style={styles.receiptBox}>
-            <table style={{ ...styles.table, fontSize: '13px' }}>
-              <thead>
-                <tr>
-                  <td style={{ ...styles.tableLabel, fontWeight: 600 }}>Date</td>
-                  <td style={{ ...styles.tableLabel, fontWeight: 600 }}>Amount</td>
-                  <td style={{ ...styles.tableLabel, fontWeight: 600 }}>Receipt #</td>
-                </tr>
-              </thead>
-              <tbody>
-                {donations.map((d, i) => (
-                  <tr key={i}>
-                    <td style={styles.tableValue}>{d.date}</td>
-                    <td style={styles.tableValue}>{d.amount}</td>
-                    <td style={styles.tableValue}>{d.receiptNumber}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Section>
+      <Text style={styles.greeting}>Dear {donorName},</Text>
+      <Text style={styles.paragraph}>
+        Thank you for your generous support of <strong>{organizationName}</strong> in {year}.
+        Below is a complete summary of your contributions for your tax records.
+      </Text>
 
-          <Hr style={styles.hr} />
+      <Text style={styles.subheading}>Donation Details</Text>
+      <Section style={styles.dataCard}>
+        <table style={styles.table}>
+          <thead>
+            <tr>
+              <th style={styles.tableHeaderCell}>Date</th>
+              <th style={styles.tableHeaderCell}>Amount</th>
+              <th style={styles.tableHeaderCell}>Receipt #</th>
+            </tr>
+          </thead>
+          <tbody>
+            {donations.map((d, i) => (
+              <tr key={i}>
+                <td style={styles.tableValue}>{d.date}</td>
+                <td style={{ ...styles.tableValue, fontWeight: 600 }}>{d.amount}</td>
+                <td style={{ ...styles.tableValue, fontFamily: 'monospace', fontSize: '13px' }}>
+                  {d.receiptNumber}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Section>
 
-          <Text style={styles.taxNotice}>
-            {taxEin
-              ? `${organizationName} is a registered 501(c)(3) nonprofit organization (EIN: ${taxEin}). Contributions are tax-deductible to the extent allowed by law.`
-              : `Please retain this summary for your tax records.`}
-          </Text>
+      <Hr style={styles.hrLight} />
 
-          <Hr style={styles.hr} />
-          <Text style={styles.footer}>{organizationName} — Powered by DonorLens</Text>
-          <UnsubscribeFooter unsubscribeUrl={unsubscribeUrl} />
-        </Container>
-      </Body>
-    </Html>
+      <Text style={styles.taxNotice}>
+        {taxEin
+          ? `${organizationName} is a registered 501(c)(3) nonprofit organization (EIN: ${taxEin}). Contributions are tax-deductible to the extent allowed by law. No goods or services were provided in exchange for these contributions. Please retain this summary for your tax records.`
+          : 'No goods or services were provided in exchange for these contributions. Please retain this summary for your tax records.'}
+      </Text>
+
+      <Text style={styles.paragraphSmall}>
+        If you have questions about your giving history, please contact {organizationName} directly.
+      </Text>
+    </EmailLayout>
   );
 }

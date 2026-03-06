@@ -1,7 +1,7 @@
 import * as React from 'react';
-import { Body, Container, Head, Heading, Hr, Html, Link, Preview, Section, Text } from '@react-email/components';
+import { Section, Text, Link, Hr, Button } from '@react-email/components';
+import { EmailLayout } from './EmailLayout.js';
 import * as styles from './shared-styles.js';
-import { UnsubscribeFooter } from './UnsubscribeFooter.js';
 
 export interface EventReminderEmailProps {
   attendeeName: string;
@@ -14,46 +14,84 @@ export interface EventReminderEmailProps {
   unsubscribeUrl?: string;
 }
 
-export function EventReminderEmail({ attendeeName, eventName, startDate, startTime, venue, isVirtual, virtualUrl, unsubscribeUrl }: EventReminderEmailProps) {
+export function EventReminderEmail({
+  attendeeName,
+  eventName,
+  startDate,
+  startTime,
+  venue,
+  isVirtual,
+  virtualUrl,
+  unsubscribeUrl,
+}: EventReminderEmailProps) {
   return (
-    <Html>
-      <Head />
-      <Preview>Reminder: {eventName} is tomorrow</Preview>
-      <Body style={styles.body}>
-        <Container style={styles.container}>
-          <Heading style={styles.heading}>Event Reminder</Heading>
-          <Text style={styles.paragraph}>Hi {attendeeName},</Text>
-          <Text style={styles.paragraph}>
-            Just a reminder that <strong>{eventName}</strong> is coming up tomorrow!
+    <EmailLayout
+      preview={`Reminder: ${eventName} is tomorrow`}
+      banner={{ text: 'Event Tomorrow', style: styles.bannerInfo }}
+      unsubscribeUrl={unsubscribeUrl}
+    >
+      <Text style={styles.heading}>Your Event Is Tomorrow</Text>
+      <Text style={styles.greeting}>Hi {attendeeName},</Text>
+      <Text style={styles.paragraph}>
+        This is a friendly reminder that <strong>{eventName}</strong> is happening
+        tomorrow. Here are the details you'll need:
+      </Text>
+
+      <Section style={styles.dataCard}>
+        <Text style={styles.label}>Event Details</Text>
+        <table style={styles.table}>
+          <tbody>
+            <tr>
+              <td style={styles.tableLabel}>Event</td>
+              <td style={styles.tableValue}>{eventName}</td>
+            </tr>
+            <tr>
+              <td style={styles.tableLabel}>Date</td>
+              <td style={styles.tableValue}>
+                {startDate}
+                {startTime ? ` at ${startTime}` : ''}
+              </td>
+            </tr>
+            <tr>
+              <td style={styles.tableLabel}>Location</td>
+              <td style={styles.tableValue}>
+                {isVirtual ? 'Virtual Event' : venue}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </Section>
+
+      {isVirtual && virtualUrl && (
+        <Section style={styles.infoBox}>
+          <Text style={{ margin: '0 0 12px', fontSize: '14px', lineHeight: '1.6', color: styles.brand.infoText }}>
+            <strong>Virtual Event Link</strong>
           </Text>
-          <Section style={styles.receiptBox}>
-            <table style={styles.table}>
-              <tbody>
-                <tr>
-                  <td style={styles.tableLabel}>Date</td>
-                  <td style={styles.tableValue}>{startDate}{startTime ? ` at ${startTime}` : ''}</td>
-                </tr>
-                <tr>
-                  <td style={styles.tableLabel}>Location</td>
-                  <td style={styles.tableValue}>{venue}</td>
-                </tr>
-                {isVirtual && virtualUrl && (
-                  <tr>
-                    <td style={styles.tableLabel}>Link</td>
-                    <td style={styles.tableValue}>
-                      <Link href={virtualUrl} style={styles.link}>{virtualUrl}</Link>
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+          <Section style={styles.buttonCenter}>
+            <Button href={virtualUrl} style={styles.secondaryButton}>
+              Join Virtual Event
+            </Button>
           </Section>
-          <Text style={styles.paragraph}>See you there!</Text>
-          <Hr style={styles.hr} />
-          <Text style={styles.footer}>This is an automated reminder from DonorLens.</Text>
-          <UnsubscribeFooter unsubscribeUrl={unsubscribeUrl} />
-        </Container>
-      </Body>
-    </Html>
+          <Text style={{ margin: 0, fontSize: '13px', lineHeight: '1.6', color: styles.brand.infoText }}>
+            Direct link:{' '}
+            <Link href={virtualUrl} style={{ color: styles.brand.accent, textDecoration: 'underline' }}>
+              {virtualUrl}
+            </Link>
+          </Text>
+        </Section>
+      )}
+
+      <Hr style={styles.hrLight} />
+
+      <Text style={styles.paragraph}>
+        {isVirtual
+          ? 'Make sure you have a stable internet connection and test your audio/video before the event starts.'
+          : 'Plan to arrive a few minutes early to check in and get settled. We recommend checking the venue directions ahead of time.'}
+      </Text>
+
+      <Text style={styles.paragraphSmall}>
+        See you tomorrow!
+      </Text>
+    </EmailLayout>
   );
 }

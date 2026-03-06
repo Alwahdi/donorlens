@@ -1,18 +1,7 @@
 import * as React from 'react';
-import {
-  Body,
-  Container,
-  Head,
-  Heading,
-  Hr,
-  Html,
-  Link,
-  Preview,
-  Section,
-  Text,
-} from '@react-email/components';
+import { Section, Text, Hr, Link } from '@react-email/components';
+import { EmailLayout } from './EmailLayout.js';
 import * as styles from './shared-styles.js';
-import { UnsubscribeFooter } from './UnsubscribeFooter.js';
 
 export interface DonationReceiptEmailProps {
   donorName: string;
@@ -37,76 +26,77 @@ export function DonationReceiptEmail({
   taxEin,
   unsubscribeUrl,
 }: DonationReceiptEmailProps) {
-  const previewText = `Donation receipt from ${organizationName} — ${amount}`;
-
   return (
-    <Html>
-      <Head />
-      <Preview>{previewText}</Preview>
-      <Body style={styles.body}>
-        <Container style={styles.container}>
-          <Heading style={styles.heading}>Donation Receipt</Heading>
-          <Text style={styles.greeting}>Dear {donorName},</Text>
-          <Text style={styles.paragraph}>
-            Thank you for your {isRecurring ? `${recurringFrequency} recurring ` : ''}donation to{' '}
-            <strong>{organizationName}</strong>. Your generosity makes our mission possible.
-          </Text>
+    <EmailLayout
+      preview={`Donation receipt from ${organizationName} — ${amount}`}
+      banner={{ text: 'Donation Receipt', style: styles.bannerSuccess }}
+      unsubscribeUrl={unsubscribeUrl}
+    >
+      <Text style={styles.heroLabel}>Amount Donated</Text>
+      <Text style={styles.heroMetric}>{amount}</Text>
 
-          <Section style={styles.receiptBox}>
-            <table style={styles.table}>
-              <tbody>
-                <tr>
-                  <td style={styles.tableLabel}>Receipt Number</td>
-                  <td style={styles.tableValue}>{receiptNumber}</td>
-                </tr>
-                <tr>
-                  <td style={styles.tableLabel}>Amount</td>
-                  <td style={{ ...styles.tableValue, fontWeight: 700, fontSize: '18px', color: '#10b981' }}>
-                    {amount}
-                  </td>
-                </tr>
-                <tr>
-                  <td style={styles.tableLabel}>Date</td>
-                  <td style={styles.tableValue}>{date}</td>
-                </tr>
-                <tr>
-                  <td style={styles.tableLabel}>Organization</td>
-                  <td style={styles.tableValue}>{organizationName}</td>
-                </tr>
-                {isRecurring && recurringFrequency && (
-                  <tr>
-                    <td style={styles.tableLabel}>Frequency</td>
-                    <td style={styles.tableValue}>
-                      {recurringFrequency.charAt(0).toUpperCase() + recurringFrequency.slice(1)}
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </Section>
+      {isRecurring && (
+        <Section style={{ textAlign: 'center' as const, margin: '8px 0 0' }}>
+          <span style={styles.badge}>
+            {recurringFrequency
+              ? `${recurringFrequency.charAt(0).toUpperCase()}${recurringFrequency.slice(1)} Recurring`
+              : 'Recurring'}
+          </span>
+        </Section>
+      )}
 
-          <Hr style={styles.hr} />
+      <Hr style={styles.hr} />
 
-          <Text style={styles.taxNotice}>
-            {taxEin
-              ? `${organizationName} is a registered 501(c)(3) nonprofit organization (EIN: ${taxEin}). This donation is tax-deductible to the extent allowed by law. No goods or services were provided in exchange for this contribution.`
-              : `Please retain this receipt for your tax records. No goods or services were provided in exchange for this contribution.`}
-          </Text>
+      <Text style={styles.greeting}>Dear {donorName},</Text>
+      <Text style={styles.paragraph}>
+        Thank you for your generous{' '}
+        {isRecurring && recurringFrequency ? `${recurringFrequency} recurring ` : ''}
+        donation to <strong>{organizationName}</strong>. Your support directly fuels our mission and
+        creates lasting impact in the communities we serve.
+      </Text>
 
-          <Hr style={styles.hr} />
+      <Section style={styles.dataCard}>
+        <table style={styles.table}>
+          <tbody>
+            <tr>
+              <td style={styles.tableLabel}>Receipt Number</td>
+              <td style={styles.tableValue}>{receiptNumber}</td>
+            </tr>
+            <tr>
+              <td style={styles.tableLabel}>Date</td>
+              <td style={styles.tableValue}>{date}</td>
+            </tr>
+            <tr>
+              <td style={styles.tableLabel}>Organization</td>
+              <td style={styles.tableValue}>{organizationName}</td>
+            </tr>
+            {isRecurring && recurringFrequency && (
+              <tr>
+                <td style={styles.tableLabel}>Frequency</td>
+                <td style={styles.tableValue}>
+                  {recurringFrequency.charAt(0).toUpperCase() + recurringFrequency.slice(1)}
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </Section>
 
-          <Text style={styles.footer}>
-            Questions? Contact{' '}
-            <Link
-              href={`mailto:support@${organizationName.toLowerCase().replace(/\s+/g, '')}.org`}
-              style={styles.link}
-            >
-              {organizationName}
-            </Link>
-          </Text>
-          <UnsubscribeFooter unsubscribeUrl={unsubscribeUrl} />
-        </Container>
-      </Body>
-    </Html>
+      <Hr style={styles.hrLight} />
+
+      <Text style={styles.taxNotice}>
+        {taxEin
+          ? `${organizationName} is a registered 501(c)(3) nonprofit organization (EIN: ${taxEin}). This donation may be tax-deductible to the extent allowed by law. No goods or services were provided in exchange for this contribution. Please retain this receipt for your records.`
+          : 'Please retain this receipt for your tax records. No goods or services were provided in exchange for this contribution.'}
+      </Text>
+
+      <Text style={styles.paragraphSmall}>
+        Questions about your donation? Contact{' '}
+        <Link href={`mailto:support@donorlens.com`} style={styles.link}>
+          {organizationName}
+        </Link>{' '}
+        directly for assistance.
+      </Text>
+    </EmailLayout>
   );
 }

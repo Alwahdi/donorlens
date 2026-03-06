@@ -1,7 +1,7 @@
 import * as React from 'react';
-import { Body, Button, Container, Head, Heading, Hr, Html, Preview, Section, Text } from '@react-email/components';
+import { Section, Text, Button, Hr } from '@react-email/components';
+import { EmailLayout } from './EmailLayout.js';
 import * as styles from './shared-styles.js';
-import { UnsubscribeFooter } from './UnsubscribeFooter.js';
 
 export interface RecurringDonationFailedEmailProps {
   donorName: string;
@@ -11,29 +11,54 @@ export interface RecurringDonationFailedEmailProps {
   unsubscribeUrl?: string;
 }
 
-export function RecurringDonationFailedEmail({ donorName, amount, organizationName, updatePaymentUrl, unsubscribeUrl }: RecurringDonationFailedEmailProps) {
+export function RecurringDonationFailedEmail({
+  donorName,
+  amount,
+  organizationName,
+  updatePaymentUrl,
+  unsubscribeUrl,
+}: RecurringDonationFailedEmailProps) {
   return (
-    <Html>
-      <Head />
-      <Preview>Recurring donation payment failed — {organizationName}</Preview>
-      <Body style={styles.body}>
-        <Container style={styles.container}>
-          <Heading style={styles.heading}>Recurring Payment Failed</Heading>
-          <Text style={styles.paragraph}>Hi {donorName},</Text>
-          <Section style={styles.warningBox}>
-            We were unable to process your recurring donation of <strong>{amount}</strong> to{' '}
-            {organizationName}. Your payment method may need to be updated.
-          </Section>
-          <Text style={styles.paragraph}>
-            We'll retry the payment automatically, but you can also update your payment method to
-            ensure uninterrupted giving.
-          </Text>
-          <Button href={updatePaymentUrl} style={styles.button}>Update Payment Method</Button>
-          <Hr style={styles.hr} />
-          <Text style={styles.footer}>This is an automated notification from DonorLens.</Text>
-          <UnsubscribeFooter unsubscribeUrl={unsubscribeUrl} />
-        </Container>
-      </Body>
-    </Html>
+    <EmailLayout
+      preview={`Action required: Recurring donation of ${amount} to ${organizationName} failed`}
+      banner={{ text: 'Action Required', style: styles.bannerWarning }}
+      unsubscribeUrl={unsubscribeUrl}
+    >
+      <Text style={styles.greeting}>Hi {donorName},</Text>
+      <Text style={styles.paragraph}>
+        We attempted to process your scheduled recurring donation, but the payment did not go through.
+      </Text>
+
+      <Section style={styles.warningBox}>
+        <Text style={{ margin: '0 0 8px', fontWeight: 600, fontSize: '14px' }}>
+          Recurring payment unsuccessful
+        </Text>
+        <Text style={{ margin: '0 0 4px', fontSize: '14px' }}>
+          <strong>Amount:</strong> {amount}
+        </Text>
+        <Text style={{ margin: 0, fontSize: '14px' }}>
+          <strong>Organization:</strong> {organizationName}
+        </Text>
+      </Section>
+
+      <Text style={styles.paragraph}>
+        Your payment method may be expired, have insufficient funds, or require verification. We will
+        automatically retry the payment, but updating your payment information ensures your recurring
+        gift continues without interruption.
+      </Text>
+
+      <Section style={styles.buttonCenter}>
+        <Button href={updatePaymentUrl} style={styles.button}>
+          Update Payment Method
+        </Button>
+      </Section>
+
+      <Hr style={styles.hrLight} />
+
+      <Text style={styles.paragraphSmall}>
+        Your ongoing support means the world to {organizationName}. If you have questions or need
+        help, please don't hesitate to reach out.
+      </Text>
+    </EmailLayout>
   );
 }

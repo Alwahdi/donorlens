@@ -1,5 +1,6 @@
 import * as React from 'react';
-import { Body, Container, Head, Heading, Hr, Html, Preview, Text } from '@react-email/components';
+import { Text, Hr } from '@react-email/components';
+import { EmailLayout } from './EmailLayout.js';
 import * as styles from './shared-styles.js';
 
 export interface CampaignNewDonationEmailProps {
@@ -9,22 +10,34 @@ export interface CampaignNewDonationEmailProps {
   amount: string;
 }
 
-export function CampaignNewDonationEmail({ organizationName, campaignName, donorName, amount }: CampaignNewDonationEmailProps) {
+export function CampaignNewDonationEmail({
+  organizationName,
+  campaignName,
+  donorName,
+  amount,
+}: CampaignNewDonationEmailProps) {
   return (
-    <Html>
-      <Head />
-      <Preview>New {amount} donation to {campaignName}</Preview>
-      <Body style={styles.body}>
-        <Container style={styles.container}>
-          <Heading style={styles.heading}>New Donation</Heading>
-          <Text style={styles.paragraph}>
-            <strong>{donorName}</strong> donated <strong>{amount}</strong> to{' '}
-            <strong>{campaignName}</strong>.
-          </Text>
-          <Hr style={styles.hr} />
-          <Text style={styles.footer}>{organizationName} — Powered by DonorLens</Text>
-        </Container>
-      </Body>
-    </Html>
+    <EmailLayout
+      preview={`New ${amount} donation to ${campaignName} from ${donorName}`}
+      banner={{ text: 'New Donation', style: styles.bannerSuccess }}
+      footerText={organizationName}
+    >
+      <Text style={styles.heroLabel}>Donation Received</Text>
+      <Text style={styles.heroMetric}>{amount}</Text>
+
+      <Hr style={styles.hr} />
+
+      <Text style={styles.paragraph}>
+        <strong>{donorName}</strong> has made a <strong>{amount}</strong> donation to your
+        campaign <strong>{campaignName}</strong>. The funds have been recorded and the donor
+        will receive an automated receipt.
+      </Text>
+
+      <Hr style={styles.hrLight} />
+
+      <Text style={styles.paragraphSmall}>
+        This is an automated notification from DonorLens on behalf of {organizationName}.
+      </Text>
+    </EmailLayout>
   );
 }
