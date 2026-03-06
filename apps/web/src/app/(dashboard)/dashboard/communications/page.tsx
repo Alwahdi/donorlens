@@ -33,7 +33,11 @@ import {
   Copy,
   Calendar,
   Inbox,
+  FileText,
+  BarChart3,
+  ShieldBan,
 } from 'lucide-react';
+import { CommunicationsNav } from '@/components/communications/CommunicationsNav';
 import { toast } from 'sonner';
 import { cn } from '@dl/ui/lib/utils';
 import { containerVariants, itemVariants } from '@/lib/motion';
@@ -394,6 +398,11 @@ export default function CommunicationsPage() {
           <Plus className="mr-1.5 h-3.5 w-3.5" />
           New Campaign
         </Button>
+      </motion.div>
+
+      {/* Sub-navigation */}
+      <motion.div variants={itemVariants}>
+        <CommunicationsNav />
       </motion.div>
 
       {/* Search + Date Filters */}

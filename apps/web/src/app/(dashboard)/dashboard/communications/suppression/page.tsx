@@ -40,6 +40,7 @@ import { toast } from 'sonner';
 import { EmptyState } from '@/components/ui/empty-state';
 import { cn } from '@dl/ui/lib/utils';
 import { containerVariants, itemVariants } from '@/lib/motion';
+import { CommunicationsNav } from '@/components/communications/CommunicationsNav';
 import { formatDate } from '@/lib/format';
 import type { SuppressionEntry, SuppressionStats, SuppressionReason } from '@dl/api';
 
@@ -641,6 +642,10 @@ export default function SuppressionPage() {
       initial="hidden"
       animate="visible"
     >
+      <motion.div variants={itemVariants}>
+        <CommunicationsNav />
+      </motion.div>
+
       <motion.div variants={itemVariants} className="flex items-start justify-between">
         <div>
           <h1 className="text-[18px] font-semibold tracking-tight text-foreground">
