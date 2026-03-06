@@ -19,6 +19,9 @@ export interface ImportJob {
   columnMapping: Record<string, string>;
   duplicateStrategy: DuplicateStrategy;
   validationErrors: ValidationError[];
+  importedRecordIds: string[];
+  startedAt: string | null;
+  completedAt: string | null;
   createdBy: string | null;
   createdAt: string;
   updatedAt: string;
@@ -118,6 +121,14 @@ export interface ExportInput {
   filters?: Record<string, any>;
 }
 
+export interface ColumnClassificationSummary {
+  total: number;
+  core: number;
+  skipped: number;
+  breakdown: Record<string, number>;
+}
+
 export interface SmartImportPreview extends ImportPreview {
   detectedType?: EntityTypeDetection;
+  columnClassification?: ColumnClassificationSummary;
 }

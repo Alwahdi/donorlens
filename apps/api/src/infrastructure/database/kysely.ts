@@ -767,6 +767,9 @@ export interface ImportJobRow {
   column_mapping: Generated<Record<string, any>>;
   duplicate_strategy: Generated<string>;
   validation_errors: Generated<any[]>;
+  imported_record_ids: Generated<any[]>;
+  started_at: Date | null;
+  completed_at: Date | null;
   created_by: string | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;

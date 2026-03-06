@@ -50,6 +50,7 @@ export function useImportExportMutations() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: importExportKeys.history() });
       queryClient.invalidateQueries({ queryKey: ['donors'] });
+      queryClient.invalidateQueries({ queryKey: ['contacts'] });
       queryClient.invalidateQueries({ queryKey: ['campaigns', 'list'] });
       queryClient.invalidateQueries({ queryKey: ['events', 'list'] });
       queryClient.invalidateQueries({ queryKey: ['donations'] });
@@ -61,10 +62,23 @@ export function useImportExportMutations() {
     mutationFn: (jobId: string) => importExportApi.analyze(jobId),
   });
 
+  const undo = useMutation({
+    mutationFn: (jobId: string) => importExportApi.undo(jobId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: importExportKeys.history() });
+      queryClient.invalidateQueries({ queryKey: ['donors'] });
+      queryClient.invalidateQueries({ queryKey: ['contacts'] });
+      queryClient.invalidateQueries({ queryKey: ['campaigns', 'list'] });
+      queryClient.invalidateQueries({ queryKey: ['events', 'list'] });
+      queryClient.invalidateQueries({ queryKey: ['donations'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] });
+    },
+  });
+
   const exportData = useMutation({
     mutationFn: (input: { entityType: ImportEntityType; format: 'csv' | 'xlsx'; filters?: Record<string, any> }) =>
       importExportApi.exportData(input),
   });
 
-  return { upload, applyMapping, execute, analyze, exportData };
+  return { upload, applyMapping, execute, analyze, undo, exportData };
 }

@@ -90,12 +90,15 @@ export class ImportJobRepository {
       duplicateStrategy: string;
       validationErrors: ValidationError[];
       entityType: string;
+      importedRecordIds: string[];
     }>
   ): Promise<void> {
     const set: Record<string, any> = {
       status,
       updated_at: new Date(),
     };
+    if (status === 'processing') set.started_at = new Date();
+    if (status === 'completed' || status === 'failed') set.completed_at = new Date();
     if (counts?.validRows !== undefined) set.valid_rows = counts.validRows;
     if (counts?.invalidRows !== undefined) set.invalid_rows = counts.invalidRows;
     if (counts?.importedRows !== undefined) set.imported_rows = counts.importedRows;
@@ -106,11 +109,22 @@ export class ImportJobRepository {
     if (extras?.duplicateStrategy !== undefined) set.duplicate_strategy = extras.duplicateStrategy;
     if (extras?.validationErrors !== undefined) set.validation_errors = sql`${JSON.stringify(extras.validationErrors)}::jsonb`;
     if (extras?.entityType !== undefined) set.entity_type = extras.entityType;
+    if (extras?.importedRecordIds !== undefined) set.imported_record_ids = sql`${JSON.stringify(extras.importedRecordIds)}::jsonb`;
 
     await (db.updateTable('import_jobs') as any)
       .set(set)
       .where('id', '=', id)
       .execute();
+  }
+
+  async hasActiveImport(orgId: string): Promise<boolean> {
+    const active = await db
+      .selectFrom('import_jobs')
+      .select('id')
+      .where('organization_id', '=', orgId)
+      .where('status', '=', 'processing')
+      .executeTakeFirst();
+    return !!active;
   }
 
   private toEntity(row: any): ImportJob {
@@ -130,6 +144,9 @@ export class ImportJobRepository {
       columnMapping: typeof row.columnMapping === 'string' ? JSON.parse(row.columnMapping) : (row.columnMapping ?? row.column_mapping ?? {}),
       duplicateStrategy: row.duplicateStrategy ?? row.duplicate_strategy,
       validationErrors: typeof row.validationErrors === 'string' ? JSON.parse(row.validationErrors) : (row.validationErrors ?? row.validation_errors ?? []),
+      importedRecordIds: typeof row.importedRecordIds === 'string' ? JSON.parse(row.importedRecordIds) : (row.importedRecordIds ?? row.imported_record_ids ?? []),
+      startedAt: row.startedAt ?? row.started_at ?? null,
+      completedAt: row.completedAt ?? row.completed_at ?? null,
       createdBy: row.createdBy ?? row.created_by,
       createdAt: row.createdAt ?? row.created_at,
       updatedAt: row.updatedAt ?? row.updated_at,

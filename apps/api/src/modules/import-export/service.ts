@@ -254,6 +254,12 @@ export class ImportExportService {
       throw new BadRequestError('Import job is not in a valid state for execution', 'INVALID_JOB_STATE');
     }
 
+    // Concurrent import lock — only one processing import per org
+    const hasActive = await importJobRepository.hasActiveImport(orgId);
+    if (hasActive) {
+      throw new BadRequestError('Another import is already in progress. Please wait for it to complete.', 'IMPORT_IN_PROGRESS');
+    }
+
     const stored = await getJobData(jobId);
     if (!stored) throw new BadRequestError('File data expired. Please re-upload.', 'DATA_EXPIRED');
 
@@ -268,6 +274,7 @@ export class ImportExportService {
     let updatedRows = 0;
     let errorRows = 0;
     const importErrors: ValidationError[] = [];
+    const allImportedIds: string[] = [];
 
     try {
       const { validMapped } = this.mapRows(stored.rows, mapping, entityType);
@@ -280,6 +287,7 @@ export class ImportExportService {
           importedRows += result.imported;
           skippedRows += result.skipped;
           updatedRows += result.updated;
+          allImportedIds.push(...result.importedIds);
         } catch (err: any) {
           logger.error({ err, jobId, batchStart }, 'Batch import failed');
           errorRows += batch.length;
@@ -296,7 +304,7 @@ export class ImportExportService {
         jobId,
         finalStatus,
         { importedRows, skippedRows, updatedRows, errorRows },
-        { validationErrors: importErrors.slice(0, 500) }
+        { validationErrors: importErrors.slice(0, 500), importedRecordIds: allImportedIds }
       );
 
       await deleteJobData(jobId);
@@ -316,6 +324,71 @@ export class ImportExportService {
         validationErrors: [{ row: 0, field: '', message: err.message }],
       });
       throw err;
+    }
+  }
+
+  async undoImport(orgId: string, jobId: string): Promise<{ deletedCount: number }> {
+    const job = await importJobRepository.findById(orgId, jobId);
+    if (!job) throw new NotFoundError('Import job not found', 'IMPORT_JOB_NOT_FOUND');
+    if (job.status !== 'completed') {
+      throw new BadRequestError('Only completed imports can be undone', 'INVALID_JOB_STATE');
+    }
+
+    const ids = job.importedRecordIds;
+    if (!ids || ids.length === 0) {
+      throw new BadRequestError('No imported records to undo', 'NO_RECORDS');
+    }
+
+    const entityType = job.entityType as EntityType;
+    const table = this.getTableName(entityType);
+    let deletedCount = 0;
+
+    await withTransaction(async (trx) => {
+      for (let i = 0; i < ids.length; i += BATCH_SIZE) {
+        const batch = ids.slice(i, i + BATCH_SIZE);
+        const result = await trx
+          .deleteFrom(table as any)
+          .where('id', 'in', batch)
+          .where('organization_id', '=', orgId)
+          .executeTakeFirst();
+        deletedCount += Number(result.numDeletedRows ?? 0);
+      }
+    });
+
+    await importJobRepository.updateStatus(jobId, 'failed', undefined, {
+      importedRecordIds: [],
+    });
+
+    logger.info({ jobId, entityType, deletedCount }, 'Import undone');
+    return { deletedCount };
+  }
+
+  async getErrorReport(orgId: string, jobId: string): Promise<{ buffer: Buffer; fileName: string }> {
+    const job = await importJobRepository.findById(orgId, jobId);
+    if (!job) throw new NotFoundError('Import job not found', 'IMPORT_JOB_NOT_FOUND');
+
+    const errors = job.validationErrors;
+    if (!errors || errors.length === 0) {
+      throw new BadRequestError('No errors to export', 'NO_ERRORS');
+    }
+
+    const lines: string[] = ['Row,Field,Message,Value'];
+    for (const err of errors) {
+      const value = (err.value ?? '').replace(/"/g, '""');
+      const message = err.message.replace(/"/g, '""');
+      lines.push(`${err.row},"${err.field}","${message}","${value}"`);
+    }
+
+    const buffer = Buffer.from(lines.join('\n'), 'utf-8');
+    return { buffer, fileName: `import-errors-${jobId.slice(0, 8)}.csv` };
+  }
+
+  private getTableName(entityType: EntityType): string {
+    switch (entityType) {
+      case 'contacts': return 'contacts';
+      case 'donations': return 'donations';
+      case 'campaigns': return 'campaigns';
+      case 'events': return 'events';
     }
   }
 
@@ -541,18 +614,24 @@ export class ImportExportService {
     rows: Record<string, any>[],
     strategy: DuplicateStrategy,
     userId: string
-  ): Promise<{ imported: number; skipped: number; updated: number }> {
+  ): Promise<{ imported: number; skipped: number; updated: number; importedIds: string[] }> {
     let imported = 0;
     let skipped = 0;
     let updated = 0;
+    const importedIds: string[] = [];
 
     await withTransaction(async (trx) => {
       for (const row of rows) {
         try {
           const result = await this.insertRow(trx, orgId, entityType, row, strategy, userId);
-          if (result === 'imported') imported++;
-          else if (result === 'skipped') skipped++;
-          else if (result === 'updated') updated++;
+          if (result.action === 'imported') {
+            imported++;
+            if (result.id) importedIds.push(result.id);
+          } else if (result.action === 'skipped') {
+            skipped++;
+          } else if (result.action === 'updated') {
+            updated++;
+          }
         } catch (err: any) {
           logger.warn({ err, entityType, row }, 'Row insert failed');
           skipped++;
@@ -560,7 +639,7 @@ export class ImportExportService {
       }
     });
 
-    return { imported, skipped, updated };
+    return { imported, skipped, updated, importedIds };
   }
 
   private async insertRow(
@@ -570,7 +649,7 @@ export class ImportExportService {
     row: Record<string, any>,
     strategy: DuplicateStrategy,
     userId: string
-  ): Promise<'imported' | 'skipped' | 'updated'> {
+  ): Promise<{ action: 'imported' | 'skipped' | 'updated'; id?: string }> {
     switch (entityType) {
       case 'contacts':
         return this.insertContact(trx, orgId, row, strategy, userId);
@@ -589,8 +668,7 @@ export class ImportExportService {
     row: Record<string, any>,
     strategy: DuplicateStrategy,
     userId: string
-  ): Promise<'imported' | 'skipped' | 'updated'> {
-    // Duplicate detection: match on email if present, else on firstName+lastName
+  ): Promise<{ action: 'imported' | 'skipped' | 'updated'; id?: string }> {
     let existing: any = null;
     if (row.email) {
       existing = await trx
@@ -612,9 +690,8 @@ export class ImportExportService {
     }
 
     if (existing) {
-      if (strategy === 'skip') return 'skipped';
+      if (strategy === 'skip') return { action: 'skipped' };
       if (strategy === 'update') {
-        // Merge custom fields
         const existingCustom = typeof existing.customFields === 'string'
           ? JSON.parse(existing.customFields)
           : (existing.customFields ?? existing.custom_fields ?? {});
@@ -640,14 +717,14 @@ export class ImportExportService {
           })
           .where('id', '=', existing.id)
           .execute();
-        return 'updated';
+        return { action: 'updated' };
       }
     }
 
     const tags = row.tags ? row.tags.split(',').map((t: string) => t.trim()).filter(Boolean) : [];
     const customFields = row._customFields || {};
 
-    await trx.insertInto('contacts').values({
+    const inserted = await trx.insertInto('contacts').values({
       organization_id: orgId,
       first_name: row.firstName || null,
       last_name: row.lastName || null,
@@ -665,9 +742,9 @@ export class ImportExportService {
       custom_fields: JSON.stringify(customFields),
       created_by: userId,
       updated_by: userId,
-    }).execute();
+    }).returning('id').executeTakeFirst();
 
-    return 'imported';
+    return { action: 'imported', id: inserted?.id };
   }
 
   private async insertDonation(
@@ -676,10 +753,9 @@ export class ImportExportService {
     row: Record<string, any>,
     strategy: DuplicateStrategy,
     userId: string
-  ): Promise<'imported' | 'skipped' | 'updated'> {
+  ): Promise<{ action: 'imported' | 'skipped' | 'updated'; id?: string }> {
     let contactId: string | null = null;
 
-    // Try to find contact by email first, then by name
     if (row.contactEmail) {
       const contact = await trx
         .selectFrom('contacts')
@@ -714,20 +790,51 @@ export class ImportExportService {
       campaignId = campaign?.id ?? null;
     }
 
-    await trx.insertInto('donations').values({
+    // Duplicate detection: same contact + amount + date
+    const amount = Number(row.amount) || 0;
+    const donationDate = row.donationDate ? new Date(row.donationDate) : new Date();
+    if (contactId && amount > 0) {
+      const existingDonation = await trx
+        .selectFrom('donations')
+        .select('id')
+        .where('organization_id', '=', orgId)
+        .where('contact_id', '=', contactId)
+        .where('amount', '=', amount)
+        .where('donation_date', '=', donationDate)
+        .executeTakeFirst();
+
+      if (existingDonation) {
+        if (strategy === 'skip') return { action: 'skipped' };
+        if (strategy === 'update') {
+          await trx
+            .updateTable('donations')
+            .set({
+              currency: row.currency || undefined,
+              payment_method: row.paymentMethod || undefined,
+              notes: row.notes || undefined,
+              campaign_id: campaignId || undefined,
+            })
+            .where('id', '=', existingDonation.id)
+            .execute();
+          return { action: 'updated' };
+        }
+      }
+    }
+
+    const inserted = await trx.insertInto('donations').values({
       organization_id: orgId,
       contact_id: contactId,
       campaign_id: campaignId,
-      amount: Number(row.amount) || 0,
+      amount,
       currency: row.currency || 'USD',
-      donation_date: row.donationDate ? new Date(row.donationDate) : new Date(),
+      donation_date: donationDate,
       payment_method: row.paymentMethod || null,
       notes: row.notes || null,
       is_recurring: ['true', 'yes'].includes((row.isRecurring || '').toLowerCase()),
       created_by: userId,
-    }).execute();
+    }).returning('id').executeTakeFirst();
 
-    return 'imported';
+    return { action: 'imported', id: inserted?.id };
   }
 
   private async insertCampaign(
@@ -736,7 +843,7 @@ export class ImportExportService {
     row: Record<string, any>,
     strategy: DuplicateStrategy,
     userId: string
-  ): Promise<'imported' | 'skipped' | 'updated'> {
+  ): Promise<{ action: 'imported' | 'skipped' | 'updated'; id?: string }> {
     if (row.name) {
       const existing = await trx
         .selectFrom('campaigns')
@@ -747,7 +854,7 @@ export class ImportExportService {
         .executeTakeFirst();
 
       if (existing) {
-        if (strategy === 'skip') return 'skipped';
+        if (strategy === 'skip') return { action: 'skipped' };
         if (strategy === 'update') {
           await trx
             .updateTable('campaigns')
@@ -763,12 +870,12 @@ export class ImportExportService {
             })
             .where('id', '=', existing.id)
             .execute();
-          return 'updated';
+          return { action: 'updated' };
         }
       }
     }
 
-    await trx.insertInto('campaigns').values({
+    const inserted = await trx.insertInto('campaigns').values({
       organization_id: orgId,
       name: row.name,
       description: row.description || null,
@@ -779,9 +886,9 @@ export class ImportExportService {
       status: row.status || 'draft',
       created_by: userId,
       updated_by: userId,
-    }).execute();
+    }).returning('id').executeTakeFirst();
 
-    return 'imported';
+    return { action: 'imported', id: inserted?.id };
   }
 
   private async insertEvent(
@@ -790,7 +897,7 @@ export class ImportExportService {
     row: Record<string, any>,
     strategy: DuplicateStrategy,
     userId: string
-  ): Promise<'imported' | 'skipped' | 'updated'> {
+  ): Promise<{ action: 'imported' | 'skipped' | 'updated'; id?: string }> {
     if (row.name) {
       const q = trx
         .selectFrom('events')
@@ -806,7 +913,7 @@ export class ImportExportService {
       const existing = await q.executeTakeFirst();
 
       if (existing) {
-        if (strategy === 'skip') return 'skipped';
+        if (strategy === 'skip') return { action: 'skipped' };
         if (strategy === 'update') {
           await trx
             .updateTable('events')
@@ -824,7 +931,7 @@ export class ImportExportService {
             })
             .where('id', '=', existing.id)
             .execute();
-          return 'updated';
+          return { action: 'updated' };
         }
       }
     }
@@ -835,7 +942,7 @@ export class ImportExportService {
       .replace(/(^-|-$)/g, '')
       + '-' + Date.now();
 
-    await trx.insertInto('events').values({
+    const inserted = await trx.insertInto('events').values({
       organization_id: orgId,
       name: row.name,
       slug,
@@ -852,9 +959,9 @@ export class ImportExportService {
       registration_required: false,
       created_by: userId,
       updated_by: userId,
-    }).execute();
+    }).returning('id').executeTakeFirst();
 
-    return 'imported';
+    return { action: 'imported', id: inserted?.id };
   }
 
   async analyzeImportData(orgId: string, jobId: string): Promise<DataQualitySuggestion[]> {
@@ -886,17 +993,23 @@ export class ImportExportService {
   private async fetchExportData(
     orgId: string,
     entityType: EntityType,
-    _filters?: Record<string, any>
+    filters?: Record<string, any>
   ): Promise<{ columns: ColumnDefinition[]; rows: Record<string, any>[] }> {
+    const from = filters?.from ? new Date(filters.from) : undefined;
+    const to = filters?.to ? new Date(filters.to) : undefined;
+    const status = filters?.status as string | undefined;
+
     switch (entityType) {
       case 'contacts': {
-        const rows = await db
+        let query = db
           .selectFrom('contacts')
           .selectAll()
           .where('organization_id', '=', orgId)
-          .where('deleted_at', 'is', null)
-          .orderBy('created_at', 'desc')
-          .execute();
+          .where('deleted_at', 'is', null);
+        if (from) query = query.where('created_at', '>=', from);
+        if (to) query = query.where('created_at', '<=', to);
+        if (status) query = query.where('donor_status', '=', status as any);
+        const rows = await query.orderBy('created_at', 'desc').execute();
         return {
           columns: [
             { key: 'firstName', label: 'First Name', type: 'string' },
@@ -924,12 +1037,14 @@ export class ImportExportService {
         };
       }
       case 'donations': {
-        const rows = await db
+        let dQuery = db
           .selectFrom('donations')
           .selectAll()
-          .where('organization_id', '=', orgId)
-          .orderBy('created_at', 'desc')
-          .execute();
+          .where('organization_id', '=', orgId);
+        if (from) dQuery = dQuery.where('donation_date' as any, '>=', from);
+        if (to) dQuery = dQuery.where('donation_date' as any, '<=', to);
+        if (status) dQuery = dQuery.where('payment_method', '=', status);
+        const rows = await dQuery.orderBy('created_at', 'desc').execute();
         return {
           columns: [
             { key: 'amount', label: 'Amount', type: 'currency' },
@@ -943,13 +1058,15 @@ export class ImportExportService {
         };
       }
       case 'campaigns': {
-        const rows = await db
+        let cQuery = db
           .selectFrom('campaigns')
           .selectAll()
           .where('organization_id', '=', orgId)
-          .where('deleted_at', 'is', null)
-          .orderBy('created_at', 'desc')
-          .execute();
+          .where('deleted_at', 'is', null);
+        if (from) cQuery = cQuery.where('created_at', '>=', from);
+        if (to) cQuery = cQuery.where('created_at', '<=', to);
+        if (status) cQuery = cQuery.where('status', '=', status as any);
+        const rows = await cQuery.orderBy('created_at', 'desc').execute();
         return {
           columns: [
             { key: 'name', label: 'Name', type: 'string' },
@@ -965,13 +1082,15 @@ export class ImportExportService {
         };
       }
       case 'events': {
-        const rows = await db
+        let eQuery = db
           .selectFrom('events')
           .selectAll()
           .where('organization_id', '=', orgId)
-          .where('deleted_at', 'is', null)
-          .orderBy('created_at', 'desc')
-          .execute();
+          .where('deleted_at', 'is', null);
+        if (from) eQuery = eQuery.where('start_date', '>=', from);
+        if (to) eQuery = eQuery.where('start_date', '<=', to);
+        if (status) eQuery = eQuery.where('status', '=', status);
+        const rows = await eQuery.orderBy('created_at', 'desc').execute();
         return {
           columns: [
             { key: 'name', label: 'Name', type: 'string' },

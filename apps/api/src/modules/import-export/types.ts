@@ -19,6 +19,9 @@ export interface ImportJob {
   columnMapping: Record<string, string>;
   duplicateStrategy: DuplicateStrategy;
   validationErrors: ValidationError[];
+  importedRecordIds: string[];
+  startedAt: Date | null;
+  completedAt: Date | null;
   createdBy: string | null;
   createdAt: Date;
   updatedAt: Date;

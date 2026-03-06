@@ -161,6 +161,48 @@ export async function importExportRoutes(app: FastifyInstance) {
     }
   );
 
+  // ─── Undo Import ──────────────────────────────────────────────────────
+  app.post(
+    '/api/import/:jobId/undo',
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.CONTACT_IMPORT),
+        auditLog('import_job', 'delete'),
+      ],
+    },
+    async (request, reply) => {
+      const { organizationId } = request.tenant!;
+      const { jobId } = request.params as { jobId: string };
+
+      const result = await importExportService.undoImport(organizationId, jobId);
+      return sendSuccess(reply, result);
+    }
+  );
+
+  // ─── Download Error Report ──────────────────────────────────────────
+  app.get(
+    '/api/import/:jobId/errors/download',
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.CONTACT_IMPORT),
+      ],
+    },
+    async (request, reply) => {
+      const { organizationId } = request.tenant!;
+      const { jobId } = request.params as { jobId: string };
+
+      const { buffer, fileName } = await importExportService.getErrorReport(organizationId, jobId);
+      return reply
+        .header('Content-Type', 'text/csv')
+        .header('Content-Disposition', `attachment; filename="${fileName}"`)
+        .send(buffer);
+    }
+  );
+
   // ─── Analyze Data Quality ─────────────────────────────────────────────
   app.post(
     '/api/import/:jobId/analyze',

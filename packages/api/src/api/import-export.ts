@@ -73,6 +73,29 @@ export const importExportApi = {
     return apiClient.post<DataQualitySuggestion[]>(`/api/import/${jobId}/analyze`, {});
   },
 
+  async undo(jobId: string): Promise<{ deletedCount: number }> {
+    return apiClient.post<{ deletedCount: number }>(`/api/import/${jobId}/undo`, {});
+  },
+
+  async downloadErrors(jobId: string): Promise<Blob> {
+    const headers: Record<string, string> = {};
+    const csrf = getCsrfToken();
+    if (csrf) headers['x-csrf-token'] = csrf;
+
+    const response = await fetch(`${API_BASE_URL}/api/import/${jobId}/errors/download`, {
+      method: 'GET',
+      credentials: 'include',
+      headers,
+    });
+
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({ message: 'Download failed' }));
+      throw new Error(err.error?.message || err.message || 'Download failed');
+    }
+
+    return response.blob();
+  },
+
   async exportData(input: ExportInput): Promise<Blob> {
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',

@@ -6,7 +6,17 @@ export async function parseXlsx(buffer: Buffer): Promise<ParsedFileData> {
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(buffer as any);
 
-  const ws = wb.worksheets[0];
+  // Pick the best sheet: prefer one with the most data rows, skip empty sheets
+  let ws = wb.worksheets[0];
+  if (wb.worksheets.length > 1) {
+    let bestRowCount = 0;
+    for (const sheet of wb.worksheets) {
+      if (sheet.rowCount > bestRowCount) {
+        bestRowCount = sheet.rowCount;
+        ws = sheet;
+      }
+    }
+  }
   if (!ws || ws.rowCount < 2) {
     return { headers: [], rows: [] };
   }
