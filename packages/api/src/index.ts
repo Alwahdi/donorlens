@@ -29,6 +29,8 @@ export { ontologyApi } from './api/ontology';
 export { importExportApi } from './api/import-export';
 export { offlinePaymentApi } from './api/offline-payments';
 export { notificationApi } from './api/notifications';
+export { activityApi } from './api/activity';
+export type { ActivityEntry, ActivityFilters } from './api/activity';
 
 // Query Hooks
 export * from './hooks/useDashboardQuery';
@@ -52,6 +54,7 @@ export * from './hooks/useOfflinePaymentQuery';
 export * from './hooks/useOfflinePaymentMutations';
 export * from './hooks/useNotificationQuery';
 export * from './hooks/useNotificationMutations';
+export * from './hooks/useActivityQuery';
 
 // Mutation Hooks
 export * from './hooks/useCampaignMutations';

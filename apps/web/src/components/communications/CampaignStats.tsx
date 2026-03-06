@@ -1,7 +1,7 @@
 'use client';
 
 import { cn } from '@dl/ui/lib/utils';
-import { Users, Eye, MousePointerClick, Ban, MailX } from 'lucide-react';
+import { Users, Eye, MousePointerClick, Ban, MailX, CheckCheck, XCircle } from 'lucide-react';
 import type { EmailCampaignStats } from '@dl/api';
 
 interface StatItemProps {
@@ -42,14 +42,27 @@ function StatItem({ label, value, rate, icon: Icon, color, barColor }: StatItemP
 }
 
 export function CampaignStatsDisplay({ stats }: { stats: EmailCampaignStats }) {
+  const deliveredRate =
+    stats.sentCount > 0 ? (stats.deliveredCount / stats.sentCount) * 100 : 0;
+  const failedRate =
+    stats.sentCount > 0 ? (stats.failedCount / stats.sentCount) * 100 : 0;
+
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
       <StatItem
         label="Sent"
         value={stats.sentCount}
         icon={Users}
         color="bg-blue-500/10 text-blue-600"
         barColor="bg-blue-500"
+      />
+      <StatItem
+        label="Delivered"
+        value={stats.deliveredCount}
+        rate={deliveredRate}
+        icon={CheckCheck}
+        color="bg-teal-500/10 text-teal-600"
+        barColor="bg-teal-500"
       />
       <StatItem
         label="Opened"
@@ -74,6 +87,14 @@ export function CampaignStatsDisplay({ stats }: { stats: EmailCampaignStats }) {
         icon={Ban}
         color="bg-red-500/10 text-red-600"
         barColor="bg-red-500"
+      />
+      <StatItem
+        label="Failed"
+        value={stats.failedCount}
+        rate={failedRate}
+        icon={XCircle}
+        color="bg-orange-500/10 text-orange-600"
+        barColor="bg-orange-500"
       />
       <StatItem
         label="Unsubscribed"

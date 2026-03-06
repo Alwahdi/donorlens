@@ -96,6 +96,9 @@ export interface Database {
   email_campaigns: EmailCampaignRow;
   email_campaign_sends: EmailCampaignSendRow;
   communication_preferences: CommunicationPreferenceRow;
+  email_templates: EmailTemplateRow;
+  email_campaign_variants: EmailCampaignVariantRow;
+  email_suppression_list: EmailSuppressionListRow;
 
   // Dashboard Layouts
   dashboard_layouts: DashboardLayoutRow;
@@ -690,14 +693,25 @@ export interface EmailCampaignRow {
   text_content: string | null;
   status: Generated<string>;
   segment_id: string | null;
+  template_id: string | null;
   recipient_count: Generated<number>;
   sent_count: Generated<number>;
   open_count: Generated<number>;
   click_count: Generated<number>;
   bounce_count: Generated<number>;
   unsubscribe_count: Generated<number>;
+  failed_count: Generated<number>;
+  complaint_count: Generated<number>;
+  delivered_count: Generated<number>;
+  is_ab_test: Generated<boolean>;
+  ab_test_winner_criteria: Generated<string>;
+  ab_test_duration_hours: Generated<number>;
+  ab_winner_selected_at: Date | null;
+  schedule_timezone: Generated<string>;
+  cloned_from: string | null;
   scheduled_at: Date | null;
   sent_at: Date | null;
+  deleted_at: Date | null;
   created_by: string | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
@@ -709,10 +723,14 @@ export interface EmailCampaignSendRow {
   contact_id: string;
   email: string;
   status: Generated<string>;
+  variant_id: string | null;
+  is_test: Generated<boolean>;
   opened_at: Date | null;
   clicked_at: Date | null;
   bounced_at: Date | null;
+  delivered_at: Date | null;
   sendgrid_message_id: string | null;
+  error_message: string | null;
   created_at: Generated<Date>;
 }
 
@@ -722,6 +740,51 @@ export interface CommunicationPreferenceRow {
   contact_id: string;
   email_opted_out: Generated<boolean>;
   opted_out_at: Date | null;
+}
+
+export interface EmailTemplateRow {
+  id: Generated<string>;
+  organization_id: string;
+  name: string;
+  description: string | null;
+  category: Generated<string>;
+  subject: string | null;
+  html_content: string;
+  text_content: string | null;
+  preview_image: string | null;
+  is_global: Generated<boolean>;
+  usage_count: Generated<number>;
+  created_by: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface EmailCampaignVariantRow {
+  id: Generated<string>;
+  campaign_id: string;
+  variant_label: Generated<string>;
+  subject: string;
+  html_content: string;
+  text_content: string | null;
+  preview_text: string | null;
+  split_percent: Generated<number>;
+  is_winner: Generated<boolean>;
+  sent_count: Generated<number>;
+  open_count: Generated<number>;
+  click_count: Generated<number>;
+  bounce_count: Generated<number>;
+  created_at: Generated<Date>;
+}
+
+export interface EmailSuppressionListRow {
+  id: Generated<string>;
+  organization_id: string;
+  email: string;
+  reason: string;
+  bounce_count: Generated<number>;
+  source: string | null;
+  suppressed_at: Generated<Date>;
+  expires_at: Date | null;
 }
 
 export interface AiInsightRow {

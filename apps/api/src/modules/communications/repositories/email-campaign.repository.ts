@@ -13,7 +13,9 @@ export class EmailCampaignRepository {
     const offset = (page - 1) * limit;
 
     const applyFilters = (qb: any) => {
-      let q = qb.where('organization_id', '=', organizationId);
+      let q = qb
+        .where('organization_id', '=', organizationId)
+        .where('deleted_at', 'is', null);
       if (filters.status) q = q.where('status', '=', filters.status);
       if (filters.search) {
         q = q.where(
@@ -49,6 +51,7 @@ export class EmailCampaignRepository {
     const result = await db
       .selectFrom('email_campaigns')
       .where('id', '=', id)
+      .where('deleted_at', 'is', null)
       .selectAll()
       .executeTakeFirst();
     return result || null;
@@ -84,12 +87,30 @@ export class EmailCampaignRepository {
       .execute();
   }
 
+  async updateProgress(
+    id: string,
+    stats: { sent_count: number; failed_count: number; delivered_count: number }
+  ): Promise<void> {
+    await db
+      .updateTable('email_campaigns')
+      .set({
+        sent_count: stats.sent_count,
+        failed_count: stats.failed_count,
+        delivered_count: stats.delivered_count,
+        updated_at: new Date(),
+      } as any)
+      .where('id', '=', id)
+      .execute();
+  }
+
   async delete(id: string): Promise<boolean> {
     const result = await db
-      .deleteFrom('email_campaigns')
+      .updateTable('email_campaigns')
+      .set({ deleted_at: new Date(), updated_at: new Date() } as any)
       .where('id', '=', id)
+      .where('deleted_at', 'is', null)
       .executeTakeFirst();
-    return (result?.numDeletedRows ?? 0n) > 0n;
+    return (result?.numUpdatedRows ?? 0n) > 0n;
   }
 }
 

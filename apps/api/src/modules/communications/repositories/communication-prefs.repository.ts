@@ -1,4 +1,5 @@
 import { db } from '../../../infrastructure/database/kysely.js';
+import type { PaginationResult } from '../../../infrastructure/database/base-repository.js';
 
 export class CommunicationPrefsRepository {
   async findByContact(organizationId: string, contactId: string): Promise<any | null> {
@@ -55,6 +56,56 @@ export class CommunicationPrefsRepository {
       .select('contact_id')
       .execute();
     return rows.map((r: any) => r.contactId ?? r.contact_id);
+  }
+
+  async findOptedOutPaginated(
+    organizationId: string,
+    filters: { page: number; limit: number }
+  ): Promise<PaginationResult<any>> {
+    const page = Math.max(1, filters.page ?? 1);
+    const limit = Math.min(100, Math.max(1, filters.limit ?? 20));
+    const offset = (page - 1) * limit;
+
+    const countResult = await db
+      .selectFrom('communication_preferences as cp')
+      .innerJoin('contacts as c', 'c.id', 'cp.contact_id')
+      .where('cp.organization_id', '=', organizationId)
+      .where('cp.email_opted_out', '=', true)
+      .select((eb: any) => eb.fn.countAll().as('count'))
+      .executeTakeFirst();
+
+    const total = Number(countResult?.count ?? 0);
+
+    const data = await db
+      .selectFrom('communication_preferences as cp')
+      .innerJoin('contacts as c', 'c.id', 'cp.contact_id')
+      .where('cp.organization_id', '=', organizationId)
+      .where('cp.email_opted_out', '=', true)
+      .select([
+        'cp.id',
+        'cp.contact_id',
+        'cp.email_opted_out',
+        'cp.opted_out_at',
+        'c.first_name',
+        'c.last_name',
+        'c.email',
+      ] as any)
+      .orderBy('cp.opted_out_at', 'desc')
+      .limit(limit)
+      .offset(offset)
+      .execute();
+
+    return {
+      data: data as any,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+        hasNext: page * limit < total,
+        hasPrev: page > 1,
+      },
+    };
   }
 }
 

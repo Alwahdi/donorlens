@@ -4,6 +4,7 @@ import { env } from '../../infrastructure/env.js';
 import { campaignSendRepository } from './repositories/campaign-send.repository.js';
 import { emailCampaignRepository } from './repositories/email-campaign.repository.js';
 import { communicationPrefsRepository } from './repositories/communication-prefs.repository.js';
+import { suppressionRepository } from './repositories/suppression.repository.js';
 import { logger } from '../../infrastructure/observability/index.js';
 import type { CampaignSendStatus } from './types.js';
 
@@ -124,20 +125,84 @@ async function processEvent(event: SendGridEvent): Promise<void> {
         bounced_at: event.timestamp ? new Date(event.timestamp * 1000) : new Date(),
       });
       await incrementCampaignStat(campaignId, 'bounce_count');
+
+      if (event.email) {
+        const campaign = await emailCampaignRepository.findById(campaignId);
+        const orgId = campaign?.organizationId ?? campaign?.organization_id;
+        if (orgId) {
+          const isHardBounce =
+            event.event === 'dropped' ||
+            (event.type === 'bounce' && String(event.reason ?? '').toLowerCase().includes('invalid'));
+
+          if (isHardBounce) {
+            await suppressionRepository.suppress(orgId, {
+              email: event.email,
+              reason: 'hard_bounce',
+              source: `sendgrid:${event.event}`,
+            });
+          } else {
+            const existing = await suppressionRepository.findByEmail(orgId, event.email);
+            if (existing) {
+              const newCount = (existing.bounceCount ?? (existing as any).bounce_count ?? 0) + 1;
+              await suppressionRepository.suppress(orgId, {
+                email: event.email,
+                reason: newCount >= 3 ? 'soft_bounce' : existing.reason,
+                source: `sendgrid:${event.event}`,
+              });
+            } else {
+              await suppressionRepository.suppress(orgId, {
+                email: event.email,
+                reason: 'soft_bounce',
+                source: `sendgrid:${event.event}`,
+              });
+              // First soft bounce: only track, don't suppress yet.
+              // suppress() creates the record with bounce_count=1.
+              // On 3rd bounce the upsert increments to 3 and reason stays soft_bounce.
+            }
+          }
+        }
+      }
       break;
     }
 
-    case 'spamreport':
+    case 'spamreport': {
+      await campaignSendRepository.updateStatus(send.id, 'unsubscribed');
+      await incrementCampaignStat(campaignId, 'unsubscribe_count');
+
+      const campaign = await emailCampaignRepository.findById(campaignId);
+      const orgId = campaign?.organizationId ?? campaign?.organization_id;
+      if (orgId) {
+        if (contactId) {
+          await communicationPrefsRepository.upsertOptOut(orgId, contactId, true);
+        }
+        if (event.email) {
+          await suppressionRepository.suppress(orgId, {
+            email: event.email,
+            reason: 'spam_complaint',
+            source: 'sendgrid:spamreport',
+          });
+        }
+      }
+      break;
+    }
+
     case 'unsubscribe':
     case 'group_unsubscribe': {
       await campaignSendRepository.updateStatus(send.id, 'unsubscribed');
       await incrementCampaignStat(campaignId, 'unsubscribe_count');
 
-      if (contactId) {
-        const campaign = await emailCampaignRepository.findById(campaignId);
-        const orgId = campaign?.organizationId ?? campaign?.organization_id;
-        if (orgId) {
+      const campaign = await emailCampaignRepository.findById(campaignId);
+      const orgId = campaign?.organizationId ?? campaign?.organization_id;
+      if (orgId) {
+        if (contactId) {
           await communicationPrefsRepository.upsertOptOut(orgId, contactId, true);
+        }
+        if (event.email) {
+          await suppressionRepository.suppress(orgId, {
+            email: event.email,
+            reason: 'unsubscribe',
+            source: `sendgrid:${event.event}`,
+          });
         }
       }
       break;

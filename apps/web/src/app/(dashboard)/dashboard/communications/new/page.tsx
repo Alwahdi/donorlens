@@ -70,7 +70,7 @@ export default function NewCampaignPage() {
 
   return (
     <motion.div
-      className="space-y-6 max-w-3xl"
+      className="space-y-6 max-w-3xl mx-auto"
       variants={containerVariants}
       initial="hidden"
       animate="visible"

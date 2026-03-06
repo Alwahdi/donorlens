@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { Button } from '@dl/ui/components/ui';
+import { Button, Input } from '@dl/ui/components/ui';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -29,16 +29,17 @@ import {
   ChevronLeft,
   ChevronRight,
   RefreshCw,
+  Search,
+  Copy,
+  Calendar,
+  Inbox,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { EmptyState } from '@/components/ui/empty-state';
 import { cn } from '@dl/ui/lib/utils';
 import { containerVariants, itemVariants } from '@/lib/motion';
-import { useEmailCampaignListQuery, useCommunicationMutations } from '@dl/api';
+import { useEmailCampaignListQuery, useCommunicationMutations, useSegmentListQuery } from '@dl/api';
 import type { EmailCampaign, EmailCampaignStatus } from '@dl/api';
 import { formatDate } from '@/lib/format';
-import { useActionDeps } from '@/lib/actions/use-action-deps';
-import { communicationCapabilities } from '@/lib/actions/modules/communications';
 
 const PAGE_SIZE = 12;
 
@@ -84,135 +85,309 @@ const STATUS_CONFIG: Record<
   },
 };
 
+const STATUS_TABS: { value: EmailCampaignStatus | undefined; label: string }[] = [
+  { value: undefined, label: 'All' },
+  { value: 'draft', label: 'Drafts' },
+  { value: 'sent', label: 'Sent' },
+  { value: 'sending', label: 'Sending' },
+  { value: 'scheduled', label: 'Scheduled' },
+  { value: 'failed', label: 'Failed' },
+];
+
+function useDebounce<T>(value: T, delay: number): T {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(value), delay);
+    return () => clearTimeout(timer);
+  }, [value, delay]);
+  return debounced;
+}
+
+function computeRate(count: number, total: number): string {
+  if (!total || total <= 0) return '0%';
+  return `${Math.round((count / total) * 100)}%`;
+}
+
+function SkeletonCard() {
+  return (
+    <div className="rounded-lg border border-border/60 bg-card p-5 animate-pulse space-y-3">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex-1 space-y-2">
+          <div className="h-4 w-3/4 rounded bg-muted/60" />
+          <div className="h-3 w-1/2 rounded bg-muted/40" />
+        </div>
+        <div className="h-5 w-16 rounded-md bg-muted/50" />
+      </div>
+      <div className="flex gap-4">
+        <div className="h-3 w-16 rounded bg-muted/40" />
+        <div className="h-3 w-16 rounded bg-muted/40" />
+      </div>
+      <div className="flex items-center justify-between pt-1">
+        <div className="h-3 w-24 rounded bg-muted/40" />
+        <div className="h-3 w-20 rounded bg-muted/40" />
+      </div>
+      <div className="flex gap-2 pt-1 border-t border-border/30">
+        <div className="h-7 w-16 rounded bg-muted/40" />
+        <div className="h-7 w-16 rounded bg-muted/40" />
+      </div>
+    </div>
+  );
+}
+
 function CampaignCard({
   campaign,
+  segmentName,
   onView,
+  onClone,
   onDelete,
+  onSend,
+  isCloning,
 }: {
   campaign: EmailCampaign;
+  segmentName?: string;
   onView: () => void;
+  onClone: () => void;
   onDelete: () => void;
+  onSend: () => void;
+  isCloning: boolean;
 }) {
   const cfg = STATUS_CONFIG[campaign.status] ?? STATUS_CONFIG.draft;
+  const openRate = computeRate(campaign.openCount, campaign.sentCount);
+  const clickRate = computeRate(campaign.clickCount, campaign.sentCount);
 
   return (
-    <div
-      className="group cursor-pointer rounded-lg border border-border/60 bg-card p-4 transition-colors hover:bg-muted/30"
-      onClick={onView}
+    <motion.div
+      variants={itemVariants}
+      className="group flex flex-col rounded-lg border border-border/60 bg-card transition-colors hover:border-border hover:shadow-sm"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <h3 className="text-[14px] font-semibold text-foreground truncate">{campaign.name}</h3>
-          <p className="mt-0.5 text-[12px] text-muted-foreground truncate">{campaign.subject}</p>
+      <div
+        className="flex-1 cursor-pointer p-5 space-y-3"
+        onClick={onView}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-[14px] font-semibold text-foreground truncate">
+              {campaign.name}
+            </h3>
+            <p className="mt-0.5 text-[12px] text-muted-foreground truncate">
+              {campaign.subject}
+            </p>
+          </div>
+          <span
+            className={cn(
+              'inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-medium',
+              cfg.badge
+            )}
+          >
+            <span className={cn('h-1.5 w-1.5 rounded-full', cfg.dot)} />
+            {cfg.label}
+          </span>
         </div>
-        <span
-          className={cn(
-            'inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-medium',
-            cfg.badge
+
+        {segmentName && (
+          <span className="inline-flex items-center rounded-md bg-indigo-500/10 border border-indigo-500/20 px-2 py-0.5 text-[11px] font-medium text-indigo-600 dark:text-indigo-400">
+            <Users className="mr-1 h-3 w-3" />
+            {segmentName}
+          </span>
+        )}
+
+        <div className="flex items-center gap-4 text-[11px] text-muted-foreground">
+          <span className="flex items-center gap-1" title="Open rate">
+            <Eye className="h-3 w-3" />
+            {openRate} opened
+          </span>
+          <span className="flex items-center gap-1" title="Click rate">
+            <MousePointerClick className="h-3 w-3" />
+            {clickRate} clicked
+          </span>
+          <span className="flex items-center gap-1" title="Recipients">
+            <Users className="h-3 w-3" />
+            {campaign.sentCount} sent
+          </span>
+        </div>
+
+        <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
+          <span className="flex items-center gap-1">
+            <Calendar className="h-3 w-3" />
+            Created {formatDate(campaign.createdAt)}
+          </span>
+          {campaign.sentAt && (
+            <span className="flex items-center gap-1">
+              <Send className="h-3 w-3" />
+              Sent {formatDate(campaign.sentAt)}
+            </span>
           )}
+        </div>
+      </div>
+
+      <div className="flex items-center gap-2 border-t border-border/40 px-5 py-3">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-7 px-2.5 text-[12px]"
+          disabled={isCloning}
+          onClick={(e) => {
+            e.stopPropagation();
+            onClone();
+          }}
         >
-          <span className={cn('h-1.5 w-1.5 rounded-full', cfg.dot)} />
-          {cfg.label}
-        </span>
-      </div>
-
-      <div className="mt-3 flex items-center gap-4 text-[11px] text-muted-foreground">
-        <span className="flex items-center gap-1">
-          <Users className="h-3 w-3" />
-          {campaign.sentCount} sent
-        </span>
-        <span className="flex items-center gap-1">
-          <Eye className="h-3 w-3" />
-          {campaign.openCount} opened
-        </span>
-        <span className="flex items-center gap-1">
-          <MousePointerClick className="h-3 w-3" />
-          {campaign.clickCount} clicked
-        </span>
-      </div>
-
-      <div className="mt-2 flex items-center justify-between">
-        <span className="text-[11px] text-muted-foreground">
-          {campaign.sentAt ? `Sent ${formatDate(campaign.sentAt)}` : `Created ${formatDate(campaign.createdAt)}`}
-        </span>
-        <button
-          className="opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive"
+          <Copy className="mr-1 h-3 w-3" />
+          Clone
+        </Button>
+        {campaign.status === 'draft' && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 px-2.5 text-[12px] text-blue-600 hover:text-blue-700 dark:text-blue-400"
+            onClick={(e) => {
+              e.stopPropagation();
+              onSend();
+            }}
+          >
+            <Send className="mr-1 h-3 w-3" />
+            Send
+          </Button>
+        )}
+        <div className="flex-1" />
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive"
           onClick={(e) => {
             e.stopPropagation();
             onDelete();
           }}
         >
           <Trash2 className="h-3.5 w-3.5" />
-        </button>
+        </Button>
       </div>
-    </div>
+    </motion.div>
   );
 }
 
 export default function CommunicationsPage() {
   const router = useRouter();
   const [statusFilter, setStatusFilter] = useState<EmailCampaignStatus | undefined>();
+  const [searchInput, setSearchInput] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [page, setPage] = useState(1);
+  const [deleteTarget, setDeleteTarget] = useState<EmailCampaign | null>(null);
+  const [cloningId, setCloningId] = useState<string | null>(null);
+
+  const debouncedSearch = useDebounce(searchInput, 300);
+
   const { data: campaigns = [], isLoading, isError, refetch } = useEmailCampaignListQuery({
     limit: 100,
     status: statusFilter,
+    search: debouncedSearch || undefined,
   });
-  const { deleteCampaign, sendCampaign } = useCommunicationMutations();
 
-  const actionDeps = useActionDeps({
-    mutations: {
-      remove: { mutate: deleteCampaign.mutate, mutateAsync: deleteCampaign.mutateAsync },
-      send: { mutate: sendCampaign.mutate, mutateAsync: sendCampaign.mutateAsync },
-    },
-  });
-  const { sheetState } = actionDeps;
+  const { data: segments = [] } = useSegmentListQuery({});
+  const { createCampaign, deleteCampaign, sendCampaign } = useCommunicationMutations();
 
-  const deleteTarget = sheetState.getData<EmailCampaign>('delete-campaign');
+  const segmentMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const s of segments) {
+      map.set(s.id, s.name);
+    }
+    return map;
+  }, [segments]);
 
-  const totalPages = Math.max(1, Math.ceil(campaigns.length / PAGE_SIZE));
+  const filteredCampaigns = useMemo(() => {
+    let result = [...campaigns];
+
+    if (dateFrom) {
+      const from = new Date(dateFrom);
+      result = result.filter((c) => {
+        const d = c.sentAt ? new Date(c.sentAt) : null;
+        return d && d >= from;
+      });
+    }
+    if (dateTo) {
+      const to = new Date(dateTo);
+      to.setHours(23, 59, 59, 999);
+      result = result.filter((c) => {
+        const d = c.sentAt ? new Date(c.sentAt) : null;
+        return d && d <= to;
+      });
+    }
+
+    result.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    return result;
+  }, [campaigns, dateFrom, dateTo]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredCampaigns.length / PAGE_SIZE));
   const paginatedCampaigns = useMemo(
-    () => campaigns.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
-    [campaigns, page]
+    () => filteredCampaigns.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    [filteredCampaigns, page]
   );
 
-  const handleDeleteConfirm = () => {
-    if (!deleteTarget) return;
-    const action = communicationCapabilities.groups
-      .flatMap((g) => g.actions)
-      .find((a) => a.id === 'delete');
-    action?.execute(deleteTarget, actionDeps);
-    sheetState.closeSheet('delete-campaign');
-  };
-
-  const statuses: (EmailCampaignStatus | undefined)[] = [undefined, 'draft', 'sent', 'sending', 'scheduled', 'failed'];
-  const statusLabels: Record<string, string> = {
-    undefined: 'All',
-    draft: 'Drafts',
-    sent: 'Sent',
-    sending: 'Sending',
-    scheduled: 'Scheduled',
-    failed: 'Failed',
-  };
-
-  const handleStatusChange = (s: EmailCampaignStatus | undefined) => {
+  const handleStatusChange = useCallback((s: EmailCampaignStatus | undefined) => {
     setStatusFilter(s);
     setPage(1);
-  };
+  }, []);
+
+  const handleClone = useCallback(async (campaign: EmailCampaign) => {
+    setCloningId(campaign.id);
+    try {
+      const cloned = await createCampaign.mutateAsync({
+        name: `${campaign.name} (Copy)`,
+        subject: campaign.subject,
+        from_name: campaign.fromName,
+        preview_text: campaign.previewText,
+        html_content: campaign.htmlContent,
+        text_content: campaign.textContent,
+        segment_id: campaign.segmentId,
+      });
+      toast.success('Campaign cloned');
+      router.push(`/dashboard/communications/${cloned.id}`);
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to clone campaign');
+    } finally {
+      setCloningId(null);
+    }
+  }, [createCampaign, router]);
+
+  const handleDeleteConfirm = useCallback(async () => {
+    if (!deleteTarget) return;
+    try {
+      await deleteCampaign.mutateAsync(deleteTarget.id);
+      toast.success('Campaign deleted');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to delete campaign');
+    }
+    setDeleteTarget(null);
+  }, [deleteTarget, deleteCampaign]);
+
+  const handleSend = useCallback(async (campaign: EmailCampaign) => {
+    if (!campaign.segmentId) {
+      toast.error('Campaign has no segment assigned. Edit the campaign first.');
+      return;
+    }
+    try {
+      await sendCampaign.mutateAsync(campaign.id);
+      toast.success('Campaign is being sent');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to send campaign');
+    }
+  }, [sendCampaign]);
 
   return (
     <motion.div
-      className="space-y-5"
+      className="mx-auto max-w-6xl space-y-5"
       variants={containerVariants}
       initial="hidden"
       animate="visible"
     >
+      {/* Header */}
       <motion.div variants={itemVariants} className="flex items-start justify-between">
         <div>
           <h1 className="text-[18px] font-semibold tracking-tight text-foreground">
             Communications
           </h1>
           <p className="mt-0.5 text-[13px] text-muted-foreground">
-            {campaigns.length} campaign{campaigns.length !== 1 ? 's' : ''}
+            {filteredCampaigns.length} campaign{filteredCampaigns.length !== 1 ? 's' : ''}
           </p>
         </div>
         <Button size="sm" onClick={() => router.push('/dashboard/communications/new')}>
@@ -221,75 +396,154 @@ export default function CommunicationsPage() {
         </Button>
       </motion.div>
 
-      <motion.div variants={itemVariants} className="flex gap-1.5">
-        {statuses.map((s) => (
+      {/* Search + Date Filters */}
+      <motion.div variants={itemVariants} className="flex flex-col gap-3 sm:flex-row sm:items-end">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            className="pl-9"
+            placeholder="Search campaigns by name or subject..."
+            value={searchInput}
+            onChange={(e) => {
+              setSearchInput(e.target.value);
+              setPage(1);
+            }}
+          />
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="space-y-1">
+            <label className="text-[11px] font-medium text-muted-foreground">From</label>
+            <Input
+              type="date"
+              className="h-9 w-36 text-[13px]"
+              value={dateFrom}
+              onChange={(e) => {
+                setDateFrom(e.target.value);
+                setPage(1);
+              }}
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-[11px] font-medium text-muted-foreground">To</label>
+            <Input
+              type="date"
+              className="h-9 w-36 text-[13px]"
+              value={dateTo}
+              onChange={(e) => {
+                setDateTo(e.target.value);
+                setPage(1);
+              }}
+            />
+          </div>
+          {(dateFrom || dateTo) && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="mt-4 h-9 px-2 text-[12px]"
+              onClick={() => {
+                setDateFrom('');
+                setDateTo('');
+                setPage(1);
+              }}
+            >
+              Clear
+            </Button>
+          )}
+        </div>
+      </motion.div>
+
+      {/* Status Filter Pills */}
+      <motion.div variants={itemVariants} className="flex flex-wrap gap-1.5">
+        {STATUS_TABS.map((tab) => (
           <button
-            key={String(s)}
+            key={String(tab.value)}
             className={cn(
-              'rounded-md px-2.5 py-1 text-[12px] font-medium transition-colors',
-              statusFilter === s
-                ? 'bg-primary text-primary-foreground'
-                : 'text-muted-foreground hover:bg-muted'
+              'rounded-full px-3 py-1.5 text-[12px] font-medium transition-colors',
+              statusFilter === tab.value
+                ? 'bg-primary text-primary-foreground shadow-sm'
+                : 'bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground'
             )}
-            onClick={() => handleStatusChange(s)}
+            onClick={() => handleStatusChange(tab.value)}
           >
-            {statusLabels[String(s)]}
+            {tab.label}
           </button>
         ))}
       </motion.div>
 
+      {/* Content */}
       <motion.div variants={itemVariants}>
         {isLoading ? (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {Array.from({ length: 6 }).map((_, i) => (
-              <div
-                key={i}
-                className="h-32 animate-pulse rounded-lg border border-border/60 bg-muted/30"
-              />
+              <SkeletonCard key={i} />
             ))}
           </div>
         ) : isError ? (
-          <div className="flex flex-col items-center justify-center py-16 gap-3">
-            <AlertTriangle className="h-8 w-8 text-destructive" />
-            <p className="text-[13px] text-muted-foreground">Failed to load campaigns</p>
+          <div className="flex flex-col items-center justify-center py-20 gap-3">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10">
+              <AlertTriangle className="h-6 w-6 text-destructive" />
+            </div>
+            <p className="text-[14px] font-medium text-foreground">Failed to load campaigns</p>
+            <p className="text-[13px] text-muted-foreground">Something went wrong. Please try again.</p>
             <Button variant="outline" size="sm" onClick={() => refetch()}>
               <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
               Retry
             </Button>
           </div>
-        ) : campaigns.length === 0 ? (
-          <EmptyState
-            icon={Mail}
-            title="No campaigns yet"
-            description="Create your first email campaign to reach your contacts"
-            action={
-              <Button
-                size="sm"
-                onClick={() => router.push('/dashboard/communications/new')}
-              >
+        ) : filteredCampaigns.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-20 gap-4">
+            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-muted">
+              {campaigns.length === 0 ? (
+                <Inbox className="h-7 w-7 text-muted-foreground" />
+              ) : (
+                <Search className="h-7 w-7 text-muted-foreground" />
+              )}
+            </div>
+            <div className="text-center space-y-1">
+              <p className="text-[14px] font-medium text-foreground">
+                {campaigns.length === 0 ? 'No campaigns yet' : 'No campaigns match your filters'}
+              </p>
+              <p className="text-[13px] text-muted-foreground max-w-sm">
+                {campaigns.length === 0
+                  ? 'Create your first email campaign to reach your contacts and start building engagement.'
+                  : 'Try adjusting your search, status filter, or date range.'}
+              </p>
+            </div>
+            {campaigns.length === 0 && (
+              <Button size="sm" onClick={() => router.push('/dashboard/communications/new')}>
                 <Plus className="mr-1.5 h-3.5 w-3.5" />
-                New Campaign
+                Create Campaign
               </Button>
-            }
-          />
+            )}
+          </div>
         ) : (
           <>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <motion.div
+              className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+              variants={containerVariants}
+              initial="hidden"
+              animate="visible"
+            >
               {paginatedCampaigns.map((campaign) => (
                 <CampaignCard
                   key={campaign.id}
                   campaign={campaign}
+                  segmentName={campaign.segmentId ? segmentMap.get(campaign.segmentId) : undefined}
                   onView={() => router.push(`/dashboard/communications/${campaign.id}`)}
-                  onDelete={() => sheetState.openSheet('delete-campaign', campaign)}
+                  onClone={() => handleClone(campaign)}
+                  onDelete={() => setDeleteTarget(campaign)}
+                  onSend={() => handleSend(campaign)}
+                  isCloning={cloningId === campaign.id}
                 />
               ))}
-            </div>
+            </motion.div>
 
             {totalPages > 1 && (
               <div className="mt-4 flex items-center justify-between border-t border-border/40 pt-4">
                 <p className="text-[12px] text-muted-foreground">
-                  Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, campaigns.length)} of{' '}
-                  {campaigns.length}
+                  Showing {(page - 1) * PAGE_SIZE + 1}–
+                  {Math.min(page * PAGE_SIZE, filteredCampaigns.length)} of{' '}
+                  {filteredCampaigns.length}
                 </p>
                 <div className="flex items-center gap-1">
                   <Button
@@ -328,12 +582,14 @@ export default function CommunicationsPage() {
         )}
       </motion.div>
 
-      <AlertDialog open={sheetState.isOpen('delete-campaign')} onOpenChange={(open) => !open && sheetState.closeSheet('delete-campaign')}>
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete campaign?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently delete &ldquo;{deleteTarget?.name}&rdquo;. This action cannot be undone.
+              This will permanently delete &ldquo;{deleteTarget?.name}&rdquo;. This action cannot
+              be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

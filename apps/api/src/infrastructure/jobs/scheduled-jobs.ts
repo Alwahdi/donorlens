@@ -45,6 +45,17 @@ export async function initializeScheduledJobs(): Promise<void> {
     }
   );
 
+  // Scheduled campaign sender — every minute
+  await queues.emails.add(
+    'check-scheduled-campaigns',
+    {},
+    {
+      repeat: { cron: '* * * * *' },
+      jobId: 'check-scheduled-campaigns',
+      removeOnComplete: true,
+    }
+  );
+
   // Post-event followup check — daily at 10:00 AM UTC
   await queues.emails.add(
     'check-post-event-followups',

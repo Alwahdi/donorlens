@@ -23,6 +23,13 @@ export interface EmailCampaign {
   createdBy?: string;
   createdAt: string;
   updatedAt: string;
+  failedCount?: number;
+  deliveredCount?: number;
+  complaintCount?: number;
+  isAbTest?: boolean;
+  templateId?: string;
+  clonedFrom?: string;
+  scheduleTimezone?: string;
 }
 
 export interface EmailCampaignRecord {
@@ -47,6 +54,13 @@ export interface EmailCampaignRecord {
   created_by?: string;
   created_at: string;
   updated_at: string;
+  failed_count?: number;
+  delivered_count?: number;
+  complaint_count?: number;
+  is_ab_test?: boolean;
+  template_id?: string;
+  cloned_from?: string;
+  schedule_timezone?: string;
 }
 
 export function mapEmailCampaign(r: EmailCampaignRecord): EmailCampaign {
@@ -72,6 +86,13 @@ export function mapEmailCampaign(r: EmailCampaignRecord): EmailCampaign {
     createdBy: r.created_by,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
+    failedCount: r.failed_count != null ? Number(r.failed_count) : undefined,
+    deliveredCount: r.delivered_count != null ? Number(r.delivered_count) : undefined,
+    complaintCount: r.complaint_count != null ? Number(r.complaint_count) : undefined,
+    isAbTest: r.is_ab_test,
+    templateId: r.template_id,
+    clonedFrom: r.cloned_from,
+    scheduleTimezone: r.schedule_timezone,
   };
 }
 
@@ -99,6 +120,8 @@ export interface EmailCampaignStats {
   openRate: number;
   clickRate: number;
   bounceRate: number;
+  failedCount: number;
+  deliveredCount: number;
 }
 
 export interface EmailCampaignListFilters {
@@ -126,5 +149,142 @@ export interface UpdateEmailCampaignInput {
   html_content?: string;
   text_content?: string;
   segment_id?: string | null;
-  scheduled_at?: string;
+  scheduled_at?: string | null;
+  schedule_timezone?: string;
+}
+
+// Templates
+export type EmailTemplateCategory = 'general' | 'newsletter' | 'announcement' | 'fundraising' | 'event' | 'receipt' | 'onboarding' | 'follow-up';
+
+export interface EmailTemplate {
+  id: string;
+  organizationId: string;
+  name: string;
+  description?: string;
+  category: EmailTemplateCategory;
+  subject?: string;
+  htmlContent: string;
+  textContent?: string;
+  previewImage?: string;
+  isGlobal: boolean;
+  usageCount: number;
+  createdBy?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateEmailTemplateInput {
+  name: string;
+  description?: string;
+  category?: EmailTemplateCategory;
+  subject?: string;
+  html_content: string;
+  text_content?: string;
+}
+
+export interface UpdateEmailTemplateInput {
+  name?: string;
+  description?: string;
+  category?: EmailTemplateCategory;
+  subject?: string;
+  html_content?: string;
+  text_content?: string;
+}
+
+export interface EmailTemplateListFilters {
+  page?: number;
+  limit?: number;
+  category?: EmailTemplateCategory;
+  search?: string;
+}
+
+// A/B Testing
+export interface CampaignVariant {
+  id: string;
+  campaignId: string;
+  variantLabel: string;
+  subject: string;
+  htmlContent: string;
+  textContent?: string;
+  previewText?: string;
+  splitPercent: number;
+  isWinner: boolean;
+  sentCount: number;
+  openCount: number;
+  clickCount: number;
+  bounceCount: number;
+  createdAt: string;
+}
+
+export interface CreateVariantInput {
+  variant_label: string;
+  subject: string;
+  html_content: string;
+  text_content?: string;
+  preview_text?: string;
+  split_percent: number;
+}
+
+// Analytics
+export interface CommunicationAnalytics {
+  totalCampaigns: number;
+  totalSent: number;
+  totalDelivered: number;
+  totalOpened: number;
+  totalClicked: number;
+  totalBounced: number;
+  totalUnsubscribed: number;
+  avgOpenRate: number;
+  avgClickRate: number;
+  avgBounceRate: number;
+  campaignsByMonth: Array<{ month: string; count: number; sent: number }>;
+  topCampaigns: Array<{ id: string; name: string; openRate: number; clickRate: number; sentCount: number }>;
+}
+
+// Recipients
+export interface CampaignRecipient {
+  id: string;
+  contactId: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  status: string;
+  openedAt?: string;
+  clickedAt?: string;
+  bouncedAt?: string;
+  deliveredAt?: string;
+  isTest: boolean;
+}
+
+// Suppression
+export type SuppressionReason = 'hard_bounce' | 'soft_bounce' | 'spam_complaint' | 'manual' | 'unsubscribe';
+
+export interface SuppressionEntry {
+  id: string;
+  organizationId: string;
+  email: string;
+  reason: SuppressionReason;
+  bounceCount: number;
+  source?: string;
+  suppressedAt: string;
+  expiresAt?: string;
+}
+
+export interface SuppressionStats {
+  hardBounce: number;
+  softBounce: number;
+  spamComplaint: number;
+  manual: number;
+  unsubscribe: number;
+  total: number;
+}
+
+// Email Validation
+export interface EmailValidationResult {
+  score: number;
+  issues: Array<{
+    severity: 'error' | 'warning' | 'info';
+    code: string;
+    message: string;
+  }>;
 }
