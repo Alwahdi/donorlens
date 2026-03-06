@@ -3,11 +3,14 @@ import type {
   ImportPreview,
   ImportResult,
   ImportJob,
+  ImportProgress,
   ApplyMappingInput,
   ApplyMappingResult,
   ExportInput,
+  ExportColumn,
   ImportEntityType,
   PlatformPreset,
+  MappingTemplate,
   DataQualitySuggestion,
   SmartImportPreview,
 } from '../types/import-export';
@@ -75,6 +78,41 @@ export const importExportApi = {
 
   async undo(jobId: string): Promise<{ deletedCount: number }> {
     return apiClient.post<{ deletedCount: number }>(`/api/import/${jobId}/undo`, {});
+  },
+
+  async getProgress(jobId: string): Promise<ImportProgress> {
+    return apiClient.get<ImportProgress>(`/api/import/${jobId}/progress`);
+  },
+
+  // ─── Mapping Templates ───────────────────────────────────────────
+  async listTemplates(entityType?: ImportEntityType): Promise<MappingTemplate[]> {
+    const qs = entityType ? `?entityType=${entityType}` : '';
+    return apiClient.get<MappingTemplate[]>(`/api/import/templates${qs}`);
+  },
+
+  async createTemplate(data: {
+    name: string;
+    entityType: ImportEntityType;
+    columnMapping: Record<string, string>;
+    sourcePlatform?: string;
+  }): Promise<MappingTemplate> {
+    return apiClient.post<MappingTemplate>('/api/import/templates', data);
+  },
+
+  async updateTemplate(
+    templateId: string,
+    data: { name?: string; columnMapping?: Record<string, string>; isDefault?: boolean }
+  ): Promise<MappingTemplate> {
+    return apiClient.put<MappingTemplate>(`/api/import/templates/${templateId}`, data);
+  },
+
+  async deleteTemplate(templateId: string): Promise<void> {
+    await apiClient.delete(`/api/import/templates/${templateId}`);
+  },
+
+  // ─── Export Columns ───────────────────────────────────────────────
+  async getExportColumns(entityType: ImportEntityType): Promise<ExportColumn[]> {
+    return apiClient.get<ExportColumn[]>(`/api/export/columns?entityType=${entityType}`);
   },
 
   async downloadErrors(jobId: string): Promise<Blob> {

@@ -1,5 +1,5 @@
 import { db, withTransaction } from '../../infrastructure/database/kysely.js';
-import { importJobRepository } from './repository.js';
+import { importJobRepository, mappingTemplateRepository } from './repository.js';
 import { fieldMaps, autoDetectMapping, detectEntityTypeFromHeaders, isCustomFieldTarget, isDirectColumn } from './field-maps.js';
 import { filterCoreHeaders, summarizeClassification } from './column-classifier.js';
 import { parseCsv } from './parsers/csv-parser.js';
@@ -12,17 +12,21 @@ import { applyFieldTransform, splitFullName } from './transforms.js';
 import { getPresetMapping } from './platform-presets.js';
 import { aiDetectMapping, aiDetectEntityType } from './ai-mapper.js';
 import { cache } from '../../infrastructure/cache/redis.js';
+import { queues } from '../../infrastructure/jobs/queues.js';
+import { emitToOrg } from '../../infrastructure/socket.js';
 import type {
   EntityType,
   ExportFormat,
   ImportPreview,
   ImportResult,
+  ImportProgress,
   PreviewRow,
   ValidationError,
   ParsedFileData,
   DuplicateStrategy,
   MappingConfidence,
   MappingSource,
+  MappingTemplate,
   DataQualitySuggestion,
   EntityTypeDetection,
   ImportFieldDef,
@@ -35,6 +39,7 @@ const MAX_ROWS = 50_000;
 const BATCH_SIZE = 500;
 const PREVIEW_ROWS = 50;
 const IMPORT_STORE_TTL = 1800; // 30min in seconds
+const BACKGROUND_THRESHOLD = 1000; // rows above this threshold run in background
 
 interface StoredJob {
   rows: Record<string, string>[];
@@ -247,14 +252,13 @@ export class ImportExportService {
     };
   }
 
-  async executeImport(orgId: string, jobId: string, userId: string): Promise<ImportResult> {
+  async executeImport(orgId: string, jobId: string, userId: string): Promise<ImportResult & { background?: boolean }> {
     const job = await importJobRepository.findById(orgId, jobId);
     if (!job) throw new NotFoundError('Import job not found', 'IMPORT_JOB_NOT_FOUND');
     if (job.status !== 'ready' && job.status !== 'pending') {
       throw new BadRequestError('Import job is not in a valid state for execution', 'INVALID_JOB_STATE');
     }
 
-    // Concurrent import lock — only one processing import per org
     const hasActive = await importJobRepository.hasActiveImport(orgId);
     if (hasActive) {
       throw new BadRequestError('Another import is already in progress. Please wait for it to complete.', 'IMPORT_IN_PROGRESS');
@@ -263,7 +267,42 @@ export class ImportExportService {
     const stored = await getJobData(jobId);
     if (!stored) throw new BadRequestError('File data expired. Please re-upload.', 'DATA_EXPIRED');
 
-    await importJobRepository.updateStatus(jobId, 'processing');
+    // Large imports run in background via Bull queue
+    if (stored.rows.length > BACKGROUND_THRESHOLD) {
+      await importJobRepository.updateStatus(jobId, 'processing');
+      await queues.reports.add('run-import', { orgId, jobId, userId }, {
+        attempts: 1,
+        removeOnComplete: true,
+      });
+      return {
+        jobId,
+        status: 'processing',
+        totalRows: stored.rows.length,
+        importedRows: 0,
+        skippedRows: 0,
+        updatedRows: 0,
+        errorRows: 0,
+        errors: [],
+        background: true,
+      };
+    }
+
+    // Small imports run synchronously
+    return this.runImport(orgId, jobId, userId, stored);
+  }
+
+  async runImport(orgId: string, jobId: string, userId: string, stored?: StoredJob | null): Promise<ImportResult> {
+    if (!stored) {
+      stored = await getJobData(jobId);
+      if (!stored) throw new BadRequestError('File data expired. Please re-upload.', 'DATA_EXPIRED');
+    }
+
+    const job = await importJobRepository.findById(orgId, jobId);
+    if (!job) throw new NotFoundError('Import job not found', 'IMPORT_JOB_NOT_FOUND');
+
+    if (job.status !== 'processing') {
+      await importJobRepository.updateStatus(jobId, 'processing');
+    }
 
     const entityType = job.entityType as EntityType;
     const mapping = job.columnMapping;
@@ -278,9 +317,11 @@ export class ImportExportService {
 
     try {
       const { validMapped } = this.mapRows(stored.rows, mapping, entityType);
+      const totalBatches = Math.ceil(validMapped.length / BATCH_SIZE);
 
       for (let batchStart = 0; batchStart < validMapped.length; batchStart += BATCH_SIZE) {
         const batch = validMapped.slice(batchStart, batchStart + BATCH_SIZE);
+        const batchNum = Math.floor(batchStart / BATCH_SIZE) + 1;
 
         try {
           const result = await this.insertBatch(orgId, entityType, batch, strategy, userId);
@@ -297,6 +338,26 @@ export class ImportExportService {
             message: `Batch failed: ${err.message}`,
           });
         }
+
+        // Update progress after each batch
+        const processedRows = Math.min(batchStart + batch.length, validMapped.length);
+        const progress = Math.round((batchNum / totalBatches) * 100);
+
+        await importJobRepository.updateProgress(jobId, progress, processedRows, {
+          importedRows, skippedRows, updatedRows, errorRows,
+        });
+
+        // Emit real-time progress via Socket.IO
+        emitToOrg(orgId, 'import:progress', {
+          jobId,
+          progress,
+          processedRows,
+          totalRows: validMapped.length,
+          importedRows,
+          skippedRows,
+          updatedRows,
+          errorRows,
+        } satisfies Omit<ImportProgress, 'status'>);
       }
 
       const finalStatus = errorRows === 0 ? 'completed' : (importedRows > 0 ? 'completed' : 'failed');
@@ -308,6 +369,11 @@ export class ImportExportService {
       );
 
       await deleteJobData(jobId);
+
+      // Emit completion event
+      emitToOrg(orgId, 'import:complete', {
+        jobId, status: finalStatus, importedRows, skippedRows, updatedRows, errorRows,
+      });
 
       return {
         jobId,
@@ -323,6 +389,7 @@ export class ImportExportService {
       await importJobRepository.updateStatus(jobId, 'failed', undefined, {
         validationErrors: [{ row: 0, field: '', message: err.message }],
       });
+      emitToOrg(orgId, 'import:complete', { jobId, status: 'failed', error: err.message });
       throw err;
     }
   }
@@ -406,9 +473,23 @@ export class ImportExportService {
     orgId: string,
     entityType: EntityType,
     format: ExportFormat,
-    filters?: Record<string, any>
+    filters?: Record<string, any>,
+    selectedColumns?: string[]
   ): Promise<{ buffer: Buffer; contentType: string; fileName: string }> {
-    const { columns, rows } = await this.fetchExportData(orgId, entityType, filters);
+    let { columns, rows } = await this.fetchExportData(orgId, entityType, filters);
+
+    // Filter to selected columns if provided
+    if (selectedColumns && selectedColumns.length > 0) {
+      const selectedSet = new Set(selectedColumns);
+      columns = columns.filter((c) => selectedSet.has(c.key));
+      rows = rows.map((row) => {
+        const filtered: Record<string, any> = {};
+        for (const col of columns) {
+          filtered[col.key] = row[col.key];
+        }
+        return filtered;
+      });
+    }
 
     const reportResult: ReportResult = {
       columns,
@@ -974,6 +1055,64 @@ export class ImportExportService {
     const entityType = job.entityType as EntityType;
     const { analyzeDataQuality } = await import('./ai-cleaner.js');
     return analyzeDataQuality(stored.rows, job.columnMapping, entityType);
+  }
+
+  async getImportProgress(orgId: string, jobId: string): Promise<ImportProgress> {
+    const job = await importJobRepository.findById(orgId, jobId);
+    if (!job) throw new NotFoundError('Import job not found', 'IMPORT_JOB_NOT_FOUND');
+    return {
+      jobId: job.id,
+      status: job.status,
+      progress: job.progress,
+      processedRows: job.processedRows,
+      totalRows: job.totalRows,
+      importedRows: job.importedRows,
+      skippedRows: job.skippedRows,
+      updatedRows: job.updatedRows,
+      errorRows: job.errorRows,
+    };
+  }
+
+  // ─── Mapping Templates ────────────────────────────────────────────────
+
+  async listMappingTemplates(orgId: string, entityType?: string): Promise<MappingTemplate[]> {
+    return mappingTemplateRepository.findByOrg(orgId, entityType);
+  }
+
+  async createMappingTemplate(
+    orgId: string,
+    userId: string,
+    data: { name: string; entityType: string; columnMapping: Record<string, string>; sourcePlatform?: string }
+  ): Promise<MappingTemplate> {
+    return mappingTemplateRepository.create({
+      organizationId: orgId,
+      name: data.name,
+      entityType: data.entityType,
+      columnMapping: data.columnMapping,
+      sourcePlatform: data.sourcePlatform,
+      createdBy: userId,
+    });
+  }
+
+  async updateMappingTemplate(
+    orgId: string,
+    templateId: string,
+    data: { name?: string; columnMapping?: Record<string, string>; isDefault?: boolean }
+  ): Promise<MappingTemplate> {
+    const existing = await mappingTemplateRepository.findById(orgId, templateId);
+    if (!existing) throw new NotFoundError('Mapping template not found', 'TEMPLATE_NOT_FOUND');
+    return mappingTemplateRepository.update(templateId, orgId, data);
+  }
+
+  async deleteMappingTemplate(orgId: string, templateId: string): Promise<void> {
+    const existing = await mappingTemplateRepository.findById(orgId, templateId);
+    if (!existing) throw new NotFoundError('Mapping template not found', 'TEMPLATE_NOT_FOUND');
+    await mappingTemplateRepository.delete(templateId, orgId);
+  }
+
+  async getExportColumns(entityType: EntityType): Promise<ColumnDefinition[]> {
+    const { columns } = await this.fetchExportData('__schema_only__', entityType);
+    return columns;
   }
 
   private applyPresetMapping(

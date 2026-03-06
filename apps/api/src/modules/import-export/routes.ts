@@ -12,13 +12,15 @@ import {
   applyMappingSchema,
   exportSchema,
   importHistoryFiltersSchema,
+  createMappingTemplateSchema,
+  updateMappingTemplateSchema,
+  listMappingTemplatesSchema,
 } from './validation.js';
 
 export async function importExportRoutes(app: FastifyInstance) {
-  // Register multipart in this plugin scope only
   await app.register(multipart, {
     limits: {
-      fileSize: 10 * 1024 * 1024, // 10MB
+      fileSize: 10 * 1024 * 1024,
       files: 1,
     },
   });
@@ -122,6 +124,25 @@ export async function importExportRoutes(app: FastifyInstance) {
     }
   );
 
+  // ─── Import Progress (polling) ──────────────────────────────────────────
+  app.get(
+    '/api/import/:jobId/progress',
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.CONTACT_IMPORT),
+      ],
+    },
+    async (request, reply) => {
+      const { organizationId } = request.tenant!;
+      const { jobId } = request.params as { jobId: string };
+
+      const progress = await importExportService.getImportProgress(organizationId, jobId);
+      return sendSuccess(reply, progress);
+    }
+  );
+
   // ─── Import History ────────────────────────────────────────────────────
   app.get(
     '/api/import/history',
@@ -222,6 +243,103 @@ export async function importExportRoutes(app: FastifyInstance) {
     }
   );
 
+  // ─── Mapping Templates ─────────────────────────────────────────────────
+  app.get(
+    '/api/import/templates',
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.CONTACT_IMPORT),
+      ],
+    },
+    async (request, reply) => {
+      const { organizationId } = request.tenant!;
+      const { entityType } = listMappingTemplatesSchema.parse(request.query);
+
+      const templates = await importExportService.listMappingTemplates(organizationId, entityType);
+      return sendSuccess(reply, templates);
+    }
+  );
+
+  app.post(
+    '/api/import/templates',
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.CONTACT_IMPORT),
+        auditLog('mapping_template', 'create'),
+      ],
+    },
+    async (request, reply) => {
+      const { organizationId, userId } = request.tenant!;
+      const body = createMappingTemplateSchema.parse(request.body);
+
+      const template = await importExportService.createMappingTemplate(organizationId, userId, body);
+      return sendCreated(reply, template);
+    }
+  );
+
+  app.put(
+    '/api/import/templates/:templateId',
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.CONTACT_IMPORT),
+      ],
+    },
+    async (request, reply) => {
+      const { organizationId } = request.tenant!;
+      const { templateId } = request.params as { templateId: string };
+      const body = updateMappingTemplateSchema.parse(request.body);
+
+      const template = await importExportService.updateMappingTemplate(organizationId, templateId, body);
+      return sendSuccess(reply, template);
+    }
+  );
+
+  app.delete(
+    '/api/import/templates/:templateId',
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.CONTACT_IMPORT),
+        auditLog('mapping_template', 'delete'),
+      ],
+    },
+    async (request, reply) => {
+      const { organizationId } = request.tenant!;
+      const { templateId } = request.params as { templateId: string };
+
+      await importExportService.deleteMappingTemplate(organizationId, templateId);
+      return reply.status(204).send();
+    }
+  );
+
+  // ─── Export Columns (schema only) ───────────────────────────────────────
+  app.get(
+    '/api/export/columns',
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.CONTACT_EXPORT),
+      ],
+    },
+    async (request, reply) => {
+      const { entityType } = request.query as { entityType: string };
+      if (!['contacts', 'donations', 'campaigns', 'events'].includes(entityType)) {
+        return reply.status(400).send({ success: false, error: { message: 'Invalid entity type', code: 'INVALID_ENTITY_TYPE' } });
+      }
+
+      const columns = await importExportService.getExportColumns(entityType as any);
+      return sendSuccess(reply, columns);
+    }
+  );
+
   // ─── Export ────────────────────────────────────────────────────────────
   app.post(
     '/api/export',
@@ -241,7 +359,8 @@ export async function importExportRoutes(app: FastifyInstance) {
         organizationId,
         body.entityType,
         body.format,
-        body.filters
+        body.filters,
+        body.columns
       );
 
       return reply

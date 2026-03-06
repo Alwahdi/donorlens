@@ -6,7 +6,10 @@ export const importExportKeys = {
   all: ['import-export'] as const,
   history: () => [...importExportKeys.all, 'history'] as const,
   job: (id: string) => [...importExportKeys.all, 'job', id] as const,
+  progress: (id: string) => [...importExportKeys.all, 'progress', id] as const,
   presets: () => [...importExportKeys.all, 'presets'] as const,
+  templates: (entityType?: string) => [...importExportKeys.all, 'templates', entityType] as const,
+  exportColumns: (entityType: string) => [...importExportKeys.all, 'export-columns', entityType] as const,
 };
 
 export function useImportPresetsQuery() {
@@ -32,8 +35,48 @@ export function useImportJobQuery(jobId: string | null) {
   });
 }
 
+export function useImportProgressQuery(jobId: string | null, enabled = false) {
+  return useQuery({
+    queryKey: importExportKeys.progress(jobId ?? ''),
+    queryFn: () => importExportApi.getProgress(jobId!),
+    enabled: !!jobId && enabled,
+    refetchInterval: enabled ? 1000 : false,
+  });
+}
+
+export function useMappingTemplatesQuery(entityType?: ImportEntityType) {
+  return useQuery({
+    queryKey: importExportKeys.templates(entityType),
+    queryFn: () => importExportApi.listTemplates(entityType),
+  });
+}
+
+export function useExportColumnsQuery(entityType: ImportEntityType) {
+  return useQuery({
+    queryKey: importExportKeys.exportColumns(entityType),
+    queryFn: () => importExportApi.getExportColumns(entityType),
+    staleTime: Infinity,
+  });
+}
+
+const ENTITY_INVALIDATION_KEYS = [
+  ['donors'],
+  ['contacts'],
+  ['campaigns', 'list'],
+  ['events', 'list'],
+  ['donations'],
+  ['dashboard-stats'],
+];
+
 export function useImportExportMutations() {
   const queryClient = useQueryClient();
+
+  function invalidateEntityCaches() {
+    queryClient.invalidateQueries({ queryKey: importExportKeys.history() });
+    for (const key of ENTITY_INVALIDATION_KEYS) {
+      queryClient.invalidateQueries({ queryKey: key });
+    }
+  }
 
   const upload = useMutation({
     mutationFn: ({ file, entityType, presetId }: { file: File; entityType?: ImportEntityType; presetId?: string }) =>
@@ -47,15 +90,7 @@ export function useImportExportMutations() {
 
   const execute = useMutation({
     mutationFn: (jobId: string) => importExportApi.execute(jobId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: importExportKeys.history() });
-      queryClient.invalidateQueries({ queryKey: ['donors'] });
-      queryClient.invalidateQueries({ queryKey: ['contacts'] });
-      queryClient.invalidateQueries({ queryKey: ['campaigns', 'list'] });
-      queryClient.invalidateQueries({ queryKey: ['events', 'list'] });
-      queryClient.invalidateQueries({ queryKey: ['donations'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] });
-    },
+    onSuccess: () => invalidateEntityCaches(),
   });
 
   const analyze = useMutation({
@@ -64,21 +99,39 @@ export function useImportExportMutations() {
 
   const undo = useMutation({
     mutationFn: (jobId: string) => importExportApi.undo(jobId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: importExportKeys.history() });
-      queryClient.invalidateQueries({ queryKey: ['donors'] });
-      queryClient.invalidateQueries({ queryKey: ['contacts'] });
-      queryClient.invalidateQueries({ queryKey: ['campaigns', 'list'] });
-      queryClient.invalidateQueries({ queryKey: ['events', 'list'] });
-      queryClient.invalidateQueries({ queryKey: ['donations'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] });
-    },
+    onSuccess: () => invalidateEntityCaches(),
   });
 
   const exportData = useMutation({
-    mutationFn: (input: { entityType: ImportEntityType; format: 'csv' | 'xlsx'; filters?: Record<string, any> }) =>
+    mutationFn: (input: { entityType: ImportEntityType; format: 'csv' | 'xlsx'; columns?: string[]; filters?: Record<string, any> }) =>
       importExportApi.exportData(input),
   });
 
-  return { upload, applyMapping, execute, analyze, undo, exportData };
+  const createTemplate = useMutation({
+    mutationFn: (data: { name: string; entityType: ImportEntityType; columnMapping: Record<string, string>; sourcePlatform?: string }) =>
+      importExportApi.createTemplate(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: importExportKeys.templates() });
+    },
+  });
+
+  const updateTemplate = useMutation({
+    mutationFn: ({ templateId, data }: { templateId: string; data: { name?: string; columnMapping?: Record<string, string>; isDefault?: boolean } }) =>
+      importExportApi.updateTemplate(templateId, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: importExportKeys.templates() });
+    },
+  });
+
+  const deleteTemplate = useMutation({
+    mutationFn: (templateId: string) => importExportApi.deleteTemplate(templateId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: importExportKeys.templates() });
+    },
+  });
+
+  return {
+    upload, applyMapping, execute, analyze, undo, exportData,
+    createTemplate, updateTemplate, deleteTemplate,
+  };
 }

@@ -1,6 +1,6 @@
 import { db } from '../../infrastructure/database/kysely.js';
 import { sql } from 'kysely';
-import type { ImportJob, ImportStatus, ValidationError } from './types.js';
+import type { ImportJob, ImportStatus, ValidationError, MappingTemplate } from './types.js';
 
 export class ImportJobRepository {
   async create(data: {
@@ -127,6 +127,28 @@ export class ImportJobRepository {
     return !!active;
   }
 
+  async updateProgress(id: string, progress: number, processedRows: number, counts?: Partial<{
+    importedRows: number;
+    skippedRows: number;
+    updatedRows: number;
+    errorRows: number;
+  }>): Promise<void> {
+    const set: Record<string, any> = {
+      progress,
+      processed_rows: processedRows,
+      updated_at: new Date(),
+    };
+    if (counts?.importedRows !== undefined) set.imported_rows = counts.importedRows;
+    if (counts?.skippedRows !== undefined) set.skipped_rows = counts.skippedRows;
+    if (counts?.updatedRows !== undefined) set.updated_rows = counts.updatedRows;
+    if (counts?.errorRows !== undefined) set.error_rows = counts.errorRows;
+
+    await (db.updateTable('import_jobs') as any)
+      .set(set)
+      .where('id', '=', id)
+      .execute();
+  }
+
   private toEntity(row: any): ImportJob {
     return {
       id: row.id,
@@ -145,6 +167,8 @@ export class ImportJobRepository {
       duplicateStrategy: row.duplicateStrategy ?? row.duplicate_strategy,
       validationErrors: typeof row.validationErrors === 'string' ? JSON.parse(row.validationErrors) : (row.validationErrors ?? row.validation_errors ?? []),
       importedRecordIds: typeof row.importedRecordIds === 'string' ? JSON.parse(row.importedRecordIds) : (row.importedRecordIds ?? row.imported_record_ids ?? []),
+      progress: row.progress ?? 0,
+      processedRows: row.processedRows ?? row.processed_rows ?? 0,
       startedAt: row.startedAt ?? row.started_at ?? null,
       completedAt: row.completedAt ?? row.completed_at ?? null,
       createdBy: row.createdBy ?? row.created_by,
@@ -155,3 +179,99 @@ export class ImportJobRepository {
 }
 
 export const importJobRepository = new ImportJobRepository();
+
+export class MappingTemplateRepository {
+  async create(data: {
+    organizationId: string;
+    name: string;
+    entityType: string;
+    columnMapping: Record<string, string>;
+    sourcePlatform?: string;
+    createdBy: string;
+  }): Promise<MappingTemplate> {
+    const row = await db
+      .insertInto('import_mapping_templates')
+      .values({
+        organization_id: data.organizationId,
+        name: data.name,
+        entity_type: data.entityType,
+        column_mapping: sql`${JSON.stringify(data.columnMapping)}::jsonb`,
+        source_platform: data.sourcePlatform || null,
+        created_by: data.createdBy,
+      })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+
+    return this.toEntity(row);
+  }
+
+  async findByOrg(orgId: string, entityType?: string): Promise<MappingTemplate[]> {
+    let query = db
+      .selectFrom('import_mapping_templates')
+      .selectAll()
+      .where('organization_id', '=', orgId);
+
+    if (entityType) {
+      query = query.where('entity_type', '=', entityType);
+    }
+
+    const rows = await query.orderBy('is_default', 'desc').orderBy('name', 'asc').execute();
+    return rows.map((r) => this.toEntity(r));
+  }
+
+  async findById(orgId: string, id: string): Promise<MappingTemplate | null> {
+    const row = await db
+      .selectFrom('import_mapping_templates')
+      .selectAll()
+      .where('id', '=', id)
+      .where('organization_id', '=', orgId)
+      .executeTakeFirst();
+
+    return row ? this.toEntity(row) : null;
+  }
+
+  async update(id: string, orgId: string, data: {
+    name?: string;
+    columnMapping?: Record<string, string>;
+    isDefault?: boolean;
+  }): Promise<MappingTemplate> {
+    const set: Record<string, any> = { updated_at: new Date() };
+    if (data.name !== undefined) set.name = data.name;
+    if (data.columnMapping !== undefined) set.column_mapping = sql`${JSON.stringify(data.columnMapping)}::jsonb`;
+    if (data.isDefault !== undefined) set.is_default = data.isDefault;
+
+    const row = await (db.updateTable('import_mapping_templates') as any)
+      .set(set)
+      .where('id', '=', id)
+      .where('organization_id', '=', orgId)
+      .returningAll()
+      .executeTakeFirstOrThrow();
+
+    return this.toEntity(row);
+  }
+
+  async delete(id: string, orgId: string): Promise<void> {
+    await db
+      .deleteFrom('import_mapping_templates')
+      .where('id', '=', id)
+      .where('organization_id', '=', orgId)
+      .execute();
+  }
+
+  private toEntity(row: any): MappingTemplate {
+    return {
+      id: row.id,
+      organizationId: row.organizationId ?? row.organization_id,
+      name: row.name,
+      entityType: row.entityType ?? row.entity_type,
+      columnMapping: typeof row.columnMapping === 'string' ? JSON.parse(row.columnMapping) : (row.columnMapping ?? row.column_mapping ?? {}),
+      sourcePlatform: row.sourcePlatform ?? row.source_platform ?? null,
+      isDefault: row.isDefault ?? row.is_default ?? false,
+      createdBy: row.createdBy ?? row.created_by,
+      createdAt: row.createdAt ?? row.created_at,
+      updatedAt: row.updatedAt ?? row.updated_at,
+    };
+  }
+}
+
+export const mappingTemplateRepository = new MappingTemplateRepository();

@@ -105,6 +105,7 @@ export interface Database {
 
   // Import/Export
   import_jobs: ImportJobRow;
+  import_mapping_templates: ImportMappingTemplateRow;
 
   // Offline Payments
   organization_payment_methods: OrgPaymentMethodRow;
@@ -768,8 +769,23 @@ export interface ImportJobRow {
   duplicate_strategy: Generated<string>;
   validation_errors: Generated<any[]>;
   imported_record_ids: Generated<any[]>;
+  progress: Generated<number>;
+  processed_rows: Generated<number>;
   started_at: Date | null;
   completed_at: Date | null;
+  created_by: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface ImportMappingTemplateRow {
+  id: Generated<string>;
+  organization_id: string;
+  name: string;
+  entity_type: string;
+  column_mapping: Record<string, any>;
+  source_platform: string | null;
+  is_default: Generated<boolean>;
   created_by: string | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;

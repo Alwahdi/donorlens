@@ -20,6 +20,8 @@ export interface ImportJob {
   duplicateStrategy: DuplicateStrategy;
   validationErrors: ValidationError[];
   importedRecordIds: string[];
+  progress: number;
+  processedRows: number;
   startedAt: Date | null;
   completedAt: Date | null;
   createdBy: string | null;
@@ -110,4 +112,29 @@ export interface EntityTypeDetection {
   entityType: EntityType;
   confidence: number;
   scores: Record<EntityType, number>;
+}
+
+export interface MappingTemplate {
+  id: string;
+  organizationId: string;
+  name: string;
+  entityType: EntityType;
+  columnMapping: Record<string, string>;
+  sourcePlatform: string | null;
+  isDefault: boolean;
+  createdBy: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface ImportProgress {
+  jobId: string;
+  status: ImportStatus;
+  progress: number;
+  processedRows: number;
+  totalRows: number;
+  importedRows: number;
+  skippedRows: number;
+  updatedRows: number;
+  errorRows: number;
 }
