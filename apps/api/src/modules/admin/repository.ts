@@ -542,32 +542,18 @@ async function listContacts(dto: ContactListDto): Promise<PaginatedResult> {
 
   const offset = (dto.page - 1) * dto.limit;
 
-  // For search, the ILIKE uses same param 3 times, so we need special handling
-  let finalParams = params;
-  let finalClause = clause;
-  if (dto.search) {
-    // The search param was added once. We need to reference same param index 3 times.
-    // Rebuild just the search part
-    const searchIdx = params.length; // last param is search
-    const searchParam = `$${searchIdx}`;
-    finalClause = finalClause.replace(
-      /\(c\.first_name ILIKE \$\d+ OR c\.last_name ILIKE \$\d+ OR c\.email ILIKE \$\d+\)/,
-      `(c.first_name ILIKE ${searchParam} OR c.last_name ILIKE ${searchParam} OR c.email ILIKE ${searchParam})`
-    );
-  }
-
   const [countRes, dataRes] = await Promise.all([
-    pool.query(`SELECT COUNT(*) as total FROM contacts c ${finalClause}`, finalParams),
+    pool.query(`SELECT COUNT(*) as total FROM contacts c ${clause}`, params),
     pool.query(
       `SELECT
         c.id, c.first_name, c.last_name, c.email, c.donor_status, c.total_given, c.total_gifts,
         o.name AS org_name
       FROM contacts c
       LEFT JOIN organizations o ON o.id = c.organization_id
-      ${finalClause}
+      ${clause}
       ORDER BY c.created_at DESC
       LIMIT $${idx} OFFSET $${idx + 1}`,
-      [...finalParams, dto.limit, offset]
+      [...params, dto.limit, offset]
     ),
   ]);
 
