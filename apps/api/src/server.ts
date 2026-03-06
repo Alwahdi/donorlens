@@ -54,6 +54,7 @@ import { workflowRoutes } from './modules/workflows/routes.js';
 import { communicationRoutes } from './modules/communications/routes.js';
 import { ontologyRoutes } from './infrastructure/ontology/routes.js';
 import { importExportRoutes } from './modules/import-export/routes.js';
+import { offlinePaymentRoutes } from './modules/offline-payments/routes.js';
 
 await initSentry();
 
@@ -298,6 +299,7 @@ await server.register(workflowRoutes);
 await server.register(communicationRoutes);
 await server.register(ontologyRoutes);
 await server.register(importExportRoutes);
+await server.register(offlinePaymentRoutes);
 
 // Global error handler for DomainError
 server.setErrorHandler((error, request, reply) => {

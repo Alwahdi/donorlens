@@ -4,7 +4,7 @@ import { useState, useCallback } from 'react';
 import { loadStripe } from '@stripe/stripe-js';
 import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Loader2, CheckCircle2, XCircle, CreditCard, Lock, RefreshCw } from 'lucide-react';
+import { Loader2, CheckCircle2, XCircle, CreditCard, Lock, RefreshCw, Landmark } from 'lucide-react';
 import { Button } from '@dl/ui/components/ui/button';
 import { cn } from '@dl/ui/lib/utils';
 import { usePaymentMutations } from '@dl/api';
@@ -208,6 +208,7 @@ export function DonationCheckout({
   className,
 }: DonationCheckoutProps) {
   const [frequency, setFrequency] = useState<'one-time' | RecurringFrequency>('one-time');
+  const [paymentType, setPaymentType] = useState<'card' | 'bank'>('card');
   const [clientSecret, setClientSecret] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -227,6 +228,7 @@ export function DonationCheckout({
         campaignId,
         isRecurring,
         recurringFrequency: isRecurring ? (frequency as RecurringFrequency) : undefined,
+        paymentMethodTypes: paymentType === 'bank' ? ['us_bank_account'] : ['card'],
       },
       {
         onSuccess: (data) => setClientSecret(data.clientSecret),
@@ -237,11 +239,49 @@ export function DonationCheckout({
         onSettled: () => setLoading(false),
       }
     );
-  }, [donationId, amountCents, donorEmail, donorName, campaignId, frequency, isRecurring]);
+  }, [donationId, amountCents, donorEmail, donorName, campaignId, frequency, isRecurring, paymentType]);
 
   if (!clientSecret) {
     return (
       <div className={cn('space-y-4', className)}>
+        <div className="space-y-2">
+          <p className="text-sm font-medium text-foreground">Payment method</p>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setPaymentType('card')}
+              className={cn(
+                'rounded-lg border px-3 py-2.5 text-left transition-all flex items-center gap-2',
+                paymentType === 'card'
+                  ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300'
+                  : 'border-border bg-card text-foreground hover:border-emerald-300'
+              )}
+            >
+              <CreditCard className="h-4 w-4" />
+              <div>
+                <div className="text-sm font-medium">Card</div>
+                <div className="text-[11px] text-muted-foreground">Credit or debit</div>
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPaymentType('bank')}
+              className={cn(
+                'rounded-lg border px-3 py-2.5 text-left transition-all flex items-center gap-2',
+                paymentType === 'bank'
+                  ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300'
+                  : 'border-border bg-card text-foreground hover:border-emerald-300'
+              )}
+            >
+              <Landmark className="h-4 w-4" />
+              <div>
+                <div className="text-sm font-medium">Bank Transfer</div>
+                <div className="text-[11px] text-muted-foreground">ACH (lower fees)</div>
+              </div>
+            </button>
+          </div>
+        </div>
+
         <div className="space-y-2">
           <p className="text-sm font-medium text-foreground">Donation frequency</p>
           <FrequencySelector value={frequency} onChange={setFrequency} />

@@ -105,6 +105,10 @@ export interface Database {
 
   // Import/Export
   import_jobs: ImportJobRow;
+
+  // Offline Payments
+  organization_payment_methods: OrgPaymentMethodRow;
+  offline_payment_reports: OfflinePaymentReportRow;
 }
 
 export interface NotificationRow {
@@ -349,6 +353,8 @@ export interface PaymentRecordRow {
   refunded_at: Date | null;
   refund_amount_cents: number | null;
   stripe_refund_id: string | null;
+  payment_method_type: Generated<string>;
+  offline_report_id: string | null;
   metadata: Generated<Record<string, any>>;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
@@ -774,6 +780,42 @@ export interface DashboardLayoutRow {
   widgets: Record<string, any>;
   global_filters: Generated<Record<string, any>>;
   is_default: Generated<boolean>;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface OrgPaymentMethodRow {
+  id: Generated<string>;
+  organization_id: string;
+  method: string;
+  enabled: Generated<boolean>;
+  display_name: string | null;
+  instructions: string | null;
+  account_identifier: string | null;
+  check_payable_to: string | null;
+  check_mail_address: string | null;
+  sort_order: Generated<number>;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface OfflinePaymentReportRow {
+  id: Generated<string>;
+  organization_id: string;
+  campaign_id: string | null;
+  donor_name: string;
+  donor_email: string | null;
+  donor_phone: string | null;
+  payment_method: string;
+  amount_cents: number;
+  transaction_ref: string | null;
+  paid_at: Generated<Date>;
+  notes: string | null;
+  review_status: Generated<string>;
+  reviewed_by: string | null;
+  reviewed_at: Date | null;
+  review_notes: string | null;
+  donation_id: string | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
 }

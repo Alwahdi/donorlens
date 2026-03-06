@@ -83,6 +83,7 @@ export interface CreateDonationPaymentIntentInput {
   campaignId?: string;
   isRecurring?: boolean;
   recurringFrequency?: RecurringFrequency;
+  paymentMethodTypes?: string[];
 }
 
 export interface CreateTicketPaymentIntentInput {

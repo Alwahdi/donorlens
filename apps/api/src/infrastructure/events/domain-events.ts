@@ -70,6 +70,11 @@ export const DomainEvents = {
   WORKFLOW_RUN_COMPLETED: 'workflow.run_completed',
   WORKFLOW_RUN_FAILED: 'workflow.run_failed',
 
+  // Offline Payments
+  OFFLINE_PAYMENT_REPORTED: 'offline_payment.reported',
+  OFFLINE_PAYMENT_CONFIRMED: 'offline_payment.confirmed',
+  OFFLINE_PAYMENT_REJECTED: 'offline_payment.rejected',
+
   // AI
   AI_INSIGHT_GENERATED: 'ai.insight_generated',
   AI_ACTION_EXECUTED: 'ai.action_executed',

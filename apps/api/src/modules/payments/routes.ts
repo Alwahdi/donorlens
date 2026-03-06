@@ -95,6 +95,7 @@ export async function paymentRoutes(app: FastifyInstance) {
         campaignId: body.campaignId,
         isRecurring: body.isRecurring,
         recurringFrequency: body.recurringFrequency,
+        paymentMethodTypes: body.paymentMethodTypes,
       });
 
       return sendCreated(reply, result);

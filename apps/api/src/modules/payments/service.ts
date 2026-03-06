@@ -110,6 +110,9 @@ export const paymentService = {
         application_fee_amount: platformFeeCents,
         receipt_email: input.donorEmail,
         description: `Donation to organization`,
+        ...(input.paymentMethodTypes?.length
+          ? { payment_method_types: input.paymentMethodTypes }
+          : {}),
         metadata: {
           organizationId: input.organizationId,
           donationId: input.donationId,

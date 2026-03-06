@@ -8,6 +8,7 @@ export const createDonationPaymentIntentSchema = z.object({
   campaignId: z.string().uuid().optional(),
   isRecurring: z.boolean().optional(),
   recurringFrequency: z.enum(['monthly', 'quarterly', 'annually']).optional(),
+  paymentMethodTypes: z.array(z.enum(['card', 'us_bank_account'])).optional(),
 });
 
 export const createTicketPaymentIntentSchema = z.object({

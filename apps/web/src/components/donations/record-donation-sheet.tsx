@@ -56,9 +56,11 @@ const recordDonationSchema = z.object({
     .positive('Amount must be positive'),
   date: z.string().min(1, 'Date is required'),
   campaign: z.string().optional(),
-  paymentMethod: z.enum(['card', 'bank', 'cash', 'check'], {
+  paymentMethod: z.enum(['card', 'bank', 'cash', 'check', 'zelle', 'venmo', 'paypal', 'ach'], {
     required_error: 'Payment method is required',
   }),
+  transactionRef: z.string().max(255).optional(),
+  checkNumber: z.string().max(100).optional(),
   notes: z.string().optional(),
   isRecurring: z.boolean().optional(),
   recurringFrequency: z.enum(['monthly', 'quarterly', 'annually']).optional(),
@@ -166,6 +168,9 @@ export function RecordDonationSheet({ open, onClose, onSuccess }: RecordDonation
   };
 
   const isRecurring = form.watch('isRecurring');
+  const selectedPaymentMethod = form.watch('paymentMethod');
+  const showTransactionRef = ['zelle', 'venmo', 'paypal'].includes(selectedPaymentMethod ?? '');
+  const showCheckNumber = selectedPaymentMethod === 'check';
 
   const handleSubmit = form.handleSubmit(async (values) => {
     try {
@@ -398,7 +403,10 @@ export function RecordDonationSheet({ open, onClose, onSuccess }: RecordDonation
                 </FormControl>
                 <SelectContent>
                   <SelectItem value="card">Credit Card</SelectItem>
-                  <SelectItem value="bank">Bank Transfer</SelectItem>
+                  <SelectItem value="bank">Bank Transfer (ACH)</SelectItem>
+                  <SelectItem value="zelle">Zelle</SelectItem>
+                  <SelectItem value="venmo">Venmo</SelectItem>
+                  <SelectItem value="paypal">PayPal</SelectItem>
                   <SelectItem value="cash">Cash</SelectItem>
                   <SelectItem value="check">Check</SelectItem>
                 </SelectContent>
@@ -407,6 +415,46 @@ export function RecordDonationSheet({ open, onClose, onSuccess }: RecordDonation
             </FormItem>
           )}
         />
+
+        {showTransactionRef && (
+          <FormField
+            control={form.control}
+            name="transactionRef"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel className="text-[12px]">Transaction Reference</FormLabel>
+                <FormControl>
+                  <Input
+                    placeholder="Transaction ID or confirmation number"
+                    className="h-8 text-[13px]"
+                    {...field}
+                  />
+                </FormControl>
+                <FormMessage className="text-[11px]" />
+              </FormItem>
+            )}
+          />
+        )}
+
+        {showCheckNumber && (
+          <FormField
+            control={form.control}
+            name="checkNumber"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel className="text-[12px]">Check Number</FormLabel>
+                <FormControl>
+                  <Input
+                    placeholder="e.g. 1234"
+                    className="h-8 text-[13px]"
+                    {...field}
+                  />
+                </FormControl>
+                <FormMessage className="text-[11px]" />
+              </FormItem>
+            )}
+          />
+        )}
 
         {/* Recurring toggle */}
         <div className="space-y-3">

@@ -27,6 +27,7 @@ export { workflowApi } from './api/workflows';
 export { communicationApi } from './api/communications';
 export { ontologyApi } from './api/ontology';
 export { importExportApi } from './api/import-export';
+export { offlinePaymentApi } from './api/offline-payments';
 
 // Query Hooks
 export * from './hooks/useDashboardQuery';
@@ -46,6 +47,8 @@ export * from './hooks/useWorkflowQuery';
 export * from './hooks/useCommunicationQuery';
 export * from './hooks/useOntologyQuery';
 export * from './hooks/useImportExportMutations';
+export * from './hooks/useOfflinePaymentQuery';
+export * from './hooks/useOfflinePaymentMutations';
 
 // Mutation Hooks
 export * from './hooks/useCampaignMutations';
@@ -77,3 +80,4 @@ export * from './types/workflows';
 export * from './types/communications';
 export * from './types/ontology';
 export * from './types/import-export';
+export * from './types/offline-payments';

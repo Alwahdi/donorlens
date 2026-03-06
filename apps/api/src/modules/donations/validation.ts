@@ -8,7 +8,7 @@ export const createDonationSchema = z.object({
   donorName: z.string().min(1, 'Donor name is required').max(255),
   amount: z.coerce.number().positive().max(99_999_999, 'Amount cannot exceed $99,999,999'),
   date: z.string(), // ISO date string
-  paymentMethod: z.enum(['card', 'bank', 'cash', 'check']),
+  paymentMethod: z.enum(['card', 'bank', 'cash', 'check', 'zelle', 'venmo', 'paypal', 'ach', 'stripe_card', 'stripe_ach']),
   campaign: z.string().uuid().optional(),
   notes: z.string().optional(),
   isRecurring: z.boolean().optional(),
