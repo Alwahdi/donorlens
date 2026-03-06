@@ -17,6 +17,9 @@ export async function initializeEventHandlers(): Promise<void> {
   // Email notification handlers
   await import('./events/handlers/email/index.js');
 
+  // Notification handlers (wires domain events → in-app notifications)
+  await import('./events/handlers/notification-handlers.js');
+
   // Workflow event-trigger handler
   await import('./events/handlers/workflow-trigger-handler.js');
 

@@ -148,6 +148,15 @@ export const authApi = {
     }),
 
   /**
+   * Validate email (MX record + disposable check)
+   */
+  validateEmail: (email: string): Promise<{ data: { valid: boolean; reason?: string } }> =>
+    fetchWithCredentials('/api/auth/validate-email', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+
+  /**
    * Revoke all sessions (emergency)
    */
   revokeAll: (): Promise<MessageResponse> =>

@@ -46,7 +46,7 @@ class SendGridEmailService implements EmailService {
   private readonly enabled: boolean;
 
   constructor() {
-    this.defaultFrom = env.SENDGRID_FROM_EMAIL || 'noreply@donorlens.com';
+    this.defaultFrom = env.SENDGRID_FROM_EMAIL || 'noreply@donorlens.ai';
     this.enabled = !!env.SENDGRID_API_KEY;
 
     if (this.enabled) {

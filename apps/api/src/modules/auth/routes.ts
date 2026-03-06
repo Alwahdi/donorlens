@@ -16,6 +16,7 @@ import { pool } from '../../infrastructure/database/client.js';
 import { eventBus } from '../../infrastructure/events/bus.js';
 import { DomainEvents } from '../../infrastructure/events/domain-events.js';
 import { logger as rootLogger } from '../../infrastructure/observability/index.js';
+import { validateEmail, emailValidationMessage } from '../../infrastructure/validation/email.js';
 
 const logger = rootLogger.child({ module: 'auth' });
 
@@ -237,6 +238,16 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
 
       const { email, password, name } = parsed.data;
 
+      // Deep email validation: format + disposable check + MX records
+      const emailCheck = await validateEmail(email);
+      if (!emailCheck.valid) {
+        return reply.status(422).send({
+          error: 'Invalid email',
+          message: emailValidationMessage(emailCheck.reason),
+          code: 'INVALID_EMAIL',
+        });
+      }
+
       try {
         const supabase = await getSupabaseClient();
 
@@ -244,7 +255,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
           email,
           password,
           options: {
-            emailRedirectTo: `${process.env.FRONTEND_URL}/auth/confirm`,
+            emailRedirectTo: `${process.env.FRONTEND_URL}/verify-email`,
             data: {
               name: name || email.split('@')[0],
             },
@@ -252,10 +263,27 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         });
 
         if (error) {
-          logger.warn({ code: error.code }, 'Registration failed');
+          logger.warn({ code: error.code, message: error.message }, 'Registration failed');
+
+          if (error.code === 'user_already_exists' || error.message?.includes('already registered')) {
+            return reply.status(409).send({
+              error: 'Registration failed',
+              message: 'An account with this email already exists. Please sign in or reset your password.',
+              code: 'USER_ALREADY_EXISTS',
+            });
+          }
+
+          if (error.code === 'over_email_send_rate_limit') {
+            return reply.status(429).send({
+              error: 'Registration failed',
+              message: 'Too many attempts. Please wait a few minutes and try again.',
+              code: 'RATE_LIMITED',
+            });
+          }
+
           return reply.status(400).send({
             error: 'Registration failed',
-            message: 'Unable to create account. Please try again or use a different email.',
+            message: 'Unable to create account. Please try again.',
             code: 'REGISTRATION_FAILED',
           });
         }
@@ -273,11 +301,11 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         // Publish user.registered event for welcome email
         eventBus.publish(DomainEvents.USER_REGISTERED, { userId, email, name }).catch(() => {});
 
-        // Don't auto-login — force user to sign in separately
+        // Don't auto-login — user must verify email first
         return reply.status(201).send({
           data: {
-            message: 'Account created successfully. Please sign in.',
-            redirectTo: '/login',
+            message: 'Account created! Please check your email to verify your account.',
+            redirectTo: '/verify-email',
           },
         });
       } catch (error) {
@@ -901,6 +929,32 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
   );
 
   /**
+   * POST /api/auth/validate-email — Check if email is deliverable (public, rate-limited)
+   */
+  app.post(
+    '/api/auth/validate-email',
+    {
+      config: {
+        rateLimit: authRateLimitConfig,
+      },
+    },
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      const body = request.body as unknown;
+      const schema = z.object({
+        email: z.string().email('Invalid email'),
+      });
+
+      const parsed = schema.safeParse(body);
+      if (!parsed.success) {
+        return reply.send({ data: { valid: false, reason: 'invalid_format' } });
+      }
+
+      const result = await validateEmail(parsed.data.email);
+      return reply.send({ data: result });
+    }
+  );
+
+  /**
    * POST /api/auth/resend-verification — Resend verification email
    */
   app.post(
@@ -945,15 +999,15 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         });
 
         if (error) {
-          logger.warn('Resend verification failed');
+          logger.warn({ code: error.code }, 'Resend verification failed');
         } else {
-          logger.info('Verification email resent');
+          logger.info({ email }, 'Verification email resent');
         }
 
-        // Always return success
+        // Always return success (don't reveal if email exists)
         return reply.send({
           data: {
-            message: 'Verification email sent. Please check your inbox.',
+            message: 'If an account with that email exists, a verification email has been sent.',
           },
         });
       } catch (error) {

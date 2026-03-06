@@ -12,8 +12,8 @@ CREATE TABLE IF NOT EXISTS import_mapping_templates (
   updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-CREATE INDEX idx_mapping_templates_org ON import_mapping_templates(organization_id);
-CREATE UNIQUE INDEX idx_mapping_templates_org_name ON import_mapping_templates(organization_id, name);
+CREATE INDEX IF NOT EXISTS idx_mapping_templates_org ON import_mapping_templates(organization_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_mapping_templates_org_name ON import_mapping_templates(organization_id, name);
 
 -- Add progress tracking column to import_jobs
 ALTER TABLE import_jobs

@@ -64,6 +64,7 @@ export interface Database {
 
   // Notifications
   notifications: NotificationRow;
+  notification_preferences: NotificationPreferenceRow;
 
   // Support System
   supportTickets: SupportTicketRow;
@@ -115,12 +116,28 @@ export interface Database {
 export interface NotificationRow {
   id: string;
   organization_id: string;
+  user_id: string | null;
+  actor_id: string | null;
   type: string;
+  category: string;
   title: string;
   message: string;
   data: Record<string, unknown> | null;
+  action_url: string | null;
   read: boolean;
+  expires_at: Date | null;
   created_at: Date;
+}
+
+export interface NotificationPreferenceRow {
+  id: Generated<string>;
+  user_id: string;
+  organization_id: string;
+  category: string;
+  in_app: Generated<boolean>;
+  email: Generated<boolean>;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
 }
 
 export interface SupportTicketRow {

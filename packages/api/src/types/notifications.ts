@@ -1,27 +1,71 @@
 export interface Notification {
   id: string;
   organizationId: string;
+  userId: string | null;
+  actorId: string | null;
   type: NotificationType;
+  category: NotificationCategory;
   title: string;
   message: string;
   data?: Record<string, unknown>;
+  actionUrl?: string | null;
   read: boolean;
   createdAt: string;
 }
 
-export type NotificationType = 
+export type NotificationCategory =
+  | 'donations'
+  | 'contacts'
+  | 'campaigns'
+  | 'events'
+  | 'tasks'
+  | 'payments'
+  | 'members'
+  | 'onboarding'
+  | 'imports'
+  | 'workflows'
+  | 'communications'
+  | 'ai'
+  | 'system';
+
+export type NotificationType =
   | 'donation_received'
+  | 'donation_failed'
+  | 'donation_refunded'
   | 'donor_added'
   | 'campaign_ended'
   | 'goal_reached'
-  | 'subscription_expiring'
-  | 'verification_required'
+  | 'attendee_registered'
+  | 'task_overdue'
+  | 'task_completed'
+  | 'member_invited'
+  | 'member_removed'
+  | 'verification_approved'
+  | 'verification_rejected'
+  | 'verification_info_requested'
+  | 'stripe_connected'
+  | 'subscription_payment_failed'
+  | 'offline_payment_reported'
+  | 'offline_payment_confirmed'
+  | 'ai_insight'
+  | 'workflow_failed'
   | 'system';
 
-export interface CreateNotificationInput {
-  organizationId: string;
-  type: NotificationType;
-  title: string;
-  message: string;
-  data?: Record<string, unknown>;
+export interface NotificationPreference {
+  category: NotificationCategory;
+  inApp: boolean;
+  email: boolean;
+}
+
+export interface NotificationFilters {
+  page?: number;
+  limit?: number;
+  category?: NotificationCategory;
+  unreadOnly?: boolean;
+}
+
+export interface UpdatePreferenceInput {
+  category: NotificationCategory;
+  inApp?: boolean;
+  email?: boolean;
 }

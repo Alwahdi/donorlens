@@ -256,6 +256,13 @@ export interface YearEndTaxReceiptEmailPayload {
   unsubscribeUrl?: string;
 }
 
+export interface OverdueTasksEmailPayload {
+  to: string;
+  userName: string;
+  taskCount: number;
+  tasks: Array<{ title: string; dueDate: string }>;
+}
+
 export type EmailJob =
   | { type: 'welcome'; payload: WelcomeEmailPayload }
   | { type: 'password-changed'; payload: PasswordChangedEmailPayload }
@@ -287,4 +294,5 @@ export type EmailJob =
   | { type: 'monthly-report'; payload: MonthlyReportEmailPayload }
   | { type: 'donor-milestone'; payload: DonorMilestoneEmailPayload }
   | { type: 'post-event-followup'; payload: PostEventFollowupEmailPayload }
-  | { type: 'year-end-tax-receipt'; payload: YearEndTaxReceiptEmailPayload };
+  | { type: 'year-end-tax-receipt'; payload: YearEndTaxReceiptEmailPayload }
+  | { type: 'overdue-tasks'; payload: OverdueTasksEmailPayload };

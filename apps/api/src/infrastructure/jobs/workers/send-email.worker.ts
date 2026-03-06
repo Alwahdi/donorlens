@@ -269,6 +269,14 @@ queues.emails.process('send-email', async (job: Job<EmailJob>) => {
         break;
       }
 
+      case 'overdue-tasks': {
+        const { OverdueTasksEmail } = await import('../../email/templates/OverdueTasksEmail.js');
+        const { to, ...data } = payload;
+        const html = await render(OverdueTasksEmail(data));
+        await emailService.send({ to, subject: `You have ${data.taskCount} overdue task${data.taskCount === 1 ? '' : 's'}`, html });
+        break;
+      }
+
       default: {
         const _exhaustive: never = type;
         logger.warn({ type: _exhaustive }, 'Unknown email job type');

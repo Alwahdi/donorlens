@@ -18,6 +18,7 @@ import {
 } from '@dl/ui/components/ui/form';
 import { Alert, AlertDescription } from '@dl/ui/components/ui/alert';
 import { useRegister } from '../../../hooks/useAuth';
+import { authApi } from '../../../api/auth';
 import { Eye, EyeOff, Loader2, Check, X, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
@@ -63,6 +64,7 @@ export function RegisterForm() {
   const [passwordStrength, setPasswordStrength] = useState<number>(0);
   const [passwordFeedback, setPasswordFeedback] = useState<string>('');
   const [emailSuggestion, setEmailSuggestion] = useState<string>('');
+  const [emailValidation, setEmailValidation] = useState<{ valid?: boolean; reason?: string; checking?: boolean }>({});
   const register = useRegister();
   const router = useRouter();
 
@@ -95,19 +97,39 @@ export function RegisterForm() {
     }
   }, [password]);
 
-  // Check email for typos
+  // Check email for typos + validate deliverability
   useEffect(() => {
-    if (email && email.includes('@')) {
-      mailcheck.run({
-        email,
-        suggested: (suggestion: any) => {
-          setEmailSuggestion(suggestion.full);
-        },
-        empty: () => {
-          setEmailSuggestion('');
-        },
-      });
+    if (!email || !email.includes('@')) {
+      setEmailSuggestion('');
+      setEmailValidation({});
+      return;
     }
+
+    mailcheck.run({
+      email,
+      suggested: (suggestion: any) => {
+        setEmailSuggestion(suggestion.full);
+      },
+      empty: () => {
+        setEmailSuggestion('');
+      },
+    });
+
+    // Debounced MX validation — only after email looks complete
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+    if (!emailRegex.test(email)) return;
+
+    setEmailValidation({ checking: true });
+    const timer = setTimeout(async () => {
+      try {
+        const result = await authApi.validateEmail(email);
+        setEmailValidation(result.data);
+      } catch {
+        setEmailValidation({});
+      }
+    }, 800);
+
+    return () => clearTimeout(timer);
   }, [email]);
 
   const handleCapsLock = (e: React.KeyboardEvent) => {
@@ -157,9 +179,9 @@ export function RegisterForm() {
       {
         onSuccess: () => {
           toast.success('Account created!', {
-            description: 'Please sign in with your credentials.',
+            description: 'Please check your email to verify your account.',
           });
-          router.push('/login');
+          router.push('/verify-email');
         },
         onError: (error) => {
           toast.error('Failed to create account', {
@@ -250,6 +272,45 @@ export function RegisterForm() {
                             {emailSuggestion}
                           </button>
                           ?
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                    <AnimatePresence>
+                      {emailValidation.checking && (
+                        <motion.div
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          exit={{ opacity: 0 }}
+                          className="flex items-center gap-1.5 text-xs text-muted-foreground"
+                        >
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                          Verifying email...
+                        </motion.div>
+                      )}
+                      {!emailValidation.checking && emailValidation.valid === false && (
+                        <motion.div
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          exit={{ opacity: 0 }}
+                          className="flex items-center gap-1.5 text-xs text-red-500"
+                        >
+                          <X className="h-3 w-3" />
+                          {emailValidation.reason === 'disposable_domain'
+                            ? 'Disposable emails are not allowed'
+                            : emailValidation.reason === 'no_mx_records'
+                              ? 'This email domain cannot receive mail — check for typos'
+                              : 'Invalid email address'}
+                        </motion.div>
+                      )}
+                      {!emailValidation.checking && emailValidation.valid === true && (
+                        <motion.div
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          exit={{ opacity: 0 }}
+                          className="flex items-center gap-1.5 text-xs text-green-500"
+                        >
+                          <CheckCircle2 className="h-3 w-3" />
+                          Email looks good
                         </motion.div>
                       )}
                     </AnimatePresence>

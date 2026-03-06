@@ -4,6 +4,7 @@ import { useEffect, useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { Button } from '@dl/ui/components/ui/button';
+import { Input } from '@dl/ui/components/ui/input';
 import { Alert, AlertDescription } from '@dl/ui/components/ui/alert';
 import { useVerifyEmail, useResendVerification } from '../../hooks/useAuth';
 import { Loader2, CheckCircle2, XCircle } from 'lucide-react';
@@ -11,8 +12,10 @@ import { AuthLayout } from '../../components/auth/AuthLayout';
 
 function VerifyEmailContent() {
   const searchParams = useSearchParams();
-  const token = searchParams.get('token');
+  // Supabase sends token_hash; our own links may send token
+  const token = searchParams.get('token_hash') || searchParams.get('token');
   const [hasAttemptedVerification, setHasAttemptedVerification] = useState(false);
+  const [resendEmail, setResendEmail] = useState('');
 
   const verifyEmail = useVerifyEmail();
   const resendVerification = useResendVerification();
@@ -143,12 +146,19 @@ function VerifyEmailContent() {
         </Alert>
       )}
 
-      <div className="space-y-2.5">
+      <div className="space-y-3">
+        <Input
+          type="email"
+          placeholder="Enter your email address"
+          value={resendEmail}
+          onChange={(e) => setResendEmail(e.target.value)}
+          className="w-full"
+        />
         <Button
           variant="outline"
           className="w-full"
-          onClick={() => resendVerification.mutate(undefined)}
-          disabled={resendVerification.isPending}
+          onClick={() => resendVerification.mutate(resendEmail || undefined)}
+          disabled={resendVerification.isPending || !resendEmail}
         >
           {resendVerification.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           Resend verification email

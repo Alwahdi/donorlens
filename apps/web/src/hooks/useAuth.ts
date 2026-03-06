@@ -134,7 +134,7 @@ export function useVerifyEmail() {
     onSuccess: (response) => {
       toast.success(response.data.message);
       queryClient.invalidateQueries({ queryKey: authKeys.me() });
-      router.push('/donix');
+      router.push('/dashboard');
     },
     onError: (error: Error) => {
       toast.error(error.message || 'Email verification failed');

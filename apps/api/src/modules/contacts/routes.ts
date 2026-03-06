@@ -7,6 +7,7 @@ import { auditLog } from '../../infrastructure/audit/middleware.js';
 import { requireIdempotencyKey } from '../../infrastructure/http/idempotency.js';
 import { contactService } from './service.js';
 import { createContactSchema, updateContactSchema, contactFiltersSchema } from './validation.js';
+import { validateEmail, emailValidationMessage } from '../../infrastructure/validation/email.js';
 import { interactionService } from './interaction.service.js';
 import {
   createInteractionSchema,
@@ -76,6 +77,17 @@ export async function contactRoutes(app: FastifyInstance) {
     async (request, reply) => {
       const { organizationId, userId } = request.tenant!;
       const data = createContactSchema.parse(request.body);
+
+      if (data.email && data.email !== '') {
+        const emailCheck = await validateEmail(data.email);
+        if (!emailCheck.valid) {
+          return reply.status(422).send({
+            error: 'Invalid email',
+            message: emailValidationMessage(emailCheck.reason),
+            code: 'INVALID_EMAIL',
+          });
+        }
+      }
 
       const contact = await contactService.createContact(organizationId, data, userId);
       reply.header('Location', `${basePath}/${contact.id}`);
