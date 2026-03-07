@@ -256,6 +256,21 @@ export interface YearEndTaxReceiptEmailPayload {
   unsubscribeUrl?: string;
 }
 
+export interface EventInvitationEmailPayload {
+  to: string;
+  inviteeName: string;
+  eventName: string;
+  organizationName: string;
+  startDate: string;
+  startTime?: string;
+  venue: string;
+  isVirtual: boolean;
+  virtualUrl?: string;
+  customMessage?: string;
+  rsvpUrl: string;
+  unsubscribeUrl?: string;
+}
+
 export interface OverdueTasksEmailPayload {
   to: string;
   userName: string;
@@ -295,4 +310,5 @@ export type EmailJob =
   | { type: 'donor-milestone'; payload: DonorMilestoneEmailPayload }
   | { type: 'post-event-followup'; payload: PostEventFollowupEmailPayload }
   | { type: 'year-end-tax-receipt'; payload: YearEndTaxReceiptEmailPayload }
-  | { type: 'overdue-tasks'; payload: OverdueTasksEmailPayload };
+  | { type: 'overdue-tasks'; payload: OverdueTasksEmailPayload }
+  | { type: 'event-invitation'; payload: EventInvitationEmailPayload };

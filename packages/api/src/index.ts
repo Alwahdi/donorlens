@@ -28,9 +28,17 @@ export { communicationApi } from './api/communications';
 export { ontologyApi } from './api/ontology';
 export { importExportApi } from './api/import-export';
 export { offlinePaymentApi } from './api/offline-payments';
+export { donationApi } from './api/donations';
 export { notificationApi } from './api/notifications';
 export { activityApi } from './api/activity';
+export { invitationApi } from './api/invitations';
 export type { ActivityEntry, ActivityFilters } from './api/activity';
+export { brandingApi } from './api/branding';
+export { recurringDonationApi, donorPortalApi } from './api/recurring-donations';
+export { formApi, publicFormApi } from './api/forms';
+export { taxReceiptApi } from './api/tax-receipts';
+export { pledgeApi } from './api/pledges';
+export { matchingGiftApi, publicMatchingGiftApi } from './api/matching-gifts';
 
 // Query Hooks
 export * from './hooks/useDashboardQuery';
@@ -52,9 +60,18 @@ export * from './hooks/useOntologyQuery';
 export * from './hooks/useImportExportMutations';
 export * from './hooks/useOfflinePaymentQuery';
 export * from './hooks/useOfflinePaymentMutations';
+export * from './hooks/useDonationQuery';
+export * from './hooks/useDonationMutations';
 export * from './hooks/useNotificationQuery';
 export * from './hooks/useNotificationMutations';
 export * from './hooks/useActivityQuery';
+export * from './hooks/useBrandingQuery';
+export * from './hooks/useInvitationQuery';
+export * from './hooks/useRecurringDonationQuery';
+export * from './hooks/useFormQuery';
+export * from './hooks/useTaxReceiptQuery';
+export * from './hooks/usePledgeQuery';
+export * from './hooks/useMatchingGiftQuery';
 
 // Mutation Hooks
 export * from './hooks/useCampaignMutations';
@@ -69,6 +86,13 @@ export * from './hooks/useInsightMutations';
 export * from './hooks/useWorkflowMutations';
 export * from './hooks/useCommunicationMutations';
 export * from './hooks/useDashboardLayoutMutations';
+export * from './hooks/useBrandingMutations';
+export * from './hooks/useInvitationMutations';
+export * from './hooks/useRecurringDonationMutations';
+export * from './hooks/useFormMutations';
+export * from './hooks/useTaxReceiptMutations';
+export * from './hooks/usePledgeMutations';
+export * from './hooks/useMatchingGiftMutations';
 
 // Types
 export * from './types/dashboard';
@@ -87,4 +111,12 @@ export * from './types/communications';
 export * from './types/ontology';
 export * from './types/import-export';
 export * from './types/offline-payments';
+export * from './types/donations';
 export * from './types/notifications';
+export * from './types/branding';
+export * from './types/invitations';
+export * from './types/recurring-donations';
+export * from './types/forms';
+export * from './types/tax-receipts';
+export * from './types/pledges';
+export * from './types/matching-gifts';

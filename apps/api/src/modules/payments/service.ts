@@ -19,7 +19,8 @@ import type {
   PaymentRecord,
 } from './types.js';
 import { PLATFORM_FEE_PERCENT } from './types.js';
-import { forbidden, notFound, badRequest, conflict } from '../../infrastructure/errors/index.js';
+import { forbidden, notFound, badRequest, conflict, externalServiceFailed } from '../../infrastructure/errors/index.js';
+import Stripe from 'stripe';
 
 // Plan → Stripe Price ID mapping (configure these in env or DB)
 const PLAN_PRICE_IDS: Record<string, string> = {
@@ -35,23 +36,35 @@ export const paymentService = {
     const existing = await stripeAccountRepository.findByOrg(organizationId);
     if (existing) return existing;
 
-    const account = await stripe.accounts.create({
-      type: 'express',
-      capabilities: {
-        card_payments: { requested: true },
-        transfers: { requested: true },
-      },
-      metadata: { organizationId },
-    });
+    try {
+      const account = await stripe.accounts.create({
+        type: 'express',
+        capabilities: {
+          card_payments: { requested: true },
+          transfers: { requested: true },
+        },
+        metadata: { organizationId },
+      });
 
-    return stripeAccountRepository.upsert({
-      organizationId,
-      stripeAccountId: account.id,
-      chargesEnabled: account.charges_enabled,
-      payoutsEnabled: account.payouts_enabled,
-      detailsSubmitted: account.details_submitted,
-      onboardingComplete: false,
-    });
+      return stripeAccountRepository.upsert({
+        organizationId,
+        stripeAccountId: account.id,
+        chargesEnabled: account.charges_enabled,
+        payoutsEnabled: account.payouts_enabled,
+        detailsSubmitted: account.details_submitted,
+        onboardingComplete: false,
+      });
+    } catch (err) {
+      if (err instanceof Stripe.errors.StripeError) {
+        throw externalServiceFailed(
+          err.message.includes('signed up for Connect')
+            ? 'Stripe Connect is not enabled. Please activate Connect at https://dashboard.stripe.com/connect'
+            : `Stripe error: ${err.message}`,
+          'STRIPE_ERROR'
+        );
+      }
+      throw err;
+    }
   },
 
   async createConnectOnboardingLink(
@@ -61,14 +74,21 @@ export const paymentService = {
   ): Promise<string> {
     const account = await paymentService.getOrCreateConnectAccount(organizationId);
 
-    const link = await stripe.accountLinks.create({
-      account: account.stripeAccountId,
-      refresh_url: refreshUrl,
-      return_url: returnUrl,
-      type: 'account_onboarding',
-    });
+    try {
+      const link = await stripe.accountLinks.create({
+        account: account.stripeAccountId,
+        refresh_url: refreshUrl,
+        return_url: returnUrl,
+        type: 'account_onboarding',
+      });
 
-    return link.url;
+      return link.url;
+    } catch (err) {
+      if (err instanceof Stripe.errors.StripeError) {
+        throw externalServiceFailed(`Stripe error: ${err.message}`, 'STRIPE_ERROR');
+      }
+      throw err;
+    }
   },
 
   async getConnectAccountStatus(organizationId: string): Promise<StripeAccount | null> {
@@ -91,7 +111,7 @@ export const paymentService = {
 
   async createDonationPaymentIntent(
     input: CreateDonationPaymentIntentInput
-  ): Promise<{ clientSecret: string; paymentRecordId: string }> {
+  ): Promise<{ clientSecret: string; paymentRecordId: string; stripeAccountId: string }> {
     if (input.isRecurring && input.recurringFrequency) {
       return paymentService.createRecurringDonationSubscription(input);
     }
@@ -101,11 +121,22 @@ export const paymentService = {
       throw forbidden('Organization is not set up to receive payments');
     }
 
-    const platformFeeCents = Math.round(input.amountCents * PLATFORM_FEE_PERCENT);
+    const basePlatformFee = Math.round(input.amountCents * PLATFORM_FEE_PERCENT);
+    const coverFees = input.coverFees ?? false;
+    let chargeAmount = input.amountCents;
+    let platformFeeCents = basePlatformFee;
+    if (coverFees) {
+      const stripeFeeRate = 0.029;
+      const stripeFixedFee = 30;
+      chargeAmount = Math.round(
+        (input.amountCents + stripeFixedFee) / (1 - PLATFORM_FEE_PERCENT - stripeFeeRate)
+      );
+      platformFeeCents = Math.round(chargeAmount * PLATFORM_FEE_PERCENT);
+    }
 
     const intent = await stripe.paymentIntents.create(
       {
-        amount: input.amountCents,
+        amount: chargeAmount,
         currency: 'usd',
         application_fee_amount: platformFeeCents,
         receipt_email: input.donorEmail,
@@ -129,22 +160,23 @@ export const paymentService = {
       referenceId: input.donationId,
       stripePaymentIntentId: intent.id,
       stripeAccountId: connectedAccount.stripeAccountId,
-      amountCents: input.amountCents,
+      amountCents: chargeAmount,
       currency: 'usd',
       platformFeeCents,
       status: 'pending',
       metadata: {
         donorEmail: input.donorEmail,
         donorName: input.donorName,
+        ...(coverFees ? { coverFees: true, originalAmountCents: input.amountCents } : {}),
       },
     });
 
-    return { clientSecret: intent.client_secret!, paymentRecordId: record.id };
+    return { clientSecret: intent.client_secret!, paymentRecordId: record.id, stripeAccountId: connectedAccount.stripeAccountId };
   },
 
   async createRecurringDonationSubscription(
     input: CreateDonationPaymentIntentInput
-  ): Promise<{ clientSecret: string; paymentRecordId: string }> {
+  ): Promise<{ clientSecret: string; paymentRecordId: string; stripeAccountId: string }> {
     const connectedAccount = await stripeAccountRepository.findByOrg(input.organizationId);
     if (!connectedAccount?.chargesEnabled) {
       throw forbidden('Organization is not set up to receive payments');
@@ -249,7 +281,7 @@ export const paymentService = {
       },
     });
 
-    return { clientSecret, paymentRecordId: record.id };
+    return { clientSecret, paymentRecordId: record.id, stripeAccountId: connectedAccount.stripeAccountId };
   },
 
   async cancelRecurringDonation(organizationId: string, subscriptionId: string): Promise<void> {
@@ -272,7 +304,7 @@ export const paymentService = {
 
   async createTicketPaymentIntent(
     input: CreateTicketPaymentIntentInput
-  ): Promise<{ clientSecret: string; paymentRecordId: string }> {
+  ): Promise<{ clientSecret: string; paymentRecordId: string; stripeAccountId: string }> {
     const connectedAccount = await stripeAccountRepository.findByOrg(input.organizationId);
     if (!connectedAccount?.chargesEnabled) {
       throw forbidden('Organization is not set up to receive payments');
@@ -316,15 +348,15 @@ export const paymentService = {
       },
     });
 
-    return { clientSecret: intent.client_secret!, paymentRecordId: record.id };
+    return { clientSecret: intent.client_secret!, paymentRecordId: record.id, stripeAccountId: connectedAccount.stripeAccountId };
   },
 
   // ── Public Donation (no auth — campaign page) ─────────────────────────────
 
   async createPublicDonationIntent(
     slug: string,
-    input: { amountCents: number; donorEmail?: string; donorName?: string }
-  ): Promise<{ clientSecret: string; paymentRecordId: string }> {
+    input: { amountCents: number; donorEmail?: string; donorName?: string; coverFees?: boolean }
+  ): Promise<{ clientSecret: string; paymentRecordId: string; stripeAccountId: string }> {
     const campaign = await campaignRepository.findBySlugForPayment(slug);
     if (!campaign) throw notFound('Campaign not found');
 
@@ -334,12 +366,23 @@ export const paymentService = {
       throw forbidden('This campaign is not set up to receive payments');
     }
 
-    const platformFeeCents = Math.round(input.amountCents * PLATFORM_FEE_PERCENT);
+    const basePlatformFee = Math.round(input.amountCents * PLATFORM_FEE_PERCENT);
+    const coverFees = input.coverFees ?? false;
+    let chargeAmount = input.amountCents;
+    let platformFeeCents = basePlatformFee;
+    if (coverFees) {
+      const stripeFeeRate = 0.029;
+      const stripeFixedFee = 30;
+      chargeAmount = Math.round(
+        (input.amountCents + stripeFixedFee) / (1 - PLATFORM_FEE_PERCENT - stripeFeeRate)
+      );
+      platformFeeCents = Math.round(chargeAmount * PLATFORM_FEE_PERCENT);
+    }
     const donationRef = randomUUID();
 
     const intent = await stripe.paymentIntents.create(
       {
-        amount: input.amountCents,
+        amount: chargeAmount,
         currency: 'usd',
         application_fee_amount: platformFeeCents,
         receipt_email: input.donorEmail,
@@ -360,7 +403,7 @@ export const paymentService = {
       referenceId: donationRef,
       stripePaymentIntentId: intent.id,
       stripeAccountId: connectedAccount.stripeAccountId,
-      amountCents: input.amountCents,
+      amountCents: chargeAmount,
       currency: 'usd',
       platformFeeCents,
       status: 'pending',
@@ -369,10 +412,11 @@ export const paymentService = {
         donorName: input.donorName,
         campaignId: campaign.id,
         source: 'public_page',
+        ...(coverFees ? { coverFees: true, originalAmountCents: input.amountCents } : {}),
       },
     });
 
-    return { clientSecret: intent.client_secret!, paymentRecordId: record.id };
+    return { clientSecret: intent.client_secret!, paymentRecordId: record.id, stripeAccountId: connectedAccount.stripeAccountId };
   },
 
   // ── Public Ticket Intent (no auth — event page) ───────────────────────────
@@ -388,7 +432,7 @@ export const paymentService = {
       buyerEmail: string;
       buyerPhone?: string;
     }
-  ): Promise<{ clientSecret: string | null; paymentRecordId: string | null; attendeeId: string }> {
+  ): Promise<{ clientSecret: string | null; paymentRecordId: string | null; attendeeId: string; stripeAccountId: string | null }> {
     const event = await eventService.getPublicEvent(orgSlug, eventSlug);
     const organizationId = event.organizationId;
 
@@ -434,7 +478,7 @@ export const paymentService = {
     // Free ticket: skip Stripe
     const amountCents = Math.round((ticket.price ?? 0) * 100);
     if (amountCents === 0) {
-      return { clientSecret: null, paymentRecordId: null, attendeeId: attendee.id };
+      return { clientSecret: null, paymentRecordId: null, attendeeId: attendee.id, stripeAccountId: null };
     }
 
     const connectedAccount = await stripeAccountRepository.findByOrg(organizationId);
@@ -485,6 +529,7 @@ export const paymentService = {
       clientSecret: intent.client_secret!,
       paymentRecordId: record.id,
       attendeeId: attendee.id,
+      stripeAccountId: connectedAccount.stripeAccountId,
     };
   },
 
@@ -512,7 +557,18 @@ export const paymentService = {
       connectedAccount ? { stripeAccount: connectedAccount.stripeAccountId } : undefined
     );
 
-    await paymentRepository.markRefunded(record.id, input.organizationId, refundAmount, refund.id);
+    await paymentRepository.markRefunded(record.id, input.organizationId, refundAmount, refund.id, record.amountCents);
+
+    // Sync donation status
+    if (record.referenceType === 'donation' && record.referenceId) {
+      const newStatus = refundAmount >= record.amountCents ? 'refunded' : 'completed';
+      await db
+        .updateTable('donations')
+        .set({ status: newStatus } as any)
+        .where('id', '=', record.referenceId)
+        .where('organization_id', '=', input.organizationId)
+        .execute();
+    }
 
     return (await paymentRepository.findById(record.id, input.organizationId))!;
   },

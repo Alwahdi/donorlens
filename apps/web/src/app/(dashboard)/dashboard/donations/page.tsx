@@ -50,7 +50,7 @@ import { useActionDeps } from '@/lib/actions/use-action-deps';
 import { donationCapabilities } from '@/lib/actions/modules/donations';
 
 type DonationStatus = 'completed' | 'pending' | 'failed' | 'refunded';
-type PaymentMethod = 'card' | 'bank' | 'cash' | 'check';
+type PaymentMethod = 'card' | 'bank' | 'cash' | 'check' | 'zelle' | 'venmo' | 'paypal' | 'ach' | 'stripe_card' | 'stripe_ach';
 
 const STATUS_CONFIG: Record<
   DonationStatus,
@@ -90,6 +90,12 @@ const PAYMENT_CONFIG: Record<
   bank: { label: 'Bank Transfer', icon: Building2, cls: 'text-violet-600 dark:text-violet-400' },
   cash: { label: 'Cash', icon: Banknote, cls: 'text-emerald-600 dark:text-emerald-400' },
   check: { label: 'Check', icon: FileCheck, cls: 'text-amber-600 dark:text-amber-400' },
+  zelle: { label: 'Zelle', icon: Banknote, cls: 'text-purple-600 dark:text-purple-400' },
+  venmo: { label: 'Venmo', icon: Banknote, cls: 'text-sky-600 dark:text-sky-400' },
+  paypal: { label: 'PayPal', icon: Banknote, cls: 'text-indigo-600 dark:text-indigo-400' },
+  ach: { label: 'ACH', icon: Building2, cls: 'text-violet-600 dark:text-violet-400' },
+  stripe_card: { label: 'Stripe Card', icon: CreditCard, cls: 'text-blue-600 dark:text-blue-400' },
+  stripe_ach: { label: 'Stripe ACH', icon: Building2, cls: 'text-violet-600 dark:text-violet-400' },
 };
 
 const FREQUENCY_LABELS: Record<string, string> = {

@@ -3,8 +3,10 @@
 import { use, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
+import { DetailPageShell } from '@dl/ui/components';
 import { DataTable, Button, Progress, type ColumnDef } from '@dl/ui/components/ui';
 import { Card, CardContent, CardHeader, CardTitle } from '@dl/ui/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@dl/ui/components/ui/tabs';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -42,12 +44,13 @@ import {
 import { toast } from 'sonner';
 import { cn } from '@dl/ui/lib/utils';
 import { formatCurrency, formatDate, formatRelativeDate } from '@/lib/format';
-
 import { containerVariants, itemVariants } from '@/lib/motion';
 import { ActivityTimeline, type Activity } from '@/components/timeline/activity-timeline';
+import { AuditHistory } from '@/components/audit/audit-history';
 import { AiInsightBanner } from '@/components/ui/ai-insight-banner';
+import { EntityMetadataPanel } from '@/components/ui/entity-metadata-panel';
+import { EntityRelationshipsPanel } from '@/components/ontology/entity-relationships-panel';
 import { DetailInfoList, DetailInfoRow } from '@/components/ui/detail-info-list';
-import { DetailMetricsBar } from '@dl/ui/components';
 import { AddCampaignSheet } from '@/components/campaigns/add-campaign-sheet';
 import {
   useCampaignQuery,
@@ -58,14 +61,13 @@ import {
 } from '@dl/api';
 import { useDonationsByCampaign, type Donation } from '@/hooks/use-donations';
 import { useActionDeps } from '@/lib/actions';
-import { campaignCapabilities } from '@/lib/actions/modules/campaigns';
 
 // ─── Columns ──────────────────────────────────────────────────────────────────
 
 const donorColumns: ColumnDef<Donation>[] = [
   {
     id: 'donor',
-    accessorFn: (row) => row.donorName,
+    accessorFn: (row: Donation) => row.donorName,
     header: 'Donor',
     cell: ({ row }) => {
       const d = row.original;
@@ -331,7 +333,6 @@ function getCampaignInsight(campaign: Campaign, pct: number, avgPerDonor: number
       </>
     );
   }
-  // active
   const remaining = campaign.goalAmount - campaign.raisedAmount;
   if (pct >= 90) {
     return (
@@ -362,12 +363,9 @@ function getPctColor(pct: number, status: CampaignStatus): string {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
-type Tab = 'overview' | 'donors' | 'timeline';
-
 export default function CampaignDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
-  const [tab, setTab] = useState<Tab>('overview');
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [donorFilter, setDonorFilter] = useState('');
 
@@ -381,13 +379,6 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
 
   const actionDeps = useActionDeps({ mutations: { update, remove, clone } });
   const { sheetState } = actionDeps;
-
-  const execAction = (actionId: string, campaign: Campaign) => {
-    const action = campaignCapabilities.groups
-      .flatMap((g) => g.actions)
-      .find((a) => a.id === actionId);
-    if (action) action.execute(campaign, actionDeps);
-  };
 
   const handleStatusChange = (status: CampaignStatus) =>
     update.mutate(
@@ -403,7 +394,7 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
                   ? 'Campaign marked complete'
                   : 'Campaign updated'
           ),
-        onError: (err: any) => toast.error(err.message || 'Failed to update campaign'),
+        onError: (err: Error) => toast.error(err.message || 'Failed to update campaign'),
       }
     );
 
@@ -413,38 +404,42 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
         toast.success('Campaign deleted');
         router.push('/dashboard/campaigns');
       },
-      onError: (err: any) => toast.error(err.message || 'Failed to delete campaign'),
+      onError: (err: Error) => toast.error(err.message || 'Failed to delete campaign'),
     });
   };
 
   const handleClone = () => {
     if (!apiCampaign) return;
     clone.mutate(id, {
-      onSuccess: (cloned) => {
+      onSuccess: (cloned: Campaign) => {
         toast.success(`Created "${cloned.name}" as draft`);
         router.push(`/dashboard/campaigns/${cloned.id}`);
       },
-      onError: (err: any) => toast.error(err.message || 'Failed to clone campaign'),
+      onError: (err: Error) => toast.error(err.message || 'Failed to clone campaign'),
     });
   };
 
   if (isLoading) {
     return (
-      <div className="flex h-64 items-center justify-center">
-        <div className="animate-spin h-6 w-6 rounded-full border-2 border-primary border-t-transparent" />
-      </div>
+      <DetailPageShell maxWidth="full">
+        <div className="flex h-64 items-center justify-center">
+          <div className="animate-spin h-6 w-6 rounded-full border-2 border-primary border-t-transparent" />
+        </div>
+      </DetailPageShell>
     );
   }
 
   if (isError || !apiCampaign) {
     return (
-      <div className="flex h-64 flex-col items-center justify-center gap-3">
-        <Megaphone className="h-8 w-8 text-muted-foreground" />
-        <p className="text-sm text-muted-foreground">Campaign not found</p>
-        <Button variant="outline" size="sm" onClick={() => router.push('/dashboard/campaigns')}>
-          Back to campaigns
-        </Button>
-      </div>
+      <DetailPageShell maxWidth="full">
+        <div className="flex h-64 flex-col items-center justify-center gap-3">
+          <Megaphone className="h-8 w-8 text-muted-foreground" />
+          <p className="text-sm text-muted-foreground">Campaign not found</p>
+          <Button variant="outline" size="sm" onClick={() => router.push('/dashboard/campaigns')}>
+            Back to campaigns
+          </Button>
+        </div>
+      </DetailPageShell>
     );
   }
 
@@ -455,10 +450,10 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
       ? Math.min((campaign.raisedAmount / campaign.goalAmount) * 100, 100)
       : 0;
   const avgPerDonor = campaign.donorCount > 0 ? campaign.raisedAmount / campaign.donorCount : 0;
-  const sortedDonations = [...campaignDonations].sort((a, b) => b.amount - a.amount);
+  const sortedDonations = [...campaignDonations].sort((a: Donation, b: Donation) => b.amount - a.amount);
   const topDonors = sortedDonations.slice(0, 5);
   const activities: Activity[] = campaignDonations
-    .map((d) => ({
+    .map((d: Donation) => ({
       id: d.id,
       type: 'donation' as const,
       title: `${d.donorName} donated ${formatCurrency(d.amount)}`,
@@ -466,8 +461,9 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
       timestamp: new Date(d.date).toISOString(),
       user: 'System',
     }))
-    .sort((a, b) => b.timestamp.localeCompare(a.timestamp));
-  const insightColor =
+    .sort((a: Activity, b: Activity) => b.timestamp.localeCompare(a.timestamp));
+
+  const insightColor: 'primary' | 'amber' | 'emerald' | 'rose' =
     campaign.status === 'completed'
       ? 'emerald'
       : campaign.status === 'paused'
@@ -485,416 +481,464 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
     (typeof window !== 'undefined' ? window.location.origin : '');
 
   return (
-    <motion.div
-      className="space-y-5"
-      variants={containerVariants}
-      initial="hidden"
-      animate="visible"
-    >
-      {/* ── Header ──────────────────────────────────────────────────────────── */}
-      <motion.div variants={itemVariants} className="flex items-start justify-between gap-3">
-        <div className="flex items-start gap-3 min-w-0">
+    <DetailPageShell maxWidth="full">
+      <motion.div
+        className="space-y-5"
+        variants={containerVariants}
+        initial="hidden"
+        animate="visible"
+      >
+        {/* ═══ BACK NAV ═══ */}
+        <motion.div variants={itemVariants}>
           <Button
             variant="ghost"
-            size="icon"
-            className="mt-0.5 h-8 w-8 shrink-0"
+            size="sm"
+            className="-ml-2 gap-1.5 text-muted-foreground hover:text-foreground"
             onClick={() => router.push('/dashboard/campaigns')}
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Campaigns
           </Button>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-[18px] font-semibold tracking-tight text-foreground">
-                {campaign.name}
-              </h1>
-              <StatusChanger
-                status={campaign.status}
-                onChangeStatus={handleStatusChange}
-                loading={update.isPending}
-                stripeReady={stripeReady}
-              />
-            </div>
-            <p className="mt-0.5 text-[12px] text-muted-foreground">
-              {campaign.type ? `${campaign.type} Campaign` : 'Campaign'}
-              {campaign.startDate && <> · Started {formatDate(campaign.startDate)}</>}
-            </p>
-          </div>
-        </div>
+        </motion.div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          {campaign.status === 'active' && campaign.slug && (
-            <a
-              href={`${appUrl}/c/${campaign.slug}`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <Button size="sm" className="bg-emerald-500 hover:bg-emerald-600 text-white">
-                <Heart className="mr-1.5 h-3.5 w-3.5" />
-                Donate
+        {/* ═══ HERO HEADER ═══ */}
+        <motion.div variants={itemVariants} className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex items-start gap-4 min-w-0 flex-1">
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary shrink-0">
+              <Megaphone className="h-6 w-6" />
+            </div>
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="text-2xl font-semibold tracking-tight truncate">{campaign.name}</h1>
+                <StatusChanger
+                  status={campaign.status}
+                  onChangeStatus={handleStatusChange}
+                  loading={update.isPending}
+                  stripeReady={stripeReady}
+                />
+              </div>
+              <div className="flex items-center gap-3 text-[13px] text-muted-foreground">
+                {campaign.type && <span>{campaign.type} Campaign</span>}
+                {campaign.startDate && (
+                  <span>Started {formatDate(campaign.startDate)}</span>
+                )}
+                {campaign.endDate && (
+                  <span>Ends {formatRelativeDate(campaign.endDate)}</span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {campaign.status === 'active' && campaign.slug && (
+              <a href={`${appUrl}/c/${campaign.slug}`} target="_blank" rel="noopener noreferrer">
+                <Button size="sm" className="bg-emerald-500 hover:bg-emerald-600 text-white">
+                  <Heart className="mr-1.5 h-3.5 w-3.5" />
+                  Donate
+                </Button>
+              </a>
+            )}
+            {campaign.status === 'draft' && (
+              <Button
+                size="sm"
+                onClick={() => handleStatusChange('active')}
+                disabled={update.isPending || !stripeReady}
+                title={!stripeReady ? 'Set up Stripe in Settings before launching' : undefined}
+                className="bg-emerald-500 hover:bg-emerald-600 text-white"
+              >
+                <Play className="mr-1.5 h-3.5 w-3.5" />
+                Launch
               </Button>
-            </a>
-          )}
-
-          {campaign.status === 'draft' && (
-            <Button
-              size="sm"
-              onClick={() => handleStatusChange('active')}
-              disabled={update.isPending || !stripeReady}
-              title={!stripeReady ? 'Set up Stripe in Settings before launching' : undefined}
-              className="bg-emerald-500 hover:bg-emerald-600 text-white"
-            >
-              <Play className="mr-1.5 h-3.5 w-3.5" />
-              Launch
+            )}
+            <Button size="sm" variant="outline" onClick={() => sheetState.openSheet('edit-campaign', apiCampaign)}>
+              <Pencil className="mr-1.5 h-3.5 w-3.5" />
+              Edit
             </Button>
-          )}
-
-          <Button size="sm" variant="outline" onClick={() => sheetState.openSheet('edit-campaign', apiCampaign)}>
-            <Pencil className="mr-1.5 h-3.5 w-3.5" />
-            Edit
-          </Button>
-
-          <Button size="sm" variant="outline" onClick={handleClone} disabled={clone.isPending}>
-            <Copy className="mr-1.5 h-3.5 w-3.5" />
-            Duplicate
-          </Button>
-
-          {campaign.slug && <ShareButton slug={campaign.slug} />}
-        </div>
-      </motion.div>
-
-      {/* ── Stripe setup required banner ────────────────────────────────────── */}
-      {!stripeReady && (campaign.status === 'draft' || campaign.status === 'paused') && (
-        <motion.div variants={itemVariants}>
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-500/20 bg-amber-500/[0.06] px-4 py-3">
-            <div className="flex items-center gap-2.5">
-              <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0" />
-              <p className="text-[13px] font-medium text-amber-700 dark:text-amber-400">
-                Connect Stripe to accept donations and launch campaigns
-              </p>
-            </div>
-            <Button
-              size="sm"
-              variant="outline"
-              className="shrink-0 border-amber-500/30 text-amber-700 dark:text-amber-400 hover:bg-amber-500/10"
-              onClick={() => router.push('/dashboard/settings')}
-            >
-              Set up Stripe
+            <Button size="sm" variant="outline" onClick={handleClone} disabled={clone.isPending}>
+              <Copy className="mr-1.5 h-3.5 w-3.5" />
+              Duplicate
             </Button>
+            {campaign.slug && <ShareButton slug={campaign.slug} />}
           </div>
         </motion.div>
-      )}
 
-      {/* ── Live banner ─────────────────────────────────────────────────────── */}
-      {campaign.status === 'active' && campaign.slug && (
-        <motion.div variants={itemVariants}>
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] px-4 py-3">
-            <div className="flex items-center gap-2.5">
-              <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-              <p className="text-[13px] font-medium text-emerald-700 dark:text-emerald-400">
-                Campaign is live — donors can find and give via the public page
-              </p>
+        {/* ═══ STRIPE SETUP BANNER ═══ */}
+        {!stripeReady && (campaign.status === 'draft' || campaign.status === 'paused') && (
+          <motion.div variants={itemVariants}>
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-500/20 bg-amber-500/[0.06] px-4 py-3">
+              <div className="flex items-center gap-2.5">
+                <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0" />
+                <p className="text-[13px] font-medium text-amber-700 dark:text-amber-400">
+                  Connect Stripe to accept donations and launch campaigns
+                </p>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                className="shrink-0 border-amber-500/30 text-amber-700 dark:text-amber-400 hover:bg-amber-500/10"
+                onClick={() => router.push('/dashboard/settings')}
+              >
+                Set up Stripe
+              </Button>
             </div>
-            <a
-              href={`${appUrl}/c/${campaign.slug}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-1 text-[12px] font-medium text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-300 transition-colors shrink-0"
-            >
-              View page <ExternalLink className="h-3 w-3" />
-            </a>
-          </div>
+          </motion.div>
+        )}
+
+        {/* ═══ LIVE BANNER ═══ */}
+        {campaign.status === 'active' && campaign.slug && (
+          <motion.div variants={itemVariants}>
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] px-4 py-3">
+              <div className="flex items-center gap-2.5">
+                <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                <p className="text-[13px] font-medium text-emerald-700 dark:text-emerald-400">
+                  Campaign is live — donors can find and give via the public page
+                </p>
+              </div>
+              <a
+                href={`${appUrl}/c/${campaign.slug}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1 text-[12px] font-medium text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-300 transition-colors shrink-0"
+              >
+                View page <ExternalLink className="h-3 w-3" />
+              </a>
+            </div>
+          </motion.div>
+        )}
+
+        {/* ═══ AI INSIGHT ═══ */}
+        <motion.div variants={itemVariants}>
+          <AiInsightBanner color={insightColor}>
+            {getCampaignInsight(campaign, pct, avgPerDonor)}
+          </AiInsightBanner>
         </motion.div>
-      )}
 
-      {/* ── Tabs ────────────────────────────────────────────────────────────── */}
-      <motion.div variants={itemVariants}>
-        <div className="flex gap-0.5 border-b border-border mb-5">
-          {(['overview', 'donors', 'timeline'] as Tab[]).map((t) => (
-            <button
-              key={t}
-              onClick={() => setTab(t)}
-              className={cn(
-                'px-4 py-2.5 text-[13px] font-medium transition-colors capitalize',
-                'border-b-2 -mb-px',
-                tab === t
-                  ? 'border-primary text-primary'
-                  : 'border-transparent text-muted-foreground hover:text-foreground'
-              )}
-            >
-              {t}
-              {t === 'donors' && campaign.donorCount > 0 && (
-                <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-                  {campaign.donorCount}
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
-
-        {/* Overview */}
-        {tab === 'overview' && (
-          <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
-            <div className="space-y-5">
-              <AiInsightBanner color={insightColor as 'primary' | 'amber' | 'emerald' | 'rose'}>
-                {getCampaignInsight(campaign, pct, avgPerDonor)}
-              </AiInsightBanner>
-
-              <Card className="border-border/70 shadow-none">
-                <CardHeader className="pb-3">
-                  <CardTitle className="flex items-center justify-between text-[13px] font-semibold">
-                    <span>Fundraising Progress</span>
-                    <span
-                      className={`text-[13px] font-bold tabular-nums ${getPctColor(pct, campaign.status)}`}
-                    >
-                      {pct.toFixed(1)}%
-                    </span>
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="pt-0 space-y-3">
-                  <div className="flex items-center justify-between text-[13px]">
-                    <span className="font-bold tabular-nums text-foreground">
-                      {formatCurrency(campaign.raisedAmount)}
-                    </span>
-                    <span className="text-[12px] text-muted-foreground">
-                      of {formatCurrency(campaign.goalAmount)} goal
-                    </span>
-                  </div>
-                  <Progress value={pct} className="h-2.5" />
-
-                  <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-0.5">
-                    <span>0%</span>
-                    <span className={pct >= 25 ? 'font-semibold text-foreground' : ''}>25%</span>
-                    <span className={pct >= 50 ? 'font-semibold text-foreground' : ''}>50%</span>
-                    <span className={pct >= 75 ? 'font-semibold text-foreground' : ''}>75%</span>
-                    <span className={pct >= 100 ? 'font-semibold text-emerald-600' : ''}>Goal</span>
-                  </div>
-
-                  {campaign.raisedAmount < campaign.goalAmount && (
-                    <p className="text-[12px] text-muted-foreground">
-                      <span className="font-semibold text-foreground">
-                        {formatCurrency(campaign.goalAmount - campaign.raisedAmount)}
-                      </span>{' '}
-                      remaining to goal
-                      {campaign.donorCount > 0 && (
-                        <>
-                          {' '}
-                          · approx.{' '}
-                          <span className="font-semibold text-foreground">
-                            {Math.ceil((campaign.goalAmount - campaign.raisedAmount) / avgPerDonor)}
-                          </span>{' '}
-                          more donors needed
-                        </>
-                      )}
+        {/* ═══ KEY METRICS ═══ */}
+        <motion.div variants={itemVariants} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {[
+            {
+              label: 'Total Raised',
+              value: formatCurrency(campaign.raisedAmount),
+              icon: <DollarSign className="h-5 w-5" />,
+              accent: 'text-emerald-600 dark:text-emerald-400',
+              iconBg: 'bg-emerald-500/10',
+              sub: `of ${formatCurrency(campaign.goalAmount)} goal`,
+            },
+            {
+              label: 'Donors',
+              value: String(campaign.donorCount),
+              icon: <Users className="h-5 w-5" />,
+              accent: 'text-primary',
+              iconBg: 'bg-primary/10',
+              sub: 'total contributors',
+            },
+            {
+              label: 'Avg / Donor',
+              value: campaign.donorCount > 0 ? formatCurrency(avgPerDonor) : '--',
+              icon: <TrendingUp className="h-5 w-5" />,
+              accent: 'text-violet-600 dark:text-violet-400',
+              iconBg: 'bg-violet-500/10',
+              sub: 'average gift',
+            },
+          ].map((m) => (
+            <Card key={m.label} className="border-border/60 shadow-none">
+              <CardContent className="p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide mb-1">
+                      {m.label}
                     </p>
+                    <p className={cn('text-xl font-bold tracking-tight tabular-nums', m.accent)}>
+                      {m.value}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">{m.sub}</p>
+                  </div>
+                  <div className={cn('flex h-9 w-9 items-center justify-center rounded-xl shrink-0', m.iconBg)}>
+                    <div className={m.accent}>{m.icon}</div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </motion.div>
+
+        {/* ═══ MAIN CONTENT: TWO-COLUMN ═══ */}
+        <motion.div variants={itemVariants} className="grid gap-6 lg:grid-cols-[1fr_320px]">
+          {/* ── Left: Progress card + Tabs ── */}
+          <div className="space-y-6 min-w-0">
+            {/* Fundraising Progress */}
+            <Card className="border-border/70 shadow-none">
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center justify-between text-[13px] font-semibold">
+                  <span>Fundraising Progress</span>
+                  <span className={`text-[13px] font-bold tabular-nums ${getPctColor(pct, campaign.status)}`}>
+                    {pct.toFixed(1)}%
+                  </span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="pt-0 space-y-3">
+                <div className="flex items-center justify-between text-[13px]">
+                  <span className="font-bold tabular-nums text-foreground">
+                    {formatCurrency(campaign.raisedAmount)}
+                  </span>
+                  <span className="text-[12px] text-muted-foreground">
+                    of {formatCurrency(campaign.goalAmount)} goal
+                  </span>
+                </div>
+                <Progress value={pct} className="h-2.5" />
+                <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-0.5">
+                  <span>0%</span>
+                  <span className={pct >= 25 ? 'font-semibold text-foreground' : ''}>25%</span>
+                  <span className={pct >= 50 ? 'font-semibold text-foreground' : ''}>50%</span>
+                  <span className={pct >= 75 ? 'font-semibold text-foreground' : ''}>75%</span>
+                  <span className={pct >= 100 ? 'font-semibold text-emerald-600' : ''}>Goal</span>
+                </div>
+                {campaign.raisedAmount < campaign.goalAmount && (
+                  <p className="text-[12px] text-muted-foreground">
+                    <span className="font-semibold text-foreground">
+                      {formatCurrency(campaign.goalAmount - campaign.raisedAmount)}
+                    </span>{' '}
+                    remaining to goal
+                    {campaign.donorCount > 0 && avgPerDonor > 0 && (
+                      <>
+                        {' '}· approx.{' '}
+                        <span className="font-semibold text-foreground">
+                          {Math.ceil((campaign.goalAmount - campaign.raisedAmount) / avgPerDonor)}
+                        </span>{' '}
+                        more donors needed
+                      </>
+                    )}
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* ═══ TABS ═══ */}
+            <Tabs defaultValue="donors" className="space-y-4">
+              <TabsList variant="pills" className="w-full justify-start">
+                <TabsTrigger value="donors" variant="pills">
+                  Donors
+                  {campaign.donorCount > 0 && (
+                    <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] tabular-nums">
+                      {campaign.donorCount}
+                    </span>
                   )}
-                </CardContent>
-              </Card>
+                </TabsTrigger>
+                <TabsTrigger value="timeline" variant="pills">
+                  Timeline
+                  {activities.length > 0 && (
+                    <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] tabular-nums">
+                      {activities.length}
+                    </span>
+                  )}
+                </TabsTrigger>
+                <TabsTrigger value="history" variant="pills">
+                  History
+                </TabsTrigger>
+              </TabsList>
 
-              <DetailMetricsBar
-                columns={3}
-                metrics={[
-                  {
-                    label: 'Total Raised',
-                    value: formatCurrency(campaign.raisedAmount),
-                    icon: <DollarSign className="h-5 w-5" />,
-                    accentColor: 'text-emerald-600',
-                    iconBgColor: 'bg-emerald-500/10',
-                    subtext: `of ${formatCurrency(campaign.goalAmount)} goal`,
-                  },
-                  {
-                    label: 'Donors',
-                    value: campaign.donorCount,
-                    icon: <Users className="h-5 w-5" />,
-                    accentColor: 'text-primary',
-                    iconBgColor: 'bg-primary/10',
-                    subtext: 'total contributors',
-                  },
-                  {
-                    label: 'Avg / Donor',
-                    value: campaign.donorCount > 0 ? formatCurrency(avgPerDonor) : '—',
-                    icon: <TrendingUp className="h-5 w-5" />,
-                    accentColor: 'text-violet-600',
-                    iconBgColor: 'bg-violet-500/10',
-                    subtext: 'average gift',
-                  },
-                ]}
-              />
-            </div>
+              {/* Donors Tab */}
+              <TabsContent value="donors" className="mt-0">
+                <DataTable
+                  columns={donorColumns}
+                  data={sortedDonations}
+                  globalFilter={donorFilter}
+                  onGlobalFilterChange={setDonorFilter}
+                  pagination={{ pageIndex: 0, pageSize: 10, pageSizeOptions: [10, 20, 50] }}
+                  loading={donationsLoading}
+                  emptyState={
+                    <div className="flex flex-col items-center gap-2 py-8">
+                      <Users className="h-8 w-8 text-muted-foreground/30" />
+                      <p className="text-[13px] text-muted-foreground">No donations yet</p>
+                    </div>
+                  }
+                  density="normal"
+                />
+              </TabsContent>
 
-            <div className="space-y-5">
+              {/* Timeline Tab */}
+              <TabsContent value="timeline" className="mt-0">
+                <ActivityTimeline activities={activities} />
+              </TabsContent>
+
+              {/* History Tab */}
+              <TabsContent value="history" className="mt-0">
+                <AuditHistory resourceType="campaign" resourceId={id} />
+              </TabsContent>
+            </Tabs>
+          </div>
+
+          {/* ── Right: Sidebar ── */}
+          <div className="space-y-5">
+            {/* Campaign Info */}
+            <Card className="border-border/70 shadow-none">
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  <Target className="h-3.5 w-3.5" />
+                  Campaign Info
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="pt-0">
+                <DetailInfoList>
+                  {campaign.type && (
+                    <DetailInfoRow label="Type">
+                      <span className="inline-flex items-center rounded-md border border-border/60 bg-muted/50 px-1.5 py-0.5 text-[11px] font-medium">
+                        {campaign.type}
+                      </span>
+                    </DetailInfoRow>
+                  )}
+                  <DetailInfoRow label="Start">
+                    <span className="tabular-nums text-[13px]">
+                      {campaign.startDate ? formatDate(campaign.startDate) : '--'}
+                    </span>
+                  </DetailInfoRow>
+                  {campaign.endDate && (
+                    <DetailInfoRow label="End">
+                      <div>
+                        <span className="tabular-nums text-[13px]">
+                          {formatDate(campaign.endDate)}
+                        </span>
+                        <span className="ml-1.5 text-[11px] text-muted-foreground">
+                          ({formatRelativeDate(campaign.endDate)})
+                        </span>
+                      </div>
+                    </DetailInfoRow>
+                  )}
+                  <DetailInfoRow label="Goal">
+                    <span className="font-semibold tabular-nums">
+                      {formatCurrency(campaign.goalAmount)}
+                    </span>
+                  </DetailInfoRow>
+                </DetailInfoList>
+                {campaign.description && (
+                  <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground border-t border-border/40 pt-3">
+                    {campaign.description}
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Top Donors */}
+            {topDonors.length > 0 && (
               <Card className="border-border/70 shadow-none">
                 <CardHeader className="pb-3">
                   <CardTitle className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">
-                    <Target className="h-3.5 w-3.5" />
-                    Campaign Info
+                    <Trophy className="h-3.5 w-3.5" />
+                    Top Donors
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="pt-0 space-y-1">
+                  {topDonors.map((d: Donation, i: number) => (
+                    <div
+                      key={d.id}
+                      className="flex items-center gap-2.5 rounded-md px-1 py-1.5 hover:bg-muted/50 transition-colors"
+                    >
+                      <span
+                        className={`w-4 shrink-0 text-[11px] font-bold tabular-nums ${i === 0 ? 'text-amber-500' : 'text-muted-foreground'}`}
+                      >
+                        {i + 1}
+                      </span>
+                      <div
+                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold ${d.avatarColor}`}
+                      >
+                        {d.initials}
+                      </div>
+                      <span className="flex-1 min-w-0 truncate text-[12px] text-foreground">
+                        {d.donorName}
+                      </span>
+                      <span className="text-[12px] font-semibold tabular-nums shrink-0">
+                        {formatCurrency(d.amount)}
+                      </span>
+                    </div>
+                  ))}
+                  {campaign.donorCount > 5 && (
+                    <button
+                      className="flex items-center gap-1 pt-1 text-[12px] text-primary hover:underline px-1"
+                    >
+                      View all {campaign.donorCount} donors
+                      <ArrowUpRight className="h-3 w-3" />
+                    </button>
+                  )}
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Velocity */}
+            {campaign.status === 'active' && sortedDonations.length > 0 && (
+              <Card className="border-border/70 shadow-none">
+                <CardHeader className="pb-3">
+                  <CardTitle className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    <Flame className="h-3.5 w-3.5" />
+                    Velocity
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="pt-0">
                   <DetailInfoList>
-                    {campaign.type && (
-                      <DetailInfoRow label="Type">
-                        <span className="inline-flex items-center rounded-md border border-border/60 bg-muted/50 px-1.5 py-0.5 text-[11px] font-medium">
-                          {campaign.type}
-                        </span>
-                      </DetailInfoRow>
-                    )}
-                    <DetailInfoRow label="Start">
-                      <span className="tabular-nums text-[13px]">
-                        {campaign.startDate ? formatDate(campaign.startDate) : '—'}
+                    <DetailInfoRow label="Largest">
+                      <span className="font-semibold tabular-nums">
+                        {formatCurrency(sortedDonations[0]?.amount ?? 0)}
                       </span>
                     </DetailInfoRow>
-                    {campaign.endDate && (
-                      <DetailInfoRow label="End">
-                        <div>
-                          <span className="tabular-nums text-[13px]">
-                            {formatDate(campaign.endDate)}
-                          </span>
-                          <span className="ml-1.5 text-[11px] text-muted-foreground">
-                            ({formatRelativeDate(campaign.endDate)})
-                          </span>
-                        </div>
-                      </DetailInfoRow>
-                    )}
-                    <DetailInfoRow label="Goal">
-                      <span className="font-semibold tabular-nums">
-                        {formatCurrency(campaign.goalAmount)}
+                    <DetailInfoRow label="Smallest">
+                      <span className="tabular-nums text-muted-foreground">
+                        {formatCurrency(sortedDonations[sortedDonations.length - 1]?.amount ?? 0)}
+                      </span>
+                    </DetailInfoRow>
+                    <DetailInfoRow label="Started">
+                      <span className="tabular-nums">
+                        {formatRelativeDate(campaign.startDate)}
                       </span>
                     </DetailInfoRow>
                   </DetailInfoList>
-                  {campaign.description && (
-                    <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground border-t border-border/40 pt-3">
-                      {campaign.description}
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Danger Zone */}
+            <Card className="border-destructive/20 shadow-none">
+              <CardContent className="pt-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-[12px] font-medium text-foreground">Delete Campaign</p>
+                    <p className="text-[11px] text-muted-foreground">
+                      Permanently remove this campaign
                     </p>
-                  )}
-                </CardContent>
-              </Card>
-
-              {topDonors.length > 0 && (
-                <Card className="border-border/70 shadow-none">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">
-                      <Trophy className="h-3.5 w-3.5" />
-                      Top Donors
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="pt-0 space-y-1">
-                    {topDonors.map((d, i) => (
-                      <div
-                        key={d.id}
-                        className="flex items-center gap-2.5 rounded-md px-1 py-1.5 hover:bg-muted/50 transition-colors"
-                      >
-                        <span
-                          className={`w-4 shrink-0 text-[11px] font-bold tabular-nums ${i === 0 ? 'text-amber-500' : 'text-muted-foreground'}`}
-                        >
-                          {i + 1}
-                        </span>
-                        <div
-                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold ${d.avatarColor}`}
-                        >
-                          {d.initials}
-                        </div>
-                        <span className="flex-1 min-w-0 truncate text-[12px] text-foreground">
-                          {d.donorName}
-                        </span>
-                        <span className="text-[12px] font-semibold tabular-nums shrink-0">
-                          {formatCurrency(d.amount)}
-                        </span>
-                      </div>
-                    ))}
-                    {campaign.donorCount > 5 && (
-                      <button
-                        onClick={() => setTab('donors')}
-                        className="flex items-center gap-1 pt-1 text-[12px] text-primary hover:underline px-1"
-                      >
-                        View all {campaign.donorCount} donors
-                        <ArrowUpRight className="h-3 w-3" />
-                      </button>
-                    )}
-                  </CardContent>
-                </Card>
-              )}
-
-              {campaign.status === 'active' && sortedDonations.length > 0 && (
-                <Card className="border-border/70 shadow-none">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">
-                      <Flame className="h-3.5 w-3.5" />
-                      Velocity
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="pt-0">
-                    <DetailInfoList>
-                      <DetailInfoRow label="Largest">
-                        <span className="font-semibold tabular-nums">
-                          {formatCurrency(sortedDonations[0]?.amount ?? 0)}
-                        </span>
-                      </DetailInfoRow>
-                      <DetailInfoRow label="Smallest">
-                        <span className="tabular-nums text-muted-foreground">
-                          {formatCurrency(sortedDonations[sortedDonations.length - 1]?.amount ?? 0)}
-                        </span>
-                      </DetailInfoRow>
-                      <DetailInfoRow label="Started">
-                        <span className="tabular-nums">
-                          {formatRelativeDate(campaign.startDate)}
-                        </span>
-                      </DetailInfoRow>
-                    </DetailInfoList>
-                  </CardContent>
-                </Card>
-              )}
-
-              {/* Danger zone */}
-              <Card className="border-destructive/20 shadow-none">
-                <CardContent className="pt-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-[12px] font-medium text-foreground">Delete Campaign</p>
-                      <p className="text-[11px] text-muted-foreground">
-                        Permanently remove this campaign
-                      </p>
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="text-destructive border-destructive/30 hover:bg-destructive/10"
-                      onClick={() => setDeleteOpen(true)}
-                    >
-                      <Trash2 className="mr-1.5 h-3.5 w-3.5" />
-                      Delete
-                    </Button>
                   </div>
-                </CardContent>
-              </Card>
-            </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="text-destructive border-destructive/30 hover:bg-destructive/10"
+                    onClick={() => setDeleteOpen(true)}
+                  >
+                    <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                    Delete
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Metadata */}
+            <EntityMetadataPanel
+              entityId={campaign.id}
+              entityType="Campaign"
+              createdAt={campaign.createdAt}
+              updatedAt={campaign.updatedAt}
+              status={campaign.status}
+            />
+
+            {/* Relationships */}
+            <EntityRelationshipsPanel entityType="campaign" entityId={id} />
           </div>
-        )}
-
-        {/* Donors */}
-        {tab === 'donors' && (
-          <DataTable
-            columns={donorColumns}
-            data={sortedDonations}
-            globalFilter={donorFilter}
-            onGlobalFilterChange={setDonorFilter}
-            pagination={{ pageIndex: 0, pageSize: 10, pageSizeOptions: [10, 20, 50] }}
-            loading={donationsLoading}
-            density="normal"
-          />
-        )}
-
-        {/* Timeline */}
-        {tab === 'timeline' && <ActivityTimeline activities={activities} />}
+        </motion.div>
       </motion.div>
 
-      {/* Edit sheet — uses shared sheet state */}
+      {/* ═══ SHEETS & DIALOGS ═══ */}
       <AddCampaignSheet
         open={sheetState.isOpen('edit-campaign')}
         onClose={() => sheetState.closeSheet('edit-campaign')}
         campaign={sheetState.getData<Campaign>('edit-campaign') ?? apiCampaign}
       />
 
-      {/* Delete confirm — now calls real API */}
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -911,11 +955,11 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
               onClick={handleDelete}
               disabled={remove.isPending}
             >
-              {remove.isPending ? 'Deleting…' : 'Delete'}
+              {remove.isPending ? 'Deleting...' : 'Delete'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </motion.div>
+    </DetailPageShell>
   );
 }

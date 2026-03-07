@@ -108,7 +108,7 @@ async function computeStats(organizationId: string, from?: Date, to?: Date) {
       .where('c.deleted_at', 'is', null)
       .orderBy('c.raised_amount', 'desc')
       .limit(6)
-      .select(['c.name', 'c.raised_amount as raisedAmount'])
+      .select(['c.name', 'c.raised_amount'])
       .execute(),
 
     // ── Donor segments ────────────────────────────────────────────────────────
@@ -117,7 +117,7 @@ async function computeStats(organizationId: string, from?: Date, to?: Date) {
       .where('c.organization_id', '=', organizationId)
       .where('c.deleted_at', 'is', null)
       .select([
-        'c.donor_status as segment',
+        'c.donor_status',
         sql<number>`count(*)`.as('donors'),
         sql<number>`coalesce(sum(c.total_given), 0)`.as('amount'),
       ])
@@ -144,45 +144,47 @@ async function computeStats(organizationId: string, from?: Date, to?: Date) {
       .executeTakeFirstOrThrow(),
   ]);
 
-  // Compute revenue trend %
-  const revenueThisMonth = Number(donationRevenue.thisMonth);
-  const revenueLastMonth = Number(donationRevenue.lastMonth);
+  // Compute revenue trend % (defensive: handle both camelCase and snake_case)
+  const dr = donationRevenue as any;
+  const dc = donorCounts as any;
+  const revenueThisMonth = Number(dr.thisMonth ?? dr.this_month ?? 0);
+  const revenueLastMonth = Number(dr.lastMonth ?? dr.last_month ?? 0);
   const revenueTrendPct =
     revenueLastMonth > 0 ? ((revenueThisMonth - revenueLastMonth) / revenueLastMonth) * 100 : 0;
 
-  const newThisMonth = Number(donorCounts.newThisMonth);
-  const newLastMonth = Number(donorCounts.newLastMonth);
+  const newThisMonth = Number(dc.newThisMonth ?? dc.new_this_month ?? 0);
+  const newLastMonth = Number(dc.newLastMonth ?? dc.new_last_month ?? 0);
   const donorTrendPct = newLastMonth > 0 ? ((newThisMonth - newLastMonth) / newLastMonth) * 100 : 0;
 
   return {
     donors: {
-      active: Number(donorCounts.active),
+      active: Number(dc.active ?? 0),
       newThisMonth,
       trendPct: donorTrendPct,
     },
     revenue: {
-      total: Number(donationRevenue.total),
+      total: Number(dr.total ?? 0),
       thisMonth: revenueThisMonth,
       lastMonth: revenueLastMonth,
       trendPct: revenueTrendPct,
     },
     campaigns: {
-      active: Number(activeCampaigns.count),
+      active: Number((activeCampaigns as any).count ?? 0),
     },
     events: {
-      upcoming: Number(upcomingEvents.count),
+      upcoming: Number((upcomingEvents as any).count ?? 0),
     },
     charts: {
       monthlyRevenue: monthlyRevenue.map((r) => ({
         date: r.month,
         amount: Number(r.amount),
       })),
-      campaignBreakdown: campaignBreakdown.map((c) => ({
+      campaignBreakdown: campaignBreakdown.map((c: any) => ({
         name: c.name,
-        value: Number((c as any).raisedAmount ?? 0),
+        value: Number(c.raisedAmount ?? c.raised_amount ?? 0),
       })),
-      donorSegments: donorSegments.map((s) => ({
-        segment: s.segment ?? 'unknown',
+      donorSegments: donorSegments.map((s: any) => ({
+        segment: s.donorStatus ?? s.donor_status ?? 'unknown',
         donors: Number(s.donors),
         amount: Number(s.amount),
       })),

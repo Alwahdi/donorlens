@@ -11,9 +11,8 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
   { type: 'list-recent-donations', label: 'Recent Donations', description: 'Latest donation transactions', category: 'list', defaultW: 6, defaultH: 3, icon: 'List' },
   { type: 'list-recent-donors', label: 'Recent Donors', description: 'Recently added donors', category: 'list', defaultW: 6, defaultH: 3, icon: 'Users' },
   { type: 'insight-feed', label: 'AI Insights', description: 'AI-generated insights feed', category: 'ai', defaultW: 12, defaultH: 3, icon: 'Sparkles' },
-  { type: 'donix-briefing', label: 'Donix Briefing', description: 'AI assistant greeting & suggestions', category: 'ai', defaultW: 12, defaultH: 4, icon: 'Bot' },
+  { type: 'donix-briefing', label: 'Donix Briefing', description: 'AI assistant greeting & suggestions', category: 'ai', defaultW: 12, defaultH: 3, icon: 'Bot' },
   { type: 'impact-card', label: 'Impact Card', description: 'Monthly impact translation', category: 'kpi', defaultW: 12, defaultH: 1, icon: 'Heart' },
-  { type: 'quick-actions', label: 'Quick Actions', description: 'Shortcut buttons to common tasks', category: 'action', defaultW: 12, defaultH: 1, icon: 'Zap' },
   { type: 'campaign-progress', label: 'Campaign Progress', description: 'Active campaign progress bars', category: 'chart', defaultW: 6, defaultH: 3, icon: 'Target' },
   { type: 'event-calendar', label: 'Upcoming Events', description: 'List of upcoming events', category: 'list', defaultW: 6, defaultH: 3, icon: 'CalendarDays' },
 ];
@@ -27,7 +26,6 @@ export const DEFAULT_WIDGETS: WidgetInstance[] = [
   { id: 'default-chart-trend', type: 'chart-revenue-trend', x: 0, y: 2, w: 6, h: 3 },
   { id: 'default-chart-campaign', type: 'chart-campaign-performance', x: 6, y: 2, w: 6, h: 3 },
   { id: 'default-chart-segments', type: 'chart-donor-segments', x: 0, y: 5, w: 12, h: 3 },
-  { id: 'default-quick-actions', type: 'quick-actions', x: 0, y: 8, w: 12, h: 1 },
 ];
 
 export function getCatalogEntry(type: string): WidgetCatalogEntry | undefined {

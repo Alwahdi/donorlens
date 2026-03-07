@@ -76,6 +76,7 @@ export async function adminRoutes(app: FastifyInstance) {
   app.put('/api/admin/organizations/:id', { preHandler: adminPreHandler }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const dto = updateOrgSchema.parse(request.body);
+    if (Object.keys(dto).length === 0) return sendBadRequest(reply, 'No valid fields to update');
     const result = await adminService.updateOrganization(id, dto, request);
     if (!result) return sendBadRequest(reply, 'No valid fields to update');
     return sendSuccess(reply, result);

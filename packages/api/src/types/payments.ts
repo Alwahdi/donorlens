@@ -86,4 +86,5 @@ export interface CreateTicketIntentInput {
 export interface PaymentIntentResult {
   clientSecret: string;
   paymentRecordId: string;
+  stripeAccountId: string;
 }

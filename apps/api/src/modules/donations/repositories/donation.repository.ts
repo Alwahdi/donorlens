@@ -85,6 +85,7 @@ export class DonationRepository extends BaseRepository<'donations', any> {
     const data = (await baseQuery
       .select([
         'd.id',
+        'd.organization_id',
         'd.amount',
         'd.currency',
         'd.date',
@@ -94,8 +95,11 @@ export class DonationRepository extends BaseRepository<'donations', any> {
         'd.notes',
         'd.is_recurring',
         'd.recurring_frequency',
+        'd.stripe_subscription_id',
         'd.created_at',
+        'd.updated_at',
         'd.contact_id',
+        'd.campaign_id',
         'c.first_name',
         'c.last_name',
         'c.email',

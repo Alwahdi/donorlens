@@ -1,9 +1,10 @@
 import { DonationRepository, donationRepository } from './repositories/donation.repository.js';
 import { cache } from '../../infrastructure/cache/redis.js';
 import { eventBus } from '../../infrastructure/events/bus.js';
-import { NotFoundError } from '../../infrastructure/errors/index.js';
+import { NotFoundError, badRequest } from '../../infrastructure/errors/index.js';
 import { generateReceiptPdf } from '../../infrastructure/pdf/receipt.js';
 import { db, withTransaction } from '../../infrastructure/database/kysely.js';
+import { queues } from '../../infrastructure/jobs/queues.js';
 import type { CreateDonationDto, UpdateDonationDto, DonationFiltersDto } from './validation.js';
 import type { PaginationResult } from '../../infrastructure/database/base-repository.js';
 import type { Donation, InsertDonation } from '@dl/shared/types';
@@ -52,6 +53,7 @@ export class DonationService {
       .leftJoin('campaigns as camp', 'camp.id', 'd.campaign_id')
       .select([
         'd.id',
+        'd.organization_id',
         'd.amount',
         'd.currency',
         'd.date',
@@ -61,6 +63,7 @@ export class DonationService {
         'd.notes',
         'd.is_recurring',
         'd.recurring_frequency',
+        'd.stripe_subscription_id',
         'd.created_at',
         'd.updated_at',
         'c.first_name',
@@ -131,13 +134,14 @@ export class DonationService {
         contactId = newContact.id;
       }
 
-      // 2. Resolve Campaign ID if name provided
+      // 2. Resolve Campaign ID (accepts UUID or name)
       let campaignId: string | null = null;
       if (data.campaign && data.campaign !== 'none') {
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.campaign);
         const campaign = await trx
           .selectFrom('campaigns')
           .where('organization_id', '=', organizationId)
-          .where('name', '=', data.campaign)
+          .where(isUuid ? 'id' : 'name', '=', data.campaign)
           .select('id')
           .executeTakeFirst();
         if (campaign) campaignId = campaign.id;
@@ -295,6 +299,86 @@ export class DonationService {
       isRecurring: row.isRecurring ?? row.is_recurring,
       recurringFrequency: row.recurringFrequency ?? row.recurring_frequency,
     });
+  }
+
+  async resendReceipt(organizationId: string, donationId: string): Promise<{ sentTo: string }> {
+    const row = (await db
+      .selectFrom('donations as d')
+      .leftJoin('contacts as c', 'c.id', 'd.contact_id')
+      .leftJoin('organizations as o', 'o.id', 'd.organization_id')
+      .select([
+        'd.id',
+        'd.amount',
+        'd.currency',
+        'd.date',
+        'd.status',
+        'd.receipt_number',
+        'd.is_recurring',
+        'd.recurring_frequency',
+        'd.donor_email',
+        'd.donor_name',
+        'c.first_name',
+        'c.last_name',
+        'c.email as contact_email',
+        'o.name as org_name',
+      ] as any)
+      .where('d.id', '=', donationId)
+      .where('d.organization_id', '=', organizationId)
+      .where('d.deleted_at', 'is', null)
+      .executeTakeFirst()) as any;
+
+    if (!row) throw new NotFoundError('Donation not found', 'DONATION_NOT_FOUND');
+
+    const toEmail = row.donorEmail ?? row.donor_email ?? row.contactEmail ?? row.contact_email;
+    if (!toEmail) throw badRequest('No email address on file for this donation');
+
+    const donorName =
+      (row.donorName ?? row.donor_name ??
+        [row.firstName ?? row.first_name, row.lastName ?? row.last_name].filter(Boolean).join(' ')) ||
+      'Valued Donor';
+
+    const date = new Date(row.date ?? new Date());
+    const yyyymm = `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, '0')}`;
+    let receiptNumber = row.receiptNumber ?? row.receipt_number;
+    if (!receiptNumber) {
+      receiptNumber = `RCP-${yyyymm}-${donationId.slice(0, 8).toUpperCase()}`;
+      await db
+        .updateTable('donations')
+        .set({ receipt_number: receiptNumber } as any)
+        .where('id', '=', donationId)
+        .execute();
+    }
+
+    const amount = row.amount ?? 0;
+    const currency = (row.currency ?? 'USD').toUpperCase();
+    const amountFormatted = new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency,
+    }).format(amount);
+    const dateFormatted = date.toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    });
+    const orgName = (row.orgName ?? row.org_name) || 'Your Organization';
+    const isRecurring = row.isRecurring ?? row.is_recurring ?? false;
+    const recurringFrequency = row.recurringFrequency ?? row.recurring_frequency;
+
+    await queues.emails.add('send-email', {
+      type: 'donation-receipt',
+      payload: {
+        to: toEmail,
+        donorName,
+        amount: amountFormatted,
+        date: dateFormatted,
+        receiptNumber,
+        organizationName: orgName,
+        isRecurring,
+        recurringFrequency,
+      },
+    });
+
+    return { sentTo: toEmail };
   }
 
   // ===========================================================================

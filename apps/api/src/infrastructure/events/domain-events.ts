@@ -11,6 +11,8 @@ export const DomainEvents = {
   DONATION_FAILED: 'donation.failed',
   DONATION_REFUNDED: 'donation.refunded',
   DONATION_RECURRING_CANCELED: 'donation.recurring_canceled',
+  DONATION_DISPUTED: 'donation.disputed',
+  DONATION_DISPUTE_CLOSED: 'donation.dispute_closed',
 
   // Campaigns
   CAMPAIGN_CREATED: 'campaign.created',
@@ -26,6 +28,8 @@ export const DomainEvents = {
   EVENT_ATTENDEE_REGISTERED: 'event.attendee_registered',
   EVENT_ATTENDEE_CHECKED_IN: 'event.attendee_checked_in',
   EVENT_ATTENDEE_CANCELED: 'event.attendee_canceled',
+  EVENT_INVITATION_SENT: 'event.invitation_sent',
+  EVENT_INVITATION_RSVP: 'event.invitation_rsvp',
 
   // Subscriptions / Billing
   SUBSCRIPTION_CREATED: 'subscription.created',
@@ -80,6 +84,39 @@ export const DomainEvents = {
   AI_ACTION_EXECUTED: 'ai.action_executed',
   EMBEDDING_GENERATED: 'embedding.generated',
   SEGMENT_UPDATED: 'segment.updated',
+
+  // Recurring Donations
+  RECURRING_DONATION_CREATED: 'recurring_donation.created',
+  RECURRING_DONATION_PAUSED: 'recurring_donation.paused',
+  RECURRING_DONATION_RESUMED: 'recurring_donation.resumed',
+  RECURRING_DONATION_CANCELED: 'recurring_donation.canceled',
+  RECURRING_DONATION_PAYMENT_FAILED: 'recurring_donation.payment_failed',
+  RECURRING_DONATION_PAYMENT_RETRIED: 'recurring_donation.payment_retried',
+  RECURRING_DONATION_DUNNING_ESCALATED: 'recurring_donation.dunning_escalated',
+
+  // Forms
+  FORM_CREATED: 'form.created',
+  FORM_UPDATED: 'form.updated',
+  FORM_PUBLISHED: 'form.published',
+  FORM_SUBMITTED: 'form.submitted',
+
+  // Tax Receipts
+  TAX_RECEIPT_GENERATED: 'tax_receipt.generated',
+  TAX_RECEIPT_SENT: 'tax_receipt.sent',
+  TAX_RECEIPT_BATCH_STARTED: 'tax_receipt.batch_started',
+  TAX_RECEIPT_BATCH_COMPLETED: 'tax_receipt.batch_completed',
+
+  // Pledges
+  PLEDGE_CREATED: 'pledge.created',
+  PLEDGE_UPDATED: 'pledge.updated',
+  PLEDGE_PAYMENT_RECORDED: 'pledge.payment_recorded',
+  PLEDGE_FULFILLED: 'pledge.fulfilled',
+  PLEDGE_DELETED: 'pledge.deleted',
+
+  // Matching Gifts
+  MATCHING_GIFT_REQUEST_CREATED: 'matching_gift.request_created',
+  MATCHING_GIFT_STATUS_UPDATED: 'matching_gift.status_updated',
+  MATCHING_GIFT_RECEIVED: 'matching_gift.received',
 } as const;
 
 export type DomainEvent = (typeof DomainEvents)[keyof typeof DomainEvents];

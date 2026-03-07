@@ -18,6 +18,13 @@ function slugify(name: string): string {
 // Request Schemas
 // =============================================================================
 
+const donationTierSchema = z.object({
+  name: z.string().min(1).max(50),
+  amount: z.number().positive(),
+  description: z.string().max(200).optional(),
+  emoji: z.string().max(4).optional(),
+});
+
 export const createCampaignSchema = z
   .object({
     name: z.string().min(1).max(255),
@@ -35,6 +42,7 @@ export const createCampaignSchema = z
     end_date: z.coerce.date().optional(),
     image_url: z.string().url().optional(),
     settings: z.record(z.unknown()).optional(),
+    donation_tiers: z.array(donationTierSchema).max(8).nullable().optional(),
   })
   .transform((data) => ({
     ...data,
@@ -57,6 +65,7 @@ export const updateCampaignSchema = z.object({
   end_date: z.coerce.date().optional(),
   image_url: z.string().url().optional(),
   settings: z.record(z.unknown()).optional(),
+  donation_tiers: z.array(donationTierSchema).max(8).nullable().optional(),
 });
 
 export const campaignFiltersSchema = z.object({

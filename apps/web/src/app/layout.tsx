@@ -1,13 +1,67 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Inter } from 'next/font/google';
 import './globals.css';
 import { Providers } from './providers';
 
 const inter = Inter({ subsets: ['latin'] });
 
+const APP_NAME = 'DonorLens';
+const APP_DESCRIPTION =
+  'Enterprise nonprofit CRM and fundraising platform. Manage donors, campaigns, events, and payments in one place.';
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://app.donorlens.com';
+
 export const metadata: Metadata = {
-  title: 'DL v2 - Clean CRM',
-  description: 'Enterprise nonprofit CRM platform',
+  title: {
+    default: APP_NAME,
+    template: `%s — ${APP_NAME}`,
+  },
+  description: APP_DESCRIPTION,
+  applicationName: APP_NAME,
+  keywords: [
+    'nonprofit CRM',
+    'donor management',
+    'fundraising platform',
+    'donation tracking',
+    'campaign management',
+    'event management',
+    'nonprofit software',
+  ],
+  authors: [{ name: 'DonorLens', url: 'https://donorlens.com' }],
+  creator: 'DonorLens',
+  publisher: 'DonorLens',
+  metadataBase: new URL(APP_URL),
+  openGraph: {
+    type: 'website',
+    locale: 'en_US',
+    siteName: APP_NAME,
+    title: APP_NAME,
+    description: APP_DESCRIPTION,
+    url: APP_URL,
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: APP_NAME,
+    description: APP_DESCRIPTION,
+  },
+  robots: {
+    index: false,
+    follow: false,
+  },
+  icons: {
+    icon: [
+      { url: '/favicon.ico', sizes: '48x48' },
+      { url: '/icon.svg', type: 'image/svg+xml' },
+    ],
+    apple: '/apple-touch-icon.png',
+  },
+  manifest: '/manifest.webmanifest',
+};
+
+export const viewport: Viewport = {
+  themeColor: '#10b981',
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 1,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

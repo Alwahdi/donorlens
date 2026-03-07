@@ -162,6 +162,28 @@ export async function donationRoutes(app: FastifyInstance) {
   );
 
   // ===========================================================================
+  // Resend Receipt Email
+  // ===========================================================================
+  app.post(
+    `${basePath}/:id/resend-receipt`,
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.DONATION_READ),
+        auditLog('donation', 'update'),
+      ],
+    },
+    async (request, reply) => {
+      const { organizationId } = request.tenant!;
+      const { id } = request.params as { id: string };
+
+      const result = await donationService.resendReceipt(organizationId, id);
+      return sendSuccess(reply, result);
+    }
+  );
+
+  // ===========================================================================
   // Delete Donation (soft delete)
   // ===========================================================================
   app.delete(

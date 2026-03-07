@@ -38,5 +38,27 @@ export function useDashboardLayoutMutations() {
     },
   });
 
-  return { save, reset };
+  const applyTemplate = useMutation({
+    mutationFn: (templateId: string) => dashboardLayoutApi.applyTemplate(templateId),
+    onSuccess: (data) => {
+      qc.setQueryData(dashboardLayoutKeys.layout(), data);
+    },
+  });
+
+  const saveAsTemplate = useMutation({
+    mutationFn: (input: { name: string; description: string }) =>
+      dashboardLayoutApi.saveAsTemplate(input.name, input.description),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: dashboardLayoutKeys.templates() });
+    },
+  });
+
+  const deleteTemplate = useMutation({
+    mutationFn: (name: string) => dashboardLayoutApi.deleteTemplate(name),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: dashboardLayoutKeys.templates() });
+    },
+  });
+
+  return { save, reset, applyTemplate, saveAsTemplate, deleteTemplate };
 }

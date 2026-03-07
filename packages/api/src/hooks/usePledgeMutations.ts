@@ -1,0 +1,36 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { pledgeApi } from '../api/pledges.js';
+import { pledgeKeys } from './usePledgeQuery.js';
+import type { CreatePledgeInput, UpdatePledgeInput, RecordPledgePaymentInput } from '../types/pledges.js';
+
+export function usePledgeMutations() {
+  const queryClient = useQueryClient();
+
+  function invalidate() {
+    queryClient.invalidateQueries({ queryKey: pledgeKeys.all });
+  }
+
+  const create = useMutation({
+    mutationFn: (data: CreatePledgeInput) => pledgeApi.create(data),
+    onSuccess: invalidate,
+  });
+
+  const update = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: UpdatePledgeInput }) =>
+      pledgeApi.update(id, data),
+    onSuccess: invalidate,
+  });
+
+  const remove = useMutation({
+    mutationFn: (id: string) => pledgeApi.delete(id),
+    onSuccess: invalidate,
+  });
+
+  const recordPayment = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: RecordPledgePaymentInput }) =>
+      pledgeApi.recordPayment(id, data),
+    onSuccess: invalidate,
+  });
+
+  return { create, update, remove, recordPayment };
+}

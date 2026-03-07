@@ -56,6 +56,19 @@ vi.mock('../../../infrastructure/http/rate-limit.js', () => ({
   authRateLimitConfig: {},
 }));
 
+vi.mock('../../../infrastructure/validation/email.js', () => ({
+  validateEmail: vi.fn().mockResolvedValue({ valid: true }),
+  emailValidationMessage: vi.fn(() => 'Invalid email'),
+}));
+
+vi.mock('../../../infrastructure/events/bus.js', () => ({
+  eventBus: { publish: vi.fn().mockResolvedValue(undefined) },
+}));
+
+vi.mock('../../../infrastructure/events/domain-events.js', () => ({
+  DomainEvents: { USER_REGISTERED: 'user.registered', PASSWORD_CHANGED: 'password.changed' },
+}));
+
 // Set env vars before importing routes
 process.env.SUPABASE_URL = 'https://test.supabase.co';
 process.env.SUPABASE_ANON_KEY = 'test-anon-key';
@@ -127,7 +140,7 @@ describe('auth routes', () => {
       expect(res.statusCode).toBe(201);
       const body = res.json();
       expect(body.data.message).toContain('Account created');
-      expect(body.data.redirectTo).toBe('/login');
+      expect(body.data.redirectTo).toBe('/verify-email');
     });
 
     it('returns 201 with message when no session (email confirmation needed)', async () => {
@@ -149,10 +162,10 @@ describe('auth routes', () => {
       expect(res.statusCode).toBe(201);
       const body = res.json();
       expect(body.data.message).toContain('Account created');
-      expect(body.data.redirectTo).toBe('/login');
+      expect(body.data.redirectTo).toBe('/verify-email');
     });
 
-    it('returns 400 when Supabase signUp fails', async () => {
+    it('returns 409 when user already registered', async () => {
       mockSupabase.auth.signUp.mockResolvedValue({
         data: { user: null, session: null },
         error: { message: 'User already registered' },
@@ -165,8 +178,8 @@ describe('auth routes', () => {
         payload: { email: 'exists@example.com', password: 'StrongPass1' },
       });
 
-      expect(res.statusCode).toBe(400);
-      expect(res.json().code).toBe('REGISTRATION_FAILED');
+      expect(res.statusCode).toBe(409);
+      expect(res.json().code).toBe('USER_ALREADY_EXISTS');
     });
   });
 

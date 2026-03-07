@@ -36,7 +36,7 @@ import { Switch } from '@dl/ui/components/ui/switch';
 import { Label } from '@dl/ui/components/ui/label';
 import { toast } from 'sonner';
 import { Check, ChevronsUpDown, UserPlus, Loader2, RefreshCw } from 'lucide-react';
-import { useDonorListQuery, useDonorMutations } from '@dl/api';
+import { useDonorListQuery, useDonorMutations, useCampaignListQuery } from '@dl/api';
 import type { Donor } from '@dl/api';
 import { EntityFormSheet } from '@/components/ui/entity-form-sheet';
 import { useDonations } from '@/hooks/use-donations';
@@ -76,14 +76,6 @@ interface RecordDonationSheetProps {
   onSuccess?: (values: RecordDonationValues) => void;
 }
 
-const CAMPAIGNS = [
-  'Annual Fund 2026',
-  'Emergency Relief',
-  'Education Program',
-  'Healthcare Initiative',
-  'Scholarship Fund',
-  'Community Garden',
-];
 
 function getDonorDisplayName(d: Donor) {
   return [d.firstName, d.lastName].filter(Boolean).join(' ') || 'Unnamed';
@@ -101,6 +93,7 @@ export function RecordDonationSheet({ open, onClose, onSuccess }: RecordDonation
   const [newDonorEmail, setNewDonorEmail] = useState('');
 
   const { data: donors = [], isLoading: donorsLoading } = useDonorListQuery({ limit: 200 });
+  const { data: campaigns = [] } = useCampaignListQuery({ status: 'active', limit: 100 });
   const { create: createDonorMutation } = useDonorMutations();
 
   const filteredDonors = useMemo(() => {
@@ -174,10 +167,18 @@ export function RecordDonationSheet({ open, onClose, onSuccess }: RecordDonation
 
   const handleSubmit = form.handleSubmit(async (values) => {
     try {
+      // Append transaction ref / check number to notes (no dedicated DB columns)
+      let notes = values.notes || '';
+      if (values.transactionRef) notes = `${notes}\nTransaction Ref: ${values.transactionRef}`.trim();
+      if (values.checkNumber) notes = `${notes}\nCheck #: ${values.checkNumber}`.trim();
+
       await createDonation({
-        ...values,
+        donorName: values.donorName,
         amount: Number(values.amount),
+        date: values.date,
+        paymentMethod: values.paymentMethod,
         campaign: values.campaign === 'none' ? undefined : values.campaign,
+        notes: notes || undefined,
         isRecurring: values.isRecurring || false,
         recurringFrequency: values.isRecurring ? values.recurringFrequency : undefined,
       });
@@ -520,9 +521,9 @@ export function RecordDonationSheet({ open, onClose, onSuccess }: RecordDonation
                 </FormControl>
                 <SelectContent>
                   <SelectItem value="none">General</SelectItem>
-                  {CAMPAIGNS.map((c) => (
-                    <SelectItem key={c} value={c}>
-                      {c}
+                  {campaigns.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.name}
                     </SelectItem>
                   ))}
                 </SelectContent>

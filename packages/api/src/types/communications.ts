@@ -63,36 +63,39 @@ export interface EmailCampaignRecord {
   schedule_timezone?: string;
 }
 
-export function mapEmailCampaign(r: EmailCampaignRecord): EmailCampaign {
+export function mapEmailCampaign(r: EmailCampaignRecord & Record<string, any>): EmailCampaign {
+  const failedRaw = r.failedCount ?? r.failed_count;
+  const deliveredRaw = r.deliveredCount ?? r.delivered_count;
+  const complaintRaw = r.complaintCount ?? r.complaint_count;
   return {
     id: r.id,
-    organizationId: r.organization_id,
+    organizationId: r.organizationId ?? r.organization_id,
     name: r.name,
     subject: r.subject,
-    fromName: r.from_name,
-    previewText: r.preview_text,
-    htmlContent: r.html_content,
-    textContent: r.text_content,
+    fromName: r.fromName ?? r.from_name,
+    previewText: r.previewText ?? r.preview_text,
+    htmlContent: r.htmlContent ?? r.html_content,
+    textContent: r.textContent ?? r.text_content,
     status: r.status,
-    segmentId: r.segment_id,
-    recipientCount: Number(r.recipient_count ?? 0),
-    sentCount: Number(r.sent_count ?? 0),
-    openCount: Number(r.open_count ?? 0),
-    clickCount: Number(r.click_count ?? 0),
-    bounceCount: Number(r.bounce_count ?? 0),
-    unsubscribeCount: Number(r.unsubscribe_count ?? 0),
-    scheduledAt: r.scheduled_at,
-    sentAt: r.sent_at,
-    createdBy: r.created_by,
-    createdAt: r.created_at,
-    updatedAt: r.updated_at,
-    failedCount: r.failed_count != null ? Number(r.failed_count) : undefined,
-    deliveredCount: r.delivered_count != null ? Number(r.delivered_count) : undefined,
-    complaintCount: r.complaint_count != null ? Number(r.complaint_count) : undefined,
-    isAbTest: r.is_ab_test,
-    templateId: r.template_id,
-    clonedFrom: r.cloned_from,
-    scheduleTimezone: r.schedule_timezone,
+    segmentId: r.segmentId ?? r.segment_id,
+    recipientCount: Number(r.recipientCount ?? r.recipient_count ?? 0),
+    sentCount: Number(r.sentCount ?? r.sent_count ?? 0),
+    openCount: Number(r.openCount ?? r.open_count ?? 0),
+    clickCount: Number(r.clickCount ?? r.click_count ?? 0),
+    bounceCount: Number(r.bounceCount ?? r.bounce_count ?? 0),
+    unsubscribeCount: Number(r.unsubscribeCount ?? r.unsubscribe_count ?? 0),
+    scheduledAt: r.scheduledAt ?? r.scheduled_at,
+    sentAt: r.sentAt ?? r.sent_at,
+    createdBy: r.createdBy ?? r.created_by,
+    createdAt: r.createdAt ?? r.created_at,
+    updatedAt: r.updatedAt ?? r.updated_at,
+    failedCount: failedRaw != null ? Number(failedRaw) : undefined,
+    deliveredCount: deliveredRaw != null ? Number(deliveredRaw) : undefined,
+    complaintCount: complaintRaw != null ? Number(complaintRaw) : undefined,
+    isAbTest: r.isAbTest ?? r.is_ab_test,
+    templateId: r.templateId ?? r.template_id,
+    clonedFrom: r.clonedFrom ?? r.cloned_from,
+    scheduleTimezone: r.scheduleTimezone ?? r.schedule_timezone,
   };
 }
 

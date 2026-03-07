@@ -105,6 +105,34 @@ export const updateAttendeeSchema = z.object({
   check_in_date: z.coerce.date().optional(),
 });
 
+export const sendInvitationsSchema = z.object({
+  contact_ids: z.array(z.string().uuid()).optional(),
+  emails: z.array(z.object({
+    email: z.string().email(),
+    first_name: z.string().min(1).max(100).optional(),
+    last_name: z.string().min(1).max(100).optional(),
+  })).optional(),
+  custom_message: z.string().max(1000).optional(),
+  ticket_id: z.string().uuid().optional(),
+}).refine(data => (data.contact_ids && data.contact_ids.length > 0) || (data.emails && data.emails.length > 0), {
+  message: 'Provide at least one contact_id or email',
+});
+
+export const invitationFiltersSchema = z.object({
+  status: z.enum(['pending', 'sent', 'delivered', 'opened', 'accepted', 'declined', 'maybe', 'expired']).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+export const rsvpResponseSchema = z.object({
+  response: z.enum(['accepted', 'declined', 'maybe']),
+  note: z.string().max(500).optional(),
+});
+
+export const resendInvitationsSchema = z.object({
+  invitation_ids: z.array(z.string().uuid()).optional(),
+});
+
 export type CreateEventDto = z.infer<typeof createEventSchema>;
 export type UpdateEventDto = z.infer<typeof updateEventSchema>;
 export type EventFiltersDto = z.infer<typeof eventFiltersSchema>;
@@ -112,3 +140,7 @@ export type CreateTicketDto = z.infer<typeof createTicketSchema>;
 export type UpdateTicketDto = z.infer<typeof updateTicketSchema>;
 export type CreateAttendeeDto = z.infer<typeof createAttendeeSchema>;
 export type UpdateAttendeeDto = z.infer<typeof updateAttendeeSchema>;
+export type SendInvitationsDto = z.infer<typeof sendInvitationsSchema>;
+export type InvitationFiltersDto = z.infer<typeof invitationFiltersSchema>;
+export type RsvpResponseDto = z.infer<typeof rsvpResponseSchema>;
+export type ResendInvitationsDto = z.infer<typeof resendInvitationsSchema>;

@@ -14,6 +14,9 @@ import {
   updateTicketSchema,
   createAttendeeSchema,
   updateAttendeeSchema,
+  sendInvitationsSchema,
+  invitationFiltersSchema,
+  resendInvitationsSchema,
 } from './validation.js';
 
 export async function eventRoutes(app: FastifyInstance) {
@@ -249,6 +252,74 @@ export async function eventRoutes(app: FastifyInstance) {
       const { id, aid } = request.params as { id: string; aid: string };
       const attendee = await eventService.cancelAttendee(organizationId, id, aid, userId);
       return sendSuccess(reply, attendee);
+    }
+  );
+
+  // ── Invitations ─────────────────────────────────────────────────────────────
+
+  app.post(
+    `${BASE}/:id/invitations`,
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.EVENT_MANAGE_ATTENDEES),
+        requireIdempotencyKey(),
+        auditLog('event_invitation', 'create'),
+      ],
+    },
+    async (request, reply) => {
+      const { organizationId, userId } = request.tenant!;
+      const { id } = request.params as { id: string };
+      const data = sendInvitationsSchema.parse(request.body);
+      const result = await eventService.sendInvitations(organizationId, id, data, userId);
+      return sendCreated(reply, result);
+    }
+  );
+
+  app.get(
+    `${BASE}/:id/invitations`,
+    {
+      preHandler: [requireAuth, requireTenantContext(), requirePermission(Permission.EVENT_READ)],
+    },
+    async (request, reply) => {
+      const { organizationId } = request.tenant!;
+      const { id } = request.params as { id: string };
+      const filters = invitationFiltersSchema.parse(request.query);
+      const result = await eventService.listInvitations(organizationId, id, filters);
+      return sendPaginated(reply, result.data, result.pagination);
+    }
+  );
+
+  app.get(
+    `${BASE}/:id/invitations/stats`,
+    {
+      preHandler: [requireAuth, requireTenantContext(), requirePermission(Permission.EVENT_READ)],
+    },
+    async (request, reply) => {
+      const { organizationId } = request.tenant!;
+      const { id } = request.params as { id: string };
+      const stats = await eventService.getInvitationStats(organizationId, id);
+      return sendSuccess(reply, stats);
+    }
+  );
+
+  app.post(
+    `${BASE}/:id/invitations/resend`,
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.EVENT_MANAGE_ATTENDEES),
+        auditLog('event_invitation', 'update'),
+      ],
+    },
+    async (request, reply) => {
+      const { organizationId, userId } = request.tenant!;
+      const { id } = request.params as { id: string };
+      const data = resendInvitationsSchema.parse(request.body);
+      const result = await eventService.resendInvitations(organizationId, id, data, userId);
+      return sendSuccess(reply, result);
     }
   );
 }

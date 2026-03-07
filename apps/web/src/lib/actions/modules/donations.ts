@@ -10,6 +10,7 @@ import {
   Ban,
 } from 'lucide-react';
 import { Permission } from '@/lib/permissions';
+import { donationApi } from '@dl/api';
 import type { ModuleCapabilities } from '../types';
 import type { Donation } from '@/hooks/use-donations';
 
@@ -45,9 +46,18 @@ export const donationCapabilities: ModuleCapabilities<Donation> = {
           icon: Download,
           intent: 'communication',
           scope: 'single',
-          isAvailable: (d) => !!d.receiptNumber,
-          execute: (donation, deps) => {
-            deps.toast.success(`Downloading ${donation.receiptNumber}`);
+          isAvailable: (d) => d.status === 'completed',
+          execute: async (donation, deps) => {
+            try {
+              const url = await donationApi.getReceipt(donation.id);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = `receipt-${donation.receiptNumber || donation.id.slice(0, 8)}.pdf`;
+              a.click();
+              URL.revokeObjectURL(url);
+            } catch {
+              deps.toast.error('Failed to download receipt');
+            }
           },
         },
         {
@@ -56,9 +66,14 @@ export const donationCapabilities: ModuleCapabilities<Donation> = {
           icon: Mail,
           intent: 'communication',
           scope: 'single',
-          isAvailable: (d) => !!d.receiptNumber,
-          execute: (_donation, deps) => {
-            deps.toast.success('Receipt email resent');
+          isAvailable: (d) => d.status === 'completed',
+          execute: async (donation, deps) => {
+            try {
+              const result = await deps.mutations.resendReceipt.mutateAsync(donation.id);
+              deps.toast.success(`Receipt email sent to ${result.sentTo}`);
+            } catch (err: any) {
+              deps.toast.error(err.message || 'Failed to resend receipt');
+            }
           },
         },
       ],
@@ -178,9 +193,18 @@ export const donationCapabilities: ModuleCapabilities<Donation> = {
           icon: Receipt,
           intent: 'navigation',
           scope: 'single',
-          isAvailable: (d) => !!d.receiptNumber,
-          execute: (donation, deps) => {
-            deps.toast.success(`Downloading ${donation.receiptNumber}`);
+          isAvailable: (d) => d.status === 'completed',
+          execute: async (donation, deps) => {
+            try {
+              const url = await donationApi.getReceipt(donation.id);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = `receipt-${donation.receiptNumber || donation.id.slice(0, 8)}.pdf`;
+              a.click();
+              URL.revokeObjectURL(url);
+            } catch {
+              deps.toast.error('Failed to download receipt');
+            }
           },
         },
       ],

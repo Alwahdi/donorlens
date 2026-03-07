@@ -10,6 +10,7 @@ import { cn } from '@dl/ui/lib/utils';
 import { usePaymentMutations } from '@dl/api';
 import type { RecurringFrequency } from '@dl/api';
 import { formatCurrency } from '@/lib/format';
+import { useBranding } from '@/providers/BrandingProvider';
 
 const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? '');
 
@@ -45,8 +46,8 @@ function FrequencySelector({
           className={cn(
             'rounded-lg border px-3 py-2.5 text-left transition-all',
             value === opt.value
-              ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300'
-              : 'border-border bg-card text-foreground hover:border-emerald-300'
+              ? 'border-[var(--brand-primary,#10b981)] bg-[color-mix(in_srgb,var(--brand-primary,#10b981)_10%,transparent)] text-[var(--brand-primary,#10b981)]'
+              : 'border-border bg-card text-foreground hover:border-[var(--brand-primary,#10b981)]'
           )}
         >
           <div className="text-sm font-medium">{opt.label}</div>
@@ -207,6 +208,7 @@ export function DonationCheckout({
   onCancel,
   className,
 }: DonationCheckoutProps) {
+  const branding = useBranding();
   const [frequency, setFrequency] = useState<'one-time' | RecurringFrequency>('one-time');
   const [paymentType, setPaymentType] = useState<'card' | 'bank'>('card');
   const [clientSecret, setClientSecret] = useState<string | null>(null);
@@ -253,8 +255,8 @@ export function DonationCheckout({
               className={cn(
                 'rounded-lg border px-3 py-2.5 text-left transition-all flex items-center gap-2',
                 paymentType === 'card'
-                  ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300'
-                  : 'border-border bg-card text-foreground hover:border-emerald-300'
+                  ? 'border-[var(--brand-primary,#10b981)] bg-[color-mix(in_srgb,var(--brand-primary,#10b981)_10%,transparent)] text-[var(--brand-primary,#10b981)]'
+                  : 'border-border bg-card text-foreground hover:border-[var(--brand-primary,#10b981)]'
               )}
             >
               <CreditCard className="h-4 w-4" />
@@ -269,8 +271,8 @@ export function DonationCheckout({
               className={cn(
                 'rounded-lg border px-3 py-2.5 text-left transition-all flex items-center gap-2',
                 paymentType === 'bank'
-                  ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300'
-                  : 'border-border bg-card text-foreground hover:border-emerald-300'
+                  ? 'border-[var(--brand-primary,#10b981)] bg-[color-mix(in_srgb,var(--brand-primary,#10b981)_10%,transparent)] text-[var(--brand-primary,#10b981)]'
+                  : 'border-border bg-card text-foreground hover:border-[var(--brand-primary,#10b981)]'
               )}
             >
               <Landmark className="h-4 w-4" />
@@ -333,7 +335,7 @@ export function DonationCheckout({
             appearance: {
               theme: 'stripe',
               variables: {
-                colorPrimary: '#10b981',
+                colorPrimary: branding.primaryColor,
                 borderRadius: '8px',
               },
             },

@@ -4,22 +4,10 @@ import { createContext, useContext, useEffect, useState, useCallback, ReactNode 
 import { io, Socket } from 'socket.io-client';
 import { useAuth } from '@/providers/AuthProvider';
 import { useQueryClient } from '@tanstack/react-query';
+import { notificationApi } from '@dl/api';
+import type { Notification } from '@dl/api';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
-
-interface Notification {
-  id: string;
-  organizationId: string;
-  userId: string | null;
-  type: string;
-  category: string;
-  title: string;
-  message: string;
-  data?: Record<string, unknown>;
-  actionUrl?: string | null;
-  read: boolean;
-  createdAt: string;
-}
+const SOCKET_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
 
 interface SocketContextType {
   socket: Socket | null;
@@ -45,7 +33,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!user) return;
 
-    const newSocket = io(API_URL, {
+    const newSocket = io(SOCKET_URL, {
       path: '/socket.io',
       transports: ['websocket', 'polling'],
       withCredentials: true,
@@ -80,20 +68,16 @@ export function SocketProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!user) return;
 
-    fetch(`${API_URL}/api/notifications?limit=30`, { credentials: 'include' })
-      .then(res => res.json())
-      .then(json => {
-        if (json.data) setNotifications(json.data);
+    notificationApi.list({ limit: 30 })
+      .then(res => {
+        if (res.data) setNotifications(res.data);
       })
       .catch(() => {});
   }, [user]);
 
   const markAsRead = useCallback(async (id: string) => {
     try {
-      await fetch(`${API_URL}/api/notifications/${id}/read`, {
-        method: 'PATCH',
-        credentials: 'include',
-      });
+      await notificationApi.markRead(id);
       setNotifications(prev =>
         prev.map(n => n.id === id ? { ...n, read: true } : n)
       );
@@ -103,10 +87,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
 
   const markAllAsRead = useCallback(async () => {
     try {
-      await fetch(`${API_URL}/api/notifications/read-all`, {
-        method: 'PATCH',
-        credentials: 'include',
-      });
+      await notificationApi.markAllRead();
       setNotifications(prev => prev.map(n => ({ ...n, read: true })));
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
     } catch {}
@@ -114,10 +95,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
 
   const clearNotification = useCallback(async (id: string) => {
     try {
-      await fetch(`${API_URL}/api/notifications/${id}`, {
-        method: 'DELETE',
-        credentials: 'include',
-      });
+      await notificationApi.deleteNotification(id);
       setNotifications(prev => prev.filter(n => n.id !== id));
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
     } catch {}

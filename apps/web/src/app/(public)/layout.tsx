@@ -1,3 +1,5 @@
+import { BrandingProvider } from '@/providers/BrandingProvider';
+
 export default function PublicLayout({ children }: { children: React.ReactNode }) {
-  return <>{children}</>;
+  return <BrandingProvider>{children}</BrandingProvider>;
 }

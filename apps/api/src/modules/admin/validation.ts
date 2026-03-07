@@ -15,7 +15,7 @@ export const userListSchema = paginationSchema.extend({
 });
 
 export const donationListSchema = paginationSchema.extend({
-  organizationId: z.string().uuid().optional(),
+  organizationId: z.string().optional(),
   status: z.enum(['completed', 'pending', 'failed', 'refunded']).optional(),
   minAmount: z.coerce.number().min(0).optional(),
   maxAmount: z.coerce.number().min(0).optional(),
@@ -24,15 +24,15 @@ export const donationListSchema = paginationSchema.extend({
 });
 
 export const eventListSchema = paginationSchema.extend({
-  organizationId: z.string().uuid().optional(),
+  organizationId: z.string().optional(),
   status: z.enum(['draft', 'published', 'cancelled', 'completed']).optional(),
   startDate: z.string().optional(),
   endDate: z.string().optional(),
 });
 
 export const contactListSchema = paginationSchema.extend({
-  organizationId: z.string().uuid().optional(),
-  donorStatus: z.enum(['active', 'lapsed', 'new', 'major', 'recurring']).optional(),
+  organizationId: z.string().optional(),
+  donorStatus: z.string().optional(),
   search: z.string().max(200).optional(),
 });
 
@@ -67,7 +67,7 @@ export const updateOrgSchema = z.object({
   website: z.string().url().optional(),
   missionStatement: z.string().max(5000).optional(),
   einNumber: z.string().max(20).optional(),
-}).refine(data => Object.keys(data).length > 0, { message: 'At least one field required' });
+});
 
 export const updateMemberRoleSchema = z.object({
   role: z.enum(['admin', 'member', 'viewer']),

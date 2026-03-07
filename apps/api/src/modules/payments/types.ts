@@ -6,7 +6,8 @@ export type PaymentStatus =
   | 'succeeded'
   | 'failed'
   | 'refunded'
-  | 'partially_refunded';
+  | 'partially_refunded'
+  | 'disputed';
 export type SubscriptionPlan = 'free' | 'starter' | 'growth' | 'enterprise';
 export type SubscriptionStatus = 'active' | 'past_due' | 'canceled' | 'trialing' | 'unpaid';
 
@@ -84,6 +85,7 @@ export interface CreateDonationPaymentIntentInput {
   isRecurring?: boolean;
   recurringFrequency?: RecurringFrequency;
   paymentMethodTypes?: string[];
+  coverFees?: boolean;
 }
 
 export interface CreateTicketPaymentIntentInput {

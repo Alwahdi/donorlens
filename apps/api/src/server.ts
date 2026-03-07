@@ -55,6 +55,16 @@ import { communicationRoutes } from './modules/communications/routes.js';
 import { ontologyRoutes } from './infrastructure/ontology/routes.js';
 import { importExportRoutes } from './modules/import-export/routes.js';
 import { offlinePaymentRoutes } from './modules/offline-payments/routes.js';
+import { activityRoutes } from './modules/activity/routes.js';
+import { brandingRoutes } from './modules/branding/routes.js';
+import { recurringDonationRoutes } from './modules/recurring-donations/routes.js';
+import { publicDonorPortalRoutes } from './modules/recurring-donations/public-routes.js';
+import { formRoutes } from './modules/forms/routes.js';
+import { publicFormRoutes } from './modules/forms/public-routes.js';
+import { taxReceiptRoutes } from './modules/tax-receipts/routes.js';
+import { pledgeRoutes } from './modules/pledges/routes.js';
+import { matchingGiftRoutes } from './modules/matching-gifts/routes.js';
+import { publicMatchingGiftRoutes } from './modules/matching-gifts/public-routes.js';
 
 await initSentry();
 
@@ -148,14 +158,19 @@ await server.register(rateLimit, globalRateLimitConfig);
 await server.register(swagger, {
   openapi: {
     info: {
-      title: 'DonationLink API',
-      description: 'API for DonationLink - Modern fundraising platform',
-      version: '1.0.0',
+      title: 'DonorLens API',
+      description: 'Enterprise nonprofit CRM and fundraising platform API',
+      version: env.APP_VERSION || '1.0.0',
+      contact: {
+        name: 'DonorLens Support',
+        email: 'support@donorlens.com',
+        url: 'https://donorlens.com',
+      },
     },
     servers: [
       {
-        url: 'http://localhost:4000',
-        description: 'Development server',
+        url: env.API_URL || `http://localhost:${env.PORT}`,
+        description: env.NODE_ENV === 'production' ? 'Production server' : 'Development server',
       },
     ],
     components: {
@@ -256,6 +271,9 @@ server.addHook(
       '/public/events',
       '/api/payments/webhook',
       '/api/communications/webhook/sendgrid',
+      '/public/donor-portal',
+      '/public/forms',
+      '/public/matching-gifts',
     ],
   })
 );
@@ -300,6 +318,16 @@ await server.register(communicationRoutes);
 await server.register(ontologyRoutes);
 await server.register(importExportRoutes);
 await server.register(offlinePaymentRoutes);
+await server.register(activityRoutes);
+await server.register(brandingRoutes);
+await server.register(recurringDonationRoutes);
+await server.register(publicDonorPortalRoutes);
+await server.register(formRoutes);
+await server.register(publicFormRoutes);
+await server.register(taxReceiptRoutes);
+await server.register(pledgeRoutes);
+await server.register(matchingGiftRoutes);
+await server.register(publicMatchingGiftRoutes);
 
 // Global error handler for DomainError
 server.setErrorHandler((error, request, reply) => {

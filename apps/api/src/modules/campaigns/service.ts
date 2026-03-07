@@ -160,6 +160,7 @@ export class CampaignService {
         end_date: undefined,
         image_url: existing.imageUrl ?? existing.image_url ?? undefined,
         settings: existing.settings ?? {},
+        donation_tiers: existing.donationTiers ?? existing.donation_tiers ?? null,
       } as any,
       userId
     );

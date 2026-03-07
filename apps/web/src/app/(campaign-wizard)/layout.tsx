@@ -8,7 +8,7 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Create Campaign — DonorLens',
+  title: 'Create Campaign',
   description: 'Set up a new fundraising campaign.',
 };
 

@@ -29,9 +29,6 @@ const DonixBriefingWidget = lazy(() =>
 const ImpactCardWidget = lazy(() =>
   import('./widgets/ImpactCardWidget').then((m) => ({ default: m.ImpactCardWidget }))
 );
-const QuickActionsWidget = lazy(() =>
-  import('./widgets/QuickActionsWidget').then((m) => ({ default: m.QuickActionsWidget }))
-);
 const CampaignProgressWidget = lazy(() =>
   import('./widgets/CampaignProgressWidget').then((m) => ({ default: m.CampaignProgressWidget }))
 );
@@ -52,7 +49,6 @@ const WIDGET_MAP: Record<WidgetType, ComponentType<any>> = {
   'insight-feed': InsightFeedWidget,
   'donix-briefing': DonixBriefingWidget,
   'impact-card': ImpactCardWidget,
-  'quick-actions': QuickActionsWidget,
   'campaign-progress': CampaignProgressWidget,
   'event-calendar': EventCalendarWidget,
 };

@@ -22,7 +22,6 @@ const CATEGORIES: { key: WidgetCategory | 'all'; label: string }[] = [
   { key: 'chart', label: 'Charts' },
   { key: 'list', label: 'Lists' },
   { key: 'ai', label: 'AI' },
-  { key: 'action', label: 'Actions' },
 ];
 
 export function WidgetCatalog() {

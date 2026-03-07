@@ -1,6 +1,6 @@
 import * as repo from './repository.js';
-import { DEFAULT_LAYOUT } from './types.js';
-import type { WidgetInstance, DashboardLayout } from './types.js';
+import { DEFAULT_LAYOUT, BUILT_IN_TEMPLATES } from './types.js';
+import type { WidgetInstance, DashboardLayout, DashboardTemplate } from './types.js';
 
 function rowToLayout(row: any): DashboardLayout {
   return {
@@ -16,6 +16,23 @@ function rowToLayout(row: any): DashboardLayout {
     isDefault: row.isDefault ?? row.is_default ?? true,
     createdAt: row.createdAt ?? row.created_at,
     updatedAt: row.updatedAt ?? row.updated_at,
+  };
+}
+
+function rowToTemplate(row: any): DashboardTemplate {
+  const layout = rowToLayout(row);
+  const rawName = layout.name.replace(/^template:/, '');
+  const description =
+    typeof layout.globalFilters === 'object' && layout.globalFilters !== null
+      ? (layout.globalFilters as any).description ?? ''
+      : '';
+  return {
+    id: layout.id,
+    name: rawName,
+    description,
+    category: 'custom',
+    widgets: layout.widgets,
+    isBuiltIn: false,
   };
 }
 
@@ -59,4 +76,62 @@ export async function resetToDefault(
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   };
+}
+
+// ─── Templates ──────────────────────────────────────────────────────────────
+
+export async function listTemplates(
+  userId: string,
+  organizationId: string
+): Promise<DashboardTemplate[]> {
+  const userRows = await repo.findUserTemplates(userId, organizationId);
+  const custom = userRows.map(rowToTemplate);
+  return [...BUILT_IN_TEMPLATES, ...custom];
+}
+
+export async function saveAsTemplate(
+  userId: string,
+  organizationId: string,
+  name: string,
+  description: string
+): Promise<DashboardTemplate> {
+  const currentLayout = await getLayout(userId, organizationId);
+  const row = await repo.saveTemplate(
+    userId,
+    organizationId,
+    name,
+    description,
+    currentLayout.widgets
+  );
+  return rowToTemplate(row);
+}
+
+export async function deleteTemplate(
+  userId: string,
+  organizationId: string,
+  name: string
+): Promise<void> {
+  await repo.deleteTemplate(userId, organizationId, name);
+}
+
+export async function applyTemplate(
+  userId: string,
+  organizationId: string,
+  templateId: string
+): Promise<DashboardLayout> {
+  // Check built-in templates first
+  const builtIn = BUILT_IN_TEMPLATES.find((t) => t.id === templateId);
+  if (builtIn) {
+    return saveLayout(userId, organizationId, builtIn.widgets, {});
+  }
+
+  // Check user templates (templateId is the DB row id)
+  const userTemplates = await repo.findUserTemplates(userId, organizationId);
+  const found = userTemplates.find((r: any) => (r.id ?? r.id) === templateId);
+  if (found) {
+    const template = rowToTemplate(found);
+    return saveLayout(userId, organizationId, template.widgets, {});
+  }
+
+  throw new Error('Template not found');
 }

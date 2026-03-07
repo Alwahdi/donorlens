@@ -104,12 +104,13 @@ export const paymentRepository = {
     id: string,
     organizationId: string,
     refundAmountCents: number,
-    stripeRefundId: string
+    stripeRefundId: string,
+    originalAmountCents: number
   ): Promise<void> {
     await db
       .updateTable('payment_records')
       .set({
-        status: 'refunded',
+        status: refundAmountCents >= originalAmountCents ? 'refunded' : 'partially_refunded',
         refunded_at: new Date(),
         refund_amount_cents: refundAmountCents,
         stripe_refund_id: stripeRefundId,

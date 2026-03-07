@@ -1,30 +1,40 @@
+/**
+ * Donation hooks — thin wrappers around @dl/api.
+ *
+ * Maintains backward-compatible export names used throughout the app.
+ */
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { API_CONFIG } from '@/lib/api-client';
 import { getAvatarColor } from '@/lib/avatar';
+import {
+  donationApi,
+  donationKeys,
+  type Donation as ApiDonation,
+  type CreateDonationInput,
+  type DonationListFilters,
+} from '@dl/api';
+import { paymentApi } from '@dl/api';
 
-export interface Donation {
-  id: string;
-  amount: number;
-  currency: string;
-  date: string;
-  status: 'completed' | 'pending' | 'failed' | 'refunded';
-  paymentMethod: 'card' | 'bank' | 'cash' | 'check';
-  receiptNumber?: string;
+export interface Donation extends ApiDonation {
   donorName: string;
   initials: string;
   avatarColor: string;
   campaign?: string;
-  firstName?: string;
-  lastName?: string;
-  email?: string;
-  notes?: string;
-  contactId?: string;
-  campaignId?: string;
-  isRecurring?: boolean;
-  recurringFrequency?: string;
-  stripeSubscriptionId?: string;
-  createdAt?: string;
+}
+
+function enrich(d: ApiDonation): Donation {
+  const firstName = d.firstName || '';
+  const lastName = d.lastName || '';
+  const donorName = `${firstName} ${lastName}`.trim() || 'Unknown Donor';
+  const init = ((firstName[0] || '') + (lastName[0] || '')).toUpperCase() || '?';
+
+  return {
+    ...d,
+    donorName,
+    initials: init,
+    avatarColor: getAvatarColor(donorName),
+    campaign: d.campaignName ?? undefined,
+  };
 }
 
 interface CreateDonationValues {
@@ -38,99 +48,44 @@ interface CreateDonationValues {
   recurringFrequency?: string;
 }
 
-function mapDonation(d: any): Donation {
-  const firstName = d.firstName || '';
-  const lastName = d.lastName || '';
-  const donorName = `${firstName} ${lastName}`.trim() || 'Unknown Donor';
-  const init = ((firstName[0] || '') + (lastName[0] || '')).toUpperCase() || '?';
-
-  return {
-    ...d,
-    donorName,
-    firstName,
-    lastName,
-    initials: init,
-    avatarColor: getAvatarColor(donorName),
-    campaign: d.campaignName || d.campaign_name,
-    isRecurring: d.isRecurring ?? d.is_recurring ?? false,
-    recurringFrequency: d.recurringFrequency ?? d.recurring_frequency ?? undefined,
-    stripeSubscriptionId: d.stripeSubscriptionId ?? d.stripe_subscription_id ?? undefined,
-  };
-}
-
-async function fetchDonations(): Promise<Donation[]> {
-  const res = await fetch(`${API_CONFIG.baseURL}/api/donations?limit=100`, {
-    headers: { ...API_CONFIG.headers },
-    credentials: API_CONFIG.credentials,
-  });
-  if (!res.ok) throw new Error('Failed to fetch donations');
-  const json = await res.json();
-  return (json.data || []).map(mapDonation);
-}
-
-async function fetchDonation(id: string): Promise<Donation> {
-  const res = await fetch(`${API_CONFIG.baseURL}/api/donations/${id}`, {
-    headers: { ...API_CONFIG.headers },
-    credentials: API_CONFIG.credentials,
-  });
-  if (!res.ok) throw new Error('Failed to fetch donation');
-  const json = await res.json();
-  return mapDonation(json.data);
-}
-
-async function createDonation(data: CreateDonationValues) {
-  const res = await fetch(`${API_CONFIG.baseURL}/api/donations`, {
-    method: 'POST',
-    headers: { ...API_CONFIG.headers },
-    credentials: API_CONFIG.credentials,
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) throw new Error('Failed to create donation');
-  return res.json();
-}
-
-async function deleteDonationApi(id: string) {
-  const res = await fetch(`${API_CONFIG.baseURL}/api/donations/${id}`, {
-    method: 'DELETE',
-    headers: { ...API_CONFIG.headers },
-    credentials: API_CONFIG.credentials,
-  });
-  if (!res.ok) throw new Error('Failed to delete donation');
-  return true;
-}
-
 export function useDonations() {
   const queryClient = useQueryClient();
 
   const query = useQuery({
-    queryKey: ['donations'],
-    queryFn: fetchDonations,
+    queryKey: donationKeys.list({}),
+    queryFn: async () => {
+      const res = await donationApi.list({ limit: 100 });
+      const items = Array.isArray(res) ? res : (res as any).data ?? [];
+      return items.map(enrich);
+    },
   });
 
   const createMutation = useMutation({
-    mutationFn: createDonation,
+    mutationFn: (data: CreateDonationValues) =>
+      donationApi.create(data as CreateDonationInput),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['donations'] });
+      queryClient.invalidateQueries({ queryKey: donationKeys.all });
       toast.success('Donation recorded successfully');
     },
-    onError: (error) => {
+    onError: (error: Error) => {
       toast.error(`Failed to record donation: ${error.message}`);
     },
   });
 
   const deleteMutation = useMutation({
-    mutationFn: deleteDonationApi,
+    mutationFn: (id: string) => donationApi.delete(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['donations'] });
+      queryClient.invalidateQueries({ queryKey: donationKeys.all });
       toast.success('Donation deleted');
     },
-    onError: (error) => {
+    onError: (error: Error) => {
       toast.error(`Failed to delete donation: ${error.message}`);
     },
   });
 
   return {
     donations: query.data || [],
+    data: query.data || [],
     isLoading: query.isLoading,
     isError: query.isError,
     createDonation: createMutation.mutateAsync,
@@ -140,53 +95,44 @@ export function useDonations() {
 
 export function useDonation(id: string) {
   return useQuery({
-    queryKey: ['donations', id],
-    queryFn: () => fetchDonation(id),
+    queryKey: donationKeys.detail(id),
+    queryFn: async () => enrich(await donationApi.getById(id)),
     enabled: !!id,
   });
 }
 
-async function fetchDonationsFiltered(params: Record<string, string>): Promise<Donation[]> {
-  const qs = new URLSearchParams({ limit: '100', ...params }).toString();
-  const res = await fetch(`${API_CONFIG.baseURL}/api/donations?${qs}`, {
-    headers: { ...API_CONFIG.headers },
-    credentials: API_CONFIG.credentials,
-  });
-  if (!res.ok) throw new Error('Failed to fetch donations');
-  const json = await res.json();
-  return (json.data || []).map(mapDonation);
-}
-
-async function cancelRecurringDonationApi(subscriptionId: string) {
-  const res = await fetch(`${API_CONFIG.baseURL}/api/payments/recurring/${subscriptionId}`, {
-    method: 'DELETE',
-    headers: { ...API_CONFIG.headers },
-    credentials: API_CONFIG.credentials,
-  });
-  if (!res.ok) throw new Error('Failed to cancel recurring donation');
-  return true;
-}
-
 export function useDonationsByContact(contactId: string | undefined) {
   return useQuery({
-    queryKey: ['donations', 'contact', contactId],
-    queryFn: () => fetchDonationsFiltered({ contactId: contactId! }),
+    queryKey: donationKeys.byContact(contactId!),
+    queryFn: async () => {
+      const res = await donationApi.list({ contactId: contactId!, limit: 100 });
+      const items = Array.isArray(res) ? res : (res as any).data ?? [];
+      return items.map(enrich);
+    },
     enabled: !!contactId,
   });
 }
 
 export function useDonationsByCampaign(campaignId: string | undefined) {
   return useQuery({
-    queryKey: ['donations', 'campaign', campaignId],
-    queryFn: () => fetchDonationsFiltered({ campaignId: campaignId! }),
+    queryKey: donationKeys.byCampaign(campaignId!),
+    queryFn: async () => {
+      const res = await donationApi.list({ campaignId: campaignId!, limit: 100 });
+      const items = Array.isArray(res) ? res : (res as any).data ?? [];
+      return items.map(enrich);
+    },
     enabled: !!campaignId,
   });
 }
 
 export function useRecurringDonations() {
   return useQuery({
-    queryKey: ['donations', 'recurring'],
-    queryFn: () => fetchDonationsFiltered({ isRecurring: 'true' }),
+    queryKey: donationKeys.recurring(),
+    queryFn: async () => {
+      const res = await donationApi.list({ isRecurring: true, limit: 100 });
+      const items = Array.isArray(res) ? res : (res as any).data ?? [];
+      return items.map(enrich);
+    },
   });
 }
 
@@ -194,13 +140,20 @@ export function useCancelRecurringDonation() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: cancelRecurringDonationApi,
+    mutationFn: (subscriptionId: string) =>
+      paymentApi.cancelRecurringDonation(subscriptionId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['donations'] });
+      queryClient.invalidateQueries({ queryKey: donationKeys.all });
       toast.success('Recurring donation cancelled');
     },
-    onError: (error) => {
+    onError: (error: Error) => {
       toast.error(`Failed to cancel: ${error.message}`);
     },
+  });
+}
+
+export function useResendReceipt() {
+  return useMutation({
+    mutationFn: (donationId: string) => donationApi.resendReceipt(donationId),
   });
 }

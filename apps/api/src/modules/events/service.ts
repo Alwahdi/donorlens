@@ -7,9 +7,14 @@ import {
   EventAttendeeRepository,
   eventAttendeeRepository,
 } from './repositories/event-attendee.repository.js';
+import {
+  EventInvitationRepository,
+  eventInvitationRepository,
+} from './repositories/event-invitation.repository.js';
 import { cache } from '../../infrastructure/cache/redis.js';
 import { eventBus } from '../../infrastructure/events/bus.js';
-import { withTransaction } from '../../infrastructure/database/kysely.js';
+import { DomainEvents } from '../../infrastructure/events/domain-events.js';
+import { db, withTransaction } from '../../infrastructure/database/kysely.js';
 import {
   NotFoundError,
   ConflictError,
@@ -23,6 +28,9 @@ import type {
   UpdateTicketDto,
   CreateAttendeeDto,
   UpdateAttendeeDto,
+  SendInvitationsDto,
+  InvitationFiltersDto,
+  ResendInvitationsDto,
 } from './validation.js';
 import type { PaginationResult } from '../../infrastructure/database/base-repository.js';
 
@@ -30,7 +38,8 @@ export class EventService {
   constructor(
     private readonly repository: EventRepository = eventRepository,
     private readonly ticketRepo: EventTicketRepository = eventTicketRepository,
-    private readonly attendeeRepo: EventAttendeeRepository = eventAttendeeRepository
+    private readonly attendeeRepo: EventAttendeeRepository = eventAttendeeRepository,
+    private readonly invitationRepo: EventInvitationRepository = eventInvitationRepository
   ) {}
 
   // ── Events CRUD ────────────────────────────────────────────────────────────
@@ -262,6 +271,280 @@ export class EventService {
   async getStats(organizationId: string, eventId: string) {
     await this.getEvent(organizationId, eventId);
     return this.repository.getStats(eventId);
+  }
+
+  // ── Invitations ────────────────────────────────────────────────────────
+
+  async sendInvitations(
+    organizationId: string,
+    eventId: string,
+    data: SendInvitationsDto,
+    userId: string
+  ): Promise<{ sent: number; skipped: number; invitations: any[] }> {
+    const event = await this.getEvent(organizationId, eventId);
+
+    const emailEntries: Array<{ email: string; first_name?: string; last_name?: string; contact_id?: string }> = [];
+
+    if (data.contact_ids && data.contact_ids.length > 0) {
+      const contacts = await db
+        .selectFrom('contacts')
+        .where('id', 'in', data.contact_ids)
+        .where('organization_id', '=', organizationId)
+        .where('deleted_at', 'is', null)
+        .select(['id', 'first_name', 'last_name', 'email'])
+        .execute();
+
+      for (const c of contacts) {
+        const cc = c as any;
+        if (cc.email) {
+          emailEntries.push({
+            email: cc.email,
+            first_name: cc.firstName ?? cc.first_name ?? undefined,
+            last_name: cc.lastName ?? cc.last_name ?? undefined,
+            contact_id: cc.id,
+          });
+        }
+      }
+    }
+
+    if (data.emails && data.emails.length > 0) {
+      for (const e of data.emails) {
+        emailEntries.push({
+          email: e.email,
+          first_name: e.first_name,
+          last_name: e.last_name,
+        });
+      }
+    }
+
+    const uniqueEmails = new Map<string, typeof emailEntries[0]>();
+    for (const entry of emailEntries) {
+      const key = entry.email.toLowerCase();
+      if (!uniqueEmails.has(key)) uniqueEmails.set(key, entry);
+    }
+
+    const existingAttendees = await db
+      .selectFrom('event_attendees')
+      .where('event_id', '=', eventId)
+      .where('status', '!=', 'cancelled')
+      .select(['email'])
+      .execute();
+    const attendeeEmails = new Set(existingAttendees.map((a: any) => (a.email ?? '').toLowerCase()));
+
+    const toInsert: any[] = [];
+    let skipped = 0;
+
+    for (const [, entry] of uniqueEmails) {
+      if (attendeeEmails.has(entry.email.toLowerCase())) {
+        skipped++;
+        continue;
+      }
+      toInsert.push({
+        event_id: eventId,
+        organization_id: organizationId,
+        contact_id: (entry as any).contact_id ?? null,
+        email: entry.email,
+        first_name: entry.first_name ?? null,
+        last_name: entry.last_name ?? null,
+        status: 'pending',
+        custom_message: data.custom_message ?? null,
+        ticket_id: data.ticket_id ?? null,
+        created_by: userId,
+      });
+    }
+
+    const invitations = await this.invitationRepo.createBulk(toInsert);
+    const insertedCount = invitations.length;
+    skipped += toInsert.length - insertedCount;
+
+    if (invitations.length > 0) {
+      await eventBus.publish(DomainEvents.EVENT_INVITATION_SENT, {
+        eventId,
+        organizationId,
+        userId,
+        invitations: invitations.map((inv: any) => ({
+          id: inv.id,
+          email: inv.email,
+          firstName: inv.firstName ?? inv.first_name,
+          lastName: inv.lastName ?? inv.last_name,
+          rsvpToken: inv.rsvpToken ?? inv.rsvp_token,
+          customMessage: inv.customMessage ?? inv.custom_message,
+        })),
+        eventName: event.name,
+        startDate: event.startDate ?? event.start_date,
+        venue: event.venueName ?? event.venue_name ?? 'TBD',
+        isVirtual: event.isVirtual ?? event.is_virtual ?? false,
+        virtualUrl: event.virtualUrl ?? event.virtual_url,
+      });
+    }
+
+    return { sent: insertedCount, skipped, invitations };
+  }
+
+  async listInvitations(
+    organizationId: string,
+    eventId: string,
+    filters: InvitationFiltersDto
+  ): Promise<PaginationResult<any>> {
+    await this.getEvent(organizationId, eventId);
+    return this.invitationRepo.findByEvent(eventId, filters);
+  }
+
+  async getInvitationStats(organizationId: string, eventId: string) {
+    await this.getEvent(organizationId, eventId);
+    return this.invitationRepo.getStats(eventId);
+  }
+
+  async resendInvitations(
+    organizationId: string,
+    eventId: string,
+    data: ResendInvitationsDto,
+    userId: string
+  ): Promise<{ resent: number }> {
+    const event = await this.getEvent(organizationId, eventId);
+
+    let invitations: any[];
+    if (data.invitation_ids && data.invitation_ids.length > 0) {
+      const all = await Promise.all(
+        data.invitation_ids.map((id) => this.invitationRepo.findById(id))
+      );
+      invitations = all.filter((inv) => inv && inv.eventId === eventId);
+    } else {
+      invitations = await this.invitationRepo.findPendingForResend(eventId);
+    }
+
+    if (invitations.length === 0) return { resent: 0 };
+
+    const ids = invitations.map((inv: any) => inv.id);
+    await this.invitationRepo.bulkUpdateStatus(ids, {
+      status: 'pending',
+      sent_at: null,
+    });
+
+    await eventBus.publish(DomainEvents.EVENT_INVITATION_SENT, {
+      eventId,
+      organizationId,
+      userId,
+      invitations: invitations.map((inv: any) => ({
+        id: inv.id,
+        email: inv.email,
+        firstName: inv.firstName ?? inv.first_name,
+        lastName: inv.lastName ?? inv.last_name,
+        rsvpToken: inv.rsvpToken ?? inv.rsvp_token,
+        customMessage: inv.customMessage ?? inv.custom_message,
+      })),
+      eventName: event.name,
+      startDate: event.startDate ?? event.start_date,
+      venue: event.venueName ?? event.venue_name ?? 'TBD',
+      isVirtual: event.isVirtual ?? event.is_virtual ?? false,
+      virtualUrl: event.virtualUrl ?? event.virtual_url,
+    });
+
+    return { resent: invitations.length };
+  }
+
+  async getInvitationByToken(token: string): Promise<any> {
+    const row = await this.invitationRepo.findByToken(token);
+    if (!row) {
+      throw new NotFoundError('Invitation not found', 'INVITATION_NOT_FOUND');
+    }
+    return {
+      invitation: {
+        id: row.id,
+        eventId: row.eventId,
+        organizationId: row.organizationId,
+        contactId: row.contactId,
+        email: row.email,
+        firstName: row.firstName,
+        lastName: row.lastName,
+        status: row.status,
+        rsvpToken: row.rsvpToken,
+        customMessage: row.customMessage,
+        ticketId: row.ticketId,
+        sentAt: row.sentAt,
+        openedAt: row.openedAt,
+        respondedAt: row.respondedAt,
+        responseNote: row.responseNote,
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+      },
+      event: {
+        id: row.eventId,
+        name: row.eventName,
+        description: row.eventDescription ?? null,
+        startDate: row.eventStartDate,
+        endDate: row.eventEndDate ?? null,
+        venueName: row.eventVenueName ?? null,
+        venueAddress: row.eventVenueAddress ?? null,
+        isVirtual: row.eventIsVirtual ?? false,
+        virtualUrl: row.eventVirtualUrl ?? null,
+        coverImageUrl: row.eventCoverImageUrl ?? null,
+        organizationName: row.organizationName,
+        organizationLogo: null,
+      },
+    };
+  }
+
+  async respondToInvitation(
+    token: string,
+    response: 'accepted' | 'declined' | 'maybe',
+    note?: string
+  ): Promise<any> {
+    const invitation = await this.invitationRepo.findByToken(token);
+    if (!invitation) {
+      throw new NotFoundError('Invitation not found', 'INVITATION_NOT_FOUND');
+    }
+
+    const updated = await this.invitationRepo.updateByToken(token, {
+      status: response,
+      responded_at: new Date(),
+      response_note: note ?? null,
+    });
+
+    if (response === 'accepted') {
+      const existingAttendee = await this.attendeeRepo.findByEmail(
+        invitation.eventId,
+        invitation.email
+      );
+
+      if (!existingAttendee) {
+        try {
+          await withTransaction(async () => {
+            const attendee = await this.attendeeRepo.create(
+              {
+                event_id: invitation.eventId,
+                contact_id: invitation.contactId ?? null,
+                first_name: invitation.firstName ?? invitation.email.split('@')[0],
+                last_name: invitation.lastName ?? '',
+                email: invitation.email,
+                ticket_id: invitation.ticketId ?? null,
+                status: 'registered',
+              },
+              invitation.createdBy ?? 'system'
+            );
+
+            if (invitation.ticketId) {
+              await this.ticketRepo.incrementSoldCount(invitation.ticketId, 1);
+            }
+
+            return attendee;
+          });
+        } catch {
+          // Attendee already exists (race condition) — acceptable
+        }
+      }
+    }
+
+    await eventBus.publish(DomainEvents.EVENT_INVITATION_RSVP, {
+      eventId: invitation.eventId,
+      organizationId: invitation.organizationId,
+      invitationId: invitation.id,
+      email: invitation.email,
+      response,
+      note,
+    });
+
+    return updated;
   }
 
   // ── Helpers ────────────────────────────────────────────────────────────────

@@ -22,7 +22,7 @@ export const paymentApi = {
 
   createPublicDonationIntent: (
     slug: string,
-    data: { amountCents: number; donorEmail?: string; donorName?: string }
+    data: { amountCents: number; donorEmail?: string; donorName?: string; coverFees?: boolean }
   ): Promise<PaymentIntentResult> =>
     apiClient.post(`/public/campaigns/${slug}/donate-intent`, data),
 

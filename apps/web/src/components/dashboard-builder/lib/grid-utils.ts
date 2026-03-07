@@ -1,7 +1,7 @@
 import type { WidgetInstance } from '@dl/api';
 
 export const GRID_COLS = 12;
-export const ROW_HEIGHT_PX = 100;
+export const ROW_HEIGHT_PX = 120;
 export const GAP_PX = 12;
 
 export function widgetsOverlap(a: WidgetInstance, b: WidgetInstance): boolean {

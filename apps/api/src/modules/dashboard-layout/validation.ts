@@ -16,4 +16,9 @@ export const saveLayoutSchema = z.object({
   globalFilters: z.record(z.unknown()).default({}),
 });
 
+export const saveTemplateSchema = z.object({
+  name: z.string().min(1).max(100),
+  description: z.string().max(500).default(''),
+});
+
 export type SaveLayoutInput = z.infer<typeof saveLayoutSchema>;

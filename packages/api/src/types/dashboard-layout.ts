@@ -11,7 +11,6 @@ export const WIDGET_TYPES = [
   'insight-feed',
   'donix-briefing',
   'impact-card',
-  'quick-actions',
   'campaign-progress',
   'event-calendar',
 ] as const;
@@ -55,4 +54,13 @@ export interface WidgetCatalogEntry {
 export interface SaveLayoutInput {
   widgets: WidgetInstance[];
   globalFilters: Record<string, unknown>;
+}
+
+export interface DashboardTemplate {
+  id: string;
+  name: string;
+  description: string;
+  category: 'general' | 'fundraising' | 'events' | 'analytics' | 'custom';
+  widgets: WidgetInstance[];
+  isBuiltIn: boolean;
 }

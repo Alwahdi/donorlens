@@ -16,6 +16,7 @@ import { eventBus } from '../../infrastructure/events/bus.js';
 import { DomainEvents } from '../../infrastructure/events/domain-events.js';
 import type Stripe from 'stripe';
 import { PLATFORM_FEE_PERCENT } from './types.js';
+import { cache } from '../../infrastructure/cache/redis.js';
 
 export async function handleStripeWebhook(request: FastifyRequest, reply: FastifyReply) {
   const sig = request.headers['stripe-signature'];
@@ -74,17 +75,23 @@ async function dispatchWebhookEvent(event: Stripe.Event) {
       });
       logger.info({ intentId: intent.id }, 'Payment succeeded');
 
-      // Generate receipt for donations
-      if (intent.metadata?.referenceType === 'donation' && intent.metadata?.donationId) {
-        await handleDonationReceipt(
-          intent.metadata.donationId,
-          intent.metadata.organizationId
-        ).catch((err) =>
-          logger.error(
-            { err, donationId: intent.metadata.donationId },
-            'Failed to generate donation receipt'
-          )
-        );
+      // Handle donation completion
+      if (intent.metadata?.referenceType === 'donation') {
+        let donationId: string | undefined = intent.metadata.donationId;
+
+        // Public donations don't have a donationId — create the donation row now
+        if (!donationId && intent.metadata.donationRef) {
+          donationId = await handlePublicDonationCreation(intent).catch((err): undefined => {
+            logger.error({ err, intentId: intent.id }, 'Failed to create public donation record');
+            return undefined;
+          });
+        }
+
+        if (donationId) {
+          await handleDonationReceipt(donationId, intent.metadata.organizationId).catch((err) =>
+            logger.error({ err, donationId }, 'Failed to generate donation receipt')
+          );
+        }
       }
 
       // Send ticket confirmation email
@@ -382,13 +389,205 @@ async function dispatchWebhookEvent(event: Stripe.Event) {
         }).catch((err) => logger.warn({ err }, 'Event publish failed'));
       }
 
+      // Sync donation status from payment record
+      if (charge.payment_intent) {
+        const intentId = typeof charge.payment_intent === 'string' ? charge.payment_intent : charge.payment_intent.id;
+        const record = await paymentRepository.findByIntentId(intentId);
+        if (record?.referenceType === 'donation' && record.referenceId) {
+          const isFullRefund = charge.amount_refunded >= charge.amount;
+          await db
+            .updateTable('donations')
+            .set({ status: isFullRefund ? 'refunded' : 'completed' } as any)
+            .where('id', '=', record.referenceId)
+            .where('organization_id', '=', record.organizationId)
+            .execute();
+        }
+      }
+
       logger.info({ chargeId: charge.id }, 'Charge refunded');
+      break;
+    }
+
+    case 'charge.dispute.created': {
+      const dispute = event.data.object as Stripe.Dispute;
+      const intentId = typeof dispute.payment_intent === 'string'
+        ? dispute.payment_intent
+        : dispute.payment_intent?.id;
+
+      if (intentId) {
+        const record = await paymentRepository.findByIntentId(intentId);
+        if (record) {
+          await paymentRepository.updateStatus(intentId, 'disputed');
+
+          if (record.referenceType === 'donation' && record.referenceId) {
+            eventBus.publish(DomainEvents.DONATION_DISPUTED, {
+              donationId: record.referenceId,
+              organizationId: record.organizationId,
+              disputeId: dispute.id,
+              reason: dispute.reason,
+              amount: dispute.amount,
+            }).catch((err) => logger.warn({ err }, 'Event publish failed'));
+          }
+        }
+      }
+
+      logger.warn({ disputeId: dispute.id, reason: dispute.reason }, 'Stripe dispute opened');
+      break;
+    }
+
+    case 'charge.dispute.closed': {
+      const dispute = event.data.object as Stripe.Dispute;
+      const intentId = typeof dispute.payment_intent === 'string'
+        ? dispute.payment_intent
+        : dispute.payment_intent?.id;
+
+      if (intentId) {
+        const record = await paymentRepository.findByIntentId(intentId);
+        if (record) {
+          // won = org keeps money, lost = refunded to donor
+          const newStatus = dispute.status === 'won' ? 'succeeded' : 'refunded';
+          await paymentRepository.updateStatus(intentId, newStatus);
+
+          if (record.referenceType === 'donation' && record.referenceId) {
+            const donationStatus = dispute.status === 'won' ? 'completed' : 'refunded';
+            await db
+              .updateTable('donations')
+              .set({ status: donationStatus } as any)
+              .where('id', '=', record.referenceId)
+              .where('organization_id', '=', record.organizationId)
+              .execute();
+
+            eventBus.publish(DomainEvents.DONATION_DISPUTE_CLOSED, {
+              donationId: record.referenceId,
+              organizationId: record.organizationId,
+              disputeId: dispute.id,
+              outcome: dispute.status,
+            }).catch((err) => logger.warn({ err }, 'Event publish failed'));
+          }
+        }
+      }
+
+      logger.info({ disputeId: dispute.id, status: dispute.status }, 'Stripe dispute closed');
       break;
     }
 
     default:
       logger.debug({ eventType: event.type }, 'Unhandled webhook event type');
   }
+}
+
+async function handlePublicDonationCreation(intent: Stripe.PaymentIntent): Promise<string | undefined> {
+  const { organizationId, campaignId, donationRef } = intent.metadata;
+  if (!organizationId || !donationRef) return undefined;
+
+  // Get donor info from payment_records metadata (not stored in Stripe metadata)
+  const record = await paymentRepository.findByIntentId(intent.id);
+  const donorEmail = record?.metadata?.donorEmail as string | undefined;
+  const donorName = record?.metadata?.donorName as string | undefined;
+  const originalAmountCents = record?.metadata?.originalAmountCents as number | undefined;
+  const donationAmountCents = originalAmountCents ?? intent.amount;
+
+  // Find or create contact if we have an email
+  let contactId: string | null = null;
+  if (donorEmail) {
+    const existing = await db
+      .selectFrom('contacts')
+      .select('id')
+      .where('organization_id', '=', organizationId)
+      .where('email', '=', donorEmail)
+      .executeTakeFirst();
+
+    if (existing) {
+      contactId = existing.id;
+    } else {
+      const nameParts = donorName?.split(' ') ?? [];
+      const firstName = nameParts[0] ?? 'Anonymous';
+      const lastName = nameParts.slice(1).join(' ') || null;
+
+      const newContact = await db
+        .insertInto('contacts')
+        .values({
+          organization_id: organizationId,
+          email: donorEmail,
+          first_name: firstName,
+          last_name: lastName,
+          donor_status: 'active',
+        } as any)
+        .returning('id')
+        .executeTakeFirst();
+      contactId = newContact?.id ?? null;
+    }
+  }
+
+  // Create the donation row
+  const donation = await db
+    .insertInto('donations')
+    .values({
+      organization_id: organizationId,
+      campaign_id: campaignId ?? null,
+      contact_id: contactId,
+      amount: donationAmountCents / 100,
+      currency: intent.currency ?? 'usd',
+      status: 'completed',
+      payment_method: 'card',
+      stripe_payment_intent_id: intent.id,
+      donor_email: donorEmail ?? null,
+      donor_name: donorName ?? null,
+      date: new Date(),
+    } as any)
+    .returningAll()
+    .executeTakeFirstOrThrow();
+
+  // Link the payment_record to the new donation
+  if (record) {
+    await db
+      .updateTable('payment_records')
+      .set({ reference_id: donation.id } as any)
+      .where('id', '=', record.id)
+      .execute();
+  }
+
+  // Update campaign raised amount
+  if (campaignId) {
+    await db
+      .updateTable('campaigns')
+      .set((eb: any) => ({
+        raised_amount: eb('raised_amount', '+', donationAmountCents / 100),
+      }))
+      .where('id', '=', campaignId)
+      .where('organization_id', '=', organizationId)
+      .execute();
+  }
+
+  // Update contact donor stats
+  if (contactId) {
+    await db
+      .updateTable('contacts')
+      .set((eb: any) => ({
+        total_given: eb('total_given', '+', donationAmountCents / 100),
+        total_gifts: eb('total_gifts', '+', 1),
+        last_gift_date: new Date(),
+        donor_status: 'active',
+      }))
+      .where('id', '=', contactId)
+      .where('organization_id', '=', organizationId)
+      .execute();
+  }
+
+  // Invalidate caches so dashboard/campaign pages reflect new data
+  await Promise.all([
+    cache.clear(`donations:list:${organizationId}:*`),
+    cache.clear(`campaigns:list:${organizationId}:*`),
+    cache.clear(`contacts:list:${organizationId}:*`),
+    cache.clear(`dashboard:stats:${organizationId}*`),
+  ]).catch((err) => logger.warn({ err }, 'Cache invalidation failed'));
+
+  logger.info(
+    { donationId: donation.id, intentId: intent.id, campaignId, contactId },
+    'Public donation record created from webhook'
+  );
+
+  return donation.id;
 }
 
 async function handleDonationReceipt(donationId: string, organizationId: string): Promise<void> {

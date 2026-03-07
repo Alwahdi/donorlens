@@ -45,22 +45,24 @@ export interface WorkflowRecord {
   updated_at: string;
 }
 
-export function mapWorkflow(r: WorkflowRecord): Workflow {
+export function mapWorkflow(r: WorkflowRecord & Record<string, any>): Workflow {
+  const rawTriggerConfig = r.triggerConfig ?? r.trigger_config;
+  const rawSteps = r.steps;
   return {
     id: r.id,
-    organizationId: r.organization_id,
+    organizationId: r.organizationId ?? r.organization_id,
     name: r.name,
     description: r.description,
     status: r.status,
-    triggerType: r.trigger_type,
-    triggerConfig: typeof r.trigger_config === 'string' ? JSON.parse(r.trigger_config) : (r.trigger_config ?? {}),
-    steps: typeof r.steps === 'string' ? JSON.parse(r.steps) : (r.steps ?? []),
-    templateId: r.template_id,
-    runCount: r.run_count ?? 0,
-    lastRunAt: r.last_run_at,
-    createdBy: r.created_by,
-    createdAt: r.created_at,
-    updatedAt: r.updated_at,
+    triggerType: r.triggerType ?? r.trigger_type,
+    triggerConfig: typeof rawTriggerConfig === 'string' ? JSON.parse(rawTriggerConfig) : (rawTriggerConfig ?? {}),
+    steps: typeof rawSteps === 'string' ? JSON.parse(rawSteps) : (rawSteps ?? []),
+    templateId: r.templateId ?? r.template_id,
+    runCount: r.runCount ?? r.run_count ?? 0,
+    lastRunAt: r.lastRunAt ?? r.last_run_at,
+    createdBy: r.createdBy ?? r.created_by,
+    createdAt: r.createdAt ?? r.created_at,
+    updatedAt: r.updatedAt ?? r.updated_at,
   };
 }
 
@@ -90,18 +92,19 @@ export interface WorkflowRunRecord {
   error_message?: string;
 }
 
-export function mapWorkflowRun(r: WorkflowRunRecord): WorkflowRun {
+export function mapWorkflowRun(r: WorkflowRunRecord & Record<string, any>): WorkflowRun {
+  const rawStepResults = r.stepResults ?? r.step_results;
   return {
     id: r.id,
-    workflowId: r.workflow_id,
-    contactId: r.contact_id,
+    workflowId: r.workflowId ?? r.workflow_id,
+    contactId: r.contactId ?? r.contact_id,
     status: r.status,
-    currentStep: r.current_step ?? 0,
-    stepResults: typeof r.step_results === 'string' ? JSON.parse(r.step_results) : (r.step_results ?? []),
-    startedAt: r.started_at,
-    completedAt: r.completed_at,
-    nextStepAt: r.next_step_at,
-    errorMessage: r.error_message,
+    currentStep: r.currentStep ?? r.current_step ?? 0,
+    stepResults: typeof rawStepResults === 'string' ? JSON.parse(rawStepResults) : (rawStepResults ?? []),
+    startedAt: r.startedAt ?? r.started_at,
+    completedAt: r.completedAt ?? r.completed_at,
+    nextStepAt: r.nextStepAt ?? r.next_step_at,
+    errorMessage: r.errorMessage ?? r.error_message,
   };
 }
 

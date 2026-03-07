@@ -1,6 +1,13 @@
 export type CampaignStatus = 'draft' | 'active' | 'paused' | 'completed';
 export type CampaignType = 'Annual' | 'Special' | 'Program' | 'Capital';
 
+export interface DonationTier {
+  name: string;
+  amount: number;
+  description?: string;
+  emoji?: string;
+}
+
 /** Frontend-facing Campaign shape (camelCase) */
 export interface Campaign {
   id: string;
@@ -15,6 +22,7 @@ export interface Campaign {
   startDate?: string;
   endDate?: string;
   imageUrl?: string;
+  donationTiers?: DonationTier[] | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -34,27 +42,30 @@ export interface CampaignRecord {
   start_date?: string;
   end_date?: string;
   image_url?: string;
+  donation_tiers?: DonationTier[] | null;
   created_at: string;
   updated_at: string;
 }
 
 /** Map a raw API record to the frontend Campaign shape */
-export function mapCampaign(r: CampaignRecord): Campaign {
+export function mapCampaign(r: CampaignRecord | Record<string, any>): Campaign {
+  const rec = r as any;
   return {
-    id: r.id,
-    name: r.name,
-    slug: r.slug,
-    description: r.description,
-    type: r.type,
-    status: r.status,
-    goalAmount: r.goal_amount ?? 0,
-    raisedAmount: r.raised_amount ?? 0,
-    donorCount: r.donor_count ?? 0,
-    startDate: r.start_date,
-    endDate: r.end_date,
-    imageUrl: r.image_url,
-    createdAt: r.created_at,
-    updatedAt: r.updated_at,
+    id: rec.id,
+    name: rec.name,
+    slug: rec.slug,
+    description: rec.description,
+    type: rec.type,
+    status: rec.status,
+    goalAmount: rec.goalAmount ?? rec.goal_amount ?? 0,
+    raisedAmount: rec.raisedAmount ?? rec.raised_amount ?? 0,
+    donorCount: rec.donorCount ?? rec.donor_count ?? 0,
+    startDate: rec.startDate ?? rec.start_date,
+    endDate: rec.endDate ?? rec.end_date,
+    imageUrl: rec.imageUrl ?? rec.image_url,
+    donationTiers: rec.donationTiers ?? rec.donation_tiers ?? null,
+    createdAt: rec.createdAt ?? rec.created_at,
+    updatedAt: rec.updatedAt ?? rec.updated_at,
   };
 }
 
@@ -67,6 +78,7 @@ export interface CreateCampaignInput {
   start_date?: string;
   end_date?: string;
   image_url?: string;
+  donation_tiers?: DonationTier[] | null;
 }
 
 export interface UpdateCampaignInput extends Partial<CreateCampaignInput> {

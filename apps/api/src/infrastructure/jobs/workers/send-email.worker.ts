@@ -277,6 +277,19 @@ queues.emails.process('send-email', async (job: Job<EmailJob>) => {
         break;
       }
 
+      case 'event-invitation': {
+        const { EventInvitationEmail } = await import('../../email/templates/EventInvitationEmail.js');
+        const { to, ...data } = payload;
+        const html = await render(EventInvitationEmail(data));
+        await emailService.send({
+          to,
+          subject: `You're invited to ${data.eventName}`,
+          html,
+          listUnsubscribe: data.unsubscribeUrl,
+        });
+        break;
+      }
+
       default: {
         const _exhaustive: never = type;
         logger.warn({ type: _exhaustive }, 'Unknown email job type');

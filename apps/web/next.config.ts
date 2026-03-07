@@ -14,8 +14,8 @@ const config: NextConfig = {
 };
 
 export default withSentryConfig(config, {
-  org: 'musaaid-ai',
-  project: 'javascript-nextjs',
+  org: process.env.SENTRY_ORG || 'donorlens',
+  project: process.env.SENTRY_PROJECT || 'donorlens-web',
   silent: !process.env.CI,
   widenClientFileUpload: true,
   disableLogger: true,

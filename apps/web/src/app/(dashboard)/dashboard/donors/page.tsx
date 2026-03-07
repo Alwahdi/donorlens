@@ -24,7 +24,7 @@ import { formatCurrency, formatDate } from '@/lib/format';
 import { containerVariants, itemVariants } from '@/lib/motion';
 import { cn } from '@dl/ui/lib/utils';
 import { AddDonorSheet } from '@/components/donors/add-donor-sheet';
-import { DonorDetailPanel } from '@/components/donors/donor-detail-panel';
+import { DonorProfilePanel } from '@/components/donors/donor-profile-panel';
 import { useDonorListQuery, useDonorMutations, type Donor } from '@dl/api';
 import { usePermissions } from '@/hooks/usePermissions';
 import { Permission } from '@/lib/permissions';
@@ -383,37 +383,10 @@ export default function DonorsPage() {
         donor={sheetState.getData<Donor>('add-donor') ?? undefined}
       />
 
-      <DonorDetailPanel
-        donor={
-          peekDonor
-            ? {
-                id: peekDonor.id,
-                firstName: peekDonor.firstName ?? '',
-                lastName: peekDonor.lastName ?? '',
-                email: peekDonor.email ?? undefined,
-                phone: peekDonor.phone ?? undefined,
-                donorStatus: peekDonor.donorStatus as any,
-                totalGiven: Number(peekDonor.totalGiven ?? 0),
-                totalGifts: Number(peekDonor.totalGifts ?? 0),
-                lastGiftDate: peekDonor.lastGiftDate ?? undefined,
-                tags: peekDonor.tags,
-              }
-            : null
-        }
+      <DonorProfilePanel
+        donorId={peekDonor?.id ?? null}
         open={!!peekDonor}
         onClose={() => setPeekDonor(null)}
-        onEdit={(d) => {
-          setPeekDonor(null);
-          const full = donors.find((x) => x.id === d.id);
-          if (full) sheetState.openSheet('add-donor', full);
-        }}
-        onDelete={(d) => {
-          setPeekDonor(null);
-          remove.mutate(d.id, {
-            onSuccess: () => actionDeps.toast.success(`${d.firstName} ${d.lastName} deleted`),
-            onError: () => actionDeps.toast.error('Failed to delete donor'),
-          });
-        }}
       />
     </motion.div>
   );

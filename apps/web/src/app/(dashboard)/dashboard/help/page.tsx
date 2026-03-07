@@ -126,9 +126,9 @@ const faqCategories = [
 ];
 
 const quickLinks = [
-  { label: 'Documentation', href: '/dashboard/help', icon: BookOpen },
-  { label: 'Video Tutorials', href: '/dashboard/help', icon: Zap },
-  { label: 'API Reference', href: '/dashboard/help', icon: FileText },
+  { label: 'Knowledge Base', href: '/dashboard/help', icon: BookOpen },
+  { label: 'Submit a Ticket', href: '/dashboard/help?tab=tickets', icon: FileText },
+  { label: 'Live Chat', href: '/dashboard/help?tab=chat', icon: Zap },
 ];
 
 export default function HelpPage() {
@@ -330,9 +330,8 @@ export default function HelpPage() {
                       key={link.label}
                       variant="outline"
                       className="h-auto py-4 flex-col gap-2"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        toast.info('Documentation coming soon');
+                      onClick={() => {
+                        window.location.href = link.href;
                       }}
                     >
                       <link.icon className="h-5 w-5" />

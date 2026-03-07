@@ -10,6 +10,7 @@ import { DashboardFilterProvider } from './contexts/DashboardFilterContext';
 import { DashboardGrid } from './DashboardGrid';
 import { DashboardFilterBar } from './DashboardFilterBar';
 import { WidgetCatalog } from './WidgetCatalog';
+import { DashboardTemplates } from './DashboardTemplates';
 import { useAutoSave, loadCachedLayout, clearCachedLayout } from './hooks/useAutoSave';
 import { DEFAULT_WIDGETS } from './lib/widget-registry';
 
@@ -32,6 +33,7 @@ function DashboardToolbar() {
       </div>
 
       <div className="flex items-center gap-2">
+        <DashboardTemplates />
         {editMode && (
           <>
             <WidgetCatalog />

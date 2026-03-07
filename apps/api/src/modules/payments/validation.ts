@@ -9,6 +9,7 @@ export const createDonationPaymentIntentSchema = z.object({
   isRecurring: z.boolean().optional(),
   recurringFrequency: z.enum(['monthly', 'quarterly', 'annually']).optional(),
   paymentMethodTypes: z.array(z.enum(['card', 'us_bank_account'])).optional(),
+  coverFees: z.boolean().optional(),
 });
 
 export const createTicketPaymentIntentSchema = z.object({
@@ -39,8 +40,9 @@ export const subscriptionSchema = z.object({
 
 export const publicDonationIntentSchema = z.object({
   amountCents: z.number().int().min(50, 'Minimum charge is $0.50').max(99_999_999_99, 'Amount cannot exceed $99,999,999.99'),
-  donorEmail: z.string().email().optional(),
+  donorEmail: z.string().min(1, 'Email is required so we can send your receipt').email('Please enter a valid email address'),
   donorName: z.string().max(255).optional(),
+  coverFees: z.boolean().optional(),
 });
 
 export const publicTicketIntentSchema = z.object({

@@ -7,19 +7,29 @@
 
 import { API_BASE_URL } from '../client';
 
+export interface PublicCampaignDonationTier {
+  name: string;
+  amount: number;
+  description?: string;
+  emoji?: string;
+}
+
 export interface PublicCampaign {
   id: string;
   name: string;
   slug: string;
   description?: string;
-  goal_amount?: number;
-  raised_amount?: number;
-  donor_count?: number;
+  goalAmount?: number;
+  raisedAmount?: number;
+  donorCount?: number;
   status: 'active';
-  start_date?: string;
-  end_date?: string;
-  image_url?: string;
-  organization_id: string;
+  startDate?: string;
+  endDate?: string;
+  imageUrl?: string;
+  donationTiers?: PublicCampaignDonationTier[] | null;
+  organizationId: string;
+  // Branding resolved by the API
+  branding?: Record<string, unknown>;
 }
 
 async function publicRequest<T>(endpoint: string): Promise<T> {

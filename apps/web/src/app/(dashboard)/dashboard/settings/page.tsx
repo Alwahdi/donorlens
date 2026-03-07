@@ -6,6 +6,7 @@ import {
   Settings2,
   Users,
   KeyRound,
+  Bell,
   AlertTriangle,
   UserPlus,
   Loader2,
@@ -27,7 +28,9 @@ import {
   ChevronDown,
   Check,
   X as XIcon,
+  Palette,
 } from 'lucide-react';
+import Link from 'next/link';
 import { toast } from 'sonner';
 import { Button } from '@dl/ui/components/ui/button';
 import { Input } from '@dl/ui/components/ui/input';
@@ -85,6 +88,12 @@ import {
   useChangePassword,
 } from '@/hooks/useSettings';
 import { useConnectAccountQuery, useSubscriptionQuery, usePaymentMutations } from '@dl/api';
+import {
+  useNotificationPreferencesQuery,
+  useNotificationMutations,
+  type NotificationCategory,
+} from '@dl/api';
+import { Switch } from '@dl/ui/components/ui/switch';
 
 // ---------------------------------------------------------------------------
 // General Tab
@@ -415,6 +424,86 @@ function TeamTab({ currentUserId }: { currentUserId: string }) {
         )}
       </motion.div>
     </motion.div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Notifications Tab
+// ---------------------------------------------------------------------------
+
+const NOTIF_CATEGORIES: { key: NotificationCategory; label: string }[] = [
+  { key: 'donations', label: 'Donations' },
+  { key: 'contacts', label: 'Contacts & Donors' },
+  { key: 'campaigns', label: 'Campaigns' },
+  { key: 'events', label: 'Events' },
+  { key: 'tasks', label: 'Tasks' },
+  { key: 'payments', label: 'Payments & Billing' },
+  { key: 'communications', label: 'Communications' },
+  { key: 'workflows', label: 'Automations' },
+  { key: 'ai', label: 'AI Insights' },
+  { key: 'members', label: 'Team Members' },
+  { key: 'imports', label: 'Data Imports' },
+  { key: 'onboarding', label: 'Onboarding' },
+  { key: 'system', label: 'System' },
+];
+
+function NotificationsTab() {
+  const { data: preferences = [], isLoading } = useNotificationPreferencesQuery();
+  const { updatePreferences } = useNotificationMutations();
+
+  const prefsMap = new Map(preferences.map((p) => [p.category, p]));
+
+  const handleToggle = (category: NotificationCategory, field: 'inApp' | 'email', value: boolean) => {
+    updatePreferences.mutate([{ category, [field]: value }], {
+      onSuccess: () => toast.success('Preference updated'),
+      onError: () => toast.error('Failed to update preference'),
+    });
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-12">
+        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h3 className="text-[15px] font-semibold">Notification Preferences</h3>
+        <p className="text-[13px] text-muted-foreground">Choose how you want to be notified.</p>
+      </div>
+
+      <div className="rounded-lg border border-border/60 overflow-hidden">
+        <div className="grid grid-cols-[1fr_70px_70px] gap-2 px-4 py-2.5 bg-muted/30 border-b border-border/60">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Category</span>
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground text-center">In-App</span>
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground text-center">Email</span>
+        </div>
+        {NOTIF_CATEGORIES.map(({ key, label }) => {
+          const pref = prefsMap.get(key);
+          return (
+            <div key={key} className="grid grid-cols-[1fr_70px_70px] gap-2 px-4 py-3 items-center border-b border-border/30 last:border-0">
+              <span className="text-[13px] text-foreground">{label}</span>
+              <div className="flex justify-center">
+                <Switch
+                  checked={pref?.inApp ?? true}
+                  onCheckedChange={(v) => handleToggle(key, 'inApp', v)}
+                  disabled={key === 'system'}
+                />
+              </div>
+              <div className="flex justify-center">
+                <Switch
+                  checked={pref?.email ?? true}
+                  onCheckedChange={(v) => handleToggle(key, 'email', v)}
+                />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -1086,6 +1175,10 @@ export default function SettingsPage() {
               <Users className="h-3.5 w-3.5 hidden sm:block" />
               Team
             </TabsTrigger>
+            <TabsTrigger value="notifications" className="gap-1.5">
+              <Bell className="h-3.5 w-3.5 hidden sm:block" />
+              Notifications
+            </TabsTrigger>
             <TabsTrigger value="account" className="gap-1.5">
               <KeyRound className="h-3.5 w-3.5 hidden sm:block" />
               Account
@@ -1098,8 +1191,30 @@ export default function SettingsPage() {
             )}
           </TabsList>
 
-          <TabsContent value="general">
+          <TabsContent value="general" className="space-y-6">
             {orgId && <GeneralTab orgId={orgId} />}
+
+            {canManageSettings && (
+              <motion.div variants={itemVariants}>
+                <Link
+                  href="/dashboard/settings/branding"
+                  className="group flex items-center justify-between border rounded-xl p-6 bg-card hover:border-primary/50 transition-colors"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
+                      <Palette className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <p className="font-medium">Branding</p>
+                      <p className="text-sm text-muted-foreground">
+                        Customize colors, logos, fonts, and public page appearance
+                      </p>
+                    </div>
+                  </div>
+                  <ArrowRight className="h-5 w-5 text-muted-foreground group-hover:text-primary transition-colors" />
+                </Link>
+              </motion.div>
+            )}
           </TabsContent>
 
           <TabsContent value="billing">
@@ -1109,6 +1224,10 @@ export default function SettingsPage() {
           <TabsContent value="team" className="space-y-6">
             {user?.id && <TeamTab currentUserId={user.id} />}
             <RolePermissionsPanel />
+          </TabsContent>
+
+          <TabsContent value="notifications">
+            <NotificationsTab />
           </TabsContent>
 
           <TabsContent value="account">

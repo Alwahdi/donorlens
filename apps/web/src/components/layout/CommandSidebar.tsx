@@ -29,6 +29,11 @@ import {
   Heart,
   Import,
   Lightbulb,
+  RefreshCw,
+  FileText,
+  Receipt,
+  HandCoins,
+  Building2,
 } from 'lucide-react';
 import { useInsightUnreadCountQuery } from '@dl/api';
 
@@ -50,6 +55,11 @@ const MAIN_NAV: NavItem[] = [
   { label: 'Automations', href: '/dashboard/automations', icon: Zap, color: 'text-yellow-400' },
   { label: 'Communications', href: '/dashboard/communications', icon: Mail, color: 'text-rose-400' },
   { label: 'Events', href: '/dashboard/events', icon: Calendar, color: 'text-orange-400' },
+  { label: 'Recurring', href: '/dashboard/recurring', icon: RefreshCw, color: 'text-lime-400' },
+  { label: 'Pledges', href: '/dashboard/pledges', icon: HandCoins, color: 'text-fuchsia-400' },
+  { label: 'Matching Gifts', href: '/dashboard/matching-gifts', icon: Building2, color: 'text-blue-400' },
+  { label: 'Forms', href: '/dashboard/forms', icon: FileText, color: 'text-purple-400' },
+  { label: 'Tax Receipts', href: '/dashboard/tax-receipts', icon: Receipt, color: 'text-stone-400' },
   { label: 'Insights', href: '/dashboard/insights', icon: Lightbulb, color: 'text-violet-400' },
   { label: 'Reports', href: '/dashboard/reports', icon: BarChart3, color: 'text-cyan-400' },
 ];

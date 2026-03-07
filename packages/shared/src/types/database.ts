@@ -65,6 +65,7 @@ export interface Campaign {
   end_date: Date | null;
   image_url: string | null;
   settings: Record<string, any>;
+  donation_tiers: Array<{ name: string; amount: number; description?: string; emoji?: string }> | null;
   created_at: Date;
   updated_at: Date;
 }

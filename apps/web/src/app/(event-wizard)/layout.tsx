@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Create Event — DonorLens',
+  title: 'Create Event',
   description: 'Set up a new fundraising event.',
 };
 

@@ -1,4 +1,4 @@
-import { Kysely, PostgresDialect, CamelCasePlugin, type Generated } from 'kysely';
+import { Kysely, PostgresDialect, CamelCasePlugin, type Generated, type ColumnType } from 'kysely';
 import { pool } from './client.js';
 import { logger } from '../observability/logger.js';
 import type { Organization, User, Contact, Campaign, Donation } from '@dl/shared/types';
@@ -9,6 +9,7 @@ export interface Database {
     deleted_at: Date | null;
     created_by: string | null;
     updated_by: string | null;
+    branding: ColumnType<Record<string, unknown>, Record<string, unknown> | undefined, Record<string, unknown> | undefined>;
   };
   users: User & {
     deleted_at: Date | null;
@@ -22,11 +23,13 @@ export interface Database {
     deleted_at: Date | null;
     created_by: string | null;
     updated_by: string | null;
+    branding_overrides: ColumnType<Record<string, unknown> | null, Record<string, unknown> | null | undefined, Record<string, unknown> | null | undefined>;
   };
   donations: Donation;
   events: EventRow;
   event_tickets: EventTicketRow;
   event_attendees: EventAttendeeRow;
+  event_invitations: EventInvitationRow;
   // Enterprise features
   feature_flags: FeatureFlag;
   audit_logs: AuditLog;
@@ -114,6 +117,26 @@ export interface Database {
   // Offline Payments
   organization_payment_methods: OrgPaymentMethodRow;
   offline_payment_reports: OfflinePaymentReportRow;
+
+  // Recurring Donations
+  recurring_donation_subscriptions: RecurringDonationSubscriptionRow;
+  dunning_events: DunningEventRow;
+
+  // Forms
+  forms: FormRow;
+  form_submissions: FormSubmissionRow;
+
+  // Tax Receipts
+  receipt_settings: ReceiptSettingsRow;
+  tax_receipt_log: TaxReceiptLogRow;
+
+  // Pledges
+  pledges: PledgeRow;
+  pledge_installments: PledgeInstallmentRow;
+
+  // Matching Gifts
+  matching_gift_companies: MatchingGiftCompanyRow;
+  matching_gift_requests: MatchingGiftRequestRow;
 }
 
 export interface NotificationRow {
@@ -204,6 +227,7 @@ export interface EventRow {
   registration_required: boolean;
   registration_deadline: Date | null;
   campaign_id: string | null;
+  branding_overrides: Record<string, unknown> | null;
   created_at: Date;
   updated_at: Date;
   deleted_at: Date | null;
@@ -245,6 +269,27 @@ export interface EventAttendeeRow {
   updated_at: Date;
   created_by: string | null;
   updated_by: string | null;
+}
+
+export interface EventInvitationRow {
+  id: string;
+  event_id: string;
+  organization_id: string;
+  contact_id: string | null;
+  email: string;
+  first_name: string | null;
+  last_name: string | null;
+  status: string;
+  rsvp_token: string;
+  custom_message: string | null;
+  ticket_id: string | null;
+  sent_at: Date | null;
+  opened_at: Date | null;
+  responded_at: Date | null;
+  response_note: string | null;
+  created_at: Date;
+  updated_at: Date;
+  created_by: string | null;
 }
 
 export interface FeatureFlag {
@@ -917,6 +962,185 @@ export interface OfflinePaymentReportRow {
   donation_id: string | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+}
+
+// ── Recurring Donations Row Types ─────────────────────────────────────────────
+
+export interface RecurringDonationSubscriptionRow {
+  id: Generated<string>;
+  organization_id: string;
+  contact_id: string;
+  donation_id: string | null;
+  stripe_subscription_id: string | null;
+  amount_cents: number;
+  currency: Generated<string>;
+  frequency: string;
+  status: Generated<string>;
+  next_payment_date: Date | null;
+  last_payment_date: Date | null;
+  retry_count: Generated<number>;
+  dunning_stage: Generated<string>;
+  portal_token_hash: string | null;
+  portal_token_expires_at: Date | null;
+  paused_at: Date | null;
+  canceled_at: Date | null;
+  cancel_reason: string | null;
+  created_by: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface DunningEventRow {
+  id: Generated<string>;
+  subscription_id: string;
+  event_type: string;
+  retry_number: number | null;
+  email_sent: Generated<boolean>;
+  notes: string | null;
+  created_at: Generated<Date>;
+}
+
+// ── Forms Row Types ──────────────────────────────────────────────────────────
+
+export interface FormRow {
+  id: Generated<string>;
+  organization_id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  status: Generated<string>;
+  fields: Record<string, any>;
+  settings: Generated<Record<string, any>>;
+  branding: Generated<Record<string, any>>;
+  campaign_id: string | null;
+  view_count: Generated<number>;
+  submission_count: Generated<number>;
+  created_by: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+  deleted_at: Date | null;
+}
+
+export interface FormSubmissionRow {
+  id: Generated<string>;
+  form_id: string;
+  organization_id: string;
+  contact_id: string | null;
+  donation_id: string | null;
+  data: Record<string, any>;
+  metadata: Generated<Record<string, any>>;
+  created_at: Generated<Date>;
+}
+
+// ── Tax Receipts Row Types ───────────────────────────────────────────────────
+
+export interface ReceiptSettingsRow {
+  id: Generated<string>;
+  organization_id: string;
+  receipt_prefix: Generated<string>;
+  next_sequence: Generated<number>;
+  org_legal_name: string | null;
+  org_ein: string | null;
+  org_address: string | null;
+  signature_name: string | null;
+  signature_title: string | null;
+  footer_text: string | null;
+  logo_url: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface TaxReceiptLogRow {
+  id: Generated<string>;
+  organization_id: string;
+  contact_id: string;
+  donation_id: string | null;
+  receipt_number: string;
+  receipt_type: string;
+  fiscal_year: number | null;
+  amount: number;
+  sent_at: Date | null;
+  sent_to: string | null;
+  batch_id: string | null;
+  created_at: Generated<Date>;
+}
+
+// ── Pledges Row Types ────────────────────────────────────────────────────────
+
+export interface PledgeRow {
+  id: Generated<string>;
+  organization_id: string;
+  contact_id: string;
+  campaign_id: string | null;
+  total_amount: number;
+  paid_amount: Generated<number>;
+  currency: Generated<string>;
+  status: Generated<string>;
+  frequency: string;
+  start_date: string;
+  end_date: string | null;
+  notes: string | null;
+  created_by: string | null;
+  updated_by: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+  deleted_at: Date | null;
+}
+
+export interface PledgeInstallmentRow {
+  id: Generated<string>;
+  pledge_id: string;
+  amount: number;
+  due_date: string;
+  status: Generated<string>;
+  paid_date: string | null;
+  donation_id: string | null;
+  notes: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+// ── Matching Gifts Row Types ─────────────────────────────────────────────────
+
+export interface MatchingGiftCompanyRow {
+  id: Generated<string>;
+  name: string;
+  domain: string | null;
+  match_ratio: Generated<number>;
+  min_amount: Generated<number>;
+  max_amount: number | null;
+  annual_max: number | null;
+  eligibility_notes: string | null;
+  submission_url: string | null;
+  verification_required: Generated<boolean>;
+  is_active: Generated<boolean>;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface MatchingGiftRequestRow {
+  id: Generated<string>;
+  organization_id: string;
+  donation_id: string;
+  contact_id: string;
+  company_id: string;
+  company_name: string;
+  donor_email: string | null;
+  status: Generated<string>;
+  estimated_amount: number;
+  received_amount: number | null;
+  matched_donation_id: string | null;
+  submitted_at: Date | null;
+  approved_at: Date | null;
+  received_at: Date | null;
+  denied_at: Date | null;
+  denied_reason: string | null;
+  notes: string | null;
+  created_by: string | null;
+  updated_by: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+  deleted_at: Date | null;
 }
 
 // Initialize Kysely with connection pool

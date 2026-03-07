@@ -51,7 +51,8 @@ export interface EventRecord {
   updated_at: string;
 }
 
-export function mapEvent(r: EventRecord): Event {
+export function mapEvent(r: EventRecord & Record<string, any>): Event {
+  const rawAttendeeCount = r.attendeeCount ?? r.attendee_count;
   return {
     id: r.id,
     name: r.name,
@@ -59,20 +60,20 @@ export function mapEvent(r: EventRecord): Event {
     description: r.description,
     type: r.type,
     status: r.status,
-    venueName: r.venue_name,
-    venueAddress: r.venue_address,
-    isVirtual: r.is_virtual ?? false,
-    virtualUrl: r.virtual_url,
-    startDate: r.start_date,
-    endDate: r.end_date,
+    venueName: r.venueName ?? r.venue_name,
+    venueAddress: r.venueAddress ?? r.venue_address,
+    isVirtual: r.isVirtual ?? r.is_virtual ?? false,
+    virtualUrl: r.virtualUrl ?? r.virtual_url,
+    startDate: r.startDate ?? r.start_date,
+    endDate: r.endDate ?? r.end_date,
     capacity: r.capacity,
-    coverImageUrl: r.cover_image_url,
-    registrationRequired: r.registration_required ?? false,
-    registrationDeadline: r.registration_deadline,
-    campaignId: r.campaign_id,
-    attendeeCount: r.attendee_count ? Number(r.attendee_count) : undefined,
-    createdAt: r.created_at,
-    updatedAt: r.updated_at,
+    coverImageUrl: r.coverImageUrl ?? r.cover_image_url,
+    registrationRequired: r.registrationRequired ?? r.registration_required ?? false,
+    registrationDeadline: r.registrationDeadline ?? r.registration_deadline,
+    campaignId: r.campaignId ?? r.campaign_id,
+    attendeeCount: rawAttendeeCount ? Number(rawAttendeeCount) : undefined,
+    createdAt: r.createdAt ?? r.created_at,
+    updatedAt: r.updatedAt ?? r.updated_at,
   };
 }
 
@@ -106,19 +107,19 @@ export interface EventTicketRecord {
   updated_at: string;
 }
 
-export function mapEventTicket(r: EventTicketRecord): EventTicket {
+export function mapEventTicket(r: EventTicketRecord & Record<string, any>): EventTicket {
   return {
     id: r.id,
-    eventId: r.event_id,
+    eventId: r.eventId ?? r.event_id,
     name: r.name,
     description: r.description,
     price: Number(r.price) ?? 0,
     capacity: r.capacity,
-    soldCount: r.sold_count ?? 0,
-    isActive: r.is_active ?? true,
-    sortOrder: r.sort_order ?? 0,
-    createdAt: r.created_at,
-    updatedAt: r.updated_at,
+    soldCount: r.soldCount ?? r.sold_count ?? 0,
+    isActive: r.isActive ?? r.is_active ?? true,
+    sortOrder: r.sortOrder ?? r.sort_order ?? 0,
+    createdAt: r.createdAt ?? r.created_at,
+    updatedAt: r.updatedAt ?? r.updated_at,
   };
 }
 
@@ -158,22 +159,22 @@ export interface EventAttendeeRecord {
   updated_at: string;
 }
 
-export function mapEventAttendee(r: EventAttendeeRecord): EventAttendee {
+export function mapEventAttendee(r: EventAttendeeRecord & Record<string, any>): EventAttendee {
   return {
     id: r.id,
-    eventId: r.event_id,
-    contactId: r.contact_id,
-    ticketId: r.ticket_id,
-    firstName: r.first_name,
-    lastName: r.last_name,
+    eventId: r.eventId ?? r.event_id,
+    contactId: r.contactId ?? r.contact_id,
+    ticketId: r.ticketId ?? r.ticket_id,
+    firstName: r.firstName ?? r.first_name,
+    lastName: r.lastName ?? r.last_name,
     email: r.email,
     phone: r.phone,
     status: r.status,
-    registrationDate: r.registration_date,
-    checkInDate: r.check_in_date,
+    registrationDate: r.registrationDate ?? r.registration_date,
+    checkInDate: r.checkInDate ?? r.check_in_date,
     notes: r.notes,
-    createdAt: r.created_at,
-    updatedAt: r.updated_at,
+    createdAt: r.createdAt ?? r.created_at,
+    updatedAt: r.updatedAt ?? r.updated_at,
   };
 }
 

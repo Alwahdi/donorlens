@@ -477,7 +477,7 @@ async function getDonationDetail(id: string) {
     FROM donations d
     LEFT JOIN contacts c ON c.id = d.contact_id
     LEFT JOIN organizations o ON o.id = d.organization_id
-    LEFT JOIN payment_records pr ON pr.reference_id = d.id AND pr.reference_type = 'donation'
+    LEFT JOIN payment_records pr ON pr.reference_id = d.id
     WHERE d.id = $1`,
     [id]
   );
