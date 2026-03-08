@@ -132,7 +132,7 @@ export const communicationApi = {
   },
 
   selectWinner(campaignId: string, variantId: string): Promise<void> {
-    return apiClient.post<void>(`${BASE}/${campaignId}/variants/${variantId}/winner`, {});
+    return apiClient.post<void>(`${BASE}/${campaignId}/variants/${variantId}/select-winner`, {});
   },
 
   // Analytics
@@ -168,7 +168,7 @@ export const communicationApi = {
   },
 
   suppressEmail(email: string): Promise<void> {
-    return apiClient.post<void>(SUPPRESSION_BASE, { email });
+    return apiClient.post<void>(SUPPRESSION_BASE, { email, reason: 'manual' });
   },
 
   unsuppressEmail(email: string): Promise<void> {

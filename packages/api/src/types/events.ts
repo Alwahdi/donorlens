@@ -289,3 +289,77 @@ export interface EventActivityEntry {
   details: Record<string, unknown>;
   createdAt: string;
 }
+
+export interface UpdateAttendeeInput {
+  status?: AttendeeStatus;
+  notes?: string;
+  check_in_date?: string;
+}
+
+export type WaitlistStatus = 'waiting' | 'offered' | 'accepted' | 'declined' | 'expired';
+
+export interface EventWaitlistEntry {
+  id: string;
+  eventId: string;
+  ticketId?: string;
+  contactId?: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone?: string;
+  position: number;
+  status: WaitlistStatus;
+  offeredAt?: string;
+  expiresAt?: string;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface EventWaitlistEntryRecord {
+  id: string;
+  event_id: string;
+  ticket_id?: string;
+  contact_id?: string;
+  first_name: string;
+  last_name: string;
+  email: string;
+  phone?: string;
+  position: number;
+  status: WaitlistStatus;
+  offered_at?: string;
+  expires_at?: string;
+  notes?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export function mapWaitlistEntry(r: EventWaitlistEntryRecord & Record<string, any>): EventWaitlistEntry {
+  return {
+    id: r.id,
+    eventId: r.eventId ?? r.event_id,
+    ticketId: r.ticketId ?? r.ticket_id,
+    contactId: r.contactId ?? r.contact_id,
+    firstName: r.firstName ?? r.first_name,
+    lastName: r.lastName ?? r.last_name,
+    email: r.email,
+    phone: r.phone,
+    position: r.position,
+    status: r.status,
+    offeredAt: r.offeredAt ?? r.offered_at,
+    expiresAt: r.expiresAt ?? r.expires_at,
+    notes: r.notes,
+    createdAt: r.createdAt ?? r.created_at,
+    updatedAt: r.updatedAt ?? r.updated_at,
+  };
+}
+
+export interface JoinWaitlistInput {
+  first_name: string;
+  last_name: string;
+  email: string;
+  phone?: string;
+  ticket_id?: string;
+  contact_id?: string;
+  notes?: string;
+}

@@ -164,6 +164,16 @@ export const activityFiltersSchema = z.object({
   offset: z.coerce.number().int().min(0).default(0),
 });
 
+export const joinWaitlistSchema = z.object({
+  first_name: z.string().min(1).max(255),
+  last_name: z.string().min(1).max(255),
+  email: z.string().email(),
+  phone: z.string().max(50).optional(),
+  ticket_id: z.string().uuid().optional(),
+  contact_id: z.string().uuid().optional(),
+  notes: z.string().optional(),
+});
+
 export type CreateEventDto = z.infer<typeof createEventSchema>;
 export type UpdateEventDto = z.infer<typeof updateEventSchema>;
 export type EventFiltersDto = z.infer<typeof eventFiltersSchema>;
@@ -181,3 +191,4 @@ export type TemplateFiltersDto = z.infer<typeof templateFiltersSchema>;
 export type SaveAsTemplateDto = z.infer<typeof saveAsTemplateSchema>;
 export type CreateFromTemplateDto = z.infer<typeof createFromTemplateSchema>;
 export type ActivityFiltersDto = z.infer<typeof activityFiltersSchema>;
+export type JoinWaitlistDto = z.infer<typeof joinWaitlistSchema>;

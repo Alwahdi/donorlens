@@ -13,6 +13,7 @@ import type {
   CreateTicketInput,
   UpdateTicketInput,
   CreateAttendeeInput,
+  UpdateAttendeeInput,
   CloneEventInput,
   BulkStatusChangeInput,
   BulkStatusChangeResult,
@@ -20,8 +21,11 @@ import type {
   CreateFromTemplateInput,
   TemplateFilters,
   EventActivityEntry,
+  EventWaitlistEntry,
+  EventWaitlistEntryRecord,
+  JoinWaitlistInput,
 } from '../types/events';
-import { mapEvent, mapEventTicket, mapEventAttendee } from '../types/events';
+import { mapEvent, mapEventTicket, mapEventAttendee, mapWaitlistEntry } from '../types/events';
 
 const BASE = '/api/events';
 
@@ -85,6 +89,10 @@ export const eventApi = {
       .then(mapEventTicket);
   },
 
+  deleteTicket(eventId: string, ticketId: string): Promise<void> {
+    return apiClient.delete<void>(`${BASE}/${eventId}/tickets/${ticketId}`);
+  },
+
   // ── Attendees ────────────────────────────────────────────────────────────────
 
   async getAttendees(
@@ -120,6 +128,31 @@ export const eventApi = {
     return apiClient
       .patch<EventAttendeeRecord>(`${BASE}/${eventId}/attendees/${attendeeId}/cancel`, {})
       .then(mapEventAttendee);
+  },
+
+  updateAttendee(eventId: string, attendeeId: string, data: UpdateAttendeeInput): Promise<EventAttendee> {
+    return apiClient
+      .put<EventAttendeeRecord>(`${BASE}/${eventId}/attendees/${attendeeId}`, data)
+      .then(mapEventAttendee);
+  },
+
+  // ── Waitlist ──────────────────────────────────────────────────────────────
+
+  async getWaitlist(eventId: string): Promise<EventWaitlistEntry[]> {
+    const records = await apiClient.get<EventWaitlistEntryRecord[]>(`${BASE}/${eventId}/waitlist`);
+    return Array.isArray(records) ? records.map(mapWaitlistEntry) : [];
+  },
+
+  joinWaitlist(eventId: string, data: JoinWaitlistInput, idempotencyKey?: string): Promise<EventWaitlistEntry> {
+    return apiClient
+      .post<EventWaitlistEntryRecord>(`${BASE}/${eventId}/waitlist`, data, {
+        headers: { 'Idempotency-Key': idempotencyKey ?? crypto.randomUUID() },
+      })
+      .then(mapWaitlistEntry);
+  },
+
+  removeFromWaitlist(eventId: string, entryId: string): Promise<void> {
+    return apiClient.delete<void>(`${BASE}/${eventId}/waitlist/${entryId}`);
   },
 
   // ── Clone & Templates ──────────────────────────────────────────────────────

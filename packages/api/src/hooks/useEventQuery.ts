@@ -8,6 +8,7 @@ import type {
   EventListFilters,
   TemplateFilters,
   EventActivityEntry,
+  EventWaitlistEntry,
 } from '../types/events';
 
 export function useEventListQuery(filters: EventListFilters = {}) {
@@ -69,6 +70,15 @@ export function useEventActivityQuery(eventId: string, params?: { limit?: number
   return useQuery<EventActivityEntry[]>({
     queryKey: ['events', 'activity', eventId, params],
     queryFn: () => eventApi.getActivity(eventId, params),
+    enabled: !!eventId,
+    staleTime: 30 * 1000,
+  });
+}
+
+export function useEventWaitlistQuery(eventId: string) {
+  return useQuery<EventWaitlistEntry[]>({
+    queryKey: ['events', 'waitlist', eventId],
+    queryFn: () => eventApi.getWaitlist(eventId),
     enabled: !!eventId,
     staleTime: 30 * 1000,
   });

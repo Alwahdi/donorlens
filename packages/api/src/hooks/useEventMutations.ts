@@ -6,10 +6,12 @@ import type {
   CreateTicketInput,
   UpdateTicketInput,
   CreateAttendeeInput,
+  UpdateAttendeeInput,
   CloneEventInput,
   BulkStatusChangeInput,
   SaveAsTemplateInput,
   CreateFromTemplateInput,
+  JoinWaitlistInput,
 } from '../types/events';
 
 export function useEventMutations() {
@@ -121,6 +123,47 @@ export function useEventMutations() {
     onSuccess: invalidateList,
   });
 
+  const deleteTicket = useMutation({
+    mutationFn: ({ eventId, ticketId }: { eventId: string; ticketId: string }) =>
+      eventApi.deleteTicket(eventId, ticketId),
+    onSuccess: (_, vars) => {
+      queryClient.invalidateQueries({ queryKey: ['events', 'tickets', vars.eventId] });
+      invalidateEvent(vars.eventId);
+    },
+  });
+
+  const updateAttendee = useMutation({
+    mutationFn: ({
+      eventId,
+      attendeeId,
+      data,
+    }: {
+      eventId: string;
+      attendeeId: string;
+      data: UpdateAttendeeInput;
+    }) => eventApi.updateAttendee(eventId, attendeeId, data),
+    onSuccess: (_, vars) => {
+      queryClient.invalidateQueries({ queryKey: ['events', 'attendees', vars.eventId] });
+      invalidateEvent(vars.eventId);
+    },
+  });
+
+  const joinWaitlist = useMutation({
+    mutationFn: ({ eventId, data }: { eventId: string; data: JoinWaitlistInput }) =>
+      eventApi.joinWaitlist(eventId, data),
+    onSuccess: (_, vars) => {
+      queryClient.invalidateQueries({ queryKey: ['events', 'waitlist', vars.eventId] });
+    },
+  });
+
+  const removeFromWaitlist = useMutation({
+    mutationFn: ({ eventId, entryId }: { eventId: string; entryId: string }) =>
+      eventApi.removeFromWaitlist(eventId, entryId),
+    onSuccess: (_, vars) => {
+      queryClient.invalidateQueries({ queryKey: ['events', 'waitlist', vars.eventId] });
+    },
+  });
+
   const deleteTemplate = useMutation({
     mutationFn: (templateId: string) => eventApi.deleteTemplate(templateId),
     onSuccess: () => {
@@ -136,12 +179,16 @@ export function useEventMutations() {
     registerAttendee,
     checkInAttendee,
     cancelAttendee,
+    updateAttendee,
     createTicket,
     updateTicket,
+    deleteTicket,
     clone,
     bulkStatusChange,
     saveAsTemplate,
     createFromTemplate,
     deleteTemplate,
+    joinWaitlist,
+    removeFromWaitlist,
   };
 }

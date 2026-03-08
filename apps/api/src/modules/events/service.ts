@@ -31,6 +31,7 @@ import type {
   SendInvitationsDto,
   InvitationFiltersDto,
   ResendInvitationsDto,
+  JoinWaitlistDto,
 } from './validation.js';
 import type { PaginationResult } from '../../infrastructure/database/base-repository.js';
 
@@ -161,6 +162,32 @@ export class EventService {
     return updated;
   }
 
+  async deleteTicket(
+    organizationId: string,
+    eventId: string,
+    ticketId: string,
+    userId: string
+  ): Promise<void> {
+    await this.getEvent(organizationId, eventId);
+    const ticket = await this.ticketRepo.findById(ticketId);
+    if (!ticket || ticket.eventId !== eventId) {
+      throw new NotFoundError('Ticket not found', 'TICKET_NOT_FOUND');
+    }
+
+    const soldCount = await this.ticketRepo.getSoldCount(ticketId);
+    if (soldCount > 0) {
+      throw new BadRequestError(
+        'Cannot delete ticket with existing sales. Deactivate it instead.',
+        'TICKET_HAS_SALES'
+      );
+    }
+
+    const deleted = await this.ticketRepo.delete(ticketId);
+    if (!deleted) throw new NotFoundError('Ticket not found', 'TICKET_NOT_FOUND');
+
+    await this.invalidateListCache(organizationId);
+  }
+
   // ── Attendees ──────────────────────────────────────────────────────────────
 
   async listAttendees(
@@ -261,6 +288,35 @@ export class EventService {
       userId,
       attendeeId,
       data: attendee,
+    });
+
+    return updated;
+  }
+
+  async updateAttendee(
+    organizationId: string,
+    eventId: string,
+    attendeeId: string,
+    data: UpdateAttendeeDto,
+    userId: string
+  ): Promise<any> {
+    await this.getEvent(organizationId, eventId);
+    const attendee = await this.attendeeRepo.findById(attendeeId);
+    if (!attendee || attendee.eventId !== eventId) {
+      throw new NotFoundError('Attendee not found', 'ATTENDEE_NOT_FOUND');
+    }
+
+    const updated = await this.attendeeRepo.update(attendeeId, data, userId);
+    if (!updated) throw new NotFoundError('Attendee not found', 'ATTENDEE_NOT_FOUND');
+
+    await eventBus.publish('event.attendee_updated', {
+      eventId,
+      organizationId,
+      userId,
+      attendeeId,
+      before: attendee,
+      after: updated,
+      changes: data,
     });
 
     return updated;
@@ -750,6 +806,73 @@ export class EventService {
         .execute();
     } catch {
       return [];
+    }
+  }
+
+  // ── Waitlist ─────────────────────────────────────────────────────────────
+
+  async joinWaitlist(
+    organizationId: string,
+    eventId: string,
+    data: JoinWaitlistDto,
+    userId: string
+  ): Promise<any> {
+    await this.getEvent(organizationId, eventId);
+
+    const maxPosition = await db
+      .selectFrom('event_waitlist' as any)
+      .where('event_id', '=', eventId)
+      .select((eb: any) => eb.fn.max('position').as('max_pos'))
+      .executeTakeFirst();
+    const nextPosition = ((maxPosition as any)?.max_pos ?? (maxPosition as any)?.maxPos ?? 0) + 1;
+
+    const entry = await (db as any)
+      .insertInto('event_waitlist')
+      .values({
+        event_id: eventId,
+        organization_id: organizationId,
+        ticket_id: data.ticket_id ?? null,
+        contact_id: data.contact_id ?? null,
+        first_name: data.first_name,
+        last_name: data.last_name,
+        email: data.email,
+        phone: data.phone ?? null,
+        position: nextPosition,
+        status: 'waiting',
+        notes: data.notes ?? null,
+      })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+
+    return entry;
+  }
+
+  async getWaitlist(organizationId: string, eventId: string): Promise<any[]> {
+    await this.getEvent(organizationId, eventId);
+    return (db as any)
+      .selectFrom('event_waitlist')
+      .where('event_id', '=', eventId)
+      .where('organization_id', '=', organizationId)
+      .selectAll()
+      .orderBy('position', 'asc')
+      .execute();
+  }
+
+  async removeFromWaitlist(
+    organizationId: string,
+    eventId: string,
+    entryId: string,
+    userId: string
+  ): Promise<void> {
+    await this.getEvent(organizationId, eventId);
+    const result = await (db as any)
+      .deleteFrom('event_waitlist')
+      .where('id', '=', entryId)
+      .where('event_id', '=', eventId)
+      .where('organization_id', '=', organizationId)
+      .executeTakeFirst();
+    if ((result?.numDeletedRows ?? 0n) === 0n) {
+      throw new NotFoundError('Waitlist entry not found', 'WAITLIST_ENTRY_NOT_FOUND');
     }
   }
 

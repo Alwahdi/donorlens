@@ -50,17 +50,25 @@ queues.emails.process('check-scheduled-campaigns', async (_job: Job) => {
       .select(['contacts.id', 'contacts.email'])
       .execute();
 
-    // Filter opted-out
-    const optedOut = await db
-      .selectFrom('communication_preferences' as any)
-      .where('organization_id', '=', organizationId)
-      .where('email_opted_out', '=', true)
-      .select(['contact_id'])
-      .execute();
+    // Filter opted-out and suppressed
+    const [optedOut, suppressed] = await Promise.all([
+      db
+        .selectFrom('communication_preferences' as any)
+        .where('organization_id', '=', organizationId)
+        .where('email_opted_out', '=', true)
+        .select(['contact_id'])
+        .execute(),
+      db
+        .selectFrom('email_suppression_list' as any)
+        .where('organization_id', '=', organizationId)
+        .select(['email'])
+        .execute(),
+    ]);
     const optedOutIds = new Set((optedOut as any[]).map((r: any) => r.contactId ?? r.contact_id));
+    const suppressedEmails = new Set((suppressed as any[]).map((r: any) => String(r.email).toLowerCase()));
 
     const eligible = (members as any[]).filter(
-      (m: any) => m.email && !optedOutIds.has(m.id)
+      (m: any) => m.email && !optedOutIds.has(m.id) && !suppressedEmails.has(String(m.email).toLowerCase())
     );
 
     if (eligible.length === 0) {

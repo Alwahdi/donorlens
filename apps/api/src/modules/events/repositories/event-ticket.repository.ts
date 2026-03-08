@@ -61,6 +61,19 @@ export class EventTicketRepository {
     if (ticket.capacity == null) return null;
     return Math.max(0, ticket.capacity - (ticket.soldCount ?? 0));
   }
+
+  async delete(id: string): Promise<boolean> {
+    const result = await db
+      .deleteFrom('event_tickets')
+      .where('id', '=', id)
+      .executeTakeFirst();
+    return (result?.numDeletedRows ?? 0n) > 0n;
+  }
+
+  async getSoldCount(id: string): Promise<number> {
+    const ticket = await this.findById(id);
+    return ticket?.soldCount ?? ticket?.sold_count ?? 0;
+  }
 }
 
 export const eventTicketRepository = new EventTicketRepository();

@@ -23,6 +23,7 @@ import {
   saveAsTemplateSchema,
   createFromTemplateSchema,
   activityFiltersSchema,
+  joinWaitlistSchema,
 } from './validation.js';
 
 export async function eventRoutes(app: FastifyInstance) {
@@ -319,6 +320,24 @@ export async function eventRoutes(app: FastifyInstance) {
     }
   );
 
+  app.delete(
+    `${BASE}/:id/tickets/:ticketId`,
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.EVENT_UPDATE),
+        auditLog('event_ticket', 'delete'),
+      ],
+    },
+    async (request, reply) => {
+      const { organizationId } = request.tenant!;
+      const { id, ticketId } = request.params as { id: string; ticketId: string };
+      await eventService.deleteTicket(organizationId, id, ticketId, request.user!.id);
+      return sendSuccess(reply, { deleted: true });
+    }
+  );
+
   // ── Attendees ────────────────────────────────────────────────────────────────
 
   app.get(
@@ -393,6 +412,78 @@ export async function eventRoutes(app: FastifyInstance) {
       const { id, aid } = request.params as { id: string; aid: string };
       const attendee = await eventService.cancelAttendee(organizationId, id, aid, userId);
       return sendSuccess(reply, attendee);
+    }
+  );
+
+  app.put(
+    `${BASE}/:id/attendees/:attendeeId`,
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.EVENT_MANAGE_ATTENDEES),
+        auditLog('event_attendee', 'update'),
+      ],
+    },
+    async (request, reply) => {
+      const { organizationId, userId } = request.tenant!;
+      const { id, attendeeId } = request.params as { id: string; attendeeId: string };
+      const data = updateAttendeeSchema.parse(request.body);
+      const attendee = await eventService.updateAttendee(organizationId, id, attendeeId, data, userId);
+      return sendSuccess(reply, attendee);
+    }
+  );
+
+  // ── Waitlist ──────────────────────────────────────────────────────────────
+
+  app.post(
+    `${BASE}/:id/waitlist`,
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.EVENT_MANAGE_ATTENDEES),
+        requireIdempotencyKey(),
+        auditLog('event_waitlist', 'create'),
+      ],
+    },
+    async (request, reply) => {
+      const { organizationId, userId } = request.tenant!;
+      const { id } = request.params as { id: string };
+      const data = joinWaitlistSchema.parse(request.body);
+      const entry = await eventService.joinWaitlist(organizationId, id, data, userId);
+      return sendCreated(reply, entry);
+    }
+  );
+
+  app.get(
+    `${BASE}/:id/waitlist`,
+    {
+      preHandler: [requireAuth, requireTenantContext(), requirePermission(Permission.EVENT_READ)],
+    },
+    async (request, reply) => {
+      const { organizationId } = request.tenant!;
+      const { id } = request.params as { id: string };
+      const entries = await eventService.getWaitlist(organizationId, id);
+      return sendSuccess(reply, entries);
+    }
+  );
+
+  app.delete(
+    `${BASE}/:id/waitlist/:entryId`,
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.EVENT_MANAGE_ATTENDEES),
+        auditLog('event_waitlist', 'delete'),
+      ],
+    },
+    async (request, reply) => {
+      const { organizationId, userId } = request.tenant!;
+      const { id, entryId } = request.params as { id: string; entryId: string };
+      await eventService.removeFromWaitlist(organizationId, id, entryId, userId);
+      return sendSuccess(reply, { deleted: true });
     }
   );
 
