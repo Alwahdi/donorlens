@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { motion } from 'framer-motion';
 import {
   DataTable,
   Button,
@@ -11,10 +10,9 @@ import {
   TabsContent,
   type ColumnDef,
 } from '@dl/ui/components/ui';
-import { Plus, Users, AlertTriangle, TrendingUp, Shield, Sparkles } from 'lucide-react';
+import { Plus, Users } from 'lucide-react';
 import { EmptyState } from '@/components/ui/empty-state';
 import { formatCurrency, formatDate } from '@/lib/format';
-import { containerVariants, itemVariants } from '@/lib/motion';
 import { cn } from '@dl/ui/lib/utils';
 import { AddDonorSheet } from '@/components/donors/add-donor-sheet';
 import { DonorProfilePanel } from '@/components/donors/donor-profile-panel';
@@ -61,7 +59,15 @@ const RISK_COLORS: Record<string, string> = {
   critical: 'text-red-600 dark:text-red-400',
 };
 
-const TIER_ORDER: DonorTier[] = ['champion', 'major', 'growing', 'steady', 'at-risk', 'lapsed', 'new'];
+const TIER_ORDER: DonorTier[] = [
+  'champion',
+  'major',
+  'growing',
+  'steady',
+  'at-risk',
+  'lapsed',
+  'new',
+];
 
 export default function DonorsPage() {
   const [globalFilter, setGlobalFilter] = useState('');
@@ -89,10 +95,7 @@ export default function DonorsPage() {
     return map;
   }, [donors]);
 
-  const portfolio = useMemo<PortfolioAnalysis>(
-    () => analyzeDonorPortfolio(donors),
-    [donors]
-  );
+  const portfolio = useMemo<PortfolioAnalysis>(() => analyzeDonorPortfolio(donors), [donors]);
 
   const columns: ColumnDef<Donor>[] = [
     {
@@ -181,7 +184,8 @@ export default function DonorsPage() {
         const analysis = analysisMap.get(row.original.id);
         if (!analysis) return null;
         const score = analysis.engagementScore;
-        const barColor = score >= 70 ? 'bg-emerald-500' : score >= 40 ? 'bg-amber-500' : 'bg-red-500';
+        const barColor =
+          score >= 70 ? 'bg-emerald-500' : score >= 40 ? 'bg-amber-500' : 'bg-red-500';
         return (
           <div className="flex items-center gap-2 min-w-[100px]">
             <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
@@ -213,9 +217,12 @@ export default function DonorsPage() {
       header: 'Risk',
       cell: ({ row }) => {
         const analysis = analysisMap.get(row.original.id);
-        if (!analysis || analysis.risk.level === 'none') return <span className="text-[11px] text-muted-foreground">—</span>;
+        if (!analysis || analysis.risk.level === 'none')
+          return <span className="text-[11px] text-muted-foreground">—</span>;
         return (
-          <span className={cn('text-[11px] font-medium capitalize', RISK_COLORS[analysis.risk.level])}>
+          <span
+            className={cn('text-[11px] font-medium capitalize', RISK_COLORS[analysis.risk.level])}
+          >
             {analysis.risk.level}
           </span>
         );
@@ -224,19 +231,11 @@ export default function DonorsPage() {
   ];
 
   return (
-    <motion.div
-      className="space-y-5"
-      variants={containerVariants}
-      initial="hidden"
-      animate="visible"
-    >
-      {/* NLP-narrated header */}
-      <motion.div variants={itemVariants} className="flex items-start justify-between">
+    <div className="space-y-5">
+      <div className="flex items-start justify-between">
         <div>
           <h1 className="text-[18px] font-semibold tracking-tight text-foreground">Donors</h1>
-          <p className="mt-0.5 text-[13px] text-muted-foreground">
-            {portfolio.headline}
-          </p>
+          <p className="mt-0.5 text-[13px] text-muted-foreground">{portfolio.headline}</p>
         </div>
         {canCreate && (
           <Button size="sm" onClick={() => sheetState.openSheet('add-donor')}>
@@ -244,10 +243,9 @@ export default function DonorsPage() {
             Add Donor
           </Button>
         )}
-      </motion.div>
+      </div>
 
-      {/* Tabs */}
-      <motion.div variants={itemVariants}>
+      <div>
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList variant="underline" className="w-full justify-start">
             <TabsTrigger value="overview" variant="underline">
@@ -263,89 +261,85 @@ export default function DonorsPage() {
             {/* Health + Signals row */}
             <div className="grid gap-3 sm:grid-cols-3">
               {/* Health Score */}
-              <motion.div
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                className="rounded-lg border border-border/70 bg-card p-4"
-              >
-                <div className="flex items-center gap-2 mb-3">
-                  <Shield className="h-3.5 w-3.5 text-emerald-500" />
-                  <p className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
-                    Portfolio Health
-                  </p>
-                </div>
+              <div className="rounded-md border border-border/70 bg-card p-4">
+                <p className="mb-3 text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+                  Portfolio Health
+                </p>
                 <div className="flex items-end gap-2">
                   <span className="text-[28px] font-semibold tabular-nums leading-none text-foreground">
                     {portfolio.healthScore}
                   </span>
                   <span className="mb-0.5 text-[12px] text-muted-foreground">/100</span>
                 </div>
-                <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-muted">
-                  <motion.div
+                <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                  <div
                     className={cn(
                       'h-full rounded-full',
-                      portfolio.healthScore >= 70 ? 'bg-emerald-500' : portfolio.healthScore >= 40 ? 'bg-amber-500' : 'bg-red-500'
+                      portfolio.healthScore >= 70
+                        ? 'bg-emerald-500'
+                        : portfolio.healthScore >= 40
+                          ? 'bg-amber-500'
+                          : 'bg-red-500'
                     )}
-                    initial={{ width: 0 }}
-                    animate={{ width: `${portfolio.healthScore}%` }}
-                    transition={{ duration: 0.6, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                    style={{ width: `${portfolio.healthScore}%` }}
                   />
                 </div>
-              </motion.div>
+              </div>
 
               {/* Key Signals */}
-              <motion.div
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.2, delay: 0.05, ease: [0.16, 1, 0.3, 1] }}
-                className="rounded-lg border border-border/70 bg-card p-4"
-              >
-                <div className="flex items-center gap-2 mb-3">
-                  <Sparkles className="h-3.5 w-3.5 text-violet-500" />
-                  <p className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
-                    Signals
-                  </p>
-                </div>
+              <div className="rounded-md border border-border/70 bg-card p-4">
+                <p className="mb-3 text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+                  Signals
+                </p>
                 <div className="space-y-2">
-                  {portfolio.signals.length > 0 ? portfolio.signals.map((signal, i) => (
-                    <div key={i} className="flex items-start gap-2">
-                      <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-violet-500" />
-                      <span className="text-[12px] text-foreground leading-tight">{signal}</span>
-                    </div>
-                  )) : (
+                  {portfolio.signals.length > 0 ? (
+                    portfolio.signals.map((signal, i) => (
+                      <div key={i} className="flex items-start gap-2">
+                        <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-violet-500" />
+                        <span className="text-[12px] text-foreground leading-tight">{signal}</span>
+                      </div>
+                    ))
+                  ) : (
                     <span className="text-[12px] text-muted-foreground">No signals yet</span>
                   )}
                 </div>
-              </motion.div>
+              </div>
 
               {/* Quick Stats */}
-              <motion.div
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.2, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-                className="rounded-lg border border-border/70 bg-card p-4"
-              >
-                <div className="flex items-center gap-2 mb-3">
-                  <TrendingUp className="h-3.5 w-3.5 text-sky-500" />
-                  <p className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
-                    Quick Stats
-                  </p>
-                </div>
+              <div className="rounded-md border border-border/70 bg-card p-4">
+                <p className="mb-3 text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+                  Quick Stats
+                </p>
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between">
                     <span className="text-[12px] text-muted-foreground">Total donors</span>
-                    <span className="text-[13px] font-semibold tabular-nums text-foreground">{donors.length}</span>
+                    <span className="text-[13px] font-semibold tabular-nums text-foreground">
+                      {donors.length}
+                    </span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-[12px] text-muted-foreground">At risk</span>
-                    <span className={cn('text-[13px] font-semibold tabular-nums', portfolio.atRiskCount > 0 ? 'text-red-600 dark:text-red-400' : 'text-foreground')}>
+                    <span
+                      className={cn(
+                        'text-[13px] font-semibold tabular-nums',
+                        portfolio.atRiskCount > 0
+                          ? 'text-red-600 dark:text-red-400'
+                          : 'text-foreground'
+                      )}
+                    >
                       {portfolio.atRiskCount}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-[12px] text-muted-foreground">Upgrade ready</span>
-                    <span className={cn('text-[13px] font-semibold tabular-nums', portfolio.upgradeReadyCount > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-foreground')}>
+                    <span
+                      className={cn(
+                        'text-[13px] font-semibold tabular-nums',
+                        portfolio.upgradeReadyCount > 0
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : 'text-foreground'
+                      )}
+                    >
                       {portfolio.upgradeReadyCount}
                     </span>
                   </div>
@@ -356,7 +350,7 @@ export default function DonorsPage() {
                     </span>
                   </div>
                 </div>
-              </motion.div>
+              </div>
             </div>
 
             {/* Tier Distribution + Spotlight */}
@@ -396,31 +390,33 @@ export default function DonorsPage() {
 
               {/* Attention Spotlight */}
               <div className="rounded-lg border border-border/60 bg-card p-4">
-                <div className="flex items-center gap-2 mb-3">
-                  <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />
-                  <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-                    Needs Attention
-                  </p>
-                </div>
+                <p className="mb-3 text-[12px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                  Needs Attention
+                </p>
                 <div className="space-y-2.5">
                   {(() => {
                     const atRiskDonors = donors
                       .map((d) => ({ donor: d, analysis: analysisMap.get(d.id)! }))
-                      .filter((x) => x.analysis && (x.analysis.tier === 'at-risk' || x.analysis.tier === 'lapsed'))
+                      .filter(
+                        (x) =>
+                          x.analysis &&
+                          (x.analysis.tier === 'at-risk' || x.analysis.tier === 'lapsed')
+                      )
                       .sort((a, b) => b.analysis.risk.score - a.analysis.risk.score)
                       .slice(0, 4);
 
                     if (atRiskDonors.length === 0) {
                       return (
-                        <div className="flex flex-col items-center justify-center py-6 text-center">
-                          <Shield className="h-8 w-8 text-emerald-500/40 mb-2" />
-                          <p className="text-[12px] text-muted-foreground">No donors need immediate attention</p>
-                        </div>
+                        <p className="py-6 text-center text-[12px] text-muted-foreground">
+                          No donors need immediate attention
+                        </p>
                       );
                     }
 
                     return atRiskDonors.map(({ donor, analysis }) => {
-                      const name = `${donor.firstName ?? ''} ${donor.lastName ?? ''}`.trim() || (donor.email ?? 'Unknown');
+                      const name =
+                        `${donor.firstName ?? ''} ${donor.lastName ?? ''}`.trim() ||
+                        (donor.email ?? 'Unknown');
                       return (
                         <button
                           key={donor.id}
@@ -436,8 +432,12 @@ export default function DonorsPage() {
                             {getInitials(donor.firstName, donor.lastName, donor.email)}
                           </div>
                           <div className="flex-1 min-w-0">
-                            <p className="truncate text-[12px] font-medium text-foreground">{name}</p>
-                            <p className="truncate text-[11px] text-muted-foreground">{analysis.risk.signals[0] ?? analysis.subtitle}</p>
+                            <p className="truncate text-[12px] font-medium text-foreground">
+                              {name}
+                            </p>
+                            <p className="truncate text-[11px] text-muted-foreground">
+                              {analysis.risk.signals[0] ?? analysis.subtitle}
+                            </p>
                           </div>
                           <span
                             className={cn(
@@ -487,7 +487,7 @@ export default function DonorsPage() {
             />
           </TabsContent>
         </Tabs>
-      </motion.div>
+      </div>
 
       <AddDonorSheet
         open={sheetState.isOpen('add-donor') && !sheetState.getData('add-donor')}
@@ -505,6 +505,6 @@ export default function DonorsPage() {
         open={!!peekDonor}
         onClose={() => setPeekDonor(null)}
       />
-    </motion.div>
+    </div>
   );
 }
