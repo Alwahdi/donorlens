@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
@@ -37,8 +37,6 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useInsightUnreadCountQuery } from '@dl/api';
-import { AgentAwarenessDot } from '@/components/ui/agent-loader';
-import { useIsFetching } from '@tanstack/react-query';
 
 interface NavItem {
   label: string;
@@ -80,12 +78,6 @@ interface CommandSidebarProps {
 export function CommandSidebar({ collapsed, onToggle }: CommandSidebarProps) {
   const pathname = usePathname();
   const { data: insightUnreadCount } = useInsightUnreadCountQuery();
-  const isFetchingCount = useIsFetching();
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-  const isFetching = mounted && isFetchingCount > 0;
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
@@ -132,21 +124,13 @@ export function CommandSidebar({ collapsed, onToggle }: CommandSidebarProps) {
         {item.label === 'Insights' && !!insightUnreadCount && insightUnreadCount > 0 && (
           <span
             className={cn(
-              'inline-flex items-center justify-center rounded-full bg-violet-600 text-[10px] font-semibold tabular-nums text-white animate-subtle-pulse',
+              'inline-flex items-center justify-center rounded-full bg-violet-600 text-[10px] font-semibold tabular-nums text-white',
               collapsed
                 ? 'absolute -right-0.5 -top-0.5 h-4 min-w-4 px-1'
                 : 'ml-auto h-5 min-w-5 px-1.5'
             )}
           >
             {insightUnreadCount > 99 ? '99+' : insightUnreadCount}
-          </span>
-        )}
-        {item.label === 'Donix AI' && !collapsed && (
-          <AgentAwarenessDot active={isFetching} className="ml-auto" />
-        )}
-        {item.label === 'Donix AI' && collapsed && (
-          <span className="absolute -right-0.5 -top-0.5">
-            <AgentAwarenessDot active={isFetching} />
           </span>
         )}
       </Link>
@@ -207,11 +191,6 @@ export function CommandSidebar({ collapsed, onToggle }: CommandSidebarProps) {
       <ScrollArea className="flex-1">
         <div className={cn('py-3', collapsed ? 'px-1.5' : 'px-2.5')}>
           {/* Main Navigation */}
-          {!collapsed && (
-            <p className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-[0.07em] text-sidebar-foreground/30">
-              Navigate
-            </p>
-          )}
           <div className="space-y-0.5">
             {MAIN_NAV.map((item) => renderNavLink(item, `nav-${item.label}`))}
           </div>
