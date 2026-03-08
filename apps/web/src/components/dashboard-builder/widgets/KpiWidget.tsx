@@ -44,7 +44,7 @@ export function KpiWidget({ type }: { type: WidgetType }) {
   const { data: stats, isLoading } = useDashboardStatsQuery(dateRange);
 
   if (isLoading || !stats) {
-    return <div className="h-full rounded-lg border border-border/40 bg-muted/30 animate-pulse" />;
+    return <div className="h-full rounded-lg border border-border/40 agent-shimmer" />;
   }
 
   const mapper = KPI_MAP[type];

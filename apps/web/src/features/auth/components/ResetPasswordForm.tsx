@@ -16,7 +16,8 @@ import {
 } from '@dl/ui/components/ui/form';
 import { Alert, AlertDescription } from '@dl/ui/components/ui/alert';
 import { useResetPassword } from '../../../hooks/useAuth';
-import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
+import { AgentDots } from '@/components/ui/agent-loader';
 
 const resetPasswordSchema = z
   .object({
@@ -145,7 +146,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
           />
 
           <Button type="submit" className="w-full" disabled={resetPassword.isPending}>
-            {resetPassword.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {resetPassword.isPending && <AgentDots size="sm" />}
             Reset password
           </Button>
         </form>

@@ -125,12 +125,12 @@ function DashboardBuilderInner() {
     return (
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <div className="h-7 w-32 rounded bg-muted/30 animate-pulse" />
-          <div className="h-8 w-24 rounded bg-muted/30 animate-pulse" />
+          <div className="h-7 w-32 rounded agent-shimmer" />
+          <div className="h-8 w-24 rounded agent-shimmer" />
         </div>
         <div className="grid grid-cols-4 gap-3">
           {[...Array(4)].map((_, i) => (
-            <div key={i} className="h-20 rounded-lg bg-muted/30 animate-pulse" />
+            <div key={i} className="h-20 rounded-lg agent-shimmer" />
           ))}
         </div>
       </div>

@@ -133,6 +133,37 @@ export const resendInvitationsSchema = z.object({
   invitation_ids: z.array(z.string().uuid()).optional(),
 });
 
+export const cloneEventSchema = z.object({
+  name: z.string().min(1).max(255).optional(),
+});
+
+export const bulkStatusChangeSchema = z.object({
+  event_ids: z.array(z.string().uuid()).min(1).max(50),
+  target_status: z.enum(['published', 'cancelled', 'completed']),
+});
+
+export const templateFiltersSchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+export const saveAsTemplateSchema = z.object({
+  template_name: z.string().min(1).max(255),
+});
+
+export const createFromTemplateSchema = z.object({
+  name: z.string().min(1).max(255),
+  start_date: z.coerce.date(),
+  end_date: z.coerce.date().optional(),
+  venue_name: z.string().optional(),
+  venue_address: z.string().optional(),
+});
+
+export const activityFiltersSchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
 export type CreateEventDto = z.infer<typeof createEventSchema>;
 export type UpdateEventDto = z.infer<typeof updateEventSchema>;
 export type EventFiltersDto = z.infer<typeof eventFiltersSchema>;
@@ -144,3 +175,9 @@ export type SendInvitationsDto = z.infer<typeof sendInvitationsSchema>;
 export type InvitationFiltersDto = z.infer<typeof invitationFiltersSchema>;
 export type RsvpResponseDto = z.infer<typeof rsvpResponseSchema>;
 export type ResendInvitationsDto = z.infer<typeof resendInvitationsSchema>;
+export type CloneEventDto = z.infer<typeof cloneEventSchema>;
+export type BulkStatusChangeDto = z.infer<typeof bulkStatusChangeSchema>;
+export type TemplateFiltersDto = z.infer<typeof templateFiltersSchema>;
+export type SaveAsTemplateDto = z.infer<typeof saveAsTemplateSchema>;
+export type CreateFromTemplateDto = z.infer<typeof createFromTemplateSchema>;
+export type ActivityFiltersDto = z.infer<typeof activityFiltersSchema>;

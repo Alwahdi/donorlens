@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Loader2, Clock, CheckCircle2, XCircle, Eye } from 'lucide-react';
+import { Clock, CheckCircle2, XCircle, Eye } from 'lucide-react';
+import { AgentDots } from '@/components/ui/agent-loader';
 import { Button } from '@dl/ui/components/ui/button';
 import { Badge } from '@dl/ui/components/ui/badge';
 import { usePendingReportsQuery } from '@dl/api';
@@ -38,7 +39,7 @@ export default function PendingReviewPage() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-20">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        <AgentDots size="lg" className="text-muted-foreground" />
       </div>
     );
   }

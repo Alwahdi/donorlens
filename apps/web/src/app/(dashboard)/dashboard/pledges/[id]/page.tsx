@@ -19,11 +19,11 @@ import {
   CheckCircle2,
   Clock,
   XCircle,
-  Loader2,
   CreditCard,
 } from 'lucide-react';
 import { formatCurrency, formatDate } from '@/lib/format';
 import { cn } from '@dl/ui/lib/utils';
+import { AgentDots } from '@/components/ui/agent-loader';
 import { containerVariants, itemVariants } from '@/lib/motion';
 import { DetailInfoList, DetailInfoRow } from '@/components/ui/detail-info-list';
 import { EntityMetadataPanel } from '@/components/ui/entity-metadata-panel';
@@ -32,8 +32,9 @@ import {
   usePledgeMutations,
   type PledgeInstallment,
 } from '@dl/api';
+import { DonixContextBar } from '@/components/donix/DonixContextBar';
 
-type PledgeStatus = 'active' | 'fulfilled' | 'partial' | 'overdue' | 'canceled';
+type PledgeStatus = 'active' | 'fulfilled' | 'overdue' | 'cancelled' | 'written_off';
 type InstallmentStatus = 'pending' | 'paid' | 'overdue' | 'waived';
 
 const STATUS_CONFIG: Record<
@@ -50,18 +51,18 @@ const STATUS_CONFIG: Record<
     dot: 'bg-emerald-500',
     badge: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20',
   },
-  partial: {
-    label: 'Partial',
-    dot: 'bg-amber-500',
-    badge: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20',
-  },
   overdue: {
     label: 'Overdue',
     dot: 'bg-red-500',
     badge: 'bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/20',
   },
-  canceled: {
-    label: 'Canceled',
+  cancelled: {
+    label: 'Cancelled',
+    dot: 'bg-slate-400',
+    badge: 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/20',
+  },
+  written_off: {
+    label: 'Written Off',
     dot: 'bg-slate-400',
     badge: 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/20',
   },
@@ -97,7 +98,7 @@ const INSTALLMENT_STATUS_CONFIG: Record<
   },
 };
 
-const FREQUENCY_LABELS: Record<string, string> = {
+const SCHEDULE_LABELS: Record<string, string> = {
   one_time: 'One-Time',
   monthly: 'Monthly',
   quarterly: 'Quarterly',
@@ -115,7 +116,7 @@ export default function PledgeDetailPage({ params }: { params: Promise<{ id: str
     return (
       <DetailPageShell maxWidth="full">
         <div className="flex items-center justify-center py-20">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+          <AgentDots size="lg" className="text-muted-foreground" />
         </div>
       </DetailPageShell>
     );
@@ -148,8 +149,8 @@ export default function PledgeDetailPage({ params }: { params: Promise<{ id: str
       : 0
   );
 
-  const handleRecordPayment = (installmentId: string) => {
-    recordPayment.mutate({ pledgeId: id, installmentId });
+  const handleRecordPayment = (installment: PledgeInstallment) => {
+    recordPayment.mutate({ id, data: { installmentId: installment.id, amount: installment.amount } });
   };
 
   const installmentColumns: ColumnDef<PledgeInstallment>[] = [
@@ -214,11 +215,11 @@ export default function PledgeDetailPage({ params }: { params: Promise<{ id: str
             disabled={recordPayment.isPending}
             onClick={(e) => {
               e.stopPropagation();
-              handleRecordPayment(inst.id);
+              handleRecordPayment(inst);
             }}
           >
             {recordPayment.isPending ? (
-              <Loader2 className="h-3 w-3 animate-spin" />
+              <AgentDots size="sm" />
             ) : (
               <CreditCard className="h-3 w-3" />
             )}
@@ -303,6 +304,15 @@ export default function PledgeDetailPage({ params }: { params: Promise<{ id: str
           </div>
         </motion.div>
 
+        {/* AI Context Bar */}
+        <motion.div variants={itemVariants}>
+          <DonixContextBar
+            entityType="pledge"
+            entityId={id}
+            entityName={`${fullName} - ${formatCurrency(Number(pledge.totalAmount))}`}
+          />
+        </motion.div>
+
         {/* Two-column layout */}
         <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
           {/* Left column */}
@@ -326,10 +336,10 @@ export default function PledgeDetailPage({ params }: { params: Promise<{ id: str
                   <DetailInfoRow label="Currency" labelWidth="w-32">
                     <span className="uppercase">{pledge.currency}</span>
                   </DetailInfoRow>
-                  <DetailInfoRow label="Frequency" labelWidth="w-32">
+                  <DetailInfoRow label="Schedule" labelWidth="w-32">
                     <div className="flex items-center gap-1.5">
                       <CalendarClock className="h-3.5 w-3.5 text-muted-foreground" />
-                      <span>{FREQUENCY_LABELS[pledge.frequency] ?? pledge.frequency}</span>
+                      <span>{SCHEDULE_LABELS[pledge.schedule] ?? pledge.schedule}</span>
                     </div>
                   </DetailInfoRow>
                   <DetailInfoRow label="Start Date" labelWidth="w-32">

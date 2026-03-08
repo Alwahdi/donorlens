@@ -1,19 +1,29 @@
 'use client';
 
 import { useEffect, useRef, useCallback, type KeyboardEvent } from 'react';
-import { Sparkles, X, Trash2 } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Sparkles, X, Trash2, ArrowUp, Mic } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useDonix } from '@/providers/DonixProvider';
+import { useDonixContext } from '@/hooks/useDonixContext';
 import type { UseDonixChatReturn } from '@/hooks/useDonixChat';
 import { DonixMessage } from './DonixMessage';
-import { DonixToolChip } from './DonixToolChip';
+import { DonixAgentTimeline } from './DonixAgentTimeline';
 
 const SUGGESTED_PROMPTS = [
-  'Show me top donors this month',
-  'Draft a thank-you email for recent donors',
-  'What campaigns are currently active?',
-  'Analyze our donor retention rate',
+  { text: 'Show me top donors this month', category: 'data' },
+  { text: 'Draft a thank-you email for recent donors', category: 'action' },
+  { text: 'What campaigns are currently active?', category: 'data' },
+  { text: 'Analyze our donor retention rate', category: 'insight' },
+  { text: 'Find donors at risk of lapsing', category: 'insight' },
+  { text: 'Summarize this week\'s fundraising performance', category: 'data' },
 ];
+
+const CATEGORY_STYLES: Record<string, string> = {
+  data: 'border-blue-500/20 hover:border-blue-500/30 hover:bg-blue-500/5',
+  action: 'border-rose-500/20 hover:border-rose-500/30 hover:bg-rose-500/5',
+  insight: 'border-violet-500/20 hover:border-violet-500/30 hover:bg-violet-500/5',
+};
 
 interface DonixPanelInnerProps {
   chat: UseDonixChatReturn;
@@ -21,6 +31,7 @@ interface DonixPanelInnerProps {
 
 export function DonixPanelInner({ chat }: DonixPanelInnerProps) {
   const { isOpen, closePanel } = useDonix();
+  const pageContext = useDonixContext();
   const {
     messages,
     streamingText,
@@ -34,12 +45,10 @@ export function DonixPanelInner({ chat }: DonixPanelInnerProps) {
   const bottomRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  // Auto-scroll to bottom on new content
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, streamingText, activeToolCalls]);
 
-  // Focus textarea when panel opens
   useEffect(() => {
     if (isOpen) {
       setTimeout(() => textareaRef.current?.focus(), 100);
@@ -53,8 +62,12 @@ export function DonixPanelInner({ chat }: DonixPanelInnerProps) {
       textareaRef.current.value = '';
       textareaRef.current.style.height = 'auto';
     }
-    sendMessage(text);
-  }, [isStreaming, sendMessage]);
+    sendMessage(text, {
+      pagePath: pageContext.pagePath,
+      entityType: pageContext.entityType,
+      entityId: pageContext.entityId ?? undefined,
+    });
+  }, [isStreaming, sendMessage, pageContext]);
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -66,36 +79,73 @@ export function DonixPanelInner({ chat }: DonixPanelInnerProps) {
     [handleSend]
   );
 
+  const handleSuggestion = useCallback(
+    (prompt: string) => {
+      sendMessage(prompt, {
+        pagePath: pageContext.pagePath,
+        entityType: pageContext.entityType,
+        entityId: pageContext.entityId ?? undefined,
+      });
+    },
+    [sendMessage, pageContext]
+  );
+
   const isEmpty = messages.length === 0 && !streamingText && activeToolCalls.length === 0;
 
   return (
     <>
       {/* Backdrop */}
-      {isOpen && (
-        <div className="fixed inset-0 z-40 bg-black/20 backdrop-blur-[1px]" onClick={closePanel} />
-      )}
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-40 bg-black/20 backdrop-blur-[2px]"
+            onClick={closePanel}
+          />
+        )}
+      </AnimatePresence>
 
       {/* Panel */}
       <div
         className={cn(
-          'fixed inset-y-0 right-0 z-50 flex w-[420px] flex-col',
+          'fixed inset-y-0 right-0 z-50 flex w-[440px] flex-col',
           'border-l border-border/60',
           'bg-background/95 backdrop-blur-xl',
           'shadow-2xl shadow-black/20',
-          'transition-transform duration-300 ease-out',
+          'transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
           isOpen ? 'translate-x-0' : 'translate-x-full'
         )}
       >
         {/* Header */}
-        <div className="flex h-12 shrink-0 items-center justify-between border-b border-border/60 px-4">
-          <div className="flex items-center gap-2">
-            <div className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-primary to-primary/60">
-              <Sparkles className="h-3.5 w-3.5 text-primary-foreground" />
+        <div className="flex h-13 shrink-0 items-center justify-between border-b border-border/60 px-4">
+          <div className="flex items-center gap-2.5">
+            <div className="relative flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-violet-600 shadow-sm shadow-violet-500/20">
+              <Sparkles className="h-3.5 w-3.5 text-white" />
+              {isStreaming && (
+                <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-background bg-emerald-400">
+                  <span className="absolute inset-0 animate-ping rounded-full bg-emerald-400" />
+                </span>
+              )}
             </div>
-            <span className="text-[14px] font-semibold tracking-tight">Donix</span>
-            {isStreaming && <span className="text-[11px] text-muted-foreground">thinking…</span>}
+            <div>
+              <span className="text-[14px] font-semibold tracking-tight">Donix</span>
+              {isStreaming && (
+                <p className="text-[10px] leading-none text-muted-foreground">
+                  <span className="inline-flex items-center gap-1">
+                    <span className="relative flex h-1.5 w-1.5">
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                      <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                    </span>
+                    thinking
+                  </span>
+                </p>
+              )}
+            </div>
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-0.5">
             {conversationId && (
               <button
                 onClick={clearConversation}
@@ -115,57 +165,112 @@ export function DonixPanelInner({ chat }: DonixPanelInnerProps) {
           </div>
         </div>
 
+        {/* Context badge */}
+        {pageContext.isDetailPage && (
+          <div className="shrink-0 border-b border-border/40 bg-muted/20 px-4 py-1.5">
+            <p className="text-[10px] text-muted-foreground">
+              <span className="font-medium text-foreground/70">Context:</span>{' '}
+              <span className="capitalize">{pageContext.entityType}</span>
+              {pageContext.entityId && (
+                <span className="ml-1 font-mono text-[9px] text-muted-foreground/60">
+                  {pageContext.entityId.slice(0, 8)}
+                </span>
+              )}
+            </p>
+          </div>
+        )}
+
         {/* Messages */}
-        <div className="flex-1 overflow-y-auto px-4 py-4 scrollbar-thin">
+        <div className="flex-1 overflow-y-auto px-4 py-4 scrollbar-thin min-h-0">
           {isEmpty ? (
-            /* Suggested prompts */
             <div className="flex h-full flex-col items-center justify-center gap-6 py-8">
-              <div className="flex flex-col items-center gap-2 text-center">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5">
-                  <Sparkles className="h-6 w-6 text-primary" />
+              {/* Empty state hero */}
+              <div className="flex flex-col items-center gap-3 text-center">
+                <div className="relative">
+                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500/20 via-primary/10 to-blue-500/20 ring-1 ring-primary/10">
+                    <Sparkles className="h-7 w-7 text-primary" />
+                  </div>
+                  <div className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 ring-2 ring-background">
+                    <span className="text-[8px] font-bold text-white">AI</span>
+                  </div>
                 </div>
-                <p className="text-[13px] font-medium text-foreground">How can I help?</p>
-                <p className="text-[12px] text-muted-foreground">
-                  Ask me about donors, campaigns, or get insights.
-                </p>
+                <div>
+                  <p className="text-[14px] font-semibold text-foreground">What can I help with?</p>
+                  <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">
+                    I can analyze donors, draft emails, forecast campaigns,<br />
+                    and surface insights from your data.
+                  </p>
+                </div>
               </div>
-              <div className="flex w-full flex-col gap-2">
+
+              {/* Suggested prompts */}
+              <div className="flex w-full flex-col gap-1.5">
                 {SUGGESTED_PROMPTS.map((prompt) => (
                   <button
-                    key={prompt}
-                    onClick={() => sendMessage(prompt)}
+                    key={prompt.text}
+                    onClick={() => handleSuggestion(prompt.text)}
                     className={cn(
-                      'w-full rounded-lg border border-border/60 px-3 py-2.5 text-left text-[12px]',
-                      'text-muted-foreground transition-colors',
-                      'hover:border-primary/30 hover:bg-primary/5 hover:text-foreground'
+                      'w-full rounded-lg border px-3 py-2.5 text-left text-[12px]',
+                      'text-muted-foreground transition-all duration-150',
+                      CATEGORY_STYLES[prompt.category] ?? 'border-border/60 hover:border-primary/30 hover:bg-primary/5'
                     )}
                   >
-                    {prompt}
+                    {prompt.text}
                   </button>
                 ))}
               </div>
             </div>
           ) : (
             <div className="flex flex-col gap-3">
-              {messages.map((msg) => (
-                <DonixMessage key={msg.id} message={msg} />
+              {messages.map((msg, idx) => (
+                <div key={msg.id}>
+                  <DonixMessage message={msg} />
+                  {/* Retry button for error messages */}
+                  {idx === messages.length - 1 && msg.content.startsWith('Error:') && (
+                    <button
+                      onClick={chat.retryLastMessage}
+                      className="mt-1 text-[11px] font-medium text-primary hover:text-primary/80 transition-colors"
+                    >
+                      Retry
+                    </button>
+                  )}
+                </div>
               ))}
 
-              {/* Active tool calls (in-progress) */}
-              {activeToolCalls.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 animate-msg-in">
-                  {activeToolCalls.map((tc) => (
-                    <DonixToolChip key={tc.id} toolCall={tc} />
-                  ))}
-                </div>
+              {/* Retry for generic error */}
+              {messages.length > 0 &&
+                messages[messages.length - 1].content === 'Something went wrong. Please try again.' &&
+                !messages[messages.length - 1].content.startsWith('Error:') && (
+                <button
+                  onClick={chat.retryLastMessage}
+                  className="mt-1 text-[11px] font-medium text-primary hover:text-primary/80 transition-colors"
+                >
+                  Retry
+                </button>
               )}
 
-              {/* Streaming text with cursor */}
+              {/* Active agent timeline (in-progress) */}
+              {activeToolCalls.length > 0 && (
+                <motion.div
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  <DonixAgentTimeline toolCalls={activeToolCalls} isStreaming={isStreaming} />
+                </motion.div>
+              )}
+
+              {/* Streaming text with animated cursor */}
               {streamingText && (
-                <div className="animate-msg-in max-w-[85%] rounded-2xl rounded-bl-sm bg-muted/60 px-3.5 py-2.5 text-[13px] leading-relaxed text-foreground">
+                <motion.div
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+                  className="max-w-[85%] rounded-2xl rounded-bl-sm bg-muted/60 px-3.5 py-2.5 text-[13px] leading-relaxed text-foreground"
+                >
                   {streamingText}
-                  <span className="ml-0.5 inline-block h-4 w-0.5 animate-pulse bg-primary align-middle" />
-                </div>
+                  <span className="ml-0.5 inline-block h-4 w-[3px] rounded-full bg-primary align-middle animate-[blink_1s_step-end_infinite]" />
+                </motion.div>
               )}
 
               <div ref={bottomRef} />
@@ -173,18 +278,72 @@ export function DonixPanelInner({ chat }: DonixPanelInnerProps) {
           )}
         </div>
 
+        {/* Suggestions */}
+        <AnimatePresence>
+          {chat.suggestions.length > 0 && !isStreaming && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.2 }}
+              className="shrink-0 border-t border-border/40 px-4 py-2"
+            >
+              <div className="flex flex-wrap gap-1.5">
+                {chat.suggestions.map((s, i) => (
+                  <motion.button
+                    key={s}
+                    initial={{ opacity: 0, scale: 0.9, y: 4 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    transition={{ duration: 0.2, delay: i * 0.06, ease: [0.16, 1, 0.3, 1] }}
+                    onClick={() => handleSuggestion(s)}
+                    className="rounded-full border border-primary/20 bg-primary/5 px-3 py-1 text-[11px] font-medium text-primary transition-all hover:border-primary/40 hover:bg-primary/10 hover:shadow-sm hover:shadow-primary/10 active:scale-95"
+                  >
+                    {s}
+                  </motion.button>
+                ))}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Pending Confirmation */}
+        {chat.pendingAction && (
+          <div className="shrink-0 border-t border-amber-500/30 bg-amber-500/5 px-4 py-3">
+            <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 mb-1">Confirmation Required</p>
+            <p className="text-[12px] text-foreground/80 mb-2">{chat.pendingAction.summary}</p>
+            <div className="flex gap-2">
+              <button
+                onClick={chat.confirmAction}
+                className="rounded-md bg-primary px-3 py-1.5 text-[11px] font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+              >
+                Approve
+              </button>
+              <button
+                onClick={chat.rejectAction}
+                className="rounded-md border border-border px-3 py-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-accent"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Input area */}
         <div className="shrink-0 border-t border-border/60 p-3">
           <div
             className={cn(
               'flex items-end gap-2 rounded-xl border border-border/60 bg-background px-3 py-2',
-              'transition-colors focus-within:border-primary/40'
+              'transition-all duration-150 focus-within:border-primary/40 focus-within:ring-1 focus-within:ring-primary/10'
             )}
           >
             <textarea
               ref={textareaRef}
               rows={1}
-              placeholder="Ask Donix…"
+              placeholder={
+                pageContext.isDetailPage
+                  ? `Ask about this ${pageContext.entityType}...`
+                  : 'Ask Donix anything...'
+              }
               disabled={isStreaming}
               onKeyDown={handleKeyDown}
               className={cn(
@@ -212,15 +371,7 @@ export function DonixPanelInner({ chat }: DonixPanelInnerProps) {
                 'disabled:cursor-not-allowed disabled:opacity-40'
               )}
             >
-              {/* Up-arrow send icon */}
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-                className="h-3.5 w-3.5"
-              >
-                <path d="M3.478 2.405a.75.75 0 00-.926.94l2.432 7.905H13.5a.75.75 0 010 1.5H4.984l-2.432 7.905a.75.75 0 00.926.94 60.519 60.519 0 0018.445-8.986.75.75 0 000-1.218A60.517 60.517 0 003.478 2.405z" />
-              </svg>
+              <ArrowUp className="h-3.5 w-3.5" strokeWidth={2.5} />
             </button>
           </div>
           <p className="mt-1.5 text-center text-[10px] text-muted-foreground/40">
@@ -232,5 +383,4 @@ export function DonixPanelInner({ chat }: DonixPanelInnerProps) {
   );
 }
 
-/** Convenience re-export for direct usage without the orchestrator */
 export { DonixPanelInner as DonixPanel };

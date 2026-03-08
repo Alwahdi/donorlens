@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@dl/ui/lib/utils';
+import { AgentDots } from '@/components/ui/agent-loader';
 import { containerVariants, itemVariants } from '@/lib/motion';
 import { formatDate } from '@/lib/format';
 import { WorkflowStepEditor } from '@/components/workflows/WorkflowStepEditor';
@@ -107,7 +108,7 @@ export default function WorkflowDetailPage({
   if (isLoading || !workflow) {
     return (
       <div className="flex items-center justify-center py-20">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        <AgentDots size="lg" className="text-muted-foreground" />
       </div>
     );
   }

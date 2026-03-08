@@ -85,6 +85,18 @@ import {
 import { useDonationsByContact, type Donation } from '@/hooks/use-donations';
 import { useActionDeps } from '@/lib/actions';
 import { donorCapabilities } from '@/lib/actions/modules/donors';
+import { DonixContextBar } from '@/components/donix/DonixContextBar';
+import {
+  analyzeDonor,
+  TIER_CONFIG,
+  type DonorAnalysis,
+  type DonorDonationInput,
+} from '@/lib/donor-nlp';
+import {
+  EngagementGauge,
+  DonorNarrative,
+  ReportSections,
+} from '@/components/donors/detail';
 
 // ─── Status config ─────────────────────────────────────────────────────────────
 
@@ -98,22 +110,6 @@ const STATUS_CFG: Record<
   inactive: { label: 'Inactive', variant: 'secondary', dot: 'bg-slate-400', bg: 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/20' },
 };
 
-// ─── Engagement score ──────────────────────────────────────────────────────────
-
-function engagementScore(totalGifts: number, lastGiftDate: string | null, status: string): number {
-  if (status === 'inactive') return 15;
-  if (status === 'prospect') return 25;
-  if (!lastGiftDate) return 20;
-  const daysSince = Math.floor((Date.now() - new Date(lastGiftDate).getTime()) / 86400000);
-  const recencyScore = Math.max(0, 40 - daysSince / 10);
-  const freqScore = Math.min(40, totalGifts * 3);
-  const base = status === 'active' ? 20 : 5;
-  return Math.min(100, Math.round(base + recencyScore + freqScore));
-}
-
-function suggestedAsk(avgGift: number): number {
-  return Math.round((avgGift * 1.2) / 100) * 100;
-}
 
 // ─── Giving History Chart Data ─────────────────────────────────────────────────
 
@@ -203,6 +199,19 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
 
   const chartData = useGivingChartData(donations);
 
+  // NLP analysis — single compute from donor + donations
+  const nlp = useMemo<DonorAnalysis | null>(() => {
+    if (!donor) return null;
+    const donationInputs: DonorDonationInput[] = donations.map((d: Donation) => ({
+      id: d.id,
+      amount: Number(d.amount ?? 0),
+      date: d.date,
+      campaign: d.campaign,
+      status: d.status,
+    }));
+    return analyzeDonor(donor, donationInputs);
+  }, [donor, donations]);
+
   // ─── Derived data ────────────────────────────────────────────────────────────
 
   const unifiedTimeline = useMemo(() => {
@@ -236,15 +245,15 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
       <DetailPageShell>
         <div className="space-y-6">
           <div className="flex items-center gap-4">
-            <div className="h-14 w-14 rounded-2xl bg-muted/40 animate-pulse" />
+            <div className="h-14 w-14 rounded-2xl agent-shimmer" />
             <div className="space-y-2 flex-1">
-              <div className="h-5 w-48 bg-muted/40 rounded animate-pulse" />
-              <div className="h-3.5 w-32 bg-muted/40 rounded animate-pulse" />
+              <div className="h-5 w-48 agent-shimmer rounded" />
+              <div className="h-3.5 w-32 agent-shimmer rounded" />
             </div>
           </div>
           <div className="grid grid-cols-3 gap-4">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="h-24 rounded-xl bg-muted/30 animate-pulse" />
+              <div key={i} className="h-24 rounded-xl agent-shimmer" />
             ))}
           </div>
         </div>
@@ -276,8 +285,9 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
   const totalGiven = Number(donor.totalGiven ?? 0);
   const totalGifts = Number(donor.totalGifts ?? 0);
   const avgGift = totalGifts > 0 ? totalGiven / totalGifts : 0;
-  const score = engagementScore(totalGifts, donor.lastGiftDate ?? null, donor.donorStatus);
-  const askAmount = suggestedAsk(avgGift);
+  const score = nlp?.engagementScore ?? 0;
+  const askAmount = nlp?.suggestedAsk ?? 0;
+  const tierCfg = nlp ? TIER_CONFIG[nlp.tier] : null;
   const cfg = STATUS_CFG[donor.donorStatus] ?? STATUS_CFG.prospect!;
   const hasAddress = donor.addressLine1 || donor.city || donor.state || donor.postalCode;
 
@@ -418,6 +428,15 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
             <div className="min-w-0 flex-1 space-y-1">
               <div className="flex flex-wrap items-center gap-2.5">
                 <h1 className="text-2xl font-semibold tracking-tight truncate">{fullName}</h1>
+                {tierCfg && (
+                  <Badge
+                    variant="outline"
+                    className={cn('text-[11px] font-medium border', tierCfg.badge)}
+                  >
+                    <span className={cn('h-1.5 w-1.5 rounded-full mr-1.5', tierCfg.dot)} />
+                    {tierCfg.label}
+                  </Badge>
+                )}
                 <Badge
                   variant="outline"
                   className={cn('text-[11px] font-medium border', cfg.bg)}
@@ -531,122 +550,134 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
           </div>
         </div>
 
-        {/* ═══ AI INSIGHT BANNER ═══ */}
-        <div className={cn(
-          'relative overflow-hidden rounded-xl border px-4 py-3',
-          donor.donorStatus === 'lapsed'
-            ? 'border-amber-500/20 bg-amber-500/[0.03]'
-            : donor.donorStatus === 'inactive'
-              ? 'border-rose-500/20 bg-rose-500/[0.03]'
-              : 'border-primary/[0.15] bg-primary/[0.02]'
-        )}>
-          <div className="flex items-start gap-3">
-            <div className={cn(
-              'mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg',
-              donor.donorStatus === 'lapsed'
-                ? 'bg-amber-500/10'
-                : donor.donorStatus === 'inactive'
-                  ? 'bg-rose-500/10'
-                  : 'bg-primary/10'
-            )}>
-              <Sparkles className={cn(
-                'h-3.5 w-3.5',
-                donor.donorStatus === 'lapsed'
-                  ? 'text-amber-600 dark:text-amber-400'
-                  : donor.donorStatus === 'inactive'
-                    ? 'text-rose-600 dark:text-rose-400'
-                    : 'text-primary'
-              )} />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground/70 mb-0.5">
-                AI Insight
-              </p>
-              <p className="text-[12.5px] leading-relaxed text-muted-foreground">
-                <span className="font-semibold text-foreground">{donor.firstName ?? 'This donor'}</span>{' '}
-                {donor.donorStatus === 'active' ? (
-                  <>
-                    has given {totalGifts} time{totalGifts !== 1 ? 's' : ''}, averaging{' '}
-                    <span className="font-semibold text-foreground">{formatCurrency(avgGift)}</span>.
-                    Suggested next ask:{' '}
-                    <span className="font-semibold text-foreground">{formatCurrency(askAmount)}</span>.
-                  </>
-                ) : donor.donorStatus === 'lapsed' ? (
-                  <>
-                    lapsed {donor.lastGiftDate ? formatRelativeDate(donor.lastGiftDate) : 'over a year ago'}.
-                    A personal outreach with a{' '}
-                    <span className="font-semibold text-foreground">{formatCurrency(askAmount)}</span>{' '}
-                    ask could reactivate this relationship.
-                  </>
-                ) : (
-                  <>
-                    is a prospect with no gifts recorded yet. Start with a discovery call before making a major ask.
-                  </>
-                )}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* ═══ KEY METRICS ═══ */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {[
-            {
-              label: 'Lifetime Value',
-              value: formatCurrency(totalGiven),
-              icon: <DollarSign className="h-5 w-5" />,
-              accent: 'text-emerald-600 dark:text-emerald-400',
-              iconBg: 'bg-emerald-500/10',
-              sub: totalGifts > 0 ? `across ${totalGifts} gift${totalGifts !== 1 ? 's' : ''}` : 'no gifts yet',
-            },
-            {
-              label: 'Average Gift',
-              value: formatCurrency(avgGift),
-              icon: <Gift className="h-5 w-5" />,
-              accent: 'text-primary',
-              iconBg: 'bg-primary/10',
-              sub: avgGift > 0 ? `suggested ask ${formatCurrency(askAmount)}` : 'no data',
-            },
-            {
-              label: 'Engagement',
-              value: `${score}/100`,
-              icon: <TrendingUp className="h-5 w-5" />,
-              accent: score >= 70 ? 'text-emerald-600 dark:text-emerald-400' : score >= 40 ? 'text-amber-600 dark:text-amber-400' : 'text-red-600 dark:text-red-400',
-              iconBg: score >= 70 ? 'bg-emerald-500/10' : score >= 40 ? 'bg-amber-500/10' : 'bg-red-500/10',
-              sub: score >= 70 ? 'highly engaged' : score >= 40 ? 'moderately engaged' : 'needs attention',
-              progress: score,
-            },
-          ].map((m) => (
-            <Card key={m.label} className="border-border/60 shadow-none">
-              <CardContent className="p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide mb-1">
-                      {m.label}
-                    </p>
-                    <p className={cn('text-xl font-bold tracking-tight tabular-nums', m.accent)}>
-                      {m.value}
-                    </p>
-                    <p className="text-[11px] text-muted-foreground mt-0.5">{m.sub}</p>
-                    {'progress' in m && m.progress !== undefined && (
-                      <div className="mt-2 h-1.5 rounded-full bg-muted overflow-hidden">
-                        <div
-                          className={cn(
-                            'h-full rounded-full transition-all duration-500',
-                            m.progress >= 70 ? 'bg-emerald-500' : m.progress >= 40 ? 'bg-amber-500' : 'bg-red-500'
-                          )}
-                          style={{ width: `${m.progress}%` }}
-                        />
-                      </div>
-                    )}
-                  </div>
-                  <div className={cn('flex h-9 w-9 items-center justify-center rounded-xl shrink-0', m.iconBg)}>
-                    <div className={m.accent}>{m.icon}</div>
+        {/* ═══ NLP NARRATIVE + GAUGE ═══ */}
+        {nlp && (
+          <Card className="border-border/60 shadow-none overflow-hidden">
+            <CardContent className="p-0">
+              <div className="flex flex-col sm:flex-row items-center gap-4 px-5 py-4">
+                <EngagementGauge
+                  score={nlp.engagementScore}
+                  tier={nlp.tier}
+                  rfmLabel={`${nlp.rfm.recency}/${nlp.rfm.frequency}/${nlp.rfm.monetary}`}
+                />
+                <div className="flex-1 min-w-0 space-y-2">
+                  <DonorNarrative analysis={nlp} />
+                  <div className="flex items-center gap-3 pt-1">
+                    <Link
+                      href={`/dashboard/donors/${id}/report`}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-primary/20 bg-primary/5 px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary/10 transition-colors"
+                    >
+                      <Sparkles className="h-3 w-3" />
+                      Full Intelligence Report
+                    </Link>
                   </div>
                 </div>
-              </CardContent>
-            </Card>
-          ))}
+              </div>
+              <ReportSections
+                sections={nlp.report.sections}
+                risk={nlp.risk}
+                outlook={nlp.report.outlook}
+              />
+            </CardContent>
+          </Card>
+        )}
+
+        {/* ═══ AI CONTEXT BAR ═══ */}
+        <DonixContextBar
+          entityType="donor"
+          entityId={id}
+          entityName={fullName}
+        />
+
+        {/* ═══ KEY METRICS ═══ */}
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+          <Card className="border-border/60 shadow-none">
+            <CardContent className="p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide mb-1">Lifetime Value</p>
+                  <p className="text-xl font-bold tracking-tight tabular-nums text-emerald-600 dark:text-emerald-400">
+                    {formatCurrency(totalGiven)}
+                  </p>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">
+                    {totalGifts > 0 ? `${totalGifts} gift${totalGifts !== 1 ? 's' : ''} · avg ${formatCurrency(avgGift)}` : 'no gifts yet'}
+                  </p>
+                </div>
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl shrink-0 bg-emerald-500/10">
+                  <DollarSign className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="border-border/60 shadow-none">
+            <CardContent className="p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide mb-1">Suggested Ask</p>
+                  <p className="text-xl font-bold tracking-tight tabular-nums text-primary">
+                    {formatCurrency(askAmount)}
+                  </p>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">
+                    {nlp ? (
+                      nlp.trajectory.trend === 'accelerating' ? 'trajectory supports growth'
+                      : nlp.trajectory.trend === 'decelerating' ? 'conservative — momentum slowing'
+                      : 'based on giving pattern'
+                    ) : 'no data'}
+                  </p>
+                </div>
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl shrink-0 bg-primary/10">
+                  <Gift className="h-5 w-5 text-primary" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="border-border/60 shadow-none">
+            <CardContent className="p-4">
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide mb-1">Engagement</p>
+                <p className={cn(
+                  'text-xl font-bold tracking-tight tabular-nums',
+                  score >= 70 ? 'text-emerald-600 dark:text-emerald-400' : score >= 40 ? 'text-amber-600 dark:text-amber-400' : 'text-red-600 dark:text-red-400'
+                )}>
+                  {score}/100
+                </p>
+                <p className="text-[11px] text-muted-foreground mt-0.5">{nlp?.subtitle ?? '—'}</p>
+                <div className="mt-2 h-1.5 rounded-full bg-muted overflow-hidden">
+                  <div
+                    className={cn(
+                      'h-full rounded-full transition-all duration-500',
+                      score >= 70 ? 'bg-emerald-500' : score >= 40 ? 'bg-amber-500' : 'bg-red-500'
+                    )}
+                    style={{ width: `${score}%` }}
+                  />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="border-border/60 shadow-none">
+            <CardContent className="p-4">
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide mb-1">Trajectory</p>
+                <p className={cn(
+                  'text-xl font-bold tracking-tight capitalize',
+                  nlp?.trajectory.trend === 'accelerating' ? 'text-emerald-600 dark:text-emerald-400'
+                  : nlp?.trajectory.trend === 'decelerating' ? 'text-red-600 dark:text-red-400'
+                  : nlp?.trajectory.trend === 'irregular' ? 'text-amber-600 dark:text-amber-400'
+                  : 'text-blue-600 dark:text-blue-400'
+                )}>
+                  {nlp?.trajectory.trend ?? '—'}
+                </p>
+                <p className="text-[11px] text-muted-foreground mt-0.5">
+                  {nlp && nlp.trajectory.changePct !== 0
+                    ? `${nlp.trajectory.changePct > 0 ? '+' : ''}${nlp.trajectory.changePct}% gift size change`
+                    : 'consistent giving pattern'}
+                </p>
+              </div>
+            </CardContent>
+          </Card>
         </div>
       </div>
 
@@ -792,11 +823,11 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
               {interactionsLoading && donationsLoading ? (
                 <div className="space-y-3">
                   {Array.from({ length: 4 }).map((_, i) => (
-                    <div key={i} className="flex gap-3 animate-pulse">
-                      <div className="h-8 w-8 rounded-full bg-muted shrink-0" />
+                    <div key={i} className="flex gap-3">
+                      <div className="h-8 w-8 rounded-full agent-shimmer shrink-0" />
                       <div className="flex-1 space-y-1.5">
-                        <div className="h-3 w-48 bg-muted rounded" />
-                        <div className="h-2.5 w-32 bg-muted rounded" />
+                        <div className="h-3 w-48 agent-shimmer rounded" />
+                        <div className="h-2.5 w-32 agent-shimmer rounded" />
                       </div>
                     </div>
                   ))}
@@ -860,7 +891,7 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
               {tasksLoading ? (
                 <div className="space-y-2">
                   {Array.from({ length: 3 }).map((_, i) => (
-                    <div key={i} className="h-16 rounded-lg bg-muted/30 animate-pulse" />
+                    <div key={i} className="h-16 rounded-lg agent-shimmer" />
                   ))}
                 </div>
               ) : contactTasks.length === 0 ? (
@@ -1072,50 +1103,55 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
             </Card>
           )}
 
-          {/* Suggested Next Action */}
-          <Card className="border-primary/15 shadow-none bg-primary/[0.02]">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-[13px] font-semibold flex items-center gap-1.5">
-                <Sparkles className="h-3.5 w-3.5 text-primary" />
-                Suggested Action
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="pt-0 space-y-2.5">
-              {donor.donorStatus === 'active' ? (
-                <>
-                  <p className="text-[12px] text-muted-foreground">
-                    High-engagement donor. Request a meeting to discuss a{' '}
-                    <span className="font-semibold text-foreground">{formatCurrency(askAmount)}</span>{' '}
-                    major gift.
-                  </p>
-                  <Button size="sm" className="w-full" onClick={() => openLogInteraction('meeting')}>
-                    <CalendarPlus className="mr-1.5 h-3.5 w-3.5" />
-                    Schedule Meeting
-                  </Button>
-                </>
-              ) : donor.donorStatus === 'lapsed' ? (
-                <>
-                  <p className="text-[12px] text-muted-foreground">
-                    Send a personalized re-engagement email to bring this donor back.
-                  </p>
-                  <Button size="sm" className="w-full" onClick={() => openLogInteraction('email')}>
-                    <Mail className="mr-1.5 h-3.5 w-3.5" />
-                    Log Re-engagement Email
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <p className="text-[12px] text-muted-foreground">
-                    Prospect -- start with an introductory phone call to build rapport.
-                  </p>
-                  <Button size="sm" className="w-full" onClick={() => openLogInteraction('call')}>
-                    <Phone className="mr-1.5 h-3.5 w-3.5" />
-                    Log Discovery Call
-                  </Button>
-                </>
-              )}
-            </CardContent>
-          </Card>
+          {/* NLP Next Best Actions */}
+          {nlp && nlp.nextActions.length > 0 && (
+            <Card className="border-primary/15 shadow-none bg-primary/[0.02]">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-[13px] font-semibold flex items-center gap-1.5">
+                  <Sparkles className="h-3.5 w-3.5 text-primary" />
+                  Next Best Actions
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="pt-0 space-y-2.5">
+                {nlp.nextActions.map((nba, i) => {
+                  const actionTypeMap: Record<string, InteractionType> = {
+                    call: 'call', email: 'email', meeting: 'meeting',
+                    ask: 'meeting', thank: 'email', report: 'email',
+                  };
+                  const interactionType = actionTypeMap[nba.type] ?? 'note';
+                  const ActionIcon = nba.type === 'call' ? Phone
+                    : nba.type === 'email' || nba.type === 'thank' || nba.type === 'report' ? Mail
+                    : CalendarPlus;
+                  return (
+                    <div key={i} className={cn(
+                      'rounded-lg border p-3 space-y-2',
+                      nba.priority === 'high' ? 'border-primary/20 bg-primary/[0.02]' : 'border-border/50'
+                    )}>
+                      <div className="flex items-start gap-2">
+                        <span className={cn(
+                          'mt-0.5 h-1.5 w-1.5 rounded-full shrink-0',
+                          nba.priority === 'high' ? 'bg-red-500' : nba.priority === 'medium' ? 'bg-amber-500' : 'bg-slate-400'
+                        )} />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-[12px] font-medium text-foreground capitalize">{nba.action}</p>
+                          <p className="text-[11px] text-muted-foreground mt-0.5">{nba.reason}</p>
+                        </div>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant={i === 0 ? 'default' : 'outline'}
+                        className="w-full"
+                        onClick={() => openLogInteraction(interactionType)}
+                      >
+                        <ActionIcon className="mr-1.5 h-3.5 w-3.5" />
+                        Log {nba.type === 'call' ? 'Call' : nba.type === 'meeting' || nba.type === 'ask' ? 'Meeting' : 'Email'}
+                      </Button>
+                    </div>
+                  );
+                })}
+              </CardContent>
+            </Card>
+          )}
 
           {/* Metadata */}
           <EntityMetadataPanel

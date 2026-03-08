@@ -1,70 +1,100 @@
 'use client';
 
+import { motion } from 'framer-motion';
+import ReactMarkdown from 'react-markdown';
 import { cn } from '@/lib/utils';
 import type { ChatMessage } from '@/hooks/useDonixChat';
-import { DonixToolChip } from './DonixToolChip';
+import { DonixAgentTimeline } from './DonixAgentTimeline';
+import { DonixStructuredBlock } from './DonixStructuredBlock';
 
 interface DonixMessageProps {
   message: ChatMessage;
 }
 
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
-}
-
-function renderMarkdown(text: string): string {
-  return (
-    escapeHtml(text)
-      // Bold: **text**
-      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-      // Inline code: `code`
-      .replace(
-        /`([^`]+)`/g,
-        '<code class="rounded bg-muted px-1 py-0.5 text-[11px] font-mono">$1</code>'
-      )
-      // Line breaks
-      .replace(/\n/g, '<br />')
-  );
-}
-
 export function DonixMessage({ message }: DonixMessageProps) {
   const isUser = message.role === 'user';
+  const hasBlocks = !isUser && message.blocks && message.blocks.length > 0;
+  const hasToolCalls = !isUser && message.toolCalls && message.toolCalls.length > 0;
 
   return (
-    <div
-      className={cn('animate-msg-in flex flex-col gap-1.5', isUser ? 'items-end' : 'items-start')}
+    <motion.div
+      initial={{ opacity: 0, y: 12, scale: 0.98 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+      className={cn('flex flex-col gap-2', isUser ? 'items-end' : 'items-start')}
     >
-      {/* Tool chips (assistant messages only) */}
-      {!isUser && message.toolCalls && message.toolCalls.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {message.toolCalls.map((tc) => (
-            <DonixToolChip key={tc.id} toolCall={tc} />
-          ))}
-        </div>
+      {/* Agent timeline (replaces flat tool chips) */}
+      {hasToolCalls && (
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.25, delay: 0.05 }}
+          className="w-full"
+        >
+          <DonixAgentTimeline toolCalls={message.toolCalls!} isStreaming={false} />
+        </motion.div>
       )}
 
-      {/* Bubble */}
+      {/* Text bubble */}
       {message.content && (
-        <div
+        <motion.div
+          initial={{ opacity: 0, y: 8, scale: 0.97 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.3, delay: hasToolCalls ? 0.1 : 0, ease: [0.16, 1, 0.3, 1] }}
           className={cn(
             'max-w-[85%] rounded-2xl px-3.5 py-2.5 text-[13px] leading-relaxed',
             isUser
-              ? 'rounded-br-sm bg-primary text-primary-foreground'
+              ? 'rounded-br-sm bg-primary text-primary-foreground shadow-sm shadow-primary/20'
               : 'rounded-bl-sm bg-muted/60 text-foreground'
           )}
         >
           {isUser ? (
             <span className="whitespace-pre-wrap">{message.content}</span>
           ) : (
-            <span dangerouslySetInnerHTML={{ __html: renderMarkdown(message.content) }} />
+            <ReactMarkdown
+              components={{
+                h2: ({ children }) => (
+                  <h2 className="text-[14px] font-semibold text-foreground mt-2 mb-1">{children}</h2>
+                ),
+                h3: ({ children }) => (
+                  <h3 className="text-[13px] font-semibold text-foreground mt-2 mb-1">{children}</h3>
+                ),
+                strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
+                em: ({ children }) => <em className="italic">{children}</em>,
+                code: ({ className, children }) => (
+                  <code className="rounded bg-muted px-1 py-0.5 text-[11px] font-mono">{children}</code>
+                ),
+                ul: ({ children }) => <ul className="list-none pl-0 space-y-1">{children}</ul>,
+                li: ({ children }) => (
+                  <li className="flex items-start gap-1.5 text-[12px] leading-relaxed">
+                    <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-foreground/40" />
+                    <span>{children}</span>
+                  </li>
+                ),
+                ol: ({ children }) => <ol className="list-decimal list-inside space-y-1">{children}</ol>,
+              }}
+            >
+              {message.content}
+            </ReactMarkdown>
           )}
+        </motion.div>
+      )}
+
+      {/* Structured blocks */}
+      {hasBlocks && (
+        <div className="flex w-full flex-col gap-2">
+          {message.blocks!.map((block, i) => (
+            <motion.div
+              key={i}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3, delay: 0.1 + i * 0.08, ease: [0.16, 1, 0.3, 1] }}
+            >
+              <DonixStructuredBlock block={block} />
+            </motion.div>
+          ))}
         </div>
       )}
-    </div>
+    </motion.div>
   );
 }

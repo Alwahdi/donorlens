@@ -19,6 +19,7 @@ import { useSocket } from '@/providers/SocketProvider';
 import { useCommandPalette } from '@/components/command-palette/command-palette-provider';
 import { formatDistanceToNow } from 'date-fns';
 import { ScrollArea } from '@dl/ui/components/ui/scroll-area';
+import Avatar from 'boring-avatars';
 
 const PAGE_LABELS: Record<string, string> = {
   '/donix': 'Donix AI',
@@ -37,28 +38,33 @@ const PAGE_LABELS: Record<string, string> = {
 };
 
 function getPageTitle(pathname: string): string {
-  // Exact match first
   if (PAGE_LABELS[pathname]) return PAGE_LABELS[pathname];
-  // Partial match
   const match = Object.keys(PAGE_LABELS)
     .filter((k) => pathname.startsWith(k + '/'))
     .sort((a, b) => b.length - a.length)[0];
   return match ? PAGE_LABELS[match] : 'Dashboard';
 }
 
-function UserAvatar({ name }: { name?: string | null }) {
-  const initials = name
-    ? name
-        .split('@')[0]
-        .split(/[.\-_]/)
-        .map((s) => s[0]?.toUpperCase() ?? '')
-        .slice(0, 2)
-        .join('')
-    : 'U';
+const AVATAR_PALETTE = ['#059669', '#34d399', '#6366f1', '#818cf8', '#f59e0b'];
+
+function UserAvatar({ name, size = 28 }: { name?: string | null; size?: number }) {
+  const displayName = name?.split('@')[0] ?? 'User';
 
   return (
-    <div className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/15 text-[11px] font-semibold text-primary ring-1 ring-primary/20">
-      {initials}
+    <div className="relative">
+      <div className="overflow-hidden rounded-full ring-1 ring-primary/20">
+        <Avatar
+          size={size}
+          name={displayName}
+          variant="beam"
+          colors={AVATAR_PALETTE}
+        />
+      </div>
+      {/* Online presence dot */}
+      <span className="absolute -bottom-0.5 -right-0.5 flex h-2.5 w-2.5 items-center justify-center">
+        <span className="absolute h-full w-full rounded-full bg-emerald-400 opacity-40 animate-ping" />
+        <span className="relative h-2 w-2 rounded-full border-[1.5px] border-background bg-emerald-500" />
+      </span>
     </div>
   );
 }
@@ -135,7 +141,7 @@ export function DashboardHeader() {
             >
               <Bell className="h-3.5 w-3.5" />
               {unreadCount > 0 && (
-                <span className="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-destructive text-[10px] font-medium text-white ring-1 ring-background">
+                <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-destructive text-[10px] font-medium text-white ring-1 ring-background animate-subtle-pulse">
                   {unreadCount > 9 ? '9+' : unreadCount}
                 </span>
               )}
@@ -157,18 +163,22 @@ export function DashboardHeader() {
             </div>
             <DropdownMenuSeparator />
             {notifications.length === 0 ? (
-              <div className="p-4 text-center text-sm text-muted-foreground">
-                No notifications yet
+              <div className="flex flex-col items-center gap-2 p-6 text-center">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-muted/50">
+                  <Bell className="h-5 w-5 text-muted-foreground/50 float" />
+                </div>
+                <p className="text-[12px] text-muted-foreground">No notifications yet</p>
               </div>
             ) : (
               <ScrollArea className="h-72">
-                {notifications.slice(0, 10).map((notification) => (
+                {notifications.slice(0, 10).map((notification, i) => (
                   <div
                     key={notification.id}
                     className={cn(
                       "relative border-b px-3 py-2.5 hover:bg-muted/50 transition-colors",
                       !notification.read && "bg-muted/30"
                     )}
+                    style={{ animationDelay: `${i * 50}ms` }}
                   >
                     <div className="flex items-start gap-2">
                       <div className="flex-1 min-w-0">
@@ -200,7 +210,7 @@ export function DashboardHeader() {
                       </div>
                     </div>
                     {!notification.read && (
-                      <span className="absolute left-1 top-1/2 -translate-y-1/2 h-1.5 w-1.5 rounded-full bg-primary" />
+                      <span className="absolute left-1 top-1/2 -translate-y-1/2 h-1.5 w-1.5 rounded-full bg-primary animate-subtle-pulse" />
                     )}
                   </div>
                 ))}
@@ -223,7 +233,7 @@ export function DashboardHeader() {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
             <div className="flex items-center gap-2.5 p-2.5">
-              <UserAvatar name={user?.email} />
+              <UserAvatar name={user?.email} size={32} />
               <div className="flex min-w-0 flex-col">
                 <p className="truncate text-[12px] font-semibold">{user?.email}</p>
                 <p className="text-[11px] text-muted-foreground">Administrator</p>

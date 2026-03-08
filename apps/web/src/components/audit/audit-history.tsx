@@ -94,11 +94,11 @@ export function AuditHistory({ resourceType, resourceId }: AuditHistoryProps) {
     return (
       <div className="space-y-3">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="flex gap-3 animate-pulse">
-            <div className="h-8 w-8 rounded-full bg-muted shrink-0" />
+          <div key={i} className="flex gap-3">
+            <div className="h-8 w-8 rounded-full agent-shimmer shrink-0" />
             <div className="flex-1 space-y-1.5">
-              <div className="h-3 w-48 bg-muted rounded" />
-              <div className="h-2.5 w-32 bg-muted rounded" />
+              <div className="h-3 w-48 agent-shimmer rounded" />
+              <div className="h-2.5 w-32 agent-shimmer rounded" />
             </div>
           </div>
         ))}

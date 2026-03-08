@@ -125,5 +125,27 @@ export async function initializeScheduledJobs(): Promise<void> {
     }
   );
 
+  // Campaign lifecycle — every 15 minutes (auto-activate on start_date, auto-complete on end_date)
+  await queues.analytics.add(
+    'check-campaign-lifecycle',
+    {},
+    {
+      repeat: { cron: '*/15 * * * *' },
+      jobId: 'check-campaign-lifecycle',
+      removeOnComplete: true,
+    }
+  );
+
+  // Event lifecycle — every 15 minutes (auto-publish, auto-complete, no-show marking, invitation expiry)
+  await queues.analytics.add(
+    'check-event-lifecycle',
+    {},
+    {
+      repeat: { cron: '*/15 * * * *' },
+      jobId: 'check-event-lifecycle',
+      removeOnComplete: true,
+    }
+  );
+
   logger.info('Scheduled jobs initialized');
 }

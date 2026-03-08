@@ -23,6 +23,8 @@ export interface Database {
     deleted_at: Date | null;
     created_by: string | null;
     updated_by: string | null;
+    is_template: ColumnType<boolean, boolean | undefined, boolean | undefined>;
+    template_name: string | null;
     branding_overrides: ColumnType<Record<string, unknown> | null, Record<string, unknown> | null | undefined, Record<string, unknown> | null | undefined>;
   };
   donations: Donation;
@@ -1076,10 +1078,11 @@ export interface PledgeRow {
   paid_amount: Generated<number>;
   currency: Generated<string>;
   status: Generated<string>;
-  frequency: string;
+  schedule: string;
   start_date: string;
   end_date: string | null;
   notes: string | null;
+  reminder_days_before: Generated<number>;
   created_by: string | null;
   updated_by: string | null;
   created_at: Generated<Date>;
@@ -1090,11 +1093,15 @@ export interface PledgeRow {
 export interface PledgeInstallmentRow {
   id: Generated<string>;
   pledge_id: string;
+  organization_id: string;
   amount: number;
   due_date: string;
   status: Generated<string>;
+  paid_amount: Generated<number>;
   paid_date: string | null;
   donation_id: string | null;
+  reminder_sent: Generated<boolean>;
+  reminder_sent_at: Date | null;
   notes: string | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;

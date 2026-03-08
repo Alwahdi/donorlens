@@ -252,6 +252,67 @@ export const campaignCapabilities: ModuleCapabilities<Campaign> = {
   ],
   bulkGroups: [
     {
+      id: 'bulk-status',
+      label: 'Status',
+      intent: 'lifecycle',
+      actions: [
+        {
+          id: 'bulk-activate',
+          label: 'Activate Selected',
+          icon: Play,
+          intent: 'lifecycle',
+          scope: 'bulk',
+          permission: Permission.CAMPAIGN_PUBLISH,
+          confirm: {
+            title: 'Activate campaigns',
+            description: (campaigns) =>
+              `Activate ${campaigns.length} campaigns? Only drafts and paused campaigns will be changed.`,
+          },
+          execute: async (campaigns, deps) => {
+            const ids = campaigns.map((c) => c.id);
+            await deps.mutations.bulkStatusChange.mutateAsync({ campaignIds: ids, status: 'active' as CampaignStatus });
+            deps.toast.success(`Activated ${campaigns.length} campaigns`);
+          },
+        },
+        {
+          id: 'bulk-pause',
+          label: 'Pause Selected',
+          icon: Pause,
+          intent: 'lifecycle',
+          scope: 'bulk',
+          permission: Permission.CAMPAIGN_UPDATE,
+          confirm: {
+            title: 'Pause campaigns',
+            description: (campaigns) =>
+              `Pause ${campaigns.length} campaigns?`,
+          },
+          execute: async (campaigns, deps) => {
+            const ids = campaigns.map((c) => c.id);
+            await deps.mutations.bulkStatusChange.mutateAsync({ campaignIds: ids, status: 'paused' as CampaignStatus });
+            deps.toast.success(`Paused ${campaigns.length} campaigns`);
+          },
+        },
+        {
+          id: 'bulk-complete',
+          label: 'Complete Selected',
+          icon: CheckCircle2,
+          intent: 'lifecycle',
+          scope: 'bulk',
+          permission: Permission.CAMPAIGN_UPDATE,
+          confirm: {
+            title: 'Complete campaigns',
+            description: (campaigns) =>
+              `Mark ${campaigns.length} campaigns as complete?`,
+          },
+          execute: async (campaigns, deps) => {
+            const ids = campaigns.map((c) => c.id);
+            await deps.mutations.bulkStatusChange.mutateAsync({ campaignIds: ids, status: 'completed' as CampaignStatus });
+            deps.toast.success(`Completed ${campaigns.length} campaigns`);
+          },
+        },
+      ],
+    },
+    {
       id: 'bulk-export',
       label: 'Export',
       intent: 'export',

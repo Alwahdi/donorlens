@@ -8,7 +8,8 @@ import { Badge } from '@dl/ui/components/ui/badge';
 import { Separator } from '@dl/ui/components/ui/separator';
 import { Label } from '@dl/ui/components/ui/label';
 import { toast } from 'sonner';
-import { CheckCircle2, XCircle, Loader2 } from 'lucide-react';
+import { CheckCircle2, XCircle } from 'lucide-react';
+import { AgentDots } from '@/components/ui/agent-loader';
 import { useOfflinePaymentMutations } from '@dl/api';
 import type { OfflinePaymentReport } from '@dl/api';
 
@@ -106,7 +107,7 @@ export function ReviewOfflineReportSheet({ open, report, onClose }: Props) {
                   disabled={reviewReport.isPending}
                 >
                   {reviewReport.isPending ? (
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    <AgentDots size="sm" />
                   ) : (
                     <XCircle className="h-4 w-4 mr-2" />
                   )}
@@ -118,7 +119,7 @@ export function ReviewOfflineReportSheet({ open, report, onClose }: Props) {
                   disabled={reviewReport.isPending}
                 >
                   {reviewReport.isPending ? (
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    <AgentDots size="sm" />
                   ) : (
                     <CheckCircle2 className="h-4 w-4 mr-2" />
                   )}

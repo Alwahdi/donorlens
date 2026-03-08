@@ -25,13 +25,13 @@ import { cn } from '@dl/ui/lib/utils';
 import {
   Search,
   Check,
-  Loader2,
   Mail,
   Phone,
   X,
   SendHorizonal,
   Plus,
 } from 'lucide-react';
+import { AgentDots } from '@/components/ui/agent-loader';
 import { useInvitationMutations, useDonorListQuery } from '@dl/api';
 import type { EventTicket, Donor } from '@dl/api';
 
@@ -273,7 +273,7 @@ export function SendInvitationsSheet({
                 <div className="mt-2 rounded-lg border border-border/60 overflow-hidden">
                   {searchLoading ? (
                     <div className="flex items-center justify-center py-6">
-                      <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                      <AgentDots size="sm" />
                     </div>
                   ) : filteredContacts.length > 0 ? (
                     <div className="max-h-[200px] overflow-y-auto">
@@ -397,7 +397,7 @@ export function SendInvitationsSheet({
           >
             {send.isPending ? (
               <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <AgentDots size="sm" />
                 Sending...
               </>
             ) : (

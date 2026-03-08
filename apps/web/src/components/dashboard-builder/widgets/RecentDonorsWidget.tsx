@@ -15,7 +15,7 @@ export function RecentDonorsWidget() {
         {isLoading ? (
           <div className="space-y-2">
             {[...Array(4)].map((_, i) => (
-              <div key={i} className="h-8 rounded bg-muted/30 animate-pulse" />
+              <div key={i} className="h-8 rounded agent-shimmer" />
             ))}
           </div>
         ) : donors.length === 0 ? (

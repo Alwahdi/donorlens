@@ -6,12 +6,19 @@ import type {
   CreateTicketInput,
   UpdateTicketInput,
   CreateAttendeeInput,
+  CloneEventInput,
+  BulkStatusChangeInput,
+  SaveAsTemplateInput,
+  CreateFromTemplateInput,
 } from '../types/events';
 
 export function useEventMutations() {
   const queryClient = useQueryClient();
 
-  const invalidateList = () => queryClient.invalidateQueries({ queryKey: ['events', 'list'] });
+  const invalidateList = () => {
+    queryClient.invalidateQueries({ queryKey: ['events', 'list'] });
+    queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] });
+  };
 
   const invalidateEvent = (id: string) => {
     queryClient.invalidateQueries({ queryKey: ['events', 'detail', id] });
@@ -20,9 +27,7 @@ export function useEventMutations() {
 
   const create = useMutation({
     mutationFn: (data: CreateEventInput) => eventApi.create(data),
-    onSuccess: () => {
-      invalidateList();
-    },
+    onSuccess: invalidateList,
   });
 
   const update = useMutation({
@@ -35,9 +40,7 @@ export function useEventMutations() {
 
   const remove = useMutation({
     mutationFn: (id: string) => eventApi.delete(id),
-    onSuccess: () => {
-      invalidateList();
-    },
+    onSuccess: invalidateList,
   });
 
   const registerAttendee = useMutation({
@@ -72,6 +75,7 @@ export function useEventMutations() {
       eventApi.createTicket(eventId, data),
     onSuccess: (_, vars) => {
       queryClient.invalidateQueries({ queryKey: ['events', 'tickets', vars.eventId] });
+      invalidateEvent(vars.eventId);
     },
   });
 
@@ -87,6 +91,41 @@ export function useEventMutations() {
     }) => eventApi.updateTicket(eventId, ticketId, data),
     onSuccess: (_, vars) => {
       queryClient.invalidateQueries({ queryKey: ['events', 'tickets', vars.eventId] });
+      invalidateEvent(vars.eventId);
+    },
+  });
+
+  const clone = useMutation({
+    mutationFn: ({ id, data }: { id: string; data?: CloneEventInput }) => eventApi.clone(id, data),
+    onSuccess: invalidateList,
+  });
+
+  const bulkStatusChange = useMutation({
+    mutationFn: (data: BulkStatusChangeInput) => eventApi.bulkStatusChange(data),
+    onSuccess: invalidateList,
+  });
+
+  const saveAsTemplate = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: SaveAsTemplateInput }) =>
+      eventApi.saveAsTemplate(id, data),
+    onSuccess: (_, vars) => {
+      invalidateList();
+      invalidateEvent(vars.id);
+      queryClient.invalidateQueries({ queryKey: ['events', 'templates'] });
+    },
+  });
+
+  const createFromTemplate = useMutation({
+    mutationFn: ({ templateId, data }: { templateId: string; data: CreateFromTemplateInput }) =>
+      eventApi.createFromTemplate(templateId, data),
+    onSuccess: invalidateList,
+  });
+
+  const deleteTemplate = useMutation({
+    mutationFn: (templateId: string) => eventApi.deleteTemplate(templateId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['events', 'templates'] });
+      invalidateList();
     },
   });
 
@@ -99,5 +138,10 @@ export function useEventMutations() {
     cancelAttendee,
     createTicket,
     updateTicket,
+    clone,
+    bulkStatusChange,
+    saveAsTemplate,
+    createFromTemplate,
+    deleteTemplate,
   };
 }

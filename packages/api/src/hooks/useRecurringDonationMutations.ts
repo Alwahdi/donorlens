@@ -7,6 +7,8 @@ export function useRecurringDonationMutations() {
 
   function invalidate() {
     queryClient.invalidateQueries({ queryKey: recurringDonationKeys.all });
+    queryClient.invalidateQueries({ queryKey: ['donations'] });
+    queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] });
   }
 
   const retryPayment = useMutation({

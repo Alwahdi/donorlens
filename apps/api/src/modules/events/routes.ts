@@ -17,6 +17,12 @@ import {
   sendInvitationsSchema,
   invitationFiltersSchema,
   resendInvitationsSchema,
+  cloneEventSchema,
+  bulkStatusChangeSchema,
+  templateFiltersSchema,
+  saveAsTemplateSchema,
+  createFromTemplateSchema,
+  activityFiltersSchema,
 } from './validation.js';
 
 export async function eventRoutes(app: FastifyInstance) {
@@ -33,6 +39,83 @@ export async function eventRoutes(app: FastifyInstance) {
       const filters = eventFiltersSchema.parse(request.query);
       const result = await eventService.listEvents(organizationId, filters);
       return sendPaginated(reply, result.data, result.pagination);
+    }
+  );
+
+  // ── Templates (must be before :id routes) ────────────────────────────────────
+  app.get(
+    `${BASE}/templates`,
+    {
+      preHandler: [requireAuth, requireTenantContext(), requirePermission(Permission.EVENT_READ)],
+    },
+    async (request, reply) => {
+      const { organizationId } = request.tenant!;
+      const filters = templateFiltersSchema.parse(request.query);
+      const result = await eventService.listTemplates(organizationId, filters);
+      return sendPaginated(reply, result.data, result.pagination);
+    }
+  );
+
+  app.post(
+    `${BASE}/templates/:templateId/create`,
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.EVENT_CREATE),
+        requireIdempotencyKey(),
+        auditLog('event', 'create'),
+      ],
+    },
+    async (request, reply) => {
+      const { organizationId, userId } = request.tenant!;
+      const { templateId } = request.params as { templateId: string };
+      const data = createFromTemplateSchema.parse(request.body);
+      const event = await eventService.createFromTemplate(organizationId, templateId, data, userId);
+      reply.header('Location', `${BASE}/${event.id}`);
+      return sendCreated(reply, event);
+    }
+  );
+
+  app.delete(
+    `${BASE}/templates/:templateId`,
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.EVENT_DELETE),
+        auditLog('event', 'delete'),
+      ],
+    },
+    async (request, reply) => {
+      const { organizationId, userId } = request.tenant!;
+      const { templateId } = request.params as { templateId: string };
+      await eventService.deleteTemplate(organizationId, templateId, userId);
+      return reply.code(204).send();
+    }
+  );
+
+  // ── Bulk Operations ─────────────────────────────────────────────────────
+  app.post(
+    `${BASE}/bulk/status`,
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.EVENT_UPDATE),
+        auditLog('event', 'update'),
+      ],
+    },
+    async (request, reply) => {
+      const { organizationId, userId } = request.tenant!;
+      const data = bulkStatusChangeSchema.parse(request.body);
+      const result = await eventService.bulkStatusChange(
+        organizationId,
+        data.event_ids,
+        data.target_status,
+        userId
+      );
+      return sendSuccess(reply, result);
     }
   );
 
@@ -107,6 +190,64 @@ export async function eventRoutes(app: FastifyInstance) {
       const { id } = request.params as { id: string };
       await eventService.deleteEvent(organizationId, id, userId);
       return reply.code(204).send();
+    }
+  );
+
+  // ── Clone Event ─────────────────────────────────────────────────────────
+  app.post(
+    `${BASE}/:id/clone`,
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.EVENT_CREATE),
+        requireIdempotencyKey(),
+        auditLog('event', 'create'),
+      ],
+    },
+    async (request, reply) => {
+      const { organizationId, userId } = request.tenant!;
+      const { id } = request.params as { id: string };
+      const data = cloneEventSchema.parse(request.body ?? {});
+      const event = await eventService.cloneEvent(organizationId, id, data, userId);
+      reply.header('Location', `${BASE}/${event.id}`);
+      return sendCreated(reply, event);
+    }
+  );
+
+  // ── Save as Template ────────────────────────────────────────────────────
+  app.post(
+    `${BASE}/:id/save-as-template`,
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.EVENT_CREATE),
+        requireIdempotencyKey(),
+        auditLog('event', 'update'),
+      ],
+    },
+    async (request, reply) => {
+      const { organizationId, userId } = request.tenant!;
+      const { id } = request.params as { id: string };
+      const data = saveAsTemplateSchema.parse(request.body);
+      const event = await eventService.saveAsTemplate(organizationId, id, data.template_name, userId);
+      return sendSuccess(reply, event);
+    }
+  );
+
+  // ── Activity Trail ──────────────────────────────────────────────────────
+  app.get(
+    `${BASE}/:id/activity`,
+    {
+      preHandler: [requireAuth, requireTenantContext(), requirePermission(Permission.EVENT_READ)],
+    },
+    async (request, reply) => {
+      const { organizationId } = request.tenant!;
+      const { id } = request.params as { id: string };
+      const filters = activityFiltersSchema.parse(request.query);
+      const activity = await eventService.getActivity(organizationId, id, filters);
+      return sendSuccess(reply, activity);
     }
   );
 

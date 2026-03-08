@@ -65,6 +65,9 @@ export function useDonations() {
       donationApi.create(data as CreateDonationInput),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: donationKeys.all });
+      queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+      queryClient.invalidateQueries({ queryKey: ['donors'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] });
       toast.success('Donation recorded successfully');
     },
     onError: (error: Error) => {
@@ -76,6 +79,9 @@ export function useDonations() {
     mutationFn: (id: string) => donationApi.delete(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: donationKeys.all });
+      queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+      queryClient.invalidateQueries({ queryKey: ['donors'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] });
       toast.success('Donation deleted');
     },
     onError: (error: Error) => {

@@ -10,11 +10,11 @@ import {
   RefreshCw,
   Clock,
   Pencil,
-  Loader2,
   Sparkles,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@dl/ui/lib/utils';
+import { AgentDots } from '@/components/ui/agent-loader';
 import { containerVariants, itemVariants } from '@/lib/motion';
 import { formatCurrency, formatRelativeDate, formatDate } from '@/lib/format';
 import {
@@ -158,7 +158,7 @@ export default function SegmentDetailPage({
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-24">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        <AgentDots size="lg" className="text-muted-foreground" />
       </div>
     );
   }
@@ -214,7 +214,7 @@ export default function SegmentDetailPage({
             disabled={refresh.isPending}
           >
             {refresh.isPending ? (
-              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+              <AgentDots size="sm" />
             ) : (
               <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
             )}
@@ -334,7 +334,7 @@ export default function SegmentDetailPage({
               className="text-[13px]"
               disabled={update.isPending || !editName.trim()}
             >
-              {update.isPending && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+              {update.isPending && <AgentDots size="sm" />}
               Save Changes
             </Button>
           </SheetFooter>

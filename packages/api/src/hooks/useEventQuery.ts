@@ -6,6 +6,8 @@ import type {
   EventAttendee,
   EventStats,
   EventListFilters,
+  TemplateFilters,
+  EventActivityEntry,
 } from '../types/events';
 
 export function useEventListQuery(filters: EventListFilters = {}) {
@@ -50,6 +52,23 @@ export function useEventAttendeesQuery(
   return useQuery<EventAttendee[]>({
     queryKey: ['events', 'attendees', eventId, filters],
     queryFn: () => eventApi.getAttendees(eventId, filters),
+    enabled: !!eventId,
+    staleTime: 30 * 1000,
+  });
+}
+
+export function useEventTemplatesQuery(filters: TemplateFilters = {}) {
+  return useQuery<Event[]>({
+    queryKey: ['events', 'templates', filters],
+    queryFn: () => eventApi.listTemplates(filters),
+    staleTime: 60 * 1000,
+  });
+}
+
+export function useEventActivityQuery(eventId: string, params?: { limit?: number; offset?: number }) {
+  return useQuery<EventActivityEntry[]>({
+    queryKey: ['events', 'activity', eventId, params],
+    queryFn: () => eventApi.getActivity(eventId, params),
     enabled: !!eventId,
     staleTime: 30 * 1000,
   });

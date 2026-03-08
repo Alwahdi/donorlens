@@ -365,7 +365,7 @@ function SuppressionListTab() {
       {isLoading ? (
         <div className="space-y-2">
           {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="h-12 animate-pulse rounded-md bg-muted/30" />
+            <div key={i} className="h-12 agent-shimmer rounded-md" />
           ))}
         </div>
       ) : isError ? (
@@ -543,7 +543,7 @@ function OptedOutTab() {
       {isLoading ? (
         <div className="space-y-2">
           {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="h-12 animate-pulse rounded-md bg-muted/30" />
+            <div key={i} className="h-12 agent-shimmer rounded-md" />
           ))}
         </div>
       ) : isError ? (

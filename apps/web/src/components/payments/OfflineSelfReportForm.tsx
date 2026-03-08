@@ -24,7 +24,8 @@ import {
   SelectValue,
 } from '@dl/ui/components/ui/select';
 import { toast } from 'sonner';
-import { ArrowLeft, CheckCircle2, Loader2 } from 'lucide-react';
+import { ArrowLeft, CheckCircle2 } from 'lucide-react';
+import { AgentDots } from '@/components/ui/agent-loader';
 import { useOfflinePaymentMutations } from '@dl/api';
 
 const selfReportSchema = z.object({
@@ -243,7 +244,7 @@ export function OfflineSelfReportForm({ slug, preselectedMethod, onBack, classNa
             disabled={submitOfflineReport.isPending}
           >
             {submitOfflineReport.isPending ? (
-              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              <AgentDots size="sm" />
             ) : null}
             Submit Payment Report
           </Button>

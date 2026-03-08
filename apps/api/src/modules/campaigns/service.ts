@@ -1,10 +1,11 @@
 import { CampaignRepository, campaignRepository } from './repositories/campaign.repository.js';
 import { cache } from '../../infrastructure/cache/redis.js';
 import { eventBus } from '../../infrastructure/events/bus.js';
-import { NotFoundError, ConflictError, BadRequestError, ForbiddenError } from '../../infrastructure/errors/index.js';
+import { auditLog as auditService } from '../../infrastructure/audit/service.js';
+import { NotFoundError, BadRequestError, ForbiddenError } from '../../infrastructure/errors/index.js';
 import { stripeAccountRepository } from '../payments/repository.js';
 import type { CreateCampaignDto, UpdateCampaignDto, CampaignFiltersDto } from './validation.js';
-import type { PaginationResult } from '../../infrastructure/database/base-repository.js';
+import type { PaginationResult, PaginationParams } from '../../infrastructure/database/base-repository.js';
 
 const VALID_TRANSITIONS: Record<string, string[]> = {
   draft: ['active'],
@@ -16,6 +17,8 @@ const VALID_TRANSITIONS: Record<string, string[]> = {
 export class CampaignService {
   constructor(private readonly repository: CampaignRepository = campaignRepository) {}
 
+  // ─── Core CRUD ──────────────────────────────────────────────────────────────
+
   async listCampaigns(
     organizationId: string,
     filters: CampaignFiltersDto
@@ -25,7 +28,7 @@ export class CampaignService {
     return cache.getOrSet(
       cacheKey,
       () => this.repository.findPaginated(organizationId, filters),
-      300
+      30
     );
   }
 
@@ -192,6 +195,141 @@ export class CampaignService {
 
     return campaign;
   }
+
+  // ─── Bulk Status Change ─────────────────────────────────────────────────────
+
+  async bulkStatusChange(
+    organizationId: string,
+    campaignIds: string[],
+    status: string,
+    userId: string
+  ): Promise<{ succeeded: string[]; failed: Array<{ id: string; error: string }> }> {
+    const succeeded: string[] = [];
+    const failed: Array<{ id: string; error: string }> = [];
+
+    for (const id of campaignIds) {
+      try {
+        await this.updateCampaign(organizationId, id, { status } as UpdateCampaignDto, userId);
+        succeeded.push(id);
+      } catch (err: any) {
+        failed.push({ id, error: err.message });
+      }
+    }
+
+    return { succeeded, failed };
+  }
+
+  // ─── Campaign Templates ─────────────────────────────────────────────────────
+
+  async listTemplates(
+    organizationId: string,
+    params: PaginationParams = {}
+  ): Promise<PaginationResult<any>> {
+    return this.repository.findTemplates(organizationId, params);
+  }
+
+  async saveAsTemplate(
+    organizationId: string,
+    campaignId: string,
+    templateName: string,
+    userId: string
+  ): Promise<any> {
+    const existing = await this.getCampaign(organizationId, campaignId);
+
+    const template = await this.repository.create(
+      {
+        organization_id: organizationId,
+        name: `[Template] ${existing.name}`,
+        slug: `template-${existing.slug}-${Date.now()}`,
+        description: existing.description ?? undefined,
+        type: existing.type ?? undefined,
+        status: 'draft',
+        goal_amount: existing.goalAmount ?? existing.goal_amount ?? undefined,
+        image_url: existing.imageUrl ?? existing.image_url ?? undefined,
+        settings: existing.settings ?? {},
+        donation_tiers: existing.donationTiers ?? existing.donation_tiers ?? null,
+        is_template: true,
+        template_name: templateName,
+      } as any,
+      userId
+    );
+
+    return template;
+  }
+
+  async createFromTemplate(
+    organizationId: string,
+    templateId: string,
+    overrides: Partial<CreateCampaignDto>,
+    userId: string
+  ): Promise<any> {
+    const template = await this.getCampaign(organizationId, templateId);
+
+    const name = overrides.name ?? template.name.replace(/^\[Template\]\s*/, '');
+    const slugBase = (overrides as any).slug ?? template.slug.replace(/^template-/, '').replace(/-\d+$/, '');
+
+    const campaign = await this.repository.create(
+      {
+        organization_id: organizationId,
+        name,
+        slug: `${slugBase}-${Date.now()}`,
+        description: overrides.description ?? template.description ?? undefined,
+        type: overrides.type ?? template.type ?? undefined,
+        status: 'draft',
+        goal_amount: overrides.goal_amount ?? template.goalAmount ?? template.goal_amount ?? undefined,
+        start_date: overrides.start_date ?? undefined,
+        end_date: overrides.end_date ?? undefined,
+        image_url: overrides.image_url ?? template.imageUrl ?? template.image_url ?? undefined,
+        settings: (overrides as any).settings ?? template.settings ?? {},
+        donation_tiers: overrides.donation_tiers ?? template.donationTiers ?? template.donation_tiers ?? null,
+        is_template: false,
+      } as any,
+      userId
+    );
+
+    await eventBus.publish('campaign.created', {
+      campaignId: campaign.id,
+      organizationId,
+      userId,
+      data: campaign,
+      fromTemplate: templateId,
+    });
+
+    await this.invalidateListCache(organizationId);
+    return campaign;
+  }
+
+  async deleteTemplate(
+    organizationId: string,
+    templateId: string,
+    userId: string
+  ): Promise<void> {
+    const _template = await this.getCampaign(organizationId, templateId);
+    const deleted = await this.repository.softDelete(templateId, userId);
+    if (!deleted) {
+      throw new NotFoundError('Template not found', 'CAMPAIGN_NOT_FOUND');
+    }
+  }
+
+  // ─── Activity Log ───────────────────────────────────────────────────────────
+
+  async getActivityLog(
+    organizationId: string,
+    campaignId: string,
+    limit = 50,
+    offset = 0
+  ): Promise<any[]> {
+    await this.getCampaign(organizationId, campaignId);
+    return auditService.query({
+      organizationId,
+      resourceType: 'campaign',
+      resourceId: campaignId,
+      limit,
+      offset,
+    });
+  }
+
+  // ─── Internals ──────────────────────────────────────────────────────────────
 
   private async requireStripeSetup(organizationId: string): Promise<void> {
     const account = await stripeAccountRepository.findByOrg(organizationId);

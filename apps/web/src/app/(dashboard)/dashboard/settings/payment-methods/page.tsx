@@ -8,7 +8,6 @@ import {
   Landmark,
   Banknote,
   FileCheck,
-  Loader2,
   Save,
   ArrowLeft,
 } from 'lucide-react';
@@ -21,6 +20,7 @@ import { Separator } from '@dl/ui/components/ui/separator';
 import { useOrgPaymentMethodsQuery, useOfflinePaymentMutations } from '@dl/api';
 import type { OrgPaymentMethodConfig, PaymentMethodType } from '@dl/api';
 import Link from 'next/link';
+import { AgentDots } from '@/components/ui/agent-loader';
 import { containerVariants, itemVariants } from '@/lib/motion';
 
 interface MethodMeta {
@@ -79,7 +79,7 @@ export default function PaymentMethodsSettingsPage() {
   if (isLoading || !configs) {
     return (
       <div className="flex items-center justify-center py-20">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        <AgentDots size="lg" className="text-muted-foreground" />
       </div>
     );
   }
@@ -221,7 +221,7 @@ export default function PaymentMethodsSettingsPage() {
       <motion.div variants={itemVariants} className="flex justify-end">
         <Button onClick={handleSave} disabled={upsertPaymentMethods.isPending}>
           {upsertPaymentMethods.isPending ? (
-            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            <AgentDots size="sm" />
           ) : (
             <Save className="h-4 w-4 mr-2" />
           )}

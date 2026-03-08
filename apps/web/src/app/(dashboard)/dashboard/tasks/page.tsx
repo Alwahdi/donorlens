@@ -15,7 +15,6 @@ import {
   Clock,
   AlertTriangle,
   ListTodo,
-  Loader2,
   ChevronLeft,
   ChevronRight,
   RefreshCw,
@@ -107,13 +106,13 @@ export default function TasksPage() {
       </motion.div>
 
       <motion.div variants={itemVariants} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard title="Open" value={counts.open} icon={ListTodo} delay={0} />
-        <StatCard title="In Progress" value={counts.in_progress} icon={Loader2} delay={0.05} />
-        <StatCard title="Completed" value={counts.completed} icon={CheckSquare} delay={0.1} />
+        <StatCard title="Open" value={counts.open} accent="blue" delay={0} />
+        <StatCard title="In Progress" value={counts.in_progress} accent="amber" delay={0.05} />
+        <StatCard title="Completed" value={counts.completed} accent="emerald" delay={0.1} />
         <StatCard
           title="Overdue"
           value={counts.overdue}
-          icon={AlertTriangle}
+          accent="red"
           delay={0.15}
         />
       </motion.div>

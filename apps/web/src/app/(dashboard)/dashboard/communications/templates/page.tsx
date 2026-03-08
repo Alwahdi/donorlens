@@ -337,7 +337,7 @@ export default function TemplatesPage() {
             {Array.from({ length: 6 }).map((_, i) => (
               <div
                 key={i}
-                className="h-44 animate-pulse rounded-lg border border-border/60 bg-muted/30"
+                className="h-44 agent-shimmer rounded-lg border border-border/60"
               />
             ))}
           </div>

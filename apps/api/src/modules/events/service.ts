@@ -547,6 +547,212 @@ export class EventService {
     return updated;
   }
 
+  // ── Clone & Templates ────────────────────────────────────────────────────
+
+  async cloneEvent(organizationId: string, eventId: string, data: { name?: string }, userId: string): Promise<any> {
+    const source = await this.getEvent(organizationId, eventId);
+    const timestamp = Date.now().toString(36);
+    const cloneName = data.name ?? `${source.name} (Copy)`;
+    const cloneSlug = `${(source.slug ?? source.name.toLowerCase().replace(/\s+/g, '-'))}-${timestamp}`;
+
+    const event = await this.repository.create(
+      {
+        organization_id: organizationId,
+        name: cloneName,
+        slug: cloneSlug,
+        description: source.description,
+        type: source.type,
+        status: 'draft',
+        venue_name: source.venueName ?? source.venue_name ?? null,
+        venue_address: source.venueAddress ?? source.venue_address ?? null,
+        is_virtual: source.isVirtual ?? source.is_virtual ?? false,
+        virtual_url: source.virtualUrl ?? source.virtual_url ?? null,
+        capacity: source.capacity,
+        cover_image_url: source.coverImageUrl ?? source.cover_image_url ?? null,
+        registration_required: source.registrationRequired ?? source.registration_required ?? false,
+        campaign_id: source.campaignId ?? source.campaign_id ?? null,
+      } as any,
+      userId
+    );
+
+    // Clone ticket tiers
+    const tickets = await this.ticketRepo.findByEvent(eventId);
+    for (const ticket of tickets) {
+      await this.ticketRepo.create(
+        {
+          event_id: event.id,
+          name: ticket.name,
+          description: ticket.description,
+          price: ticket.price,
+          capacity: ticket.capacity,
+          sort_order: ticket.sortOrder ?? ticket.sort_order ?? 0,
+        },
+        userId
+      );
+    }
+
+    await eventBus.publish('event.created', {
+      eventId: event.id,
+      organizationId,
+      userId,
+      data: event,
+      clonedFrom: eventId,
+    });
+    await this.invalidateListCache(organizationId);
+    return event;
+  }
+
+  async saveAsTemplate(organizationId: string, eventId: string, templateName: string, userId: string): Promise<any> {
+    const event = await this.getEvent(organizationId, eventId);
+    const updated = await this.repository.update(
+      eventId,
+      { is_template: true, template_name: templateName, name: `[Template] ${event.name}` } as any,
+      userId
+    );
+    if (!updated) throw new NotFoundError('Event not found', 'EVENT_NOT_FOUND');
+    await this.invalidateListCache(organizationId);
+    return updated;
+  }
+
+  async listTemplates(organizationId: string, filters: { page: number; limit: number }) {
+    return this.repository.findTemplates(organizationId, filters);
+  }
+
+  async createFromTemplate(
+    organizationId: string,
+    templateId: string,
+    overrides: { name: string; start_date: Date; end_date?: Date; venue_name?: string; venue_address?: string },
+    userId: string
+  ): Promise<any> {
+    const template = await this.getEvent(organizationId, templateId);
+    const slug = overrides.name.toLowerCase().replace(/[^a-z0-9\s-]/g, '').replace(/\s+/g, '-').slice(0, 80) + '-' + Date.now().toString(36);
+
+    const event = await this.repository.create(
+      {
+        organization_id: organizationId,
+        name: overrides.name,
+        slug,
+        description: template.description,
+        type: template.type,
+        status: 'draft',
+        venue_name: overrides.venue_name ?? template.venueName ?? template.venue_name ?? null,
+        venue_address: overrides.venue_address ?? template.venueAddress ?? template.venue_address ?? null,
+        is_virtual: template.isVirtual ?? template.is_virtual ?? false,
+        virtual_url: template.virtualUrl ?? template.virtual_url ?? null,
+        start_date: overrides.start_date,
+        end_date: overrides.end_date ?? null,
+        capacity: template.capacity,
+        cover_image_url: template.coverImageUrl ?? template.cover_image_url ?? null,
+        registration_required: template.registrationRequired ?? template.registration_required ?? false,
+        campaign_id: template.campaignId ?? template.campaign_id ?? null,
+      } as any,
+      userId
+    );
+
+    // Clone ticket tiers from template
+    const tickets = await this.ticketRepo.findByEvent(templateId);
+    for (const ticket of tickets) {
+      await this.ticketRepo.create(
+        {
+          event_id: event.id,
+          name: ticket.name,
+          description: ticket.description,
+          price: ticket.price,
+          capacity: ticket.capacity,
+          sort_order: ticket.sortOrder ?? ticket.sort_order ?? 0,
+        },
+        userId
+      );
+    }
+
+    await eventBus.publish('event.created', {
+      eventId: event.id,
+      organizationId,
+      userId,
+      data: event,
+      fromTemplate: templateId,
+    });
+    await this.invalidateListCache(organizationId);
+    return event;
+  }
+
+  async deleteTemplate(organizationId: string, templateId: string, userId: string): Promise<void> {
+    await this.getEvent(organizationId, templateId);
+    await this.repository.softDelete(templateId, userId);
+    await this.invalidateListCache(organizationId);
+  }
+
+  // ── Bulk Operations ──────────────────────────────────────────────────────
+
+  async bulkStatusChange(
+    organizationId: string,
+    eventIds: string[],
+    targetStatus: string,
+    userId: string
+  ): Promise<{ updated: number; failed: number; errors: string[] }> {
+    const VALID_TRANSITIONS: Record<string, string[]> = {
+      draft: ['published', 'cancelled'],
+      published: ['cancelled', 'completed'],
+      cancelled: [],
+      completed: [],
+    };
+
+    let updated = 0;
+    let failed = 0;
+    const errors: string[] = [];
+
+    for (const id of eventIds) {
+      try {
+        const event = await this.getEvent(organizationId, id);
+        const allowed = VALID_TRANSITIONS[event.status] ?? [];
+        if (!allowed.includes(targetStatus)) {
+          errors.push(`${event.name}: cannot transition from ${event.status} to ${targetStatus}`);
+          failed++;
+          continue;
+        }
+        await this.repository.update(id, { status: targetStatus } as any, userId);
+        await eventBus.publish('event.updated', {
+          eventId: id,
+          organizationId,
+          userId,
+          before: event,
+          after: { ...event, status: targetStatus },
+          changes: { status: targetStatus },
+        });
+        updated++;
+      } catch {
+        failed++;
+        errors.push(`Event ${id}: not found or update failed`);
+      }
+    }
+
+    await this.invalidateListCache(organizationId);
+    return { updated, failed, errors };
+  }
+
+  // ── Activity ─────────────────────────────────────────────────────────────
+
+  async getActivity(
+    organizationId: string,
+    eventId: string,
+    filters: { limit: number; offset: number }
+  ): Promise<any[]> {
+    await this.getEvent(organizationId, eventId);
+    try {
+      return await db
+        .selectFrom('event_activity' as any)
+        .where('event_id', '=', eventId)
+        .where('organization_id', '=', organizationId)
+        .selectAll()
+        .orderBy('created_at', 'desc')
+        .offset(filters.offset)
+        .limit(filters.limit)
+        .execute();
+    } catch {
+      return [];
+    }
+  }
+
   // ── Helpers ────────────────────────────────────────────────────────────────
 
   private async invalidateListCache(organizationId: string): Promise<void> {

@@ -28,9 +28,9 @@ import {
   CheckCircle2,
   ArrowRight,
   ArrowLeft,
-  Loader2,
   Shield,
 } from 'lucide-react';
+import { AgentDots } from '@/components/ui/agent-loader';
 import { Button } from '@dl/ui/components/ui/button';
 import { Input } from '@dl/ui/components/ui/input';
 import { Textarea } from '@dl/ui/components/ui/textarea';
@@ -252,7 +252,7 @@ function StepOrgProfile({ onNext }: { onNext: () => void }) {
         />
 
         <Button type="submit" className="w-full" disabled={saveProfile.isPending}>
-          {saveProfile.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+          {saveProfile.isPending ? <AgentDots size="sm" /> : null}
           Continue <ArrowRight className="ml-2 h-4 w-4" />
         </Button>
       </form>
@@ -407,7 +407,7 @@ function StepNonprofitDetails({ onNext, onBack }: { onNext: () => void; onBack: 
             <ArrowLeft className="mr-2 h-4 w-4" /> Back
           </Button>
           <Button type="submit" className="flex-1" disabled={saveDetails.isPending}>
-            {saveDetails.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+            {saveDetails.isPending ? <AgentDots size="sm" /> : null}
             Continue <ArrowRight className="ml-2 h-4 w-4" />
           </Button>
         </div>
@@ -546,7 +546,7 @@ function StepAddress({ onNext, onBack }: { onNext: () => void; onBack: () => voi
             <ArrowLeft className="mr-2 h-4 w-4" /> Back
           </Button>
           <Button type="submit" className="flex-1" disabled={saveAddress.isPending}>
-            {saveAddress.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+            {saveAddress.isPending ? <AgentDots size="sm" /> : null}
             Continue <ArrowRight className="ml-2 h-4 w-4" />
           </Button>
         </div>
@@ -674,7 +674,7 @@ function StepLeadership({ onNext, onBack }: { onNext: () => void; onBack: () => 
             <ArrowLeft className="mr-2 h-4 w-4" /> Back
           </Button>
           <Button type="submit" className="flex-1" disabled={saveLeadership.isPending}>
-            {saveLeadership.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+            {saveLeadership.isPending ? <AgentDots size="sm" /> : null}
             Continue <ArrowRight className="ml-2 h-4 w-4" />
           </Button>
         </div>
@@ -829,7 +829,7 @@ function StepReview({ onBack }: { onBack: () => void }) {
           onClick={() => submit.mutate()}
         >
           {submit.isPending ? (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            <AgentDots size="sm" />
           ) : (
             <Shield className="mr-2 h-4 w-4" />
           )}

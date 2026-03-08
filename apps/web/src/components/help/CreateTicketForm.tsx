@@ -14,7 +14,8 @@ import {
   SelectValue,
 } from '@dl/ui/components/ui/select';
 import { Label } from '@dl/ui/components/ui/label';
-import { AlertCircle, Loader2 } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
+import { AgentDots } from '@/components/ui/agent-loader';
 import { Alert, AlertDescription } from '@dl/ui/components/ui/alert';
 
 const categories = [
@@ -132,7 +133,7 @@ export function CreateTicketForm({ onSuccess }: { onSuccess?: () => void }) {
 
       <div className="flex justify-end gap-2">
         <Button type="submit" disabled={isLoading}>
-          {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          {isLoading && <AgentDots size="sm" />}
           Submit Ticket
         </Button>
       </div>

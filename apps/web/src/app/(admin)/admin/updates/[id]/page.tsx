@@ -6,7 +6,8 @@ import { useAdminUpdateDetailQuery, useUpdateMutations } from '@dl/api';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { Loader2, ArrowLeft, Save, Trash2, Globe } from 'lucide-react';
+import { ArrowLeft, Save, Trash2, Globe } from 'lucide-react';
+import { AgentDots } from '@/components/ui/agent-loader';
 import { Button } from '@dl/ui/components/ui/button';
 import { Input } from '@dl/ui/components/ui/input';
 import { Textarea } from '@dl/ui/components/ui/textarea';
@@ -101,7 +102,7 @@ export default function AdminUpdateDetailPage({ params }: { params: Promise<{ id
     if (isLoading && !isNew) {
         return (
             <div className="flex items-center justify-center p-12">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                <AgentDots size="sm" />
             </div>
         );
     }
@@ -173,7 +174,7 @@ export default function AdminUpdateDetailPage({ params }: { params: Promise<{ id
                                 </Button>
                                 <Button type="submit" disabled={createUpdate.isPending || updateUpdate.isPending}>
                                     {(createUpdate.isPending || updateUpdate.isPending) && (
-                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                        <AgentDots size="sm" />
                                     )}
                                     <Save className="mr-2 h-4 w-4" />
                                     {isNew ? 'Create Update' : 'Save Changes'}

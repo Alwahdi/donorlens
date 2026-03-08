@@ -13,6 +13,13 @@ import type {
   CreateTicketInput,
   UpdateTicketInput,
   CreateAttendeeInput,
+  CloneEventInput,
+  BulkStatusChangeInput,
+  BulkStatusChangeResult,
+  SaveAsTemplateInput,
+  CreateFromTemplateInput,
+  TemplateFilters,
+  EventActivityEntry,
 } from '../types/events';
 import { mapEvent, mapEventTicket, mapEventAttendee } from '../types/events';
 
@@ -113,5 +120,60 @@ export const eventApi = {
     return apiClient
       .patch<EventAttendeeRecord>(`${BASE}/${eventId}/attendees/${attendeeId}/cancel`, {})
       .then(mapEventAttendee);
+  },
+
+  // ── Clone & Templates ──────────────────────────────────────────────────────
+
+  clone(id: string, data?: CloneEventInput, idempotencyKey?: string): Promise<Event> {
+    return apiClient
+      .post<EventRecord>(`${BASE}/${id}/clone`, data ?? {}, {
+        headers: { 'Idempotency-Key': idempotencyKey ?? crypto.randomUUID() },
+      })
+      .then(mapEvent);
+  },
+
+  async listTemplates(filters: TemplateFilters = {}): Promise<Event[]> {
+    const params = new URLSearchParams();
+    if (filters.page) params.set('page', String(filters.page));
+    if (filters.limit) params.set('limit', String(filters.limit));
+    const qs = params.toString();
+    const records = await apiClient.get<EventRecord[]>(`${BASE}/templates${qs ? `?${qs}` : ''}`);
+    return Array.isArray(records) ? records.map(mapEvent) : [];
+  },
+
+  saveAsTemplate(id: string, data: SaveAsTemplateInput, idempotencyKey?: string): Promise<Event> {
+    return apiClient
+      .post<EventRecord>(`${BASE}/${id}/save-as-template`, data, {
+        headers: { 'Idempotency-Key': idempotencyKey ?? crypto.randomUUID() },
+      })
+      .then(mapEvent);
+  },
+
+  createFromTemplate(templateId: string, data: CreateFromTemplateInput, idempotencyKey?: string): Promise<Event> {
+    return apiClient
+      .post<EventRecord>(`${BASE}/templates/${templateId}/create`, data, {
+        headers: { 'Idempotency-Key': idempotencyKey ?? crypto.randomUUID() },
+      })
+      .then(mapEvent);
+  },
+
+  deleteTemplate(templateId: string): Promise<void> {
+    return apiClient.delete<void>(`${BASE}/templates/${templateId}`);
+  },
+
+  // ── Bulk Operations ────────────────────────────────────────────────────────
+
+  bulkStatusChange(data: BulkStatusChangeInput): Promise<BulkStatusChangeResult> {
+    return apiClient.post<BulkStatusChangeResult>(`${BASE}/bulk/status`, data);
+  },
+
+  // ── Activity ───────────────────────────────────────────────────────────────
+
+  async getActivity(eventId: string, params?: { limit?: number; offset?: number }): Promise<EventActivityEntry[]> {
+    const qs = new URLSearchParams();
+    if (params?.limit) qs.set('limit', String(params.limit));
+    if (params?.offset) qs.set('offset', String(params.offset));
+    const query = qs.toString();
+    return apiClient.get<EventActivityEntry[]>(`${BASE}/${eventId}/activity${query ? `?${query}` : ''}`);
   },
 };

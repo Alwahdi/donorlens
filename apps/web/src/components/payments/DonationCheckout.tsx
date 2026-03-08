@@ -4,7 +4,8 @@ import { useState, useCallback } from 'react';
 import { loadStripe } from '@stripe/stripe-js';
 import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Loader2, CheckCircle2, XCircle, CreditCard, Lock, RefreshCw, Landmark } from 'lucide-react';
+import { CheckCircle2, XCircle, CreditCard, Lock, RefreshCw, Landmark } from 'lucide-react';
+import { AgentDots } from '@/components/ui/agent-loader';
 import { Button } from '@dl/ui/components/ui/button';
 import { cn } from '@dl/ui/lib/utils';
 import { usePaymentMutations } from '@dl/api';
@@ -164,7 +165,7 @@ function PaymentForm({
         >
           {status === 'processing' ? (
             <>
-              <Loader2 className="h-4 w-4 mr-2 animate-spin" /> Processing...
+              <AgentDots size="sm" /> Processing...
             </>
           ) : (
             <>
@@ -298,7 +299,7 @@ export function DonationCheckout({
         <Button className="w-full" size="lg" onClick={initPayment} disabled={loading}>
           {loading ? (
             <>
-              <Loader2 className="h-4 w-4 mr-2 animate-spin" /> Loading...
+              <AgentDots size="sm" /> Loading...
             </>
           ) : (
             <>

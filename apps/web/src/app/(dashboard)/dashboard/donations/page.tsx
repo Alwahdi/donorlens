@@ -171,7 +171,7 @@ export default function DonationsPage() {
 
   const recurringStats = useMemo(() => {
     const active = recurringDonations.filter(
-      (d) => d.status === 'completed' || d.status === 'pending'
+      (d: { status: string }) => d.status === 'completed' || d.status === 'pending'
     );
     const mrr = computeMrr(recurringDonations);
     const byFrequency = { monthly: 0, quarterly: 0, annually: 0 };
@@ -487,27 +487,27 @@ export default function DonationsPage() {
               <StatCard
                 title="Total Raised"
                 value={formatCurrency(stats.totalAmount)}
-                icon={DollarSign}
+                accent="emerald"
                 trend={{ value: 15.3, label: 'vs last month' }}
                 delay={0}
               />
               <StatCard
                 title="Transactions"
                 value={stats.completedCount}
-                icon={TrendingUp}
+                accent="blue"
                 trend={{ value: 8.7, label: 'vs last month' }}
                 delay={0.05}
               />
               <StatCard
                 title="Average Donation"
                 value={formatCurrency(stats.avgDonation)}
-                icon={TrendingUp}
+                accent="violet"
                 delay={0.1}
               />
               <StatCard
                 title="Monthly Recurring"
                 value={formatCurrency(recurringStats.mrr)}
-                icon={RefreshCw}
+                accent="cyan"
                 subtitle={`${recurringStats.activeCount} active`}
                 delay={0.15}
               />
@@ -587,19 +587,19 @@ export default function DonationsPage() {
               <StatCard
                 title="Monthly Recurring Revenue"
                 value={formatCurrency(recurringStats.mrr)}
-                icon={RefreshCw}
+                accent="emerald"
                 delay={0}
               />
               <StatCard
                 title="Annual Recurring Revenue"
                 value={formatCurrency(recurringStats.arr)}
-                icon={TrendingUp}
+                accent="violet"
                 delay={0.05}
               />
               <StatCard
                 title="Active Subscriptions"
                 value={recurringStats.activeCount}
-                icon={CalendarClock}
+                accent="blue"
                 delay={0.1}
               />
             </div>

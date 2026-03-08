@@ -20,6 +20,7 @@ import { Alert, AlertDescription } from '@dl/ui/components/ui/alert';
 import { useRegister } from '../../../hooks/useAuth';
 import { authApi } from '../../../api/auth';
 import { Eye, EyeOff, Loader2, Check, X, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { AgentDots } from '@/components/ui/agent-loader';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import zxcvbnAsync from 'zxcvbn-typescript';
@@ -489,7 +490,7 @@ export function RegisterForm() {
 
           <motion.div whileHover={{ scale: 1.01 }} whileTap={{ scale: 0.99 }}>
             <Button type="submit" className="w-full" disabled={register.isPending}>
-              {register.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {register.isPending && <AgentDots size="sm" />}
               Create account
             </Button>
           </motion.div>

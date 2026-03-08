@@ -7,7 +7,8 @@ import { Button } from '@dl/ui/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@dl/ui/components/ui/card';
 import { Badge } from '@dl/ui/components/ui/badge';
 import { Textarea } from '@dl/ui/components/ui/textarea';
-import { Loader2, MessageSquare, Plus, Clock, CheckCircle, AlertCircle } from 'lucide-react';
+import { MessageSquare, Plus, Clock, CheckCircle, AlertCircle } from 'lucide-react';
+import { AgentDots } from '@/components/ui/agent-loader';
 import { cn } from '@/lib/utils';
 
 const statusColors: Record<string, string> = {
@@ -81,7 +82,7 @@ export function TicketsList({ onCreateNew }: TicketsListProps) {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        <AgentDots size="sm" />
       </div>
     );
   }
@@ -212,7 +213,7 @@ export function TicketsList({ onCreateNew }: TicketsListProps) {
                     rows={3}
                   />
                   <Button onClick={sendReply} disabled={isReplying || !replyMessage.trim()}>
-                    {isReplying && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    {isReplying && <AgentDots size="sm" />}
                     Send Reply
                   </Button>
                 </div>

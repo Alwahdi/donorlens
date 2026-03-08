@@ -78,7 +78,7 @@ export default function FormsPage() {
 
   const handleCreate = async () => {
     try {
-      const result = await create.mutateAsync({ name: 'Untitled Form', status: 'draft' });
+      const result = await create.mutateAsync({ name: 'Untitled Form', fields: [] });
       router.push(`/dashboard/forms/${result.id}`);
     } catch {
       // handled by hook
@@ -167,18 +167,18 @@ export default function FormsPage() {
 
       {/* Stats */}
       <motion.div variants={itemVariants} className="grid gap-3 sm:grid-cols-4">
-        <StatCard title="Total Forms" value={stats.total} icon={FileText} delay={0} />
-        <StatCard title="Published" value={stats.published} icon={Globe} delay={0.05} />
+        <StatCard title="Total Forms" value={stats.total} accent="blue" delay={0} />
+        <StatCard title="Published" value={stats.published} accent="emerald" delay={0.05} />
         <StatCard
           title="Total Views"
           value={stats.totalViews.toLocaleString()}
-          icon={Eye}
+          accent="violet"
           delay={0.1}
         />
         <StatCard
           title="Avg Conversion"
           value={`${stats.avgConversion.toFixed(1)}%`}
-          icon={TrendingUp}
+          accent="cyan"
           delay={0.15}
         />
       </motion.div>

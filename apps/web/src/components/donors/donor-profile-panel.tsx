@@ -295,12 +295,13 @@ export function DonorProfilePanel({ donorId, open, onClose }: DonorProfilePanelP
     return (
       <Sheet open={open} onOpenChange={(v) => !v && onClose()}>
         <SheetContent side="right" className="w-[800px] sm:w-[900px] p-0">
-          <div className="p-6 space-y-4 animate-pulse">
+          <SheetTitle className="sr-only">Loading donor</SheetTitle>
+          <div className="p-6 space-y-4">
             <div className="flex items-center gap-4">
-              <div className="h-14 w-14 rounded-2xl bg-muted/40" />
+              <div className="h-14 w-14 rounded-2xl agent-shimmer" />
               <div className="space-y-2 flex-1">
-                <div className="h-5 w-48 bg-muted/40 rounded" />
-                <div className="h-3.5 w-32 bg-muted/40 rounded" />
+                <div className="h-5 w-48 agent-shimmer rounded" />
+                <div className="h-3.5 w-32 agent-shimmer rounded" />
               </div>
             </div>
           </div>
@@ -313,6 +314,7 @@ export function DonorProfilePanel({ donorId, open, onClose }: DonorProfilePanelP
     return (
       <Sheet open={open} onOpenChange={(v) => !v && onClose()}>
         <SheetContent side="right" className="w-[800px] sm:w-[900px] p-0">
+          <SheetTitle className="sr-only">Donor not found</SheetTitle>
           <div className="flex flex-col items-center justify-center py-24 gap-4">
             <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center">
               <AlertCircle className="h-6 w-6 text-muted-foreground" />
@@ -550,7 +552,7 @@ export function DonorProfilePanel({ donorId, open, onClose }: DonorProfilePanelP
             {activeTab === 'tasks' && (
               <div className="p-6 space-y-3">
                 {tasksLoading ? (
-                  <div className="space-y-2">{Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-16 rounded-lg bg-muted/30 animate-pulse" />)}</div>
+                  <div className="space-y-2">{Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-16 rounded-lg agent-shimmer" />)}</div>
                 ) : contactTasks.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-12 gap-3 text-center">
                     <div className="flex h-10 w-10 items-center justify-center rounded-full bg-muted"><CheckSquare className="h-5 w-5 text-muted-foreground" /></div>

@@ -1,7 +1,6 @@
 import { FastifyInstance } from 'fastify';
 import { requireAuth } from '../../infrastructure/auth/index.js';
 import { requireTenantContext } from '../../infrastructure/tenant/context.js';
-import { requireFeatureFlag } from '../../infrastructure/feature-flags/index.js';
 import { sendSuccess } from '../../infrastructure/http/response.js';
 import { anthropic } from '../../infrastructure/ai/providers/anthropic.js';
 import { conversationService } from '../../infrastructure/ai/conversations.js';
@@ -19,6 +18,11 @@ const chatSchema = z.object({
 const streamChatSchema = z.object({
   message: z.string().min(1),
   conversationId: z.string().uuid().nullish(),
+  context: z.object({
+    pagePath: z.string().optional(),
+    entityType: z.string().optional(),
+    entityId: z.string().optional(),
+  }).optional(),
 });
 
 export async function aiRoutes(app: FastifyInstance) {
@@ -26,7 +30,7 @@ export async function aiRoutes(app: FastifyInstance) {
   app.post(
     '/api/ai/chat',
     {
-      preHandler: [requireAuth, requireTenantContext(), requireFeatureFlag('ai-assistant')],
+      preHandler: [requireAuth, requireTenantContext()],
       config: { rateLimit: aiRateLimit },
     },
     async (request, reply) => {
@@ -136,52 +140,60 @@ export async function aiRoutes(app: FastifyInstance) {
   app.post(
     '/api/ai/chat/stream',
     {
-      preHandler: [requireAuth, requireTenantContext(), requireFeatureFlag('ai-assistant')],
+      preHandler: [requireAuth, requireTenantContext()],
       config: { rateLimit: aiRateLimit },
     },
     async (request, reply) => {
-      const { organizationId, userId } = request.tenant!;
-      const body = streamChatSchema.parse(request.body);
-
-      // Manually set CORS headers since we are hijacking the reply
-      const origin = request.headers.origin;
-      if (origin) {
-        reply.header('Access-Control-Allow-Origin', origin);
-        reply.header('Access-Control-Allow-Credentials', 'true');
-      }
-
-      reply
-        .code(200)
-        .header('Content-Type', 'text/event-stream')
-        .header('Cache-Control', 'no-cache, no-transform')
-        .header('Connection', 'keep-alive')
-        .header('X-Accel-Buffering', 'no');
-
-      reply.hijack();
-      reply.raw.flushHeaders();
-
-      const send = (event: string, data: object) => {
-        reply.raw.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
-      };
-
+      let body;
       try {
-        await streamHandler(
-          {
-            message: body.message,
-            conversationId: body.conversationId ?? undefined,
-            organizationId,
-            userId,
-          },
-          send
-        );
-      } catch (err) {
+        const { organizationId, userId } = request.tenant!;
+        body = streamChatSchema.parse(request.body);
+
+        reply.hijack();
+
+        // Set headers directly on raw response since we hijacked
+        const origin = request.headers.origin;
+        reply.raw.writeHead(200, {
+          'Content-Type': 'text/event-stream',
+          'Cache-Control': 'no-cache, no-transform',
+          'Connection': 'keep-alive',
+          'X-Accel-Buffering': 'no',
+          ...(origin ? {
+            'Access-Control-Allow-Origin': origin,
+            'Access-Control-Allow-Credentials': 'true',
+          } : {}),
+        });
+
+        const send = (event: string, data: object) => {
+          reply.raw.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+        };
+
         try {
-          send('error', { message: 'An error occurred while processing your request. Please try again.' });
-        } catch {
-          /* stream may already be closed */
+          await streamHandler(
+            {
+              message: body.message,
+              conversationId: body.conversationId ?? undefined,
+              organizationId,
+              userId,
+              context: body.context,
+            },
+            send
+          );
+        } catch (err: any) {
+          request.log.error({ err, message: body.message }, 'Stream handler error');
+          try {
+            send('error', { message: 'An error occurred while processing your request. Please try again.' });
+          } catch {
+            /* stream may already be closed */
+          }
+        } finally {
+          reply.raw.end();
         }
-      } finally {
-        reply.raw.end();
+      } catch (err: any) {
+        request.log.error({ err, body: request.body }, 'AI stream pre-handler error');
+        if (!reply.sent) {
+          return reply.code(500).send({ error: 'Internal server error', message: err?.message });
+        }
       }
     }
   );
@@ -190,7 +202,7 @@ export async function aiRoutes(app: FastifyInstance) {
   app.get(
     '/api/ai/conversations',
     {
-      preHandler: [requireAuth, requireTenantContext(), requireFeatureFlag('ai-assistant')],
+      preHandler: [requireAuth, requireTenantContext()],
     },
     async (request, reply) => {
       const { organizationId, userId } = request.tenant!;
@@ -210,7 +222,7 @@ export async function aiRoutes(app: FastifyInstance) {
   app.get(
     '/api/ai/conversations/:id/messages',
     {
-      preHandler: [requireAuth, requireTenantContext(), requireFeatureFlag('ai-assistant')],
+      preHandler: [requireAuth, requireTenantContext()],
     },
     async (request, reply) => {
       const { organizationId } = request.tenant!;

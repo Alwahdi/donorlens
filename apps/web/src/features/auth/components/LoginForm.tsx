@@ -20,7 +20,8 @@ import { Alert, AlertDescription } from '@dl/ui/components/ui/alert';
 import { Checkbox } from '@dl/ui/components/ui/checkbox';
 import { useLogin } from '../../../hooks/useAuth';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { Eye, EyeOff, Loader2, AlertTriangle } from 'lucide-react';
+import { Eye, EyeOff, AlertTriangle } from 'lucide-react';
+import { AgentDots } from '@/components/ui/agent-loader';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 
@@ -192,7 +193,7 @@ export function LoginForm() {
         }
         setIsNavigating(true);
         const explicit = searchParams.get('redirect');
-        const defaultRedirect = response?.data?.user?.isPlatformAdmin ? '/admin' : '/donix';
+        const defaultRedirect = response?.data?.user?.isPlatformAdmin ? '/admin' : '/dashboard/donix';
         window.location.href = explicit || defaultRedirect;
       },
       onError: (error: any) => {
@@ -370,7 +371,7 @@ export function LoginForm() {
               whileTap={{ scale: isRateLimited || login.isPending ? 1 : 0.99 }}
             >
               <Button type="submit" className="w-full" disabled={login.isPending || isRateLimited}>
-                {login.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {login.isPending && <AgentDots size="sm" />}
                 {isRateLimited ? `Wait ${rateLimitSeconds}s` : 'Sign in'}
               </Button>
             </motion.div>

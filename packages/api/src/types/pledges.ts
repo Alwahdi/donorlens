@@ -1,5 +1,7 @@
-export type PledgeStatus = 'active' | 'fulfilled' | 'partial' | 'overdue' | 'canceled';
-export type PledgeFrequency = 'one_time' | 'monthly' | 'quarterly' | 'annual';
+export type PledgeStatus = 'active' | 'fulfilled' | 'overdue' | 'cancelled' | 'written_off';
+export type PledgeSchedule = 'one_time' | 'monthly' | 'quarterly' | 'annual';
+/** @deprecated Use PledgeSchedule */
+export type PledgeFrequency = PledgeSchedule;
 export type InstallmentStatus = 'pending' | 'paid' | 'overdue' | 'waived';
 
 export interface Pledge {
@@ -11,7 +13,7 @@ export interface Pledge {
   paidAmount: number;
   currency: string;
   status: PledgeStatus;
-  frequency: PledgeFrequency;
+  schedule: PledgeSchedule;
   startDate: string;
   endDate: string | null;
   notes: string | null;
@@ -44,7 +46,7 @@ export interface CreatePledgeInput {
   contactId: string;
   campaignId?: string;
   totalAmount: number;
-  frequency: PledgeFrequency;
+  schedule: PledgeSchedule;
   startDate: string;
   endDate?: string;
   notes?: string;
@@ -52,11 +54,10 @@ export interface CreatePledgeInput {
 
 export interface UpdatePledgeInput {
   totalAmount?: number;
-  frequency?: PledgeFrequency;
-  startDate?: string;
   endDate?: string;
   notes?: string;
   status?: PledgeStatus;
+  reminderDaysBefore?: number;
 }
 
 export interface RecordPledgePaymentInput {
@@ -76,12 +77,12 @@ export interface PledgeFilters {
 }
 
 export interface PledgeStats {
-  totalActive: number;
-  totalPledgedAmount: number;
-  totalPaidAmount: number;
-  totalOutstanding: number;
+  totalPledgedActive: number;
+  totalReceived: number;
   fulfillmentRate: number;
   overdueCount: number;
+  overdueAmount: number;
+  countByStatus: Record<string, number>;
 }
 
 export interface PledgeReport {

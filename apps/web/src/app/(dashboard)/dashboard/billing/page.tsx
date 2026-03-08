@@ -11,13 +11,13 @@ import {
   ArrowRight,
   ExternalLink,
   AlertCircle,
-  Loader2,
   Star,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@dl/ui/components/ui/button';
 import { Badge } from '@dl/ui/components/ui/badge';
 import { cn } from '@dl/ui/lib/utils';
+import { AgentDots } from '@/components/ui/agent-loader';
 import { containerVariants, itemVariants } from '@/lib/motion';
 import { useConnectAccountQuery, useSubscriptionQuery, usePaymentMutations } from '@dl/api';
 import { formatDate } from '@/lib/format';
@@ -212,7 +212,7 @@ export default function BillingPage() {
                 >
                   {startConnectOnboarding.isPending ? (
                     <>
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" /> Redirecting...
+                      <AgentDots size="sm" /> Redirecting...
                     </>
                   ) : (
                     <>
@@ -275,7 +275,7 @@ export default function BillingPage() {
               disabled={openBillingPortal.isPending}
             >
               {openBillingPortal.isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                <AgentDots size="sm" />
               ) : null}
               Manage Billing
             </Button>
@@ -366,7 +366,7 @@ export default function BillingPage() {
                   >
                     {startSubscriptionCheckout.isPending &&
                     startSubscriptionCheckout.variables?.plan === plan.id ? (
-                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                      <AgentDots size="sm" />
                     ) : null}
                     Upgrade <ArrowRight className="h-3.5 w-3.5 ml-1" />
                   </Button>

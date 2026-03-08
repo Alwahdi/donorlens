@@ -6,28 +6,27 @@ import type { CreateDonorInput, UpdateDonorInput } from '../types/donors';
 export function useDonorMutations() {
   const queryClient = useQueryClient();
 
-  const invalidateLists = () => queryClient.invalidateQueries({ queryKey: donorKeys.lists() });
+  function invalidate() {
+    queryClient.invalidateQueries({ queryKey: donorKeys.all });
+    queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] });
+  }
 
   const create = useMutation({
     mutationFn: (data: CreateDonorInput) => donorApi.create(data),
-    onSuccess: () => {
-      invalidateLists();
-    },
+    onSuccess: invalidate,
   });
 
   const update = useMutation({
     mutationFn: ({ id, data }: { id: string; data: UpdateDonorInput }) => donorApi.update(id, data),
     onSuccess: (_, vars) => {
-      invalidateLists();
+      invalidate();
       queryClient.invalidateQueries({ queryKey: donorKeys.detail(vars.id) });
     },
   });
 
   const remove = useMutation({
     mutationFn: (id: string) => donorApi.delete(id),
-    onSuccess: () => {
-      invalidateLists();
-    },
+    onSuccess: invalidate,
   });
 
   return { create, update, remove };

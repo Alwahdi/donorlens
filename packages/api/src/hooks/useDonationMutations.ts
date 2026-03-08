@@ -9,6 +9,9 @@ export function useDonationMutations() {
 
   function invalidate() {
     queryClient.invalidateQueries({ queryKey: donationKeys.all });
+    queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+    queryClient.invalidateQueries({ queryKey: ['donors'] });
+    queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] });
   }
 
   const create = useMutation({

@@ -16,8 +16,8 @@ import {
   Megaphone,
   Calendar,
   DollarSign,
-  Loader2,
 } from 'lucide-react';
+import { AgentDots } from '@/components/ui/agent-loader';
 import { donorApi, campaignApi, eventApi } from '@dl/api';
 import { useActionDeps } from '@/lib/actions';
 
@@ -260,7 +260,7 @@ export function CommandPalette() {
           {/* Search Input */}
           <div className="flex items-center border-b px-3">
             {isSearching ? (
-              <Loader2 className="mr-2 h-4 w-4 shrink-0 animate-spin opacity-50" />
+              <AgentDots size="sm" />
             ) : (
               <Search className="mr-2 h-4 w-4 shrink-0 opacity-50" />
             )}
@@ -320,19 +320,19 @@ export function CommandPalette() {
             {!search && recentItems.length > 0 && (
               <Command.Group heading="Recent">
                 {recentItems.map((item) => {
-                  const Icon = item.icon;
+                  const action = actions.find((a) => a.id === item.id);
+                  const Icon = action?.icon ?? (typeof item.icon === 'function' ? item.icon : null);
                   return (
                     <Command.Item
                       key={`recent-${item.id}`}
                       value={`recent-${item.id}`}
                       onSelect={() => {
-                        const action = actions.find((a) => a.id === item.id);
                         if (action) handleSelect(action);
                       }}
                       className="flex items-center gap-3 rounded-md px-3 py-2 text-sm cursor-pointer aria-selected:bg-accent aria-selected:text-accent-foreground"
                     >
                       <Clock className="h-4 w-4 opacity-50" />
-                      <Icon className="h-4 w-4" />
+                      {Icon && <Icon className="h-4 w-4" />}
                       <span className="flex-1">{item.label}</span>
                     </Command.Item>
                   );

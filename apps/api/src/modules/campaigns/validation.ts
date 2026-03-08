@@ -73,6 +73,32 @@ export const campaignFiltersSchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
   search: z.string().optional(),
   status: z.enum(['draft', 'active', 'paused', 'completed']).optional(),
+  type: z.enum(['Annual', 'Special', 'Program', 'Capital']).optional(),
+  startDateFrom: z.coerce.date().optional(),
+  startDateTo: z.coerce.date().optional(),
+  raisedMin: z.coerce.number().min(0).optional(),
+  raisedMax: z.coerce.number().min(0).optional(),
+  sortBy: z.enum(['name', 'created_at', 'raised_amount', 'goal_amount', 'donor_count', 'start_date']).default('created_at'),
+  sortOrder: z.enum(['asc', 'desc']).default('desc'),
+});
+
+export const bulkStatusChangeSchema = z.object({
+  campaignIds: z.array(z.string().uuid()).min(1).max(50),
+  status: z.enum(['draft', 'active', 'paused', 'completed']),
+});
+
+export const saveAsTemplateSchema = z.object({
+  templateName: z.string().min(1).max(255),
+});
+
+export const templateFiltersSchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+export const activityFiltersSchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  offset: z.coerce.number().int().min(0).default(0),
 });
 
 // =============================================================================

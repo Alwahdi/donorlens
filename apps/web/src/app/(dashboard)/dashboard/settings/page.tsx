@@ -9,7 +9,6 @@ import {
   Bell,
   AlertTriangle,
   UserPlus,
-  Loader2,
   Shield,
   Crown,
   Trash2,
@@ -71,6 +70,7 @@ import {
   AlertDialogTrigger,
 } from '@dl/ui/components/ui/alert-dialog';
 import { cn } from '@dl/ui/lib/utils';
+import { AgentDots } from '@/components/ui/agent-loader';
 import { containerVariants, itemVariants } from '@/lib/motion';
 import { formatDate } from '@/lib/format';
 import { useCurrentUser } from '@/hooks/useAuth';
@@ -123,7 +123,7 @@ function GeneralTab({ orgId }: { orgId: string }) {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-16">
-        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+        <AgentDots size="sm" className="text-muted-foreground" />
       </div>
     );
   }
@@ -205,7 +205,7 @@ function GeneralTab({ orgId }: { orgId: string }) {
         <PermissionGate permission={Permission.ORG_UPDATE}>
           <div className="flex justify-end">
             <Button onClick={handleSave} disabled={updateOrg.isPending || !name.trim()}>
-              {updateOrg.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              {updateOrg.isPending && <AgentDots size="sm" />}
               Save Changes
             </Button>
           </div>
@@ -311,7 +311,7 @@ function TeamTab({ currentUserId }: { currentUserId: string }) {
                 Cancel
               </Button>
               <Button onClick={handleInvite} disabled={inviteMember.isPending || !inviteEmail.trim()}>
-                {inviteMember.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                {inviteMember.isPending && <AgentDots size="sm" />}
                 Send Invite
               </Button>
             </DialogFooter>
@@ -323,7 +323,7 @@ function TeamTab({ currentUserId }: { currentUserId: string }) {
       <motion.div variants={itemVariants} className="border rounded-xl bg-card overflow-hidden">
         {isLoading ? (
           <div className="flex items-center justify-center py-16">
-            <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+            <AgentDots size="sm" className="text-muted-foreground" />
           </div>
         ) : !members?.length ? (
           <div className="text-center py-16 text-muted-foreground text-sm">
@@ -463,7 +463,7 @@ function NotificationsTab() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+        <AgentDots size="sm" className="text-muted-foreground" />
       </div>
     );
   }
@@ -596,7 +596,7 @@ function AccountTab() {
 
           <div className="flex justify-end pt-1">
             <Button type="submit" disabled={!canSubmit}>
-              {changePassword.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              {changePassword.isPending && <AgentDots size="sm" />}
               Update Password
             </Button>
           </div>
@@ -684,7 +684,7 @@ function DangerZoneTab({ orgId, orgName }: { orgId: string; orgName: string }) {
                   disabled={!confirmed || deleteOrg.isPending}
                   onClick={() => deleteOrg.mutate()}
                 >
-                  {deleteOrg.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                  {deleteOrg.isPending && <AgentDots size="sm" />}
                   Delete Forever
                 </AlertDialogAction>
               </AlertDialogFooter>
@@ -873,7 +873,7 @@ function BillingTab() {
                   size="sm"
                 >
                   {startConnectOnboarding.isPending ? (
-                    <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Redirecting...</>
+                    <><AgentDots size="sm" /> Redirecting...</>
                   ) : (
                     <><ExternalLink className="h-4 w-4 mr-2" />
                       {connectStatus === 'incomplete' ? 'Continue Setup' : 'Connect Stripe'}</>
@@ -929,7 +929,7 @@ function BillingTab() {
               onClick={handlePortal}
               disabled={openBillingPortal.isPending}
             >
-              {openBillingPortal.isPending && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+              {openBillingPortal.isPending && <AgentDots size="sm" />}
               Manage Billing
             </Button>
           )}
@@ -1012,7 +1012,7 @@ function BillingTab() {
                   >
                     {startSubscriptionCheckout.isPending &&
                     startSubscriptionCheckout.variables?.plan === plan.id ? (
-                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                      <AgentDots size="sm" />
                     ) : null}
                     Upgrade <ArrowRight className="h-3.5 w-3.5 ml-1" />
                   </Button>
@@ -1139,7 +1139,7 @@ export default function SettingsPage() {
   if (userLoading) {
     return (
       <div className="flex items-center justify-center py-32">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        <AgentDots size="lg" className="text-muted-foreground" />
       </div>
     );
   }

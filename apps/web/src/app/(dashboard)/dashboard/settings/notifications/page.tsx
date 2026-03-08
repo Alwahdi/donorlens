@@ -1,8 +1,9 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Bell, Loader2 } from 'lucide-react';
+import { ArrowLeft, Bell } from 'lucide-react';
 import { toast } from 'sonner';
+import { AgentDots } from '@/components/ui/agent-loader';
 import { Card, CardContent, CardHeader, CardTitle } from '@dl/ui/components/ui/card';
 import { Switch } from '@dl/ui/components/ui/switch';
 import {
@@ -62,7 +63,7 @@ export default function NotificationSettingsPage() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-20">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        <AgentDots size="lg" className="text-muted-foreground" />
       </div>
     );
   }

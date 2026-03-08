@@ -74,9 +74,9 @@ export function EntityRelationshipsPanel({
         </CardHeader>
         <CardContent className="pt-0 space-y-2">
           {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="flex items-center gap-2 animate-pulse">
-              <div className="h-5 w-5 rounded-full bg-muted" />
-              <div className="h-3 w-24 bg-muted rounded" />
+            <div key={i} className="flex items-center gap-2">
+              <div className="h-5 w-5 rounded-full agent-shimmer" />
+              <div className="h-3 w-24 agent-shimmer rounded" />
             </div>
           ))}
         </CardContent>

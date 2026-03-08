@@ -14,7 +14,6 @@ import {
   CheckCircle2,
   ArrowRight,
   ArrowLeft,
-  Loader2,
   Globe,
   Building2,
   Sparkles,
@@ -28,6 +27,8 @@ import {
 import { Button } from '@dl/ui/components/ui/button';
 import { Input } from '@dl/ui/components/ui/input';
 import { Textarea } from '@dl/ui/components/ui/textarea';
+import { SmartInput } from '@/components/ui/smart-input';
+import { recordFieldValues } from '@/hooks/useFieldHistory';
 import {
   Form,
   FormControl,
@@ -38,6 +39,7 @@ import {
   FormDescription,
 } from '@dl/ui/components/ui/form';
 import { cn } from '@/lib/utils';
+import { AgentDots } from '@/components/ui/agent-loader';
 import { useEventMutations } from '@dl/api';
 import { toast } from 'sonner';
 
@@ -519,7 +521,13 @@ function StepDateVenue({
                 <FormControl>
                   <div className="relative">
                     <Building2 className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input placeholder="Grand Ballroom" className="h-11 pl-10" {...field} />
+                    <SmartInput
+                      fieldKey="event:venueName"
+                      placeholder="Grand Ballroom"
+                      className="h-11 pl-10"
+                      onSuggestionSelect={(v) => field.onChange(v)}
+                      {...field}
+                    />
                   </div>
                 </FormControl>
                 <FormMessage />
@@ -793,7 +801,7 @@ function StepReview({
         </Button>
         <Button type="submit" className="flex-1 h-11" disabled={isSubmitting}>
           {isSubmitting ? (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            <AgentDots size="sm" />
           ) : (
             <CheckCircle2 className="mr-2 h-4 w-4" />
           )}
@@ -878,6 +886,10 @@ export function CreateEventWizard() {
         })
       )
     );
+
+    recordFieldValues({
+      'event:venueName': values.venueName,
+    });
 
     toast.success(`Event "${values.name}" created`, {
       description: 'Add it to a campaign or publish when ready.',

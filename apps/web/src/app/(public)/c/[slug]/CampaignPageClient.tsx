@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { Suspense, useState, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import { usePublicCampaignQuery } from '@dl/api';
@@ -9,7 +9,6 @@ import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-
 import { paymentApi } from '@dl/api';
 import {
   Heart,
-  Calendar,
   Users,
   Copy,
   ArrowRight,
@@ -26,6 +25,7 @@ import {
   TrendingUp,
   Sparkles,
   Clock,
+  Share2,
 } from 'lucide-react';
 import { cn } from '@dl/ui/lib/utils';
 import { formatCurrency, formatDate } from '@/lib/format';
@@ -176,6 +176,21 @@ function CampaignJsonLd({ campaign }: { campaign: CampaignData }) {
   return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />;
 }
 
+// ===== Confetti =====
+
+async function fireConfetti() {
+  try {
+    const confetti = (await import('canvas-confetti')).default;
+    const end = Date.now() + 2000;
+    const colors = ['#34d399', '#60a5fa', '#fbbf24', '#f472b6', '#a78bfa'];
+    (function frame() {
+      confetti({ particleCount: 3, angle: 60, spread: 55, origin: { x: 0, y: 0.7 }, colors });
+      confetti({ particleCount: 3, angle: 120, spread: 55, origin: { x: 1, y: 0.7 }, colors });
+      if (Date.now() < end) requestAnimationFrame(frame);
+    })();
+  } catch {}
+}
+
 // ===== Stripe Payment Form =====
 
 function StripePaymentForm({
@@ -213,58 +228,57 @@ function StripePaymentForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
-      {/* Summary pill */}
-      <div className="flex items-center justify-between rounded-xl bg-gradient-to-r from-primary/[0.04] to-primary/[0.08] border border-primary/10 px-4 py-3">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10">
-            <Heart className="h-4 w-4 text-primary" />
+    <form onSubmit={handleSubmit} className="space-y-6">
+      {/* Summary — matches campaign review card style */}
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 p-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <Heart className="h-4 w-4 text-slate-400 flex-shrink-0" />
+            <div>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Donating to</p>
+              <p className="text-sm font-medium text-slate-800 dark:text-slate-200">{campaignName}</p>
+            </div>
           </div>
-          <div>
-            <p className="text-xs text-muted-foreground leading-none">Donating to</p>
-            <p className="text-sm font-semibold text-foreground mt-0.5 leading-none">{campaignName}</p>
-          </div>
+          <span className="text-2xl font-bold text-slate-800 dark:text-slate-200 tabular-nums">{formatCurrency(amountCents / 100)}</span>
         </div>
-        <span className="text-lg font-bold tabular-nums text-primary">{formatCurrency(amountCents / 100)}</span>
       </div>
 
-      <div className="rounded-xl border border-border bg-card p-4">
+      <div className="rounded-lg border border-input bg-background p-4">
         <PaymentElement onLoadError={() => setErrorMsg('Unable to load payment form. Please refresh and try again.')} />
       </div>
 
       {errorMsg && (
-        <div className="flex items-center gap-2 rounded-xl bg-destructive/5 border border-destructive/20 p-3 text-sm text-destructive">
-          <XCircle className="h-4 w-4 shrink-0" />
-          {errorMsg}
+        <div className="rounded-lg border border-red-200 bg-red-50 dark:border-red-800 dark:bg-red-950/30 px-4 py-3">
+          <p className="text-sm font-medium text-red-800 dark:text-red-300 flex items-center gap-2">
+            <XCircle className="h-4 w-4 shrink-0" /> {errorMsg}
+          </p>
         </div>
       )}
 
-      <div className="flex gap-2.5">
+      <div className="flex gap-3">
         <button
           type="button"
           onClick={onBack}
           disabled={status === 'processing'}
-          className="flex items-center gap-1.5 rounded-xl border border-border bg-card px-4 py-3 text-sm font-medium text-muted-foreground hover:bg-muted/50 transition-all disabled:opacity-50"
+          className="flex-1 flex items-center justify-center gap-2 rounded-lg h-10 border border-input bg-background text-sm font-medium text-foreground hover:bg-accent hover:text-accent-foreground transition-all duration-150 disabled:opacity-50"
         >
-          <ChevronLeft className="h-4 w-4" />
+          <ArrowRight className="h-4 w-4 rotate-180" /> Back
         </button>
         <button
           type="submit"
           disabled={!stripe || !elements || status === 'processing'}
           className={cn(
-            'flex-1 relative flex items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-sm font-semibold text-white transition-all disabled:cursor-not-allowed overflow-hidden',
-            status === 'processing'
-              ? 'bg-primary/70'
-              : 'bg-primary hover:brightness-110 active:scale-[0.98] shadow-[0_1px_2px_rgba(0,0,0,0.1),0_4px_12px_rgba(0,0,0,0.08)]'
+            'flex-1 flex items-center justify-center gap-2 rounded-lg h-10 text-sm font-semibold text-primary-foreground transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed',
+            status === 'processing' ? 'bg-primary/70' : 'bg-primary hover:bg-primary/90 active:scale-[0.98]'
           )}
         >
           {status === 'processing' ? (
             <>
-              <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+              <svg className="h-3.5 w-3.5 animate-spin" viewBox="0 0 24 24" fill="none">
                 <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" className="opacity-25" />
                 <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
               </svg>
-              Processing securely...
+              Processing...
             </>
           ) : (
             <>
@@ -275,10 +289,9 @@ function StripePaymentForm({
         </button>
       </div>
 
-      <div className="flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground/70">
-        <Lock className="h-2.5 w-2.5" />
-        <span>Secured by Stripe with 256-bit encryption</span>
-      </div>
+      <p className="text-center text-[11px] text-slate-400 flex items-center justify-center gap-1">
+        <Lock className="h-2.5 w-2.5" /> Secured by Stripe · 256-bit encryption
+      </p>
     </form>
   );
 }
@@ -292,13 +305,11 @@ function DonationSidebar({
   campaign,
   donationTiers,
   todayCount,
-  recentDonors,
 }: {
   slug: string;
   campaign: CampaignData;
   donationTiers?: DonationTier[] | null;
   todayCount: number;
-  recentDonors: RecentDonor[];
 }) {
   const searchParams = useSearchParams();
   const hasTiers = donationTiers && donationTiers.length > 0;
@@ -346,7 +357,6 @@ function DonationSidebar({
     return null;
   }, [currentAmountCents]);
 
-  // Estimated processing fee
   const feeCents = useMemo(() => {
     if (!canProceed) return 0;
     return Math.round(currentAmountCents * 0.029 + 30);
@@ -384,7 +394,6 @@ function DonationSidebar({
     }
   }
 
-  // Scroll form into view on step change
   useEffect(() => {
     if (step !== 'amount') {
       formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -394,69 +403,62 @@ function DonationSidebar({
   // ---- SUCCESS ----
   if (step === 'success') {
     return (
-      <div ref={formRef} className="space-y-6 py-2">
-        {/* Celebration header */}
-        <div className="text-center space-y-4">
-          <div className="relative mx-auto w-20 h-20">
-            {/* Ripple rings */}
-            <div className="absolute inset-0 rounded-full bg-success/10 animate-[ping_2s_ease-out_infinite]" />
-            <div className="absolute inset-2 rounded-full bg-success/15 animate-[ping_2s_ease-out_0.3s_infinite]" />
-            <div className="relative w-20 h-20 rounded-full bg-gradient-to-br from-success/20 to-success/5 border border-success/20 flex items-center justify-center">
-              <CheckCircle2 className="h-9 w-9 text-success" />
+      <div ref={formRef} className="space-y-5">
+        <div className="text-center space-y-4 py-3">
+          <div className="relative mx-auto w-16 h-16">
+            <div className="absolute inset-0 rounded-full bg-emerald-500/15 animate-[ping_3s_ease-out_infinite]" />
+            <div className="relative w-16 h-16 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
+              <CheckCircle2 className="h-8 w-8 text-emerald-600 dark:text-emerald-400" />
             </div>
           </div>
           <div>
-            <h2 className="text-xl font-bold text-foreground tracking-tight">Thank you for your generosity</h2>
-            <p className="text-sm text-muted-foreground mt-1.5 max-w-[280px] mx-auto leading-relaxed">
-              Your <span className="font-semibold text-foreground">{formatCurrency(amountCents / 100)}</span> donation to {campaign.name} has been confirmed.
+            <h2 className="text-lg font-semibold text-foreground">Thank you!</h2>
+            <p className="text-sm text-muted-foreground mt-1 max-w-[280px] mx-auto">
+              Your <span className="font-semibold text-foreground">{formatCurrency(amountCents / 100)}</span> donation to {campaign.name} is making a difference.
             </p>
           </div>
         </div>
 
         {donorEmail && (
-          <div className="flex items-center gap-3 rounded-xl bg-muted/40 border border-border/60 px-4 py-3">
+          <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/30 px-3 py-2.5">
             <Mail className="h-4 w-4 text-muted-foreground shrink-0" />
             <div className="min-w-0">
-              <p className="text-xs text-muted-foreground">Receipt sent to</p>
+              <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-[0.04em]">Receipt sent to</p>
               <p className="text-sm font-medium text-foreground truncate">{donorEmail}</p>
             </div>
           </div>
         )}
 
-        {/* Donate again */}
         <button
           type="button"
           onClick={() => setStep('amount')}
-          className="w-full flex items-center justify-center gap-2 rounded-xl border border-primary/20 bg-primary/[0.04] px-4 py-3 text-sm font-semibold text-primary hover:bg-primary/[0.08] transition-all"
+          className="w-full flex items-center justify-center gap-2 rounded-lg border border-primary/20 bg-primary/5 h-10 text-sm font-semibold text-primary hover:bg-primary/10 transition-all duration-150"
         >
-          <Heart className="h-4 w-4" /> Make another donation
+          <Heart className="h-3.5 w-3.5" /> Make another donation
         </button>
 
-        {/* Share */}
-        <div className="space-y-2.5">
-          <p className="text-xs font-medium text-center text-muted-foreground">
-            Sharing multiplies your impact
-          </p>
+        <div className="space-y-2">
+          <p className="text-[11px] font-medium text-center text-muted-foreground uppercase tracking-[0.04em]">Share & multiply your impact</p>
           <div className="grid grid-cols-3 gap-2">
             <a
               href={`https://x.com/intent/tweet?text=${encodeURIComponent(`I just donated to ${campaign.name}! Join me:`)}&url=${encodeURIComponent(pageUrl)}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-center gap-1.5 rounded-lg border border-border bg-card py-2.5 text-xs font-medium text-foreground hover:bg-muted/50 transition-colors"
+              className="flex items-center justify-center gap-1.5 rounded-lg border border-border bg-card h-9 text-xs font-medium text-foreground hover:bg-muted/50 transition-all duration-150"
             >
               <ExternalLink className="h-3 w-3" /> Share
             </a>
             <a
               href={`mailto:?subject=${encodeURIComponent(`Support ${campaign.name}`)}&body=${encodeURIComponent(`I just donated and wanted to share: ${pageUrl}`)}`}
-              className="flex items-center justify-center gap-1.5 rounded-lg border border-border bg-card py-2.5 text-xs font-medium text-foreground hover:bg-muted/50 transition-colors"
+              className="flex items-center justify-center gap-1.5 rounded-lg border border-border bg-card h-9 text-xs font-medium text-foreground hover:bg-muted/50 transition-all duration-150"
             >
               <Mail className="h-3 w-3" /> Email
             </a>
             <button
               onClick={() => { navigator.clipboard.writeText(pageUrl); setCopied(true); setTimeout(() => setCopied(false), 2000); }}
-              className="flex items-center justify-center gap-1.5 rounded-lg border border-border bg-card py-2.5 text-xs font-medium text-foreground hover:bg-muted/50 transition-colors"
+              className="flex items-center justify-center gap-1.5 rounded-lg border border-border bg-card h-9 text-xs font-medium text-foreground hover:bg-muted/50 transition-all duration-150"
             >
-              {copied ? <Check className="h-3 w-3 text-success" /> : <Copy className="h-3 w-3" />}
+              {copied ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
               {copied ? 'Copied!' : 'Link'}
             </button>
           </div>
@@ -468,7 +470,7 @@ function DonationSidebar({
   return (
     <div ref={formRef} id="donate" className="space-y-5">
 
-      {/* Step indicator — thin elegant bar */}
+      {/* Step indicator */}
       <div className="flex gap-1">
         {(['amount', 'info', 'payment'] as DonationStep[]).map((s, i) => {
           const stepIndex = ['amount', 'info', 'payment'].indexOf(step);
@@ -477,7 +479,7 @@ function DonationSidebar({
               key={s}
               className={cn(
                 'h-[3px] flex-1 rounded-full transition-all duration-500',
-                i <= stepIndex ? 'bg-primary' : 'bg-border/60'
+                i <= stepIndex ? 'bg-primary' : 'bg-border'
               )}
             />
           );
@@ -486,167 +488,138 @@ function DonationSidebar({
 
       {/* ---- AMOUNT STEP ---- */}
       {step === 'amount' && (
-        <div className="space-y-5">
-          {/* Header */}
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-[17px] font-bold text-foreground tracking-tight">Choose your gift</h2>
-              <p className="text-xs text-muted-foreground mt-0.5">Select or enter an amount</p>
-            </div>
-            {todayCount > 0 && (
-              <div className="flex items-center gap-1.5 rounded-full bg-success/8 border border-success/15 px-2.5 py-1">
-                <span className="relative flex h-1.5 w-1.5">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-75" />
-                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-success" />
-                </span>
-                <span className="text-[11px] font-semibold text-success tabular-nums">{todayCount} today</span>
-              </div>
-            )}
+        <div className="space-y-6">
+          <div>
+            <h3 className="text-lg font-semibold tracking-tight">Choose your gift</h3>
+            <p className="text-sm text-muted-foreground mt-0.5">
+              Select an amount or enter your own.
+            </p>
           </div>
 
-          {/* Tiers or presets */}
-          {hasTiers ? (
-            <div className="space-y-2">
-              {donationTiers.map((tier) => {
-                const isSelected = !useCustom && selectedAmount === tier.amount;
-                return (
-                  <button
-                    key={tier.amount}
-                    type="button"
-                    onClick={() => { setSelectedAmount(tier.amount); setUseCustom(false); }}
-                    className={cn(
-                      'group w-full rounded-xl border p-3.5 text-left transition-all duration-200',
-                      isSelected
-                        ? 'border-primary bg-primary/[0.04] ring-1 ring-primary/20'
-                        : 'border-border hover:border-primary/30 hover:bg-muted/30'
-                    )}
-                  >
-                    <div className="flex items-center gap-3">
-                      {tier.emoji && (
-                        <span className={cn(
-                          'text-xl transition-transform duration-200',
-                          isSelected && 'scale-110'
-                        )}>{tier.emoji}</span>
+          {/* Amount label */}
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-sm font-medium text-slate-600 dark:text-slate-400">
+                Donation amount <span className="text-red-500">*</span>
+              </label>
+              {todayCount > 0 && (
+                <div className="flex items-center gap-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/15 px-2 py-0.5">
+                  <span className="relative flex h-1.5 w-1.5">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
+                    <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  </span>
+                  <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 tabular-nums">{todayCount} today</span>
+                </div>
+              )}
+            </div>
+
+            {hasTiers ? (
+              <div className="grid grid-cols-2 gap-2.5">
+                {donationTiers.map((tier) => {
+                  const isSelected = !useCustom && selectedAmount === tier.amount;
+                  return (
+                    <button
+                      key={tier.amount}
+                      type="button"
+                      data-selected={isSelected ? '' : undefined}
+                      onClick={() => { setSelectedAmount(tier.amount); setUseCustom(false); }}
+                      className={cn(
+                        'text-left rounded-xl border-2 p-3.5 transition-all duration-200 cursor-pointer',
+                        'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50',
+                        isSelected
+                          ? 'border-primary bg-primary/5 dark:bg-primary/10'
+                          : 'border-slate-200 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-500'
                       )}
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-baseline justify-between gap-2">
-                          <span className="text-sm font-semibold text-foreground">{tier.name}</span>
-                          <span className={cn(
-                            'text-base font-bold tabular-nums transition-colors',
-                            isSelected ? 'text-primary' : 'text-foreground'
-                          )}>
-                            ${tier.amount}
-                          </span>
+                    >
+                      <div className="flex items-center justify-between">
+                        <div>
+                          {tier.emoji && <span className="text-lg mr-1.5">{tier.emoji}</span>}
+                          <span className={cn('text-lg font-bold tabular-nums', isSelected ? 'text-primary' : 'text-slate-800 dark:text-slate-200')}>${tier.amount}</span>
                         </div>
-                        {tier.description && (
-                          <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{tier.description}</p>
+                        {isSelected && (
+                          <div className="flex h-5 w-5 items-center justify-center rounded-full bg-primary">
+                            <Check className="h-3 w-3 text-primary-foreground" />
+                          </div>
                         )}
                       </div>
-                      {/* Selection indicator */}
-                      <div className={cn(
-                        'flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-all duration-200',
-                        isSelected
-                          ? 'border-primary bg-primary'
-                          : 'border-border/80 group-hover:border-primary/40'
-                      )}>
-                        {isSelected && <Check className="h-3 w-3 text-primary-foreground" />}
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="grid grid-cols-4 gap-2">
-              {presets.map((amt) => {
-                const isSelected = !useCustom && selectedAmount === amt;
-                return (
-                  <button
-                    key={amt}
-                    type="button"
-                    onClick={() => { setSelectedAmount(amt); setUseCustom(false); }}
-                    className={cn(
-                      'relative rounded-xl border py-3 text-center font-semibold tabular-nums transition-all duration-200',
-                      isSelected
-                        ? 'border-primary bg-primary/[0.06] text-primary ring-1 ring-primary/20'
-                        : 'border-border text-foreground hover:border-primary/30 hover:bg-muted/30'
-                    )}
-                  >
-                    <span className="text-[15px]">${amt}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Custom amount */}
-          <div
-            className={cn(
-              'rounded-xl border transition-all duration-200 overflow-hidden',
-              useCustom
-                ? 'border-primary ring-1 ring-primary/20 bg-primary/[0.03]'
-                : 'border-border hover:border-primary/30'
-            )}
-          >
-            <button
-              type="button"
-              onClick={() => setUseCustom(true)}
-              className="w-full flex items-center gap-3 px-4 py-3 text-left"
-            >
-              <div className={cn(
-                'flex h-8 w-8 items-center justify-center rounded-lg transition-colors',
-                useCustom ? 'bg-primary/10' : 'bg-muted'
-              )}>
-                <DollarSign className={cn('h-4 w-4', useCustom ? 'text-primary' : 'text-muted-foreground')} />
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{tier.name}</p>
+                    </button>
+                  );
+                })}
               </div>
-              {useCustom ? (
-                <div className="flex-1 flex items-center gap-1">
-                  <span className="text-lg font-bold text-foreground">$</span>
-                  <input
-                    autoFocus
-                    type="number"
-                    min="0.50"
-                    step="1"
-                    placeholder="0"
-                    value={customAmount}
-                    onChange={(e) => setCustomAmount(e.target.value)}
-                    onClick={(e) => e.stopPropagation()}
-                    className="flex-1 bg-transparent text-lg font-bold text-foreground placeholder:text-muted-foreground/30 outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                  />
-                </div>
-              ) : (
-                <span className="text-sm text-muted-foreground">Custom amount</span>
-              )}
-            </button>
+            ) : (
+              <div className="grid grid-cols-2 gap-2.5">
+                {presets.map((amt) => {
+                  const isSelected = !useCustom && selectedAmount === amt;
+                  return (
+                    <button
+                      key={amt}
+                      type="button"
+                      data-selected={isSelected ? '' : undefined}
+                      onClick={() => { setSelectedAmount(amt); setUseCustom(false); }}
+                      className={cn(
+                        'text-left rounded-xl border-2 p-3.5 transition-all duration-200 cursor-pointer',
+                        'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50',
+                        isSelected
+                          ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30'
+                          : 'border-slate-200 dark:border-slate-700 hover:border-emerald-400 dark:hover:border-emerald-600'
+                      )}
+                    >
+                      <p className={cn('text-sm font-semibold tabular-nums leading-tight', isSelected ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-800 dark:text-slate-200')}>
+                        ${amt}
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        {amt >= 250 ? 'Major gift' : amt >= 100 ? 'Generous gift' : amt >= 50 ? 'Standard gift' : 'Starter gift'}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
-          {/* Impact line */}
+          {/* Custom amount */}
+          <div>
+            <label className="text-sm font-medium text-slate-600 dark:text-slate-400 block mb-2">
+              Or enter a custom amount
+            </label>
+            <div className="relative">
+              <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <input
+                type="number"
+                min="0.50"
+                step="1"
+                placeholder="0.00"
+                value={useCustom ? customAmount : ''}
+                onFocus={() => setUseCustom(true)}
+                onChange={(e) => { setUseCustom(true); setCustomAmount(e.target.value); }}
+                className="w-full h-10 rounded-lg border border-input bg-background pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground/40 outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 transition-all duration-150 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+              />
+            </div>
+          </div>
+
           {impactLine && canProceed && (
-            <div className="flex items-center justify-center gap-1.5 py-0.5">
-              <Sparkles className="h-3 w-3 text-warning" />
-              <span className="text-xs font-medium text-muted-foreground italic">{impactLine}</span>
+            <div className="flex items-center justify-center gap-1.5">
+              <Sparkles className="h-3 w-3 text-amber-500" />
+              <span className="text-xs text-slate-500 dark:text-slate-400">{impactLine}</span>
             </div>
           )}
 
-          {/* CTA */}
           <button
             type="button"
             onClick={handleAmountNext}
             disabled={!canProceed}
             className={cn(
-              'group w-full flex items-center justify-center gap-2.5 rounded-xl px-6 py-4 text-[15px] font-semibold transition-all duration-200 disabled:opacity-30 disabled:cursor-not-allowed overflow-hidden relative',
+              'w-full flex items-center justify-center gap-2 rounded-lg h-10 text-sm font-semibold transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed',
               canProceed
-                ? 'bg-primary text-primary-foreground shadow-[0_1px_3px_rgba(0,0,0,0.1),0_6px_16px_rgba(0,0,0,0.1)] hover:shadow-[0_2px_4px_rgba(0,0,0,0.12),0_8px_24px_rgba(0,0,0,0.14)] active:scale-[0.98]'
+                ? 'bg-primary text-primary-foreground hover:bg-primary/90 active:scale-[0.98]'
                 : 'bg-muted text-muted-foreground'
             )}
           >
-            <Heart className={cn('h-4.5 w-4.5 transition-transform duration-300', canProceed && 'group-hover:scale-110')} />
-            <span>Donate{canProceed ? ` ${formatCurrency(currentAmountCents / 100)}` : ''}</span>
-            <ArrowRight className={cn('h-4 w-4 transition-transform duration-300', canProceed && 'group-hover:translate-x-0.5')} />
+            Donate{canProceed ? ` ${formatCurrency(currentAmountCents / 100)}` : ''} <ArrowRight className="ml-1 h-4 w-4" />
           </button>
 
-          {/* Trust signals */}
-          <div className="flex items-center justify-center gap-4 text-[11px] text-muted-foreground/60">
+          <div className="flex items-center justify-center gap-4 text-[11px] text-muted-foreground/50">
             <span className="flex items-center gap-1"><Shield className="h-3 w-3" /> Secure</span>
             <span className="flex items-center gap-1"><Lock className="h-3 w-3" /> Encrypted</span>
             {campaign.ein && <span>Tax-deductible</span>}
@@ -656,25 +629,26 @@ function DonationSidebar({
 
       {/* ---- INFO STEP ---- */}
       {step === 'info' && (
-        <div className="space-y-5">
+        <div className="space-y-6">
           <div>
-            <h2 className="text-[17px] font-bold text-foreground tracking-tight">Your information</h2>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Just a few details for your <span className="font-semibold text-primary">{formatCurrency(amountCents / 100)}</span> donation
+            <h3 className="text-lg font-semibold tracking-tight">Your information</h3>
+            <p className="text-sm text-muted-foreground mt-0.5">
+              A few details for your <span className="font-semibold text-primary">{formatCurrency(amountCents / 100)}</span> donation.
             </p>
           </div>
 
           {intentError && (
-            <div className="flex items-center gap-2 rounded-xl bg-destructive/5 border border-destructive/20 p-3 text-sm text-destructive">
-              <XCircle className="h-4 w-4 shrink-0" />
-              {intentError}
+            <div className="rounded-lg border border-red-200 bg-red-50 dark:border-red-800 dark:bg-red-950/30 px-4 py-3">
+              <p className="text-sm font-medium text-red-800 dark:text-red-300 flex items-center gap-2">
+                <XCircle className="h-4 w-4 shrink-0" /> {intentError}
+              </p>
             </div>
           )}
 
-          <div className="space-y-3">
+          <div className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-foreground mb-1.5">
-                Full name <span className="text-muted-foreground font-normal">(optional)</span>
+              <label className="text-sm font-medium text-slate-600 dark:text-slate-400 block mb-1.5">
+                Full name <span className="text-slate-400 dark:text-slate-500">(optional)</span>
               </label>
               <input
                 type="text"
@@ -682,12 +656,12 @@ function DonationSidebar({
                 placeholder="Jane Smith"
                 value={donorName}
                 onChange={(e) => setDonorName(e.target.value)}
-                className="w-full rounded-xl border border-input bg-card px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground/40 outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all"
+                className="w-full h-10 rounded-lg border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground/40 outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 transition-all duration-150"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-foreground mb-1.5">
-                Email address <span className="text-destructive">*</span>
+              <label className="text-sm font-medium text-slate-600 dark:text-slate-400 block mb-1.5">
+                Email address <span className="text-red-500">*</span>
               </label>
               <input
                 required
@@ -696,69 +670,73 @@ function DonationSidebar({
                 placeholder="jane@example.com"
                 value={donorEmail}
                 onChange={(e) => setDonorEmail(e.target.value)}
-                className="w-full rounded-xl border border-input bg-card px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground/40 outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all"
+                className="w-full h-10 rounded-lg border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground/40 outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 transition-all duration-150"
               />
-              <p className="text-[11px] text-muted-foreground mt-1.5 flex items-center gap-1">
-                <Lock className="h-2.5 w-2.5" /> We'll send your tax-deductible receipt here
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 flex items-center gap-1">
+                <CheckCircle2 className="h-3 w-3 text-emerald-500/60" /> Tax-deductible receipt sent here
               </p>
             </div>
           </div>
 
-          {/* Cover fees toggle */}
-          <button
-            type="button"
-            onClick={() => setCoverFees(!coverFees)}
-            className={cn(
-              'w-full flex items-center gap-3 rounded-xl border p-3.5 text-left transition-all duration-200',
-              coverFees
-                ? 'border-primary/30 bg-primary/[0.04]'
-                : 'border-border hover:border-primary/20'
-            )}
-          >
-            <div className={cn(
-              'flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 transition-all duration-200',
-              coverFees ? 'border-primary bg-primary' : 'border-border'
-            )}>
-              {coverFees && <Check className="h-3 w-3 text-primary-foreground" />}
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-foreground">Cover processing fees</p>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Add ~{formatCurrency(feeCents / 100)} so 100% of your gift reaches the cause
-              </p>
-            </div>
-            <Heart className={cn('h-4 w-4 shrink-0 transition-colors', coverFees ? 'text-primary' : 'text-muted-foreground/40')} />
-          </button>
+          {/* Cover fees — matches campaign type card style */}
+          <div>
+            <label className="text-sm font-medium text-slate-600 dark:text-slate-400 block mb-2">Processing fees</label>
+            <button
+              type="button"
+              data-selected={coverFees ? '' : undefined}
+              onClick={() => setCoverFees(!coverFees)}
+              className={cn(
+                'w-full text-left rounded-xl border-2 p-3.5 transition-all duration-200 cursor-pointer',
+                'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50',
+                coverFees
+                  ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30'
+                  : 'border-slate-200 dark:border-slate-700 hover:border-emerald-400 dark:hover:border-emerald-600'
+              )}
+            >
+              <div className="flex items-center gap-3">
+                <div className={cn(
+                  'flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 transition-all duration-200',
+                  coverFees ? 'border-emerald-500 bg-emerald-500' : 'border-slate-300 dark:border-slate-600'
+                )}>
+                  {coverFees && <Check className="h-3 w-3 text-white" />}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold text-slate-800 dark:text-slate-200 leading-tight">Cover processing fees</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Add ~{formatCurrency(feeCents / 100)} so 100% reaches the cause
+                  </p>
+                </div>
+              </div>
+            </button>
+          </div>
 
-          <div className="flex gap-2.5">
+          <div className="flex gap-3">
             <button
               type="button"
               onClick={() => setStep('amount')}
-              className="flex items-center gap-1.5 rounded-xl border border-border bg-card px-4 py-3 text-sm font-medium text-muted-foreground hover:bg-muted/50 transition-all"
+              className="flex-1 flex items-center justify-center gap-2 rounded-lg h-10 border border-input bg-background text-sm font-medium text-foreground hover:bg-accent hover:text-accent-foreground transition-all duration-150"
             >
-              <ChevronLeft className="h-4 w-4" />
+              <ArrowRight className="h-4 w-4 rotate-180" /> Back
             </button>
             <button
               type="button"
               onClick={handleInfoNext}
               disabled={loadingIntent || !donorEmail}
               className={cn(
-                'flex-1 flex items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-sm font-semibold text-primary-foreground transition-all disabled:opacity-40 disabled:cursor-not-allowed',
-                loadingIntent
-                  ? 'bg-primary/70'
-                  : 'bg-primary hover:brightness-110 active:scale-[0.98] shadow-[0_1px_2px_rgba(0,0,0,0.1),0_4px_12px_rgba(0,0,0,0.08)]'
+                'flex-1 flex items-center justify-center gap-2 rounded-lg h-10 text-sm font-semibold text-primary-foreground transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed',
+                loadingIntent ? 'bg-primary/70' : 'bg-primary hover:bg-primary/90 active:scale-[0.98]'
               )}
             >
               {loadingIntent ? (
                 <>
-                  <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                  <svg className="h-3.5 w-3.5 animate-spin" viewBox="0 0 24 24" fill="none">
                     <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" className="opacity-25" />
                     <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
                   </svg>
                   Setting up...
                 </>
               ) : (
-                <>Continue to payment <ArrowRight className="h-4 w-4" /></>
+                <>Continue <ArrowRight className="ml-1 h-4 w-4" /></>
               )}
             </button>
           </div>
@@ -775,18 +753,18 @@ function DonationSidebar({
               theme: 'stripe',
               variables: {
                 colorPrimary: 'hsl(213, 73%, 28%)',
-                borderRadius: '10px',
+                borderRadius: '8px',
                 fontFamily: '"Inter", system-ui, -apple-system, sans-serif',
                 spacingUnit: '4px',
                 colorBackground: 'hsl(0, 0%, 100%)',
-                colorText: 'hsl(214, 45%, 12%)',
-                colorDanger: 'hsl(0, 70%, 60%)',
+                colorText: 'hsl(215, 28%, 9%)',
+                colorDanger: 'hsl(0, 70%, 55%)',
               },
               rules: {
                 '.Input': {
-                  borderColor: 'hsl(214, 25%, 88%)',
+                  borderColor: 'hsl(214, 14%, 88%)',
                   boxShadow: 'none',
-                  padding: '12px 16px',
+                  padding: '10px 12px',
                 },
                 '.Input:focus': {
                   borderColor: 'hsl(213, 73%, 28%)',
@@ -794,7 +772,9 @@ function DonationSidebar({
                 },
                 '.Label': {
                   fontWeight: '500',
-                  fontSize: '12px',
+                  fontSize: '11px',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.04em',
                   marginBottom: '6px',
                 },
               },
@@ -804,7 +784,7 @@ function DonationSidebar({
           <StripePaymentForm
             amountCents={amountCents}
             campaignName={campaign.name}
-            onSuccess={() => setStep('success')}
+            onSuccess={() => { fireConfetti(); setStep('success'); }}
             onBack={() => setStep('info')}
           />
         </Elements>
@@ -825,11 +805,11 @@ function RecentDonorsList({ donors }: { donors: RecentDonor[] }) {
 
   const palette = [
     'bg-primary/10 text-primary',
-    'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400',
-    'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400',
-    'bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-400',
-    'bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-400',
-    'bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400',
+    'bg-rose-500/10 text-rose-600 dark:text-rose-400',
+    'bg-amber-500/10 text-amber-600 dark:text-amber-400',
+    'bg-sky-500/10 text-sky-600 dark:text-sky-400',
+    'bg-violet-500/10 text-violet-600 dark:text-violet-400',
+    'bg-teal-500/10 text-teal-600 dark:text-teal-400',
   ];
 
   return (
@@ -837,16 +817,16 @@ function RecentDonorsList({ donors }: { donors: RecentDonor[] }) {
       {donors.slice(0, 8).map((donor, i) => (
         <div
           key={i}
-          className="flex items-center gap-3 py-2.5 border-b border-border/40 last:border-0"
+          className="group flex items-center gap-3 py-2.5 px-1 border-b border-border/50 last:border-0 hover:bg-muted/20 rounded transition-all duration-150"
         >
-          <div className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold', palette[i % palette.length])}>
+          <div className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold', palette[i % palette.length])}>
             {initials(donor.displayName)}
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-sm font-medium text-foreground truncate">{donor.displayName}</p>
             <p className="text-[11px] text-muted-foreground">{relativeTime(donor.createdAt)}</p>
           </div>
-          <span className="text-sm font-bold text-foreground tabular-nums">{formatCurrency(donor.amount)}</span>
+          <span className="text-sm font-semibold text-foreground tabular-nums">{formatCurrency(donor.amount)}</span>
         </div>
       ))}
     </div>
@@ -882,7 +862,7 @@ function CampaignView({ campaign, slug }: { campaign: CampaignData; slug: string
         const data = json.data ?? json;
         setDonors(data.donors ?? []);
         setTodayCount(data.todayCount ?? 0);
-      } catch {}
+      } catch { }
     }
     load();
     const id = setInterval(load, 30000);
@@ -902,67 +882,63 @@ function CampaignView({ campaign, slug }: { campaign: CampaignData; slug: string
       {/* ===== Hero ===== */}
       <div className="relative">
         {campaign.imageUrl ? (
-          <div className="relative w-full" style={{ height: 'clamp(240px, 40vw, 420px)' }}>
-            <Image
-              src={campaign.imageUrl}
-              alt={campaign.name}
-              fill
-              className="object-cover"
-              priority
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-background via-background/20 to-transparent" />
+          <div className="relative w-full" style={{ height: 'clamp(240px, 40vw, 400px)' }}>
+            <Image src={campaign.imageUrl} alt={campaign.name} fill className="object-cover" priority />
+            <div className="absolute inset-0 bg-gradient-to-t from-background via-background/30 to-transparent" />
           </div>
         ) : (
-          <div
-            className="w-full relative overflow-hidden"
-            style={{ height: 'clamp(120px, 20vw, 200px)' }}
-          >
-            <div className="absolute inset-0 bg-gradient-to-br from-primary/15 via-primary/5 to-transparent" />
-            <div className="absolute inset-0 opacity-[0.03]" style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, currentColor 1px, transparent 0)', backgroundSize: '24px 24px' }} />
+          <div className="w-full relative overflow-hidden" style={{ height: 'clamp(100px, 18vw, 180px)' }}>
+            <div className="absolute inset-0 bg-gradient-to-br from-primary/10 via-muted/50 to-transparent" />
+            <div className="absolute inset-0 opacity-[0.03]" style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, currentColor 1px, transparent 0)', backgroundSize: '22px 22px' }} />
           </div>
         )}
       </div>
 
       {/* ===== Content ===== */}
       <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 -mt-8 relative z-10 pb-20">
-        <div className="flex flex-col gap-8 lg:flex-row">
+        <div className="flex flex-col gap-6 lg:flex-row lg:gap-8">
 
           {/* ===== LEFT COLUMN ===== */}
-          <div className="min-w-0 flex-1 space-y-8">
+          <div className="min-w-0 flex-1 space-y-6">
 
             {/* Org header */}
             <div className="flex items-center gap-3">
               {campaign.orgLogo ? (
-                <Image src={campaign.orgLogo} alt={campaign.orgName ?? ''} width={44} height={44} className="rounded-xl object-cover ring-2 ring-background shadow-sm" />
+                <Image src={campaign.orgLogo} alt={campaign.orgName ?? ''} width={40} height={40} className="rounded-lg object-cover ring-1 ring-border" />
               ) : (
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-muted ring-2 ring-background shadow-sm">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted border border-border">
                   <Building2 className="h-5 w-5 text-muted-foreground" />
                 </div>
               )}
               <div>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-2">
                   <span className="text-sm font-semibold text-foreground">{campaign.orgName ?? 'Organization'}</span>
                   {campaign.isVerified && (
-                    <span className="inline-flex items-center gap-0.5 rounded-full bg-success/10 border border-success/20 px-1.5 py-0.5 text-[10px] font-semibold text-success">
-                      <CheckCircle2 className="h-2.5 w-2.5" /> Verified
-                    </span>
+                    <div className="flex items-center gap-1 rounded-full bg-primary/10 border border-primary/20 px-2 py-0.5">
+                      <CheckCircle2 className="h-3 w-3 text-primary" />
+                      <span className="text-[10px] font-semibold uppercase tracking-[0.04em] text-primary">Verified</span>
+                    </div>
                   )}
                 </div>
-                {campaign.ein && <p className="text-[11px] text-muted-foreground">EIN {campaign.ein} · Tax-deductible</p>}
+                {campaign.ein && (
+                  <p className="flex items-center gap-1 text-[11px] text-muted-foreground mt-0.5">
+                    <Shield className="h-2.5 w-2.5" /> EIN {campaign.ein} · Tax-deductible
+                  </p>
+                )}
               </div>
             </div>
 
             {/* Title */}
-            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl lg:text-[2rem] leading-[1.2]">
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl leading-[1.2]">
               {campaign.name}
             </h1>
 
             {/* ===== Progress block ===== */}
             {goal ? (
-              <div className="rounded-2xl border border-border bg-card p-6 space-y-5">
+              <div className="rounded-lg border border-border bg-card p-5 space-y-4">
                 <div className="space-y-3">
                   <div className="flex items-baseline justify-between">
-                    <p className="text-3xl font-bold tabular-nums text-foreground tracking-tight">
+                    <p className="text-[22px] font-semibold tabular-nums text-foreground tracking-tight">
                       <AnimatedValue to={raised} prefix="$" />
                     </p>
                     <p className="text-sm text-muted-foreground">
@@ -970,7 +946,6 @@ function CampaignView({ campaign, slug }: { campaign: CampaignData; slug: string
                     </p>
                   </div>
 
-                  {/* Progress bar */}
                   <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-muted">
                     <div
                       className="absolute inset-y-0 left-0 rounded-full bg-primary transition-all duration-[2s] ease-out"
@@ -978,20 +953,19 @@ function CampaignView({ campaign, slug }: { campaign: CampaignData; slug: string
                     />
                   </div>
 
-                  {/* Stats row */}
-                  <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                  <div className="flex items-center gap-4 text-[12px] text-muted-foreground">
                     {pct !== null && (
-                      <span className="font-semibold text-primary tabular-nums">{pct}% funded</span>
+                      <span className="font-semibold text-primary tabular-nums">{pct}%</span>
                     )}
                     {campaign.donorCount != null && campaign.donorCount > 0 && (
                       <span className="flex items-center gap-1">
-                        <Users className="h-3.5 w-3.5" />
+                        <Users className="h-3 w-3" />
                         <strong className="text-foreground tabular-nums">{campaign.donorCount.toLocaleString()}</strong> donors
                       </span>
                     )}
                     {days !== null && days > 0 && (
                       <span className="flex items-center gap-1">
-                        <Clock className="h-3.5 w-3.5" />
+                        <Clock className="h-3 w-3" />
                         <strong className="text-foreground tabular-nums">{days}</strong> days left
                       </span>
                     )}
@@ -999,9 +973,9 @@ function CampaignView({ campaign, slug }: { campaign: CampaignData; slug: string
                 </div>
 
                 {urgencyMessage && (
-                  <div className="flex items-center gap-2 rounded-lg bg-warning/8 border border-warning/15 px-3 py-2">
-                    <TrendingUp className="h-3.5 w-3.5 text-warning" />
-                    <span className="text-sm font-medium text-warning">{urgencyMessage}</span>
+                  <div className="flex items-center gap-2 rounded-lg bg-amber-500/10 border border-amber-500/15 px-3 py-2">
+                    <TrendingUp className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                    <span className="text-sm font-medium text-amber-600 dark:text-amber-400">{urgencyMessage}</span>
                   </div>
                 )}
 
@@ -1011,17 +985,17 @@ function CampaignView({ campaign, slug }: { campaign: CampaignData; slug: string
               </div>
             ) : (
               (raised > 0 || (campaign.donorCount ?? 0) > 0) && (
-                <div className="flex gap-4">
+                <div className="flex gap-3">
                   {raised > 0 && (
-                    <div className="flex-1 rounded-2xl border border-border bg-card p-5">
-                      <p className="text-2xl font-bold tabular-nums text-foreground"><AnimatedValue to={raised} prefix="$" /></p>
-                      <p className="text-xs text-muted-foreground mt-1">raised so far</p>
+                    <div className="flex-1 rounded-lg border border-border border-l-[3px] border-l-primary bg-card px-4 py-3.5">
+                      <p className="text-[22px] font-semibold tabular-nums text-foreground"><AnimatedValue to={raised} prefix="$" /></p>
+                      <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-[0.04em] mt-0.5">raised so far</p>
                     </div>
                   )}
                   {(campaign.donorCount ?? 0) > 0 && (
-                    <div className="flex-1 rounded-2xl border border-border bg-card p-5">
-                      <p className="text-2xl font-bold tabular-nums text-foreground"><AnimatedValue to={campaign.donorCount!} /></p>
-                      <p className="text-xs text-muted-foreground mt-1">generous donors</p>
+                    <div className="flex-1 rounded-lg border border-border border-l-[3px] border-l-emerald-500 bg-card px-4 py-3.5">
+                      <p className="text-[22px] font-semibold tabular-nums text-foreground"><AnimatedValue to={campaign.donorCount!} /></p>
+                      <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-[0.04em] mt-0.5">generous donors</p>
                     </div>
                   )}
                 </div>
@@ -1030,9 +1004,9 @@ function CampaignView({ campaign, slug }: { campaign: CampaignData; slug: string
 
             {/* ===== Story ===== */}
             {campaign.description && (
-              <div className="space-y-3">
-                <h2 className="text-lg font-bold text-foreground">About this campaign</h2>
-                <div className="text-[15px] leading-[1.8] text-muted-foreground whitespace-pre-wrap">
+              <div className="space-y-2">
+                <h2 className="text-[15px] font-semibold text-foreground">About this campaign</h2>
+                <div className="text-sm leading-[1.7] text-muted-foreground whitespace-pre-wrap">
                   {campaign.description}
                 </div>
               </div>
@@ -1040,44 +1014,44 @@ function CampaignView({ campaign, slug }: { campaign: CampaignData; slug: string
 
             {/* ===== Recent Donors ===== */}
             {donors.length > 0 && (
-              <div className="space-y-3">
+              <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-lg font-bold text-foreground">Recent supporters</h2>
+                  <h2 className="text-[15px] font-semibold text-foreground">Recent supporters</h2>
                   {todayCount > 0 && (
-                    <div className="flex items-center gap-1.5 rounded-full bg-success/8 border border-success/15 px-2.5 py-1">
+                    <div className="flex items-center gap-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/15 px-2.5 py-1">
                       <span className="relative flex h-1.5 w-1.5">
-                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-75" />
-                        <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-success" />
+                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
+                        <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
                       </span>
-                      <span className="text-[11px] font-semibold text-success tabular-nums">{todayCount} today</span>
+                      <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">{todayCount} today</span>
                     </div>
                   )}
                 </div>
-                <div className="rounded-2xl border border-border bg-card p-4">
+                <div className="rounded-lg border border-border bg-card p-3">
                   <RecentDonorsList donors={donors} />
                 </div>
               </div>
             )}
 
             {/* ===== Share ===== */}
-            <div className="rounded-2xl border border-border bg-card p-5 space-y-3">
+            <div className="rounded-lg border border-border bg-card p-4 space-y-3">
               <div>
                 <h3 className="text-sm font-semibold text-foreground">Share this campaign</h3>
-                <p className="text-xs text-muted-foreground mt-0.5">Help us reach more people</p>
+                <p className="text-[11px] text-muted-foreground mt-0.5">Help us reach more people</p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <button
                   onClick={handleCopy}
-                  className="flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground hover:bg-muted/50 transition-colors"
+                  className="flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground hover:bg-muted/50 transition-all duration-150"
                 >
-                  {copied ? <Check className="h-3 w-3 text-success" /> : <Copy className="h-3 w-3" />}
+                  {copied ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
                   {copied ? 'Copied!' : 'Copy link'}
                 </button>
                 <a
                   href={`https://x.com/intent/tweet?text=${encodeURIComponent(campaign.name)}&url=${encodeURIComponent(pageUrl)}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground hover:bg-muted/50 transition-colors"
+                  className="flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground hover:bg-muted/50 transition-all duration-150"
                 >
                   <ExternalLink className="h-3 w-3" /> Twitter / X
                 </a>
@@ -1085,13 +1059,13 @@ function CampaignView({ campaign, slug }: { campaign: CampaignData; slug: string
                   href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(pageUrl)}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground hover:bg-muted/50 transition-colors"
+                  className="flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground hover:bg-muted/50 transition-all duration-150"
                 >
                   <ExternalLink className="h-3 w-3" /> Facebook
                 </a>
                 <a
                   href={`mailto:?subject=${encodeURIComponent(`Support ${campaign.name}`)}&body=${encodeURIComponent(`Check out this campaign: ${pageUrl}`)}`}
-                  className="flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground hover:bg-muted/50 transition-colors"
+                  className="flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground hover:bg-muted/50 transition-all duration-150"
                 >
                   <Mail className="h-3 w-3" /> Email
                 </a>
@@ -1100,17 +1074,37 @@ function CampaignView({ campaign, slug }: { campaign: CampaignData; slug: string
           </div>
 
           {/* ===== RIGHT COLUMN — DONATION FORM ===== */}
-          <div className="w-full lg:w-[400px] lg:shrink-0">
-            <div className="lg:sticky lg:top-6 space-y-4">
-              <div className="rounded-2xl border border-border bg-card shadow-[0_1px_3px_rgba(0,0,0,0.04),0_4px_16px_rgba(0,0,0,0.04)] p-6">
+          <div className="w-full lg:w-[380px] lg:shrink-0">
+            <div className="lg:sticky lg:top-4">
+              <div className="rounded-lg border border-border bg-card p-5">
                 <DonationSidebar
                   slug={slug}
                   campaign={campaign}
                   donationTiers={campaign.donationTiers}
                   todayCount={todayCount}
-                  recentDonors={donors}
                 />
               </div>
+
+              {donors.length >= 3 && (
+                <div className="flex items-center justify-center gap-2 py-3">
+                  <div className="flex -space-x-1.5">
+                    {donors.slice(0, 4).map((d, i) => (
+                      <div
+                        key={i}
+                        className={cn(
+                          'flex h-6 w-6 items-center justify-center rounded-full text-[9px] font-semibold ring-2 ring-background',
+                          ['bg-primary/10 text-primary', 'bg-rose-500/10 text-rose-600', 'bg-amber-500/10 text-amber-600', 'bg-sky-500/10 text-sky-600'][i % 4]
+                        )}
+                      >
+                        {d.displayName === 'Anonymous' ? '?' : d.displayName.charAt(0).toUpperCase()}
+                      </div>
+                    ))}
+                  </div>
+                  <span className="text-[11px] text-muted-foreground">
+                    {donors.length}+ donated recently
+                  </span>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -1119,16 +1113,16 @@ function CampaignView({ campaign, slug }: { campaign: CampaignData; slug: string
         <div className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-sm border-t border-border px-4 py-3" style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}>
           <a
             href="#donate"
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3.5 text-[15px] font-semibold text-primary-foreground shadow-[0_2px_8px_rgba(0,0,0,0.12)]"
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 h-10 text-sm font-semibold text-primary-foreground"
           >
             <Heart className="h-4 w-4" /> Donate now
           </a>
         </div>
 
         {/* Footer */}
-        <div className="mt-16 border-t border-border pt-6 text-center text-xs text-muted-foreground space-y-1">
+        <div className="mt-12 border-t border-border pt-5 text-center text-[11px] text-muted-foreground space-y-1">
           <p>Powered by <span className="font-semibold text-foreground">DonorLens</span></p>
-          <p>All donations are secure and encrypted. {campaign.ein && `Tax-deductible (EIN: ${campaign.ein}).`}</p>
+          <p>All donations are secure and encrypted.{campaign.ein && ` Tax-deductible (EIN: ${campaign.ein}).`}</p>
         </div>
       </div>
     </div>
@@ -1140,36 +1134,43 @@ function CampaignView({ campaign, slug }: { campaign: CampaignData; slug: string
 export function CampaignSkeleton() {
   return (
     <div className="min-h-screen bg-background">
-      <div className="h-[340px] w-full animate-pulse bg-muted" />
+      <div className="h-[320px] w-full bg-muted/30 animate-pulse" />
       <div className="mx-auto max-w-5xl px-4 -mt-8 relative z-10 sm:px-6 lg:px-8">
-        <div className="flex flex-col gap-8 lg:flex-row">
+        <div className="flex flex-col gap-6 lg:flex-row lg:gap-8">
           <div className="flex-1 space-y-6">
             <div className="flex items-center gap-3">
-              <div className="h-11 w-11 rounded-xl bg-muted animate-pulse" />
+              <div className="h-10 w-10 rounded-lg bg-muted animate-pulse" />
               <div className="space-y-1.5">
-                <div className="h-3 w-24 rounded bg-muted animate-pulse" />
-                <div className="h-2 w-16 rounded bg-muted animate-pulse" />
+                <div className="h-3.5 w-24 rounded bg-muted animate-pulse" />
+                <div className="h-2.5 w-16 rounded bg-muted/70 animate-pulse" />
               </div>
             </div>
-            <div className="h-9 w-3/4 rounded-lg bg-muted animate-pulse" />
-            <div className="h-36 rounded-2xl border border-border bg-card animate-pulse" />
+            <div className="h-8 w-3/4 rounded bg-muted animate-pulse" />
+            <div className="rounded-lg border border-border bg-card p-5 space-y-3">
+              <div className="h-7 w-40 rounded bg-muted animate-pulse" />
+              <div className="h-2.5 w-full rounded-full bg-muted animate-pulse" />
+              <div className="flex gap-3">
+                <div className="h-3 w-12 rounded bg-muted animate-pulse" />
+                <div className="h-3 w-20 rounded bg-muted animate-pulse" />
+              </div>
+            </div>
             <div className="space-y-2">
-              <div className="h-5 w-24 rounded bg-muted animate-pulse" />
-              <div className="h-3 w-full rounded bg-muted animate-pulse" />
-              <div className="h-3 w-5/6 rounded bg-muted animate-pulse" />
-              <div className="h-3 w-2/3 rounded bg-muted animate-pulse" />
+              <div className="h-4 w-32 rounded bg-muted animate-pulse" />
+              <div className="h-3 w-full rounded bg-muted/60 animate-pulse" />
+              <div className="h-3 w-5/6 rounded bg-muted/60 animate-pulse" />
+              <div className="h-3 w-2/3 rounded bg-muted/60 animate-pulse" />
             </div>
           </div>
-          <div className="w-full lg:w-[400px]">
-            <div className="rounded-2xl border border-border bg-card p-6 space-y-4 animate-pulse">
-              <div className="h-[3px] w-full rounded-full bg-muted" />
+          <div className="w-full lg:w-[380px]">
+            <div className="rounded-lg border border-border bg-card p-5 space-y-4">
+              <div className="h-[3px] w-full rounded-full bg-muted animate-pulse" />
               <div className="flex items-center justify-between">
-                <div className="h-5 w-32 rounded bg-muted" />
-                <div className="h-5 w-16 rounded-full bg-muted" />
+                <div className="h-4 w-28 rounded bg-muted animate-pulse" />
+                <div className="h-5 w-16 rounded-full bg-muted animate-pulse" />
               </div>
-              <div className="grid grid-cols-4 gap-2">{[0,1,2,3].map(i => <div key={i} className="h-12 rounded-xl bg-muted" />)}</div>
-              <div className="h-12 rounded-xl bg-muted" />
-              <div className="h-14 rounded-xl bg-primary/20" />
+              <div className="grid grid-cols-4 gap-2">{[0, 1, 2, 3].map(i => <div key={i} className="h-10 rounded-lg bg-muted animate-pulse" />)}</div>
+              <div className="h-10 rounded-lg bg-muted animate-pulse" />
+              <div className="h-10 rounded-lg bg-primary/10 animate-pulse" />
             </div>
           </div>
         </div>
@@ -1184,10 +1185,10 @@ function NotFound() {
   return (
     <main className="flex min-h-screen flex-col items-center justify-center px-4 text-center bg-background">
       <div className="space-y-4">
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-muted">
-          <Heart className="h-7 w-7 text-muted-foreground" />
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-lg bg-muted border border-border">
+          <Heart className="h-6 w-6 text-muted-foreground" />
         </div>
-        <h1 className="text-xl font-bold text-foreground">Campaign not found</h1>
+        <h1 className="text-lg font-semibold text-foreground">Campaign not found</h1>
         <p className="max-w-xs text-sm text-muted-foreground">
           This campaign may have ended or the link may be incorrect.
         </p>
@@ -1206,21 +1207,21 @@ function CampaignPageInner({ slug }: { slug: string }) {
     paramCampaign ??
     (apiCampaign
       ? {
-          name: apiCampaign.name,
-          slug: apiCampaign.slug,
-          description: apiCampaign.description,
-          goalAmount: Number(apiCampaign.goalAmount) || undefined,
-          raisedAmount: Number(apiCampaign.raisedAmount) || undefined,
-          donorCount: apiCampaign.donorCount,
-          startDate: apiCampaign.startDate,
-          endDate: apiCampaign.endDate,
-          imageUrl: apiCampaign.imageUrl,
-          orgName: (apiCampaign as any).orgName,
-          orgLogo: (apiCampaign as any).orgLogo,
-          isVerified: (apiCampaign as any).isVerified,
-          ein: (apiCampaign as any).ein,
-          donationTiers: apiCampaign.donationTiers ?? null,
-        }
+        name: apiCampaign.name,
+        slug: apiCampaign.slug,
+        description: apiCampaign.description,
+        goalAmount: Number(apiCampaign.goalAmount) || undefined,
+        raisedAmount: Number(apiCampaign.raisedAmount) || undefined,
+        donorCount: apiCampaign.donorCount,
+        startDate: apiCampaign.startDate,
+        endDate: apiCampaign.endDate,
+        imageUrl: apiCampaign.imageUrl,
+        orgName: (apiCampaign as any).orgName,
+        orgLogo: (apiCampaign as any).orgLogo,
+        isVerified: (apiCampaign as any).isVerified,
+        ein: (apiCampaign as any).ein,
+        donationTiers: apiCampaign.donationTiers ?? null,
+      }
       : null);
 
   if (!paramCampaign && isLoading) return <CampaignSkeleton />;

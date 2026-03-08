@@ -15,17 +15,14 @@ import {
 } from '@dl/ui/components/ui';
 import {
   RefreshCw,
-  DollarSign,
-  TrendingDown,
-  AlertTriangle,
-  XCircle,
   MoreHorizontal,
   Pause,
   Play,
   RotateCcw,
   ExternalLink,
   CalendarClock,
-  Activity,
+  XCircle,
+  AlertTriangle,
 } from 'lucide-react';
 import { StatCard } from '@/components/ui/stat-card';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -150,17 +147,17 @@ export default function RecurringDonationsPage() {
   );
 
   const handlePause = useCallback(
-    (id: string) => pause.mutate(id),
+    (id: string) => pause.mutate({ id }),
     [pause],
   );
 
   const handleResume = useCallback(
-    (id: string) => resume.mutate(id),
+    (id: string) => resume.mutate({ id }),
     [resume],
   );
 
   const handleCancel = useCallback(
-    (id: string) => cancel.mutate(id),
+    (id: string) => cancel.mutate({ id }),
     [cancel],
   );
 
@@ -392,37 +389,37 @@ export default function RecurringDonationsPage() {
         <StatCard
           title="Active Subscriptions"
           value={metrics?.totalActive ?? 0}
-          icon={RefreshCw}
+          accent="blue"
           delay={0}
         />
         <StatCard
           title="Monthly Recurring"
           value={formatCurrency((metrics?.totalMrr ?? 0) / 100)}
-          icon={DollarSign}
+          accent="emerald"
           delay={0.05}
         />
         <StatCard
           title="Past Due"
           value={metrics?.totalPastDue ?? 0}
-          icon={AlertTriangle}
+          accent="amber"
           delay={0.1}
         />
         <StatCard
           title="Canceled"
           value={metrics?.totalCanceled ?? 0}
-          icon={XCircle}
+          accent="slate"
           delay={0.15}
         />
         <StatCard
           title="Avg Amount"
           value={formatCurrency((metrics?.avgDonationAmount ?? 0) / 100)}
-          icon={Activity}
+          accent="violet"
           delay={0.2}
         />
         <StatCard
           title="Churn Rate"
           value={`${((metrics?.churnRate ?? 0) * 100).toFixed(1)}%`}
-          icon={TrendingDown}
+          accent="red"
           delay={0.25}
         />
       </motion.div>

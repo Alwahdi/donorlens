@@ -1,6 +1,7 @@
 'use client';
 
-import { Check, Loader2 } from 'lucide-react';
+import { Check } from 'lucide-react';
+import { AgentDots } from '@/components/ui/agent-loader';
 import { cn } from '@/lib/utils';
 import type { ToolCall } from '@/hooks/useDonixChat';
 
@@ -36,9 +37,7 @@ export function DonixToolChip({ toolCall }: DonixToolChipProps) {
       {isDone ? (
         <Check className="h-3 w-3 shrink-0" />
       ) : (
-        <span className="relative flex h-3 w-3 shrink-0 items-center justify-center">
-          <Loader2 className="h-3 w-3 animate-spin" />
-        </span>
+        <AgentDots size="sm" />
       )}
       <span
         className={cn(

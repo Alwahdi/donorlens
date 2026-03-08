@@ -6,7 +6,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@dl/u
 import { Button } from '@dl/ui/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@dl/ui/components/ui/select';
 import { Label } from '@dl/ui/components/ui/label';
-import { Download, Loader2, FileSpreadsheet, FileText } from 'lucide-react';
+import { Download, FileSpreadsheet, FileText } from 'lucide-react';
+import { AgentDots } from '@/components/ui/agent-loader';
 import { useImportExportMutations } from '@dl/api';
 import type { ImportEntityType, ImportExportFormat } from '@dl/api';
 
@@ -95,7 +96,7 @@ export function ExportPanel() {
 
         <Button onClick={handleExport} disabled={exportData.isPending} className="w-full sm:w-auto">
           {exportData.isPending ? (
-            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            <AgentDots size="sm" />
           ) : (
             <Download className="h-4 w-4 mr-2" />
           )}

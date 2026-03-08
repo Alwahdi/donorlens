@@ -8,6 +8,7 @@ export function useMatchingGiftMutations() {
 
   function invalidate() {
     queryClient.invalidateQueries({ queryKey: matchingGiftKeys.all });
+    queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] });
   }
 
   const create = useMutation({
@@ -24,7 +25,12 @@ export function useMatchingGiftMutations() {
   const recordReceived = useMutation({
     mutationFn: ({ id, data }: { id: string; data: RecordMatchReceivedInput }) =>
       matchingGiftApi.recordReceived(id, data),
-    onSuccess: invalidate,
+    onSuccess: () => {
+      invalidate();
+      queryClient.invalidateQueries({ queryKey: ['donations'] });
+      queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+      queryClient.invalidateQueries({ queryKey: ['donors'] });
+    },
   });
 
   const createCompany = useMutation({

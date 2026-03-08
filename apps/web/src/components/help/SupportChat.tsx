@@ -5,7 +5,8 @@ import { supportApi, SupportChatSession, SupportChatMessage } from '@/api/suppor
 import { Button } from '@dl/ui/components/ui/button';
 import { Input } from '@dl/ui/components/ui/input';
 import { ScrollArea } from '@dl/ui/components/ui/scroll-area';
-import { Loader2, Circle } from 'lucide-react';
+import { Circle } from 'lucide-react';
+import { AgentDots } from '@/components/ui/agent-loader';
 import { cn } from '@/lib/utils';
 
 export function SupportChat({ onClose }: { onClose: () => void }) {
@@ -119,7 +120,7 @@ export function SupportChat({ onClose }: { onClose: () => void }) {
       <ScrollArea className="flex-1 p-4">
         {isLoading && messages.length === 0 ? (
           <div className="flex items-center justify-center h-full">
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            <AgentDots size="sm" />
           </div>
         ) : messages.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-center p-4">
@@ -179,7 +180,7 @@ export function SupportChat({ onClose }: { onClose: () => void }) {
               disabled={isLoading}
             />
             <Button onClick={sendMessage} disabled={isLoading || !inputMessage.trim()}>
-              {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Send'}
+              {isLoading ? <AgentDots size="sm" /> : 'Send'}
             </Button>
           </div>
         </div>

@@ -25,7 +25,6 @@ import {
   LayoutTemplate,
   Save,
   Trash2,
-  Loader2,
   BarChart3,
   DollarSign,
   CalendarDays,
@@ -34,6 +33,7 @@ import {
   Check,
 } from 'lucide-react';
 import { cn } from '@dl/ui/lib/utils';
+import { AgentDots } from '@/components/ui/agent-loader';
 import { toast } from 'sonner';
 import {
   useDashboardTemplatesQuery,
@@ -122,7 +122,7 @@ function TemplateCard({
             disabled={isApplying}
           >
             {isApplying ? (
-              <Loader2 className="h-3 w-3 animate-spin" />
+              <AgentDots size="sm" />
             ) : (
               <Check className="h-3 w-3" />
             )}
@@ -237,7 +237,7 @@ export function DashboardTemplates() {
             {isLoading ? (
               <div className="space-y-3">
                 {[...Array(3)].map((_, i) => (
-                  <div key={i} className="h-32 rounded-lg bg-muted/30 animate-pulse" />
+                  <div key={i} className="h-32 rounded-lg agent-shimmer" />
                 ))}
               </div>
             ) : (
@@ -321,7 +321,7 @@ export function DashboardTemplates() {
               disabled={saveAsTemplate.isPending || !templateName.trim()}
               className="gap-1.5"
             >
-              {saveAsTemplate.isPending && <Loader2 className="h-3 w-3 animate-spin" />}
+              {saveAsTemplate.isPending && <AgentDots size="sm" />}
               Save Template
             </Button>
           </DialogFooter>

@@ -1,6 +1,7 @@
+import type { RecurringFrequency } from './payments.js';
+
 export type RecurringDonationStatus = 'active' | 'paused' | 'canceled' | 'past_due' | 'failed';
 export type DunningStage = 'none' | 'reminder_1' | 'reminder_2' | 'final_notice' | 'canceled';
-export type RecurringFrequency = 'monthly' | 'quarterly' | 'annual';
 
 export interface RecurringDonation {
   id: string;

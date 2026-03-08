@@ -14,8 +14,8 @@ import { Input } from '@dl/ui/components/ui/input';
 import { Label } from '@dl/ui/components/ui/label';
 import { Textarea } from '@dl/ui/components/ui/textarea';
 import { ScrollArea } from '@dl/ui/components/ui/scroll-area';
-import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { AgentDots } from '@/components/ui/agent-loader';
 import { useSegmentMutations } from '@dl/api';
 import type { RuleGroup } from '@dl/api';
 import { SegmentBuilder } from './SegmentBuilder';
@@ -140,7 +140,7 @@ export function CreateSegmentSheet({ open, onClose, onSuccess }: CreateSegmentSh
             className="text-[13px]"
             disabled={create.isPending || !name.trim()}
           >
-            {create.isPending && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+            {create.isPending && <AgentDots size="sm" />}
             Create Segment
           </Button>
         </SheetFooter>

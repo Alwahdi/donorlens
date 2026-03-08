@@ -29,9 +29,7 @@ import {
   Users,
   CheckCircle2,
   Clock,
-  DollarSign,
   Ticket,
-  BarChart3,
   UserCheck,
   XCircle,
   Share2,
@@ -47,6 +45,7 @@ import {
   X,
   Mail,
   RefreshCw,
+  Sparkles,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@dl/ui/lib/utils';
@@ -78,6 +77,7 @@ import {
   useInvitationMutations,
 } from '@dl/api';
 import type { EventInvitation, InvitationStatus } from '@dl/api';
+import { DonixContextBar } from '@/components/donix/DonixContextBar';
 
 // ── Status config ─────────────────────────────────────────────────────────────
 
@@ -889,15 +889,15 @@ export default function EventDetailPage({ params }: { params: Promise<{ id: stri
       <DetailPageShell maxWidth="full">
         <div className="space-y-6">
           <div className="flex items-center gap-4">
-            <div className="h-5 w-20 bg-muted/40 rounded animate-pulse" />
+            <div className="h-5 w-20 agent-shimmer rounded" />
           </div>
           <div className="space-y-2">
-            <div className="h-7 w-64 bg-muted/40 rounded animate-pulse" />
-            <div className="h-4 w-40 bg-muted/40 rounded animate-pulse" />
+            <div className="h-7 w-64 agent-shimmer rounded" />
+            <div className="h-4 w-40 agent-shimmer rounded" />
           </div>
           <div className="grid grid-cols-4 gap-3">
             {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="h-24 rounded-xl bg-muted/30 animate-pulse" />
+              <div key={i} className="h-24 rounded-xl agent-shimmer" />
             ))}
           </div>
         </div>
@@ -929,11 +929,6 @@ export default function EventDetailPage({ params }: { params: Promise<{ id: stri
   const checkinPct =
     stats && stats.totalAttendees > 0
       ? Math.round((stats.checkedIn / stats.totalAttendees) * 100)
-      : 0;
-
-  const capacityPct =
-    stats?.capacity && stats.totalAttendees > 0
-      ? Math.min(Math.round((stats.totalAttendees / stats.capacity) * 100), 100)
       : 0;
 
   const orgSlug = user?.orgSlug ?? '';
@@ -1059,85 +1054,26 @@ export default function EventDetailPage({ params }: { params: Promise<{ id: stri
           </motion.div>
         )}
 
-        {/* ═══ KEY METRICS ═══ */}
-        <motion.div variants={itemVariants} className="grid gap-3 grid-cols-1 sm:grid-cols-4">
-          {[
-            {
-              label: 'Registered',
-              value: String(stats?.totalAttendees ?? 0),
-              icon: <Users className="h-5 w-5" />,
-              accent: 'text-sky-600 dark:text-sky-400',
-              iconBg: 'bg-sky-500/10',
-              sub: stats?.capacity ? `of ${stats.capacity} capacity` : 'no cap set',
-            },
-            {
-              label: 'Checked In',
-              value: String(stats?.checkedIn ?? 0),
-              icon: <UserCheck className="h-5 w-5" />,
-              accent: 'text-emerald-600 dark:text-emerald-400',
-              iconBg: 'bg-emerald-500/10',
-              sub: `${checkinPct}% of registered`,
-            },
-            {
-              label: 'Capacity',
-              value: stats?.capacity ? `${capacityPct}%` : '--',
-              icon: <BarChart3 className="h-5 w-5" />,
-              accent: 'text-primary',
-              iconBg: 'bg-primary/10',
-              sub: stats?.capacity
-                ? `${Math.max(0, stats.capacity - (stats?.totalAttendees ?? 0))} spots left`
-                : 'unlimited',
-              progress: stats?.capacity ? capacityPct : undefined,
-            },
-            {
-              label: 'Revenue',
-              value: formatCurrency(stats?.ticketRevenue ?? 0),
-              icon: <DollarSign className="h-5 w-5" />,
-              accent: 'text-emerald-600 dark:text-emerald-400',
-              iconBg: 'bg-emerald-500/10',
-              sub: `${stats?.soldCount ?? 0} tickets sold`,
-            },
-          ].map((m) => (
-            <Card key={m.label} className="border-border/60 shadow-none">
-              <CardContent className="p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide mb-1">
-                      {m.label}
-                    </p>
-                    <p className={cn('text-xl font-bold tracking-tight tabular-nums', m.accent)}>
-                      {m.value}
-                    </p>
-                    <p className="text-[11px] text-muted-foreground mt-0.5">{m.sub}</p>
-                    {'progress' in m && m.progress !== undefined && (
-                      <div className="mt-2 h-1.5 rounded-full bg-muted overflow-hidden">
-                        <div
-                          className={cn(
-                            'h-full rounded-full transition-all duration-500',
-                            m.progress >= 90
-                              ? 'bg-red-500'
-                              : m.progress >= 70
-                                ? 'bg-amber-500'
-                                : 'bg-emerald-500'
-                          )}
-                          style={{ width: `${m.progress}%` }}
-                        />
-                      </div>
-                    )}
-                  </div>
-                  <div
-                    className={cn(
-                      'flex h-9 w-9 items-center justify-center rounded-xl shrink-0',
-                      m.iconBg
-                    )}
-                  >
-                    <div className={m.accent}>{m.icon}</div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+        {/* ═══ AI CONTEXT BAR ═══ */}
+        <motion.div variants={itemVariants}>
+          <DonixContextBar
+            entityType="event"
+            entityId={id}
+            entityName={event.name}
+          />
         </motion.div>
+
+        {/* ═══ INTELLIGENCE REPORT LINK ═══ */}
+        <motion.div variants={itemVariants}>
+          <button
+            onClick={() => router.push(`/dashboard/events/${id}/ai`)}
+            className="inline-flex items-center gap-1.5 rounded-md border border-primary/20 bg-primary/5 px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary/10 transition-colors"
+          >
+            <Sparkles className="h-3 w-3" />
+            Full Intelligence Report
+          </button>
+        </motion.div>
+
 
         {/* ═══ MAIN CONTENT AREA (two-column) ═══ */}
         <motion.div variants={itemVariants} className="grid gap-6 lg:grid-cols-[1fr_320px]">

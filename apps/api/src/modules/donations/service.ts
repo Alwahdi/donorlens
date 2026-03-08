@@ -39,7 +39,7 @@ export class DonationService {
     return cache.getOrSet(
       cacheKey,
       () => this.repository.findPaginated(organizationId, filters),
-      300 // 5 minutes
+      30
     );
   }
 
@@ -180,6 +180,25 @@ export class DonationService {
         .where('id', '=', contactId)
         .execute();
 
+      // 5. Update Campaign Totals
+      if (campaignId) {
+        const uniqueDonors = await trx
+          .selectFrom('donations')
+          .where('campaign_id', '=', campaignId)
+          .where('deleted_at', 'is', null)
+          .select((eb) => eb.fn.count<number>('contact_id').distinct().as('count'))
+          .executeTakeFirst();
+
+        await trx
+          .updateTable('campaigns')
+          .set((eb) => ({
+            raised_amount: eb('raised_amount', '+', data.amount),
+            donor_count: Number(uniqueDonors?.count ?? 0),
+          }))
+          .where('id', '=', campaignId)
+          .execute();
+      }
+
       return donationRow;
     });
 
@@ -191,6 +210,8 @@ export class DonationService {
     });
 
     await this.invalidateListCache(organizationId);
+    await cache.deletePattern(`campaigns:*:${organizationId}:*`);
+    await cache.deletePattern(`dashboard:stats:${organizationId}*`);
     return donation;
   }
 
@@ -222,6 +243,8 @@ export class DonationService {
     });
 
     await this.invalidateListCache(organizationId);
+    await cache.deletePattern(`campaigns:*:${organizationId}:*`);
+    await cache.deletePattern(`dashboard:stats:${organizationId}*`);
     return updated;
   }
 
@@ -245,6 +268,8 @@ export class DonationService {
     });
 
     await this.invalidateListCache(organizationId);
+    await cache.deletePattern(`campaigns:*:${organizationId}:*`);
+    await cache.deletePattern(`dashboard:stats:${organizationId}*`);
   }
 
   /**

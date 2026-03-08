@@ -156,11 +156,11 @@ export default function AnalyticsPage() {
             {Array.from({ length: 7 }).map((_, i) => (
               <div
                 key={i}
-                className="h-20 animate-pulse rounded-lg border border-border/60 bg-muted/30"
+                className="h-20 agent-shimmer rounded-lg border border-border/60"
               />
             ))}
           </div>
-          <div className="h-64 animate-pulse rounded-lg border border-border/60 bg-muted/30" />
+          <div className="h-64 agent-shimmer rounded-lg border border-border/60" />
         </motion.div>
       ) : isError ? (
         <motion.div variants={itemVariants}>

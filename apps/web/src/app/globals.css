@@ -1967,3 +1967,284 @@ button:hover:not(:disabled) svg:not(.animate-spin) {
 .animate-warmth-pulse-red {
   animation: warmth-pulse-red 2.5s ease-in-out infinite;
 }
+
+/* =============================================================================
+   Tab content transition — subtle fade on Radix tab switch
+   ============================================================================= */
+
+[data-state="active"][role="tabpanel"] {
+  animation: tab-fade-in 200ms ease-out;
+}
+
+@keyframes tab-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* =============================================================================
+   Dropdown content entrance — subtle scale-in
+   ============================================================================= */
+
+[data-radix-popper-content-wrapper] [data-state="open"] {
+  animation: dropdown-in 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes dropdown-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* =============================================================================
+   Interactive row hover — for list items and table rows
+   ============================================================================= */
+
+.row-hover {
+  transition: background-color 100ms ease, box-shadow 100ms ease;
+}
+
+.row-hover:hover {
+  background-color: hsl(var(--accent) / 0.5);
+  box-shadow: inset 2px 0 0 hsl(var(--primary));
+}
+
+/* =============================================================================
+   AGENT-NATIVE LOADING SYSTEM
+   AI-agentic animations that make every loading state feel intelligent.
+   ============================================================================= */
+
+/* Agent thinking dots — 3 dots that breathe in/out */
+@keyframes agent-dot-breathe {
+  0%, 80%, 100% { opacity: 0.25; transform: scale(0.8); }
+  40% { opacity: 1; transform: scale(1); }
+}
+
+.agent-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.agent-dots span {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: agent-dot-breathe 1.4s ease-in-out infinite;
+}
+
+.agent-dots span:nth-child(2) { animation-delay: 0.16s; }
+.agent-dots span:nth-child(3) { animation-delay: 0.32s; }
+
+/* Agent dots — medium size */
+.agent-dots-md span {
+  width: 5px;
+  height: 5px;
+}
+
+/* Agent dots — large size */
+.agent-dots-lg span {
+  width: 6px;
+  height: 6px;
+  gap: 4px;
+}
+
+/* Agent orb — soft breathing gradient sphere */
+@keyframes agent-orb-pulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 hsl(var(--primary) / 0.2), 0 0 20px hsl(var(--primary) / 0.08);
+  }
+  50% {
+    transform: scale(1.06);
+    box-shadow: 0 0 0 8px hsl(var(--primary) / 0), 0 0 30px hsl(var(--primary) / 0.15);
+  }
+}
+
+.agent-orb {
+  animation: agent-orb-pulse 2s ease-in-out infinite;
+}
+
+/* Neural shimmer — non-uniform gradient sweep for skeletons */
+@keyframes agent-neural-shimmer {
+  0% {
+    background-position: -200% 0;
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 0.8;
+  }
+  100% {
+    background-position: 200% 0;
+    opacity: 0.5;
+  }
+}
+
+.agent-shimmer {
+  background: linear-gradient(
+    90deg,
+    hsl(var(--muted)) 0%,
+    hsl(var(--primary) / 0.08) 25%,
+    hsl(var(--muted-foreground) / 0.12) 50%,
+    hsl(var(--primary) / 0.06) 75%,
+    hsl(var(--muted)) 100%
+  );
+  background-size: 300% 100%;
+  animation: agent-neural-shimmer 2s ease-in-out infinite;
+  border-radius: var(--radius);
+}
+
+/* Materialize — blur-to-sharp data reveal */
+@keyframes agent-materialize {
+  from {
+    opacity: 0;
+    filter: blur(8px);
+    transform: translateY(4px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0) scale(1);
+  }
+}
+
+.agent-materialize {
+  animation: agent-materialize 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Materialize with stagger */
+.agent-materialize-stagger > * {
+  animation: agent-materialize 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.agent-materialize-stagger > *:nth-child(1) { animation-delay: 0ms; }
+.agent-materialize-stagger > *:nth-child(2) { animation-delay: 60ms; }
+.agent-materialize-stagger > *:nth-child(3) { animation-delay: 120ms; }
+.agent-materialize-stagger > *:nth-child(4) { animation-delay: 180ms; }
+.agent-materialize-stagger > *:nth-child(5) { animation-delay: 240ms; }
+.agent-materialize-stagger > *:nth-child(6) { animation-delay: 300ms; }
+.agent-materialize-stagger > *:nth-child(n+7) { animation-delay: 350ms; }
+
+/* Agent progress bar — thin gradient line with glow */
+@keyframes agent-progress-flow {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(200%); }
+}
+
+.agent-progress-bar {
+  position: relative;
+  height: 2px;
+  width: 100%;
+  background: hsl(var(--border));
+  overflow: hidden;
+  border-radius: 1px;
+}
+
+.agent-progress-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    hsl(var(--primary)),
+    hsl(var(--primary) / 0.6),
+    transparent
+  );
+  box-shadow: 0 0 12px hsl(var(--primary) / 0.4);
+  animation: agent-progress-flow 1.5s ease-in-out infinite;
+}
+
+/* Agent confirmation glow — green pulse on success */
+@keyframes agent-confirm-glow {
+  0% {
+    box-shadow: 0 0 0 0 hsl(var(--success) / 0.4);
+  }
+  50% {
+    box-shadow: 0 0 0 6px hsl(var(--success) / 0);
+  }
+  100% {
+    box-shadow: none;
+  }
+}
+
+.agent-confirm {
+  animation: agent-confirm-glow 0.6s ease-out;
+}
+
+/* Agent data highlight — brief pulse on updated data */
+@keyframes agent-highlight {
+  0% {
+    background-color: hsl(var(--primary) / 0.12);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.agent-highlight {
+  animation: agent-highlight 1.2s ease-out;
+}
+
+/* Agent awareness indicator — sidebar breathing indicator */
+@keyframes agent-awareness {
+  0%, 100% {
+    opacity: 0.4;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.agent-aware {
+  animation: agent-awareness 2.5s ease-in-out infinite;
+}
+
+.agent-aware-active {
+  animation: agent-awareness 1s ease-in-out infinite;
+}
+
+/* Status text cycling animation */
+@keyframes agent-status-in {
+  from { opacity: 0; transform: translateY(6px); filter: blur(2px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+
+@keyframes agent-status-out {
+  from { opacity: 1; transform: translateY(0); filter: blur(0); }
+  to { opacity: 0; transform: translateY(-6px); filter: blur(2px); }
+}
+
+.agent-status-enter {
+  animation: agent-status-in 0.25s ease-out forwards;
+}
+
+.agent-status-exit {
+  animation: agent-status-out 0.2s ease-in forwards;
+}
+
+/* ── Print styles for AI Intelligence Reports ── */
+@media print {
+  body {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .print\:hidden { display: none !important; }
+  aside, nav, header, [data-sidebar], .sidebar-glass { display: none !important; }
+  main { margin: 0 !important; padding: 0 !important; max-width: 100% !important; }
+  @page { margin: 1cm 1.5cm; size: A4; }
+}

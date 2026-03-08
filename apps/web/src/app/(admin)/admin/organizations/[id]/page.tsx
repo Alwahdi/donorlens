@@ -74,13 +74,13 @@ function StatusBadge({ status }: { status: string }) {
 function DetailSkeleton() {
   return (
     <div className="space-y-6">
-      <div className="h-8 w-64 rounded bg-muted/30 animate-pulse" />
+      <div className="h-8 w-64 rounded agent-shimmer" />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[...Array(4)].map((_, i) => (
-          <div key={i} className="h-24 rounded-lg border border-border/40 bg-muted/30 animate-pulse" />
+          <div key={i} className="h-24 rounded-lg border border-border/40 agent-shimmer" />
         ))}
       </div>
-      <div className="h-64 rounded-lg border border-border/40 bg-muted/30 animate-pulse" />
+      <div className="h-64 rounded-lg border border-border/40 agent-shimmer" />
     </div>
   );
 }

@@ -16,7 +16,7 @@ export function CampaignProgressWidget() {
         {isLoading ? (
           <div className="space-y-3">
             {[...Array(3)].map((_, i) => (
-              <div key={i} className="h-10 rounded bg-muted/30 animate-pulse" />
+              <div key={i} className="h-10 rounded agent-shimmer" />
             ))}
           </div>
         ) : campaigns.length === 0 ? (

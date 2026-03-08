@@ -62,10 +62,10 @@ import {
   ChevronRight,
   AlertCircle,
   Info,
-  Loader2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@dl/ui/lib/utils';
+import { AgentDots } from '@/components/ui/agent-loader';
 import { containerVariants, itemVariants } from '@/lib/motion';
 import {
   useEmailCampaignDetailQuery,
@@ -512,11 +512,11 @@ export default function CampaignDetailPage() {
   if (isLoading) {
     return (
       <div className="space-y-4">
-        <div className="h-8 w-48 animate-pulse rounded bg-muted" />
-        <div className="h-32 animate-pulse rounded-lg border bg-muted/30" />
+        <div className="h-8 w-48 agent-shimmer rounded" />
+        <div className="h-32 agent-shimmer rounded-lg border" />
         <div className="grid gap-3 sm:grid-cols-7">
           {Array.from({ length: 7 }).map((_, i) => (
-            <div key={i} className="h-24 animate-pulse rounded-lg border bg-muted/30" />
+            <div key={i} className="h-24 agent-shimmer rounded-lg border" />
           ))}
         </div>
       </div>
@@ -598,7 +598,7 @@ export default function CampaignDetailPage() {
                 disabled={updateCampaign.isPending}
               >
                 {updateCampaign.isPending ? (
-                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  <AgentDots size="sm" />
                 ) : (
                   <Save className="mr-1.5 h-3.5 w-3.5" />
                 )}
@@ -623,7 +623,7 @@ export default function CampaignDetailPage() {
                 disabled={validateCampaign.isPending}
               >
                 {validateCampaign.isPending ? (
-                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  <AgentDots size="sm" />
                 ) : (
                   <ShieldCheck className="mr-1.5 h-3.5 w-3.5" />
                 )}
@@ -651,7 +651,7 @@ export default function CampaignDetailPage() {
                 disabled={cloneCampaign.isPending}
               >
                 {cloneCampaign.isPending ? (
-                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  <AgentDots size="sm" />
                 ) : (
                   <Copy className="mr-1.5 h-3.5 w-3.5" />
                 )}
@@ -683,7 +683,7 @@ export default function CampaignDetailPage() {
                   disabled={sendCampaign.isPending}
                 >
                   {sendCampaign.isPending ? (
-                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                    <AgentDots size="sm" />
                   ) : (
                     <Send className="mr-1.5 h-3.5 w-3.5" />
                   )}
@@ -899,7 +899,7 @@ export default function CampaignDetailPage() {
           {recipientsLoading ? (
             <div className="space-y-2">
               {Array.from({ length: 5 }).map((_, i) => (
-                <div key={i} className="h-12 animate-pulse rounded border bg-muted/30" />
+                <div key={i} className="h-12 agent-shimmer rounded border" />
               ))}
             </div>
           ) : !recipientsData?.data?.length ? (
@@ -1015,7 +1015,7 @@ export default function CampaignDetailPage() {
           {variantsLoading ? (
             <div className="space-y-3">
               {Array.from({ length: 2 }).map((_, i) => (
-                <div key={i} className="h-32 animate-pulse rounded-lg border bg-muted/30" />
+                <div key={i} className="h-32 agent-shimmer rounded-lg border" />
               ))}
             </div>
           ) : !variants?.length ? (
@@ -1181,7 +1181,7 @@ export default function CampaignDetailPage() {
             </Button>
             <Button onClick={handleSendTest} disabled={sendTestEmail.isPending}>
               {sendTestEmail.isPending ? (
-                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                <AgentDots size="sm" />
               ) : (
                 <Send className="mr-1.5 h-3.5 w-3.5" />
               )}
@@ -1245,7 +1245,7 @@ export default function CampaignDetailPage() {
             </Button>
             <Button onClick={handleSchedule} disabled={updateCampaign.isPending}>
               {updateCampaign.isPending ? (
-                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                <AgentDots size="sm" />
               ) : (
                 <CalendarClock className="mr-1.5 h-3.5 w-3.5" />
               )}
@@ -1313,7 +1313,7 @@ export default function CampaignDetailPage() {
             </Button>
             <Button onClick={handleSaveAsTemplate} disabled={saveAsTemplate.isPending}>
               {saveAsTemplate.isPending ? (
-                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                <AgentDots size="sm" />
               ) : (
                 <FileText className="mr-1.5 h-3.5 w-3.5" />
               )}
@@ -1381,7 +1381,7 @@ export default function CampaignDetailPage() {
             </Button>
             <Button onClick={handleAddVariant} disabled={createVariant.isPending}>
               {createVariant.isPending ? (
-                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                <AgentDots size="sm" />
               ) : (
                 <Plus className="mr-1.5 h-3.5 w-3.5" />
               )}

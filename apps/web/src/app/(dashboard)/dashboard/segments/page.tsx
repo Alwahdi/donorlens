@@ -78,7 +78,7 @@ export default function SegmentsPage() {
           {Array.from({ length: 3 }).map((_, i) => (
             <div
               key={i}
-              className="h-[140px] animate-pulse rounded-xl border border-border/60 bg-muted/40"
+              className="h-[140px] agent-shimmer rounded-xl border border-border/60"
             />
           ))}
         </motion.div>

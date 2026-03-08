@@ -9,7 +9,7 @@ import {
   HandCoins,
 } from 'lucide-react';
 import { Button } from '@dl/ui/components/ui/button';
-import { Loader2 } from 'lucide-react';
+import { AgentDots } from '@/components/ui/agent-loader';
 import { usePublicPaymentMethodsQuery } from '@dl/api';
 import type { PublicPaymentMethod, PaymentMethodType } from '@dl/api';
 import { OfflineSelfReportForm } from './OfflineSelfReportForm';
@@ -41,7 +41,7 @@ export function OfflinePaymentOptions({ slug, className }: Props) {
   if (isLoading) {
     return (
       <div className="flex justify-center py-4">
-        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+        <AgentDots size="sm" />
       </div>
     );
   }

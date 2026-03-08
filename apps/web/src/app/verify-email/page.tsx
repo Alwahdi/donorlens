@@ -7,7 +7,8 @@ import { Button } from '@dl/ui/components/ui/button';
 import { Input } from '@dl/ui/components/ui/input';
 import { Alert, AlertDescription } from '@dl/ui/components/ui/alert';
 import { useVerifyEmail, useResendVerification } from '../../hooks/useAuth';
-import { Loader2, CheckCircle2, XCircle } from 'lucide-react';
+import { CheckCircle2, XCircle } from 'lucide-react';
+import { AgentDots } from '@/components/ui/agent-loader';
 import { AuthLayout } from '../../components/auth/AuthLayout';
 
 function VerifyEmailContent() {
@@ -31,7 +32,7 @@ function VerifyEmailContent() {
   if (token && verifyEmail.isPending) {
     return (
       <div className="space-y-4 text-center py-2">
-        <Loader2 className="h-8 w-8 animate-spin text-indigo-400 mx-auto" />
+        <AgentDots size="sm" />
         <div>
           <h2 className="text-lg font-bold text-white mb-1">Verifying your email</h2>
           <p className="text-slate-400 text-sm">Please wait a moment…</p>
@@ -67,7 +68,7 @@ function VerifyEmailContent() {
             onClick={() => resendVerification.mutate(undefined)}
             disabled={resendVerification.isPending}
           >
-            {resendVerification.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {resendVerification.isPending && <AgentDots size="sm" />}
             Resend verification email
           </Button>
           <div className="text-center text-sm">
@@ -160,7 +161,7 @@ function VerifyEmailContent() {
           onClick={() => resendVerification.mutate(resendEmail || undefined)}
           disabled={resendVerification.isPending || !resendEmail}
         >
-          {resendVerification.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          {resendVerification.isPending && <AgentDots size="sm" />}
           Resend verification email
         </Button>
         <div className="text-center text-sm">
@@ -182,7 +183,7 @@ export default function VerifyEmailPage() {
       <Suspense
         fallback={
           <div className="flex flex-col items-center gap-3 py-6">
-            <Loader2 className="h-6 w-6 animate-spin text-indigo-400" />
+            <AgentDots size="sm" />
             <p className="text-slate-400 text-sm">Loading…</p>
           </div>
         }

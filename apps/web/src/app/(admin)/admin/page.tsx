@@ -22,7 +22,7 @@ function KpiSkeleton() {
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {[...Array(4)].map((_, i) => (
-        <div key={i} className="h-24 rounded-lg border border-border/40 bg-muted/30 animate-pulse" />
+        <div key={i} className="h-24 rounded-lg border border-border/40 agent-shimmer" />
       ))}
     </div>
   );
@@ -135,7 +135,7 @@ export default function AdminOverviewPage() {
           </CardHeader>
           <CardContent className="pt-0">
             {revenueLoading ? (
-              <div className="h-64 rounded-lg bg-muted/30 animate-pulse" />
+              <div className="h-64 rounded-lg agent-shimmer" />
             ) : (
               <AreaChart
                 data={(revenue?.monthlyRevenue ?? []).map((r: any) => ({

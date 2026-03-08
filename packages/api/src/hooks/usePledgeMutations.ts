@@ -8,6 +8,7 @@ export function usePledgeMutations() {
 
   function invalidate() {
     queryClient.invalidateQueries({ queryKey: pledgeKeys.all });
+    queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] });
   }
 
   const create = useMutation({
@@ -29,7 +30,12 @@ export function usePledgeMutations() {
   const recordPayment = useMutation({
     mutationFn: ({ id, data }: { id: string; data: RecordPledgePaymentInput }) =>
       pledgeApi.recordPayment(id, data),
-    onSuccess: invalidate,
+    onSuccess: () => {
+      invalidate();
+      queryClient.invalidateQueries({ queryKey: ['donations'] });
+      queryClient.invalidateQueries({ queryKey: ['donors'] });
+      queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+    },
   });
 
   return { create, update, remove, recordPayment };

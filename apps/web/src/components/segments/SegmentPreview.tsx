@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Users, Loader2 } from 'lucide-react';
+import { Users } from 'lucide-react';
+import { AgentDots } from '@/components/ui/agent-loader';
 import { cn } from '@dl/ui/lib/utils';
 import { useSegmentMutations } from '@dl/api';
 import type { RuleGroup, SegmentPreview as SegmentPreviewType } from '@dl/api';
@@ -55,7 +56,7 @@ export function SegmentPreview({ rules }: SegmentPreviewProps) {
           <Users className="h-4 w-4 text-muted-foreground" />
           <span className="text-[13px] font-medium">Preview</span>
         </div>
-        {isLoading && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />}
+        {isLoading && <AgentDots size="sm" />}
       </div>
 
       {data && !isLoading && (

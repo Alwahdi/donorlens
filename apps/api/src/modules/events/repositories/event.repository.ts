@@ -139,6 +139,69 @@ export class EventRepository extends BaseRepository<'events', any> {
 
     return query.orderBy('e.start_date', 'asc').limit(100).execute();
   }
+
+  async findDraftsPastStartDate(): Promise<any[]> {
+    return this.database
+      .selectFrom('events')
+      .where('status', '=', 'draft')
+      .where('deleted_at', 'is', null)
+      .where('start_date', '<=', new Date())
+      .selectAll()
+      .execute();
+  }
+
+  async findPublishedPastEndDate(): Promise<any[]> {
+    return this.database
+      .selectFrom('events')
+      .where('status', '=', 'published')
+      .where('deleted_at', 'is', null)
+      .where('end_date', 'is not', null)
+      .where('end_date', '<=', new Date())
+      .selectAll()
+      .execute();
+  }
+
+  async findTemplates(organizationId: string, filters: { page: number; limit: number }): Promise<any> {
+    const { page, limit } = filters;
+    const offset = (page - 1) * limit;
+
+    let hasColumn = false;
+    try {
+      const test = await this.database
+        .selectFrom('events')
+        .select('is_template' as any)
+        .limit(0)
+        .execute();
+      hasColumn = true;
+    } catch { hasColumn = false; }
+
+    if (!hasColumn) return { data: [], pagination: { page, limit, total: 0, totalPages: 0 } };
+
+    const countResult = await this.database
+      .selectFrom('events')
+      .where('organization_id', '=', organizationId)
+      .where('deleted_at', 'is', null)
+      .where('is_template' as any, '=', true)
+      .select(sql<number>`COUNT(*)`.as('total'))
+      .executeTakeFirst();
+    const total = Number(countResult?.total ?? 0);
+
+    const data = await this.database
+      .selectFrom('events')
+      .where('organization_id', '=', organizationId)
+      .where('deleted_at', 'is', null)
+      .where('is_template' as any, '=', true)
+      .selectAll()
+      .orderBy('created_at', 'desc')
+      .offset(offset)
+      .limit(limit)
+      .execute();
+
+    return {
+      data,
+      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    };
+  }
 }
 
 export const eventRepository = new EventRepository();

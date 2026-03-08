@@ -9,7 +9,6 @@ import {
   CheckCircle2,
   XCircle,
   HelpCircle,
-  Loader2,
   MessageSquare,
   ChevronDown,
   ChevronUp,
@@ -20,6 +19,7 @@ import {
 import { Card, CardContent } from '@dl/ui/components/ui/card';
 import { Button } from '@dl/ui/components/ui/button';
 import { cn } from '@dl/ui/lib/utils';
+import { AgentDots } from '@/components/ui/agent-loader';
 import {
   useInvitationByTokenQuery,
   useInvitationMutations,
@@ -91,7 +91,7 @@ export default function RsvpPage({ params }: RsvpPageProps) {
   if (!token) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[hsl(var(--background))]">
-        <Loader2 className="h-6 w-6 animate-spin text-[hsl(var(--muted-foreground))]" />
+        <AgentDots size="sm" />
       </div>
     );
   }
@@ -151,7 +151,7 @@ function RsvpContent({ token }: { token: string }) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[hsl(var(--background))]">
         <div className="text-center space-y-3">
-          <Loader2 className="h-8 w-8 animate-spin text-[hsl(var(--primary))] mx-auto" />
+          <AgentDots size="sm" />
           <p className="text-sm text-[hsl(var(--muted-foreground))]">Loading invitation...</p>
         </div>
       </div>
@@ -270,7 +270,7 @@ function RsvpContent({ token }: { token: string }) {
       {/* Auto-submit loading */}
       {autoResponse && respond.isPending && (
         <div className="text-center py-6 space-y-3">
-          <Loader2 className="h-7 w-7 animate-spin text-[hsl(var(--primary))] mx-auto" />
+          <AgentDots size="sm" />
           <p className="text-sm text-[hsl(var(--muted-foreground))]">
             Submitting your response...
           </p>
@@ -360,7 +360,7 @@ function RsvpContent({ token }: { token: string }) {
               >
                 {respond.isPending ? (
                   <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    <AgentDots size="sm" />
                     Submitting...
                   </>
                 ) : (

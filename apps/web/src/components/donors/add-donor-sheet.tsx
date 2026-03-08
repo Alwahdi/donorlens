@@ -25,8 +25,17 @@ import { Button } from '@dl/ui/components/ui/button';
 import { toast } from 'sonner';
 import { ChevronDown } from 'lucide-react';
 import { EntityFormSheet } from '@/components/ui/entity-form-sheet';
+import { SmartInput } from '@/components/ui/smart-input';
 import { useDonorMutations, type Donor } from '@dl/api';
 import { cn } from '@dl/ui/lib/utils';
+import { recordFieldValues } from '@/hooks/useFieldHistory';
+
+const US_STATES = [
+  'AL','AK','AZ','AR','CA','CO','CT','DE','FL','GA','HI','ID','IL','IN','IA',
+  'KS','KY','LA','ME','MD','MA','MI','MN','MS','MO','MT','NE','NV','NH','NJ',
+  'NM','NY','NC','ND','OH','OK','OR','PA','RI','SC','SD','TN','TX','UT','VT',
+  'VA','WA','WV','WI','WY','DC',
+];
 
 // ─── Schema ───────────────────────────────────────────────────────────────────
 
@@ -132,6 +141,13 @@ export function AddDonorSheet({ open, onClose, onSuccess, donor }: AddDonorSheet
         { id: donor.id, data: payload },
         {
           onSuccess: () => {
+            recordFieldValues({
+              'donor:city': values.city,
+              'donor:state': values.state,
+              'donor:country': values.country,
+              'donor:postalCode': values.postalCode,
+              'donor:tags': values.tags,
+            });
             toast.success(`${values.firstName} ${values.lastName} updated`);
             onSuccess?.();
             onClose();
@@ -144,6 +160,13 @@ export function AddDonorSheet({ open, onClose, onSuccess, donor }: AddDonorSheet
     } else {
       await create.mutateAsync(payload, {
         onSuccess: () => {
+          recordFieldValues({
+            'donor:city': values.city,
+            'donor:state': values.state,
+            'donor:country': values.country,
+            'donor:postalCode': values.postalCode,
+            'donor:tags': values.tags,
+          });
           toast.success(`${values.firstName} ${values.lastName} added`);
           onSuccess?.();
           form.reset();
@@ -306,7 +329,13 @@ export function AddDonorSheet({ open, onClose, onSuccess, donor }: AddDonorSheet
                     <FormItem>
                       <FormLabel className="text-[12px]">City</FormLabel>
                       <FormControl>
-                        <Input placeholder="New York" className="h-8 text-[13px]" {...field} />
+                        <SmartInput
+                          fieldKey="donor:city"
+                          placeholder="New York"
+                          className="h-8 text-[13px]"
+                          onSuggestionSelect={(v) => field.onChange(v)}
+                          {...field}
+                        />
                       </FormControl>
                     </FormItem>
                   )}
@@ -318,7 +347,14 @@ export function AddDonorSheet({ open, onClose, onSuccess, donor }: AddDonorSheet
                     <FormItem>
                       <FormLabel className="text-[12px]">State</FormLabel>
                       <FormControl>
-                        <Input placeholder="NY" className="h-8 text-[13px]" {...field} />
+                        <SmartInput
+                          fieldKey="donor:state"
+                          placeholder="NY"
+                          className="h-8 text-[13px]"
+                          extraSuggestions={US_STATES}
+                          onSuggestionSelect={(v) => field.onChange(v)}
+                          {...field}
+                        />
                       </FormControl>
                     </FormItem>
                   )}
@@ -344,7 +380,14 @@ export function AddDonorSheet({ open, onClose, onSuccess, donor }: AddDonorSheet
                     <FormItem>
                       <FormLabel className="text-[12px]">Country</FormLabel>
                       <FormControl>
-                        <Input placeholder="US" className="h-8 text-[13px]" {...field} />
+                        <SmartInput
+                          fieldKey="donor:country"
+                          placeholder="US"
+                          className="h-8 text-[13px]"
+                          extraSuggestions={['US', 'CA', 'UK', 'AU', 'DE', 'FR', 'JP', 'IN', 'BR', 'MX']}
+                          onSuggestionSelect={(v) => field.onChange(v)}
+                          {...field}
+                        />
                       </FormControl>
                     </FormItem>
                   )}
@@ -361,9 +404,11 @@ export function AddDonorSheet({ open, onClose, onSuccess, donor }: AddDonorSheet
             <FormItem>
               <FormLabel className="text-[12px]">Tags</FormLabel>
               <FormControl>
-                <Input
+                <SmartInput
+                  fieldKey="donor:tags"
                   placeholder="major-donor, board-member"
                   className="h-8 text-[13px]"
+                  onSuggestionSelect={(v) => field.onChange(v)}
                   {...field}
                 />
               </FormControl>

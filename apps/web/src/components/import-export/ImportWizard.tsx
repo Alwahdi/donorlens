@@ -8,11 +8,12 @@ import { Badge } from '@dl/ui/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@dl/ui/components/ui/select';
 import { Label } from '@dl/ui/components/ui/label';
 import {
-  Upload, FileSpreadsheet, Loader2, Sparkles, FileStack, ArrowRight,
+  Upload, FileSpreadsheet, Sparkles, FileStack, ArrowRight,
   CheckCircle2, XCircle, AlertTriangle, MinusCircle, Info, ShieldAlert,
   RefreshCw, ChevronDown, ChevronUp, Users, DollarSign, Megaphone,
   CalendarDays, X, Wand2,
 } from 'lucide-react';
+import { AgentDots } from '@/components/ui/agent-loader';
 import { useImportExportMutations, useImportPresetsQuery } from '@dl/api';
 import type {
   ImportEntityType, DuplicateStrategy, ImportFieldDef, ImportResult,
@@ -231,7 +232,7 @@ export function ImportWizard() {
               <>
                 <div className="relative mb-6">
                   <div className="h-16 w-16 rounded-2xl bg-primary/10 flex items-center justify-center">
-                    <Loader2 className="h-8 w-8 text-primary animate-spin" />
+                    <AgentDots size="sm" />
                   </div>
                 </div>
                 <p className="text-lg font-semibold">Analyzing your file...</p>
@@ -596,7 +597,7 @@ export function ImportWizard() {
           >
             <span className="flex items-center gap-2">
               Data Quality
-              {analyze.isPending && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
+              {analyze.isPending && <AgentDots size="sm" />}
               {qualitySuggestions && qualitySuggestions.length > 0 && (
                 <Badge variant="secondary" className="text-xs">
                   {qualitySuggestions.length} {qualitySuggestions.length === 1 ? 'suggestion' : 'suggestions'}
@@ -612,7 +613,7 @@ export function ImportWizard() {
             <div className="border-t px-3 pb-3">
               {analyze.isPending && (
                 <div className="flex items-center gap-2 py-3 text-sm text-muted-foreground">
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <AgentDots size="sm" />
                   Analyzing data quality...
                 </div>
               )}
@@ -709,7 +710,7 @@ export function ImportWizard() {
         >
           {execute.isPending || applyMapping.isPending ? (
             <>
-              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              <AgentDots size="sm" />
               Importing...
             </>
           ) : (

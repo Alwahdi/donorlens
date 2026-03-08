@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { ResetPasswordForm } from '../../features/auth/components/ResetPasswordForm';
 import { Alert, AlertDescription } from '@dl/ui/components/ui/alert';
 import { AuthLayout } from '../../components/auth/AuthLayout';
-import { Loader2 } from 'lucide-react';
+import { AgentDots } from '@/components/ui/agent-loader';
 
 function ResetPasswordContent() {
   const searchParams = useSearchParams();
@@ -60,7 +60,7 @@ export default function ResetPasswordPage() {
       <Suspense
         fallback={
           <div className="flex flex-col items-center gap-3 py-4">
-            <Loader2 className="h-6 w-6 animate-spin text-indigo-400" />
+            <AgentDots size="sm" />
             <p className="text-slate-400 text-sm">Loading…</p>
           </div>
         }

@@ -11,7 +11,6 @@ import {
   CheckCircle2,
   XCircle,
   MessageSquare,
-  Loader2,
   FileSearch,
   ChevronDown,
   Building2,
@@ -22,6 +21,7 @@ import {
   Globe,
   FileText,
 } from 'lucide-react';
+import { AgentDots } from '@/components/ui/agent-loader';
 import { toast } from 'sonner';
 import { containerVariants, itemVariants } from '@/lib/motion';
 import { formatRelativeDate } from '@/lib/format';
@@ -192,7 +192,7 @@ function VerificationRow({
                     onClick={() => onReview(verification.organizationId, 'approve')}
                   >
                     {isReviewing ? (
-                      <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                      <AgentDots size="sm" />
                     ) : (
                       <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
                     )}
@@ -306,7 +306,7 @@ export default function AdminVerificationsPage() {
                 {Array.from({ length: 3 }).map((_, i) => (
                   <div
                     key={i}
-                    className="h-14 animate-pulse rounded border border-border/40 bg-muted/30"
+                    className="h-14 agent-shimmer rounded border border-border/40"
                   />
                 ))}
               </div>

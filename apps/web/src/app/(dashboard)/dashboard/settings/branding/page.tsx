@@ -10,7 +10,6 @@ import {
   Share2,
   MessageSquare,
   Settings2,
-  Loader2,
   RotateCcw,
   ArrowLeft,
   Eye,
@@ -32,6 +31,7 @@ import {
   SelectValue,
 } from '@dl/ui/components/ui/select';
 import { cn } from '@dl/ui/lib/utils';
+import { AgentDots } from '@/components/ui/agent-loader';
 import { containerVariants, itemVariants } from '@/lib/motion';
 
 // ---------------------------------------------------------------------------
@@ -465,7 +465,7 @@ export default function BrandingSettingsPage() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-32">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        <AgentDots size="lg" className="text-muted-foreground" />
       </div>
     );
   }
@@ -504,7 +504,7 @@ export default function BrandingSettingsPage() {
             onClick={() => saveMutation.mutate(branding)}
             disabled={saveMutation.isPending || !dirty}
           >
-            {saveMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+            {saveMutation.isPending && <AgentDots size="sm" />}
             Save Changes
           </Button>
         </div>
@@ -785,7 +785,7 @@ export default function BrandingSettingsPage() {
               onClick={() => saveMutation.mutate(branding)}
               disabled={saveMutation.isPending || !dirty}
             >
-              {saveMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              {saveMutation.isPending && <AgentDots size="sm" />}
               Save Changes
             </Button>
           </motion.div>

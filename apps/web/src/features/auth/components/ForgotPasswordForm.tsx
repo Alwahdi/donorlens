@@ -16,7 +16,8 @@ import {
 } from '@dl/ui/components/ui/form';
 import { Alert, AlertDescription } from '@dl/ui/components/ui/alert';
 import { useForgotPassword } from '../../../hooks/useAuth';
-import { Loader2, CheckCircle2 } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
+import { AgentDots } from '@/components/ui/agent-loader';
 
 const forgotPasswordSchema = z.object({
   email: z.string().email('Invalid email address'),
@@ -101,7 +102,7 @@ export function ForgotPasswordForm() {
           />
 
           <Button type="submit" className="w-full" disabled={forgotPassword.isPending}>
-            {forgotPassword.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {forgotPassword.isPending && <AgentDots size="sm" />}
             Send reset instructions
           </Button>
 

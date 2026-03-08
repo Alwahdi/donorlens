@@ -3,20 +3,13 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
+import { CreatePledgeSheet } from '@/components/pledges/create-pledge-sheet';
 import {
   DataTable,
   Button,
   type ColumnDef,
 } from '@dl/ui/components/ui';
-import {
-  Plus,
-  HandCoins,
-  DollarSign,
-  TrendingUp,
-  AlertTriangle,
-  CheckCircle2,
-  Clock,
-} from 'lucide-react';
+import { Plus, HandCoins } from 'lucide-react';
 import { StatCard } from '@/components/ui/stat-card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { cn } from '@dl/ui/lib/utils';
@@ -30,8 +23,8 @@ import {
   type Pledge,
 } from '@dl/api';
 
-type PledgeStatus = 'active' | 'fulfilled' | 'partial' | 'overdue' | 'canceled';
-type PledgeFrequency = 'one_time' | 'monthly' | 'quarterly' | 'annual';
+type PledgeStatus = 'active' | 'fulfilled' | 'overdue' | 'cancelled' | 'written_off';
+type PledgeSchedule = 'one_time' | 'monthly' | 'quarterly' | 'annual';
 
 const STATUS_CONFIG: Record<
   PledgeStatus,
@@ -47,24 +40,24 @@ const STATUS_CONFIG: Record<
     dot: 'bg-emerald-500',
     badge: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20',
   },
-  partial: {
-    label: 'Partial',
-    dot: 'bg-amber-500',
-    badge: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20',
-  },
   overdue: {
     label: 'Overdue',
     dot: 'bg-red-500',
     badge: 'bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/20',
   },
-  canceled: {
-    label: 'Canceled',
+  cancelled: {
+    label: 'Cancelled',
+    dot: 'bg-slate-400',
+    badge: 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/20',
+  },
+  written_off: {
+    label: 'Written Off',
     dot: 'bg-slate-400',
     badge: 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/20',
   },
 };
 
-const FREQUENCY_LABELS: Record<PledgeFrequency, string> = {
+const SCHEDULE_LABELS: Record<PledgeSchedule, string> = {
   one_time: 'One-Time',
   monthly: 'Monthly',
   quarterly: 'Quarterly',
@@ -93,6 +86,7 @@ function getInitials(first?: string, last?: string, email?: string): string {
 export default function PledgesPage() {
   const router = useRouter();
   const [globalFilter, setGlobalFilter] = useState('');
+  const [showCreate, setShowCreate] = useState(false);
   const { can } = usePermissions();
   const canCreate = can(Permission.DONATION_CREATE);
 
@@ -152,11 +146,11 @@ export default function PledgesPage() {
       id: 'progress',
       header: 'Progress',
       cell: ({ row }) => {
-        const pct = row.original.fulfillmentPct ?? (
+        const pct = Number(row.original.fulfillmentPct ?? (
           Number(row.original.totalAmount) > 0
             ? (Number(row.original.paidAmount) / Number(row.original.totalAmount)) * 100
             : 0
-        );
+        ));
         return (
           <div className="flex items-center gap-2.5 min-w-[120px]">
             <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
@@ -201,18 +195,18 @@ export default function PledgesPage() {
       },
     },
     {
-      accessorKey: 'frequency',
-      header: 'Frequency',
+      accessorKey: 'schedule',
+      header: 'Schedule',
       meta: {
         type: 'enum' as const,
-        filterOptions: Object.entries(FREQUENCY_LABELS).map(([value, label]) => ({
+        filterOptions: Object.entries(SCHEDULE_LABELS).map(([value, label]) => ({
           label,
           value,
         })),
       },
       cell: ({ row }) => (
         <span className="text-[12px] text-foreground">
-          {FREQUENCY_LABELS[row.original.frequency as PledgeFrequency] ?? row.original.frequency}
+          {SCHEDULE_LABELS[row.original.schedule as PledgeSchedule] ?? row.original.schedule}
         </span>
       ),
     },
@@ -240,11 +234,11 @@ export default function PledgesPage() {
         <div>
           <h1 className="text-[18px] font-semibold tracking-tight text-foreground">Pledges</h1>
           <p className="mt-0.5 text-[13px] text-muted-foreground">
-            {stats?.totalActive ?? 0} active pledges · {formatCurrency(stats?.totalPledgedAmount ?? 0)} pledged
+            {stats?.countByStatus?.active ?? 0} active pledges · {formatCurrency(stats?.totalPledgedActive ?? 0)} pledged
           </p>
         </div>
         {canCreate && (
-          <Button size="sm" onClick={() => router.push('/dashboard/pledges/new')}>
+          <Button size="sm" onClick={() => setShowCreate(true)}>
             <Plus className="mr-1.5 h-3.5 w-3.5" />
             New Pledge
           </Button>
@@ -256,38 +250,38 @@ export default function PledgesPage() {
         <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
           <StatCard
             title="Active Pledges"
-            value={stats?.totalActive ?? 0}
-            icon={HandCoins}
+            value={stats?.countByStatus?.active ?? 0}
+            accent="blue"
             delay={0}
           />
           <StatCard
             title="Total Pledged"
-            value={formatCurrency(stats?.totalPledgedAmount ?? 0)}
-            icon={DollarSign}
+            value={formatCurrency(stats?.totalPledgedActive ?? 0)}
+            accent="violet"
             delay={0.05}
           />
           <StatCard
             title="Paid"
-            value={formatCurrency(stats?.totalPaidAmount ?? 0)}
-            icon={CheckCircle2}
+            value={formatCurrency(stats?.totalReceived ?? 0)}
+            accent="emerald"
             delay={0.1}
           />
           <StatCard
             title="Outstanding"
-            value={formatCurrency(stats?.totalOutstanding ?? 0)}
-            icon={Clock}
+            value={formatCurrency((stats?.totalPledgedActive ?? 0) - (stats?.totalReceived ?? 0))}
+            accent="amber"
             delay={0.15}
           />
           <StatCard
             title="Fulfillment Rate"
             value={`${(stats?.fulfillmentRate ?? 0).toFixed(1)}%`}
-            icon={TrendingUp}
+            accent="cyan"
             delay={0.2}
           />
           <StatCard
             title="Overdue"
             value={stats?.overdueCount ?? 0}
-            icon={AlertTriangle}
+            accent="red"
             delay={0.25}
           />
         </div>
@@ -310,7 +304,7 @@ export default function PledgesPage() {
               description="Create your first pledge to start tracking donor commitments"
               action={
                 canCreate ? (
-                  <Button size="sm" onClick={() => router.push('/dashboard/pledges/new')}>
+                  <Button size="sm" onClick={() => setShowCreate(true)}>
                     <Plus className="mr-1.5 h-3.5 w-3.5" />
                     New Pledge
                   </Button>
@@ -321,6 +315,8 @@ export default function PledgesPage() {
           density="normal"
         />
       </motion.div>
+
+      <CreatePledgeSheet open={showCreate} onClose={() => setShowCreate(false)} />
     </motion.div>
   );
 }

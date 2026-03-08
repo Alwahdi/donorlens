@@ -13,6 +13,7 @@ const mockCampaignRepo = {
 
 const mockDonationRepo = {
   findByOrganization: vi.fn(),
+  findPaginated: vi.fn(),
 };
 
 vi.mock('../../../modules/contacts/repositories/contact.repository.js', () => ({
@@ -156,32 +157,69 @@ describe('executeToolCall', () => {
   // ── get_donation_stats ────────────────────────────────────────────────────
 
   describe('get_donation_stats', () => {
-    it('returns aggregated donation stats', async () => {
-      mockDonationRepo.findByOrganization.mockResolvedValue([
-        { amount: 1000 },
-        { amount: 2000 },
-        { amount: 500 },
-      ]);
+    it('returns aggregated donation stats for organization', async () => {
+      mockDonationRepo.findPaginated.mockResolvedValue({
+        data: [
+          { amount: 1000, contact_id: 'c1', date: '2026-01-01' },
+          { amount: 2000, contact_id: 'c2', date: '2026-01-02' },
+          { amount: 500, contact_id: 'c1', date: '2026-01-03' },
+        ],
+      });
       const result = (await executeToolCall(
         'get_donation_stats',
         { entityType: 'organization', entityId: ORG_ID },
         CTX
       )) as any;
-      expect(result.total).toBe(3500);
-      expect(result.count).toBe(3);
-      expect(result.donations).toHaveLength(3);
+      expect(result.totalDonations).toBe(3500);
+      expect(result.donationCount).toBe(3);
+      expect(result.donorCount).toBe(2);
+      expect(result.averageDonation).toBe(1167);
     });
 
-    it('caps donations at 10 in response', async () => {
-      const donations = Array.from({ length: 15 }, (_, i) => ({ amount: 100 * (i + 1) }));
-      mockDonationRepo.findByOrganization.mockResolvedValue(donations);
+    it('filters by campaign when entityType is campaign', async () => {
+      mockDonationRepo.findPaginated.mockResolvedValue({
+        data: [{ amount: 500, contact_id: 'c1', date: '2026-01-01' }],
+      });
+      await executeToolCall(
+        'get_donation_stats',
+        { entityType: 'campaign', entityId: 'camp-1' },
+        CTX
+      );
+      expect(mockDonationRepo.findPaginated).toHaveBeenCalledWith(
+        ORG_ID,
+        expect.objectContaining({ campaignId: 'camp-1' })
+      );
+    });
+
+    it('filters by contact when entityType is contact', async () => {
+      mockDonationRepo.findPaginated.mockResolvedValue({
+        data: [{ amount: 1000, contact_id: 'c1', date: '2026-01-01' }],
+      });
+      await executeToolCall(
+        'get_donation_stats',
+        { entityType: 'contact', entityId: 'c1' },
+        CTX
+      );
+      expect(mockDonationRepo.findPaginated).toHaveBeenCalledWith(
+        ORG_ID,
+        expect.objectContaining({ contactId: 'c1' })
+      );
+    });
+
+    it('caps recentDonations at 5', async () => {
+      const donations = Array.from({ length: 10 }, (_, i) => ({
+        amount: 100 * (i + 1),
+        contact_id: `c${i}`,
+        date: '2026-01-01',
+      }));
+      mockDonationRepo.findPaginated.mockResolvedValue({ data: donations });
       const result = (await executeToolCall(
         'get_donation_stats',
         { entityType: 'organization', entityId: ORG_ID },
         CTX
       )) as any;
-      expect(result.donations).toHaveLength(10);
-      expect(result.count).toBe(15);
+      expect(result.recentDonations).toHaveLength(5);
+      expect(result.donationCount).toBe(10);
     });
   });
 

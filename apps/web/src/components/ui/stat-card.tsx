@@ -2,13 +2,29 @@
 
 import { useEffect } from 'react';
 import { motion, useSpring, useTransform } from 'framer-motion';
-import { LucideIcon, TrendingUp, TrendingDown } from 'lucide-react';
+import { TrendingUp, TrendingDown } from 'lucide-react';
 import { cn } from '@dl/ui/lib/utils';
+
+type AccentColor = 'blue' | 'emerald' | 'amber' | 'red' | 'violet' | 'slate' | 'rose' | 'cyan' | 'default';
+
+const ACCENT_STYLES: Record<AccentColor, string> = {
+  blue: 'border-l-blue-500',
+  emerald: 'border-l-emerald-500',
+  amber: 'border-l-amber-500',
+  red: 'border-l-red-500',
+  violet: 'border-l-violet-500',
+  slate: 'border-l-slate-400',
+  rose: 'border-l-rose-500',
+  cyan: 'border-l-cyan-500',
+  default: 'border-l-primary',
+};
 
 interface StatCardProps {
   title: string;
   value: string | number;
-  icon?: LucideIcon;
+  /** @deprecated Use `accent` color instead */
+  icon?: any;
+  accent?: AccentColor;
   trend?: {
     value: number;
     label?: string;
@@ -32,7 +48,7 @@ function AnimatedNumber({ value }: { value: number }) {
 export function StatCard({
   title,
   value,
-  icon: Icon,
+  accent = 'default',
   trend,
   subtitle,
   className,
@@ -50,22 +66,16 @@ export function StatCard({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2, delay, ease: [0.16, 1, 0.3, 1] }}
       className={cn(
-        'group relative rounded-lg border border-border/70 bg-card p-4 transition-colors hover:border-border',
+        'group relative rounded-lg border border-border/70 border-l-[3px] bg-card px-4 py-3.5 transition-all duration-200 hover:border-border hover:bg-accent/30 hover:shadow-sm',
+        ACCENT_STYLES[accent],
         className
       )}
     >
-      {/* Top row: label + icon */}
-      <div className="mb-3 flex items-center justify-between">
-        <p className="text-[12px] font-medium text-muted-foreground">{title}</p>
-        {Icon && (
-          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary/8 text-primary ring-1 ring-primary/10 transition-colors group-hover:bg-primary/12">
-            <Icon className="h-3.5 w-3.5" />
-          </div>
-        )}
-      </div>
+      <p className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+        {title}
+      </p>
 
-      {/* Value */}
-      <div className="mb-1.5 text-[22px] font-semibold tracking-tight text-foreground tabular-nums">
+      <div className="mt-1.5 text-[22px] font-semibold tracking-tight text-foreground tabular-nums leading-none">
         {shouldAnimate ? (
           typeof value === 'string' && value.includes('$') ? (
             <>
@@ -79,28 +89,29 @@ export function StatCard({
         )}
       </div>
 
-      {/* Bottom row: trend chip + subtitle */}
-      <div className="flex items-center gap-2">
-        {trend && (
-          <span
-            className={cn(
-              'inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[11px] font-medium',
-              isPositive && 'bg-success/10 text-success',
-              isNegative && 'bg-destructive/10 text-destructive',
-              !isPositive && !isNegative && 'bg-muted text-muted-foreground'
-            )}
-          >
-            {isPositive && <TrendingUp className="h-2.5 w-2.5" />}
-            {isNegative && <TrendingDown className="h-2.5 w-2.5" />}
-            {trend.value > 0 ? '+' : ''}
-            {trend.value}%
-          </span>
-        )}
-        {trend?.label && <span className="text-[11px] text-muted-foreground">{trend.label}</span>}
-        {subtitle && !trend && (
-          <span className="text-[11px] text-muted-foreground">{subtitle}</span>
-        )}
-      </div>
+      {(trend || subtitle) && (
+        <div className="mt-2 flex items-center gap-2">
+          {trend && (
+            <span
+              className={cn(
+                'inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[11px] font-medium',
+                isPositive && 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+                isNegative && 'bg-red-500/10 text-red-600 dark:text-red-400',
+                !isPositive && !isNegative && 'bg-muted text-muted-foreground'
+              )}
+            >
+              {isPositive && <TrendingUp className="h-2.5 w-2.5" />}
+              {isNegative && <TrendingDown className="h-2.5 w-2.5" />}
+              {trend.value > 0 ? '+' : ''}
+              {trend.value}%
+            </span>
+          )}
+          {trend?.label && <span className="text-[11px] text-muted-foreground">{trend.label}</span>}
+          {subtitle && !trend && (
+            <span className="text-[11px] text-muted-foreground">{subtitle}</span>
+          )}
+        </div>
+      )}
     </motion.div>
   );
 }

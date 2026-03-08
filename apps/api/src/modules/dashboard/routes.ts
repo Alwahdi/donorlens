@@ -29,7 +29,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
       const stats = await cache.getOrSet(
         cacheKey,
         () => computeStats(organizationId, from, to),
-        300
+        30
       );
       return sendSuccess(reply, stats);
     }

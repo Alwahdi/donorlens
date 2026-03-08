@@ -23,6 +23,8 @@ export interface Campaign {
   endDate?: string;
   imageUrl?: string;
   donationTiers?: DonationTier[] | null;
+  isTemplate?: boolean;
+  templateName?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -43,6 +45,8 @@ export interface CampaignRecord {
   end_date?: string;
   image_url?: string;
   donation_tiers?: DonationTier[] | null;
+  is_template?: boolean;
+  template_name?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -64,6 +68,8 @@ export function mapCampaign(r: CampaignRecord | Record<string, any>): Campaign {
     endDate: rec.endDate ?? rec.end_date,
     imageUrl: rec.imageUrl ?? rec.image_url,
     donationTiers: rec.donationTiers ?? rec.donation_tiers ?? null,
+    isTemplate: rec.isTemplate ?? rec.is_template ?? false,
+    templateName: rec.templateName ?? rec.template_name ?? null,
     createdAt: rec.createdAt ?? rec.created_at,
     updatedAt: rec.updatedAt ?? rec.updated_at,
   };
@@ -90,4 +96,36 @@ export interface CampaignListFilters {
   limit?: number;
   search?: string;
   status?: CampaignStatus;
+  type?: CampaignType;
+  startDateFrom?: string;
+  startDateTo?: string;
+  raisedMin?: number;
+  raisedMax?: number;
+  sortBy?: 'name' | 'created_at' | 'raised_amount' | 'goal_amount' | 'donor_count' | 'start_date';
+  sortOrder?: 'asc' | 'desc';
+}
+
+export interface CampaignBulkStatusChangeInput {
+  campaignIds: string[];
+  status: CampaignStatus;
+}
+
+export interface CampaignBulkStatusChangeResult {
+  succeeded: string[];
+  failed: Array<{ id: string; error: string }>;
+}
+
+export interface CampaignSaveAsTemplateInput {
+  templateName: string;
+}
+
+export interface CampaignActivityEntry {
+  id: string;
+  action: string;
+  resourceType: string;
+  resourceId: string;
+  userId?: string;
+  changes?: { before?: Record<string, unknown>; after?: Record<string, unknown> };
+  ipAddress?: string;
+  createdAt: string;
 }

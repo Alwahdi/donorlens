@@ -5,21 +5,32 @@ import type {
   CreateCampaignInput,
   UpdateCampaignInput,
   CampaignListFilters,
+  CampaignBulkStatusChangeInput,
+  CampaignBulkStatusChangeResult,
+  CampaignSaveAsTemplateInput,
+  CampaignActivityEntry,
 } from '../types/campaigns';
 import { mapCampaign } from '../types/campaigns';
 
 const BASE = '/api/campaigns';
 
+function buildQueryString(filters: Record<string, any>): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) {
+    if (value !== undefined && value !== null && value !== '') {
+      params.set(key, String(value));
+    }
+  }
+  const qs = params.toString();
+  return qs ? `?${qs}` : '';
+}
+
 export const campaignApi = {
+  // ─── Core CRUD ──────────────────────────────────────────────────────────────
+
   async list(filters: CampaignListFilters = {}): Promise<Campaign[]> {
-    const params = new URLSearchParams();
-    if (filters.page) params.set('page', String(filters.page));
-    if (filters.limit) params.set('limit', String(filters.limit));
-    if (filters.search) params.set('search', filters.search);
-    if (filters.status) params.set('status', filters.status);
-    const qs = params.toString();
-    // apiClient auto-unwraps { success, data } → returns the array directly
-    const records = await apiClient.get<CampaignRecord[]>(`${BASE}${qs ? `?${qs}` : ''}`);
+    const qs = buildQueryString(filters);
+    const records = await apiClient.get<CampaignRecord[]>(`${BASE}${qs}`);
     return Array.isArray(records) ? records.map(mapCampaign) : [];
   },
 
@@ -50,5 +61,46 @@ export const campaignApi = {
         headers: { 'Idempotency-Key': idempotencyKey ?? crypto.randomUUID() },
       })
       .then(mapCampaign);
+  },
+
+  // ─── Bulk Operations ────────────────────────────────────────────────────────
+
+  bulkStatusChange(data: CampaignBulkStatusChangeInput): Promise<CampaignBulkStatusChangeResult> {
+    return apiClient.post<CampaignBulkStatusChangeResult>(`${BASE}/bulk/status`, data);
+  },
+
+  // ─── Templates ──────────────────────────────────────────────────────────────
+
+  async listTemplates(filters: { page?: number; limit?: number } = {}): Promise<Campaign[]> {
+    const qs = buildQueryString(filters);
+    const records = await apiClient.get<CampaignRecord[]>(`${BASE}/templates${qs}`);
+    return Array.isArray(records) ? records.map(mapCampaign) : [];
+  },
+
+  saveAsTemplate(id: string, data: CampaignSaveAsTemplateInput, idempotencyKey?: string): Promise<Campaign> {
+    return apiClient
+      .post<CampaignRecord>(`${BASE}/${id}/save-as-template`, data, {
+        headers: { 'Idempotency-Key': idempotencyKey ?? crypto.randomUUID() },
+      })
+      .then(mapCampaign);
+  },
+
+  createFromTemplate(templateId: string, overrides: CreateCampaignInput, idempotencyKey?: string): Promise<Campaign> {
+    return apiClient
+      .post<CampaignRecord>(`${BASE}/templates/${templateId}/create`, overrides, {
+        headers: { 'Idempotency-Key': idempotencyKey ?? crypto.randomUUID() },
+      })
+      .then(mapCampaign);
+  },
+
+  deleteTemplate(templateId: string): Promise<void> {
+    return apiClient.delete<void>(`${BASE}/templates/${templateId}`);
+  },
+
+  // ─── Activity Log ───────────────────────────────────────────────────────────
+
+  async getActivity(id: string, params: { limit?: number; offset?: number } = {}): Promise<CampaignActivityEntry[]> {
+    const qs = buildQueryString(params);
+    return apiClient.get<CampaignActivityEntry[]>(`${BASE}/${id}/activity${qs}`);
   },
 };

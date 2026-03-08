@@ -3,20 +3,13 @@
 import { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
+import { CreateMatchRequestSheet } from '@/components/matching-gifts/create-match-request-sheet';
 import {
   DataTable,
   Button,
   type ColumnDef,
 } from '@dl/ui/components/ui';
-import {
-  Building2,
-  DollarSign,
-  Clock,
-  CheckCircle2,
-  TrendingUp,
-  ArrowDownToLine,
-  Trophy,
-} from 'lucide-react';
+import { Plus, Building2, Trophy } from 'lucide-react';
 import { StatCard } from '@/components/ui/stat-card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { cn } from '@dl/ui/lib/utils';
@@ -64,6 +57,7 @@ const STATUS_CONFIG: Record<
 export default function MatchingGiftsPage() {
   const router = useRouter();
   const [globalFilter, setGlobalFilter] = useState('');
+  const [showCreate, setShowCreate] = useState(false);
 
   const { data: requests = [], isLoading } = useMatchingGiftListQuery({});
   const { data: stats } = useMatchingGiftStatsQuery();
@@ -185,13 +179,9 @@ export default function MatchingGiftsPage() {
             Track employer matching gift requests and revenue
           </p>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => {}}
-        >
-          <ArrowDownToLine className="mr-1.5 h-3.5 w-3.5" />
-          Export
+        <Button size="sm" onClick={() => setShowCreate(true)}>
+          <Plus className="mr-1.5 h-3.5 w-3.5" />
+          New Request
         </Button>
       </motion.div>
 
@@ -200,37 +190,37 @@ export default function MatchingGiftsPage() {
         <StatCard
           title="Pending Requests"
           value={stats?.totalPending ?? 0}
-          icon={Clock}
+          accent="amber"
           delay={0}
         />
         <StatCard
           title="Pending Amount"
           value={formatCurrency(stats?.totalPendingAmount ?? 0)}
-          icon={DollarSign}
+          accent="amber"
           delay={0.05}
         />
         <StatCard
           title="Received"
           value={stats?.totalReceived ?? 0}
-          icon={CheckCircle2}
+          accent="emerald"
           delay={0.1}
         />
         <StatCard
           title="Received Amount"
           value={formatCurrency(stats?.totalReceivedAmount ?? 0)}
-          icon={DollarSign}
+          accent="emerald"
           delay={0.15}
         />
         <StatCard
           title="Estimated Total"
           value={formatCurrency(stats?.totalEstimatedAmount ?? 0)}
-          icon={TrendingUp}
+          accent="violet"
           delay={0.2}
         />
         <StatCard
           title="Conversion Rate"
-          value={`${((stats?.conversionRate ?? 0) * 100).toFixed(1)}%`}
-          icon={TrendingUp}
+          value={`${(stats?.conversionRate ?? 0).toFixed(1)}%`}
+          accent="blue"
           delay={0.25}
         />
       </motion.div>
@@ -334,6 +324,8 @@ export default function MatchingGiftsPage() {
           </div>
         </div>
       </motion.div>
+
+      <CreateMatchRequestSheet open={showCreate} onClose={() => setShowCreate(false)} />
     </motion.div>
   );
 }

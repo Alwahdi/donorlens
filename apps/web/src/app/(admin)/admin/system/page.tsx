@@ -121,7 +121,7 @@ export default function AdminSystemPage() {
             {Array.from({ length: 4 }).map((_, i) => (
               <div
                 key={i}
-                className="h-24 animate-pulse rounded-lg border border-border/40 bg-muted/30"
+                className="h-24 agent-shimmer rounded-lg border border-border/40"
               />
             ))}
           </div>
@@ -169,7 +169,7 @@ export default function AdminSystemPage() {
             {isLoading ? (
               <div className="space-y-3">
                 {Array.from({ length: 3 }).map((_, i) => (
-                  <div key={i} className="h-10 animate-pulse rounded bg-muted/30" />
+                  <div key={i} className="h-10 agent-shimmer rounded" />
                 ))}
               </div>
             ) : !db ? (
@@ -220,7 +220,7 @@ export default function AdminSystemPage() {
             {isLoading ? (
               <div className="space-y-3">
                 {Array.from({ length: 3 }).map((_, i) => (
-                  <div key={i} className="h-10 animate-pulse rounded bg-muted/30" />
+                  <div key={i} className="h-10 agent-shimmer rounded" />
                 ))}
               </div>
             ) : !memory ? (
@@ -267,7 +267,7 @@ export default function AdminSystemPage() {
             {isLoading ? (
               <div className="space-y-2">
                 {Array.from({ length: 6 }).map((_, i) => (
-                  <div key={i} className="h-8 animate-pulse rounded bg-muted/30" />
+                  <div key={i} className="h-8 agent-shimmer rounded" />
                 ))}
               </div>
             ) : tables.length === 0 ? (

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
@@ -34,8 +34,11 @@ import {
   Receipt,
   HandCoins,
   Building2,
+  Sparkles,
 } from 'lucide-react';
 import { useInsightUnreadCountQuery } from '@dl/api';
+import { AgentAwarenessDot } from '@/components/ui/agent-loader';
+import { useIsFetching } from '@tanstack/react-query';
 
 
 interface NavItem {
@@ -46,6 +49,7 @@ interface NavItem {
 }
 
 const MAIN_NAV: NavItem[] = [
+  { label: 'Donix AI', href: '/dashboard/donix', icon: Sparkles, color: 'text-violet-400' },
   { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, color: 'text-sky-400' },
   { label: 'Donors', href: '/dashboard/donors', icon: Users, color: 'text-indigo-400' },
   { label: 'Donations', href: '/dashboard/donations', icon: CreditCard, color: 'text-emerald-400' },
@@ -78,6 +82,10 @@ interface CommandSidebarProps {
 export function CommandSidebar({ collapsed, onToggle }: CommandSidebarProps) {
   const pathname = usePathname();
   const { data: insightUnreadCount } = useInsightUnreadCountQuery();
+  const isFetchingCount = useIsFetching();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => { setMounted(true); }, []);
+  const isFetching = mounted && isFetchingCount > 0;
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
@@ -114,21 +122,29 @@ export function CommandSidebar({ collapsed, onToggle }: CommandSidebarProps) {
       >
         <Icon
           className={cn(
-            'h-4 w-4 shrink-0 transition-colors duration-100',
+            'h-4 w-4 shrink-0 transition-all duration-150',
             active
               ? item.color
-              : 'text-sidebar-foreground/35 group-hover:text-sidebar-foreground/65'
+              : 'text-sidebar-foreground/35 group-hover:text-sidebar-foreground/65 group-hover:scale-110'
           )}
         />
         {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
         {item.label === 'Insights' && !!insightUnreadCount && insightUnreadCount > 0 && (
           <span
             className={cn(
-              'inline-flex items-center justify-center rounded-full bg-violet-600 text-[10px] font-semibold tabular-nums text-white',
+              'inline-flex items-center justify-center rounded-full bg-violet-600 text-[10px] font-semibold tabular-nums text-white animate-subtle-pulse',
               collapsed ? 'absolute -right-0.5 -top-0.5 h-4 min-w-4 px-1' : 'ml-auto h-5 min-w-5 px-1.5'
             )}
           >
             {insightUnreadCount > 99 ? '99+' : insightUnreadCount}
+          </span>
+        )}
+        {item.label === 'Donix AI' && !collapsed && (
+          <AgentAwarenessDot active={isFetching} className="ml-auto" />
+        )}
+        {item.label === 'Donix AI' && collapsed && (
+          <span className="absolute -right-0.5 -top-0.5">
+            <AgentAwarenessDot active={isFetching} />
           </span>
         )}
       </Link>
@@ -136,7 +152,7 @@ export function CommandSidebar({ collapsed, onToggle }: CommandSidebarProps) {
 
     if (collapsed) {
       return (
-        <TooltipProvider key={key} delayDuration={0}>
+        <TooltipProvider key={key} delayDuration={150}>
           <Tooltip>
             <TooltipTrigger asChild>{el}</TooltipTrigger>
             <TooltipContent side="right" className="font-medium">
@@ -164,7 +180,7 @@ export function CommandSidebar({ collapsed, onToggle }: CommandSidebarProps) {
         )}
       >
         {collapsed ? (
-          <TooltipProvider delayDuration={0}>
+          <TooltipProvider delayDuration={150}>
             <Tooltip>
               <TooltipTrigger asChild>
                 <div
@@ -215,7 +231,7 @@ export function CommandSidebar({ collapsed, onToggle }: CommandSidebarProps) {
 
         {/* Collapse toggle */}
         <div className="mt-1">
-          <TooltipProvider delayDuration={0}>
+          <TooltipProvider delayDuration={150}>
             <Tooltip>
               <TooltipTrigger asChild>
                 <button

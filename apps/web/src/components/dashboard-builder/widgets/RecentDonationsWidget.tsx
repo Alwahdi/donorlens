@@ -17,15 +17,15 @@ export function RecentDonationsWidget() {
         {isLoading ? (
           <div className="space-y-3">
             {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="flex items-center justify-between animate-pulse">
+              <div key={i} className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="h-8 w-8 rounded-full bg-muted" />
+                  <div className="h-8 w-8 rounded-full agent-shimmer" />
                   <div className="space-y-1">
-                    <div className="h-3 w-24 bg-muted rounded" />
-                    <div className="h-2.5 w-16 bg-muted rounded" />
+                    <div className="h-3 w-24 agent-shimmer rounded" />
+                    <div className="h-2.5 w-16 agent-shimmer rounded" />
                   </div>
                 </div>
-                <div className="h-3 w-14 bg-muted rounded" />
+                <div className="h-3 w-14 agent-shimmer rounded" />
               </div>
             ))}
           </div>

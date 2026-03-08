@@ -27,7 +27,6 @@ import {
   CheckCircle2,
   ArrowRight,
   ArrowLeft,
-  Loader2,
   Rocket,
   CalendarDays,
   DollarSign,
@@ -50,6 +49,7 @@ import {
   FormDescription,
 } from '@dl/ui/components/ui/form';
 import { cn } from '@/lib/utils';
+import { AgentDots } from '@/components/ui/agent-loader';
 import { useCampaignMutations, useConnectAccountQuery } from '@dl/api';
 import { toast } from 'sonner';
 
@@ -762,7 +762,7 @@ function StepReview({
           disabled={isSubmitting}
         >
           {isSubmitting ? (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            <AgentDots size="sm" />
           ) : isActive ? (
             <Rocket className="mr-2 h-4 w-4" />
           ) : (

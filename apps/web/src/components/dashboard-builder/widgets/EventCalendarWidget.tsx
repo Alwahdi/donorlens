@@ -17,7 +17,7 @@ export function EventCalendarWidget() {
         {isLoading ? (
           <div className="space-y-2">
             {[...Array(3)].map((_, i) => (
-              <div key={i} className="h-12 rounded bg-muted/30 animate-pulse" />
+              <div key={i} className="h-12 rounded agent-shimmer" />
             ))}
           </div>
         ) : events.length === 0 ? (

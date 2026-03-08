@@ -17,52 +17,59 @@ import {
   ArrowUp,
   LayoutDashboard,
   Heart,
+  Brain,
+  Target,
+  Filter,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useDonix } from '@/providers/DonixProvider';
 import { DonixMessage } from '@/components/donix/DonixMessage';
-import { DonixToolChip } from '@/components/donix/DonixToolChip';
+import { DonixAgentTimeline } from '@/components/donix/DonixAgentTimeline';
 import { useCurrentUser } from '@/hooks/useAuth';
 import { containerVariants, itemVariants } from '@/lib/motion';
 
 const CAPABILITIES = [
   {
     icon: Users,
-    title: 'Donor Insights',
-    description: 'Search donors, analyze giving patterns, and get AI-powered insights.',
-    prompt: 'Show me top donors this month',
+    title: 'Donor Intelligence',
+    description: 'Search donors, analyze patterns, predict behavior, and get actionable recommendations.',
+    prompt: 'Show me my top 10 donors this month with their giving trends',
     color: 'text-primary',
+    gradient: 'from-primary/10 to-primary/5',
   },
   {
     icon: BarChart3,
-    title: 'Campaign Stats',
-    description: 'Track campaign progress, revenue, and donor engagement in real time.',
-    prompt: 'What campaigns are currently active?',
+    title: 'Campaign Analytics',
+    description: 'Track performance, forecast outcomes, and get optimization suggestions in real time.',
+    prompt: 'Analyze our active campaigns and suggest improvements',
     color: 'text-violet-600 dark:text-violet-400',
+    gradient: 'from-violet-500/10 to-violet-500/5',
   },
   {
     icon: Mail,
-    title: 'Personalized Outreach',
-    description: 'Draft thank-you notes, follow-ups, and re-engagement emails instantly.',
-    prompt: 'Draft a thank-you email for our recent donors',
+    title: 'Smart Outreach',
+    description: 'Draft personalized emails, thank-yous, and re-engagement campaigns instantly.',
+    prompt: 'Draft a personalized thank-you email for our top donor this month',
     color: 'text-emerald-600 dark:text-emerald-400',
+    gradient: 'from-emerald-500/10 to-emerald-500/5',
   },
   {
-    icon: Search,
-    title: 'Smart Segments',
-    description: 'Build contact segments by donation amount, frequency, or engagement.',
-    prompt: 'Create a segment of lapsed donors from the last year',
+    icon: Brain,
+    title: 'Predictive Insights',
+    description: 'Forecast donor behavior, identify at-risk relationships, and surface hidden opportunities.',
+    prompt: 'Find donors at risk of lapsing and suggest retention strategies',
     color: 'text-amber-600 dark:text-amber-400',
+    gradient: 'from-amber-500/10 to-amber-500/5',
   },
 ];
 
-const SUGGESTED_PROMPTS = [
-  'Show me top donors this month',
-  'Draft a thank-you email for recent donors',
-  'What campaigns are currently active?',
-  'Analyze our donor retention rate',
-  "Find donors who haven't given in 6 months",
-  "What's the average donation this quarter?",
+const QUICK_PROMPTS = [
+  { text: 'Show me donation trends this quarter', icon: TrendingUp },
+  { text: 'Draft a re-engagement email for lapsed donors', icon: Mail },
+  { text: 'Build a segment of major gift prospects', icon: Filter },
+  { text: 'What\'s our donor retention rate?', icon: Target },
+  { text: 'Compare campaign performance year-over-year', icon: BarChart3 },
+  { text: 'Find donors who increased their giving', icon: Search },
 ];
 
 function getGreeting(): string {
@@ -127,16 +134,26 @@ export default function DonixFullPage() {
         variants={itemVariants}
         className="flex w-64 shrink-0 flex-col gap-3 border-r border-border/40 p-4"
       >
-        {/* Brand + identity */}
         <div className="flex items-center gap-3 px-1 py-1">
-          <Sparkles className={cn('h-5 w-5 shrink-0 text-violet-500', isStreaming && 'animate-orb-think')} />
+          <div className="relative">
+            <div className={cn(
+              'flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-violet-500 to-violet-600 shadow-sm shadow-violet-500/20',
+              isStreaming && 'animate-orb-think'
+            )}>
+              <Sparkles className="h-4 w-4 text-white" />
+            </div>
+            {isStreaming && (
+              <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-background bg-emerald-400">
+                <span className="absolute inset-0 animate-ping rounded-full bg-emerald-400" />
+              </span>
+            )}
+          </div>
           <div>
             <p className="text-[13px] font-semibold text-foreground">Donix</p>
-            <p className="text-[11px] text-muted-foreground">AI co-pilot</p>
+            <p className="text-[10px] text-muted-foreground">AI co-pilot</p>
           </div>
         </div>
 
-        {/* New conversation */}
         <button
           onClick={clearConversation}
           className={cn(
@@ -149,7 +166,6 @@ export default function DonixFullPage() {
           New conversation
         </button>
 
-        {/* Capabilities */}
         <div className="space-y-1">
           <p className="px-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-muted-foreground/50">
             Capabilities
@@ -178,17 +194,15 @@ export default function DonixFullPage() {
 
         <div className="border-t border-border/50" />
 
-        {/* Tips */}
         <div className="px-1 py-2">
           <div className="mb-1.5 flex items-center gap-1.5">
             <Zap className="h-3 w-3 text-muted-foreground/50" />
             <span className="text-[10px] font-semibold uppercase tracking-[0.06em] text-muted-foreground/50">
-              Quick tip
+              Powered by
             </span>
           </div>
           <p className="text-[11px] leading-relaxed text-muted-foreground">
-            Ask Donix to search donors, pull stats, or draft outreach. It has access to your live
-            CRM data.
+            Donix analyzes your live CRM data to deliver insights, draft outreach, and automate workflows.
           </p>
         </div>
 
@@ -202,10 +216,8 @@ export default function DonixFullPage() {
           </button>
         )}
 
-        {/* Spacer */}
         <div className="flex-1" />
 
-        {/* Go to Dashboard link */}
         <Link
           href="/dashboard"
           className={cn(
@@ -222,18 +234,17 @@ export default function DonixFullPage() {
       {/* ── Main chat area ───────────────────────────────────────────────── */}
       <motion.div variants={itemVariants} className="flex flex-1 flex-col overflow-hidden">
         {/* Header */}
-        <div className="flex h-12 shrink-0 items-center justify-between border-b border-border/60 px-6">
-          <div className="flex items-center gap-2">
+        <div className="flex h-13 shrink-0 items-center justify-between border-b border-border/60 px-6">
+          <div className="flex items-center gap-2.5">
             <MessageSquare className="h-4 w-4 text-muted-foreground" />
             <span className="text-[13px] font-medium text-foreground">
               {conversationId ? 'Active conversation' : 'New conversation'}
             </span>
             {isStreaming && (
-              <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
-                <span className="inline-flex gap-0.5">
-                  <span className="h-1 w-1 animate-bounce rounded-full bg-primary [animation-delay:0ms]" />
-                  <span className="h-1 w-1 animate-bounce rounded-full bg-primary [animation-delay:150ms]" />
-                  <span className="h-1 w-1 animate-bounce rounded-full bg-primary [animation-delay:300ms]" />
+              <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                <span className="relative flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
                 </span>
                 thinking
               </span>
@@ -241,9 +252,9 @@ export default function DonixFullPage() {
           </div>
           <div className="flex items-center gap-3">
             {conversationId && (
-              <div className="flex items-center gap-1">
-                <span className="h-1.5 w-1.5 rounded-full bg-primary animate-pulse" />
-                <span className="text-[10px] font-medium text-primary">Live</span>
+              <div className="flex items-center gap-1.5">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                <span className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400">Connected</span>
               </div>
             )}
             <div className="flex items-center gap-1.5">
@@ -254,17 +265,26 @@ export default function DonixFullPage() {
         </div>
 
         {/* Messages */}
-        <div className="flex-1 overflow-y-auto px-6 py-5 scrollbar-thin">
+        <div className="flex-1 overflow-y-auto px-6 py-5 scrollbar-thin min-h-0">
           {isEmpty ? (
             <div className="flex h-full flex-col items-center justify-center gap-8 py-8">
-              <div className="flex flex-col items-center gap-3 text-center">
-                <Sparkles className="h-8 w-8 text-violet-500" />
+              {/* Hero */}
+              <div className="flex flex-col items-center gap-4 text-center">
+                <div className="relative">
+                  <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500/20 via-primary/10 to-blue-500/20 ring-1 ring-primary/10">
+                    <Sparkles className="h-8 w-8 text-primary" />
+                  </div>
+                  <div className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500 ring-2 ring-background">
+                    <span className="text-[9px] font-bold text-white">AI</span>
+                  </div>
+                </div>
                 <div>
-                  <h2 className="text-[18px] font-semibold tracking-tight text-foreground">
+                  <h2 className="text-[20px] font-semibold tracking-tight text-foreground">
                     {getGreeting()}, {firstName}
                   </h2>
-                  <p className="mt-1 text-[13px] text-muted-foreground">
-                    Ask me anything about your donors, campaigns, or get instant insights.
+                  <p className="mt-1 max-w-md text-[13px] leading-relaxed text-muted-foreground">
+                    I can analyze your donors, forecast campaigns, draft outreach,
+                    and surface insights from your data in real time.
                   </p>
                 </div>
               </div>
@@ -278,13 +298,16 @@ export default function DonixFullPage() {
                       key={cap.title}
                       onClick={() => sendMessage(cap.prompt)}
                       className={cn(
-                        'group flex items-start gap-3 rounded-lg p-4 text-left',
-                        'transition-colors hover:bg-accent'
+                        'group flex items-start gap-3 rounded-xl border border-border/40 p-4 text-left',
+                        'transition-all duration-150 hover:border-primary/20 hover:shadow-sm',
+                        `bg-gradient-to-br ${cap.gradient}`
                       )}
                     >
-                      <Icon className={cn('mt-0.5 h-5 w-5 shrink-0', cap.color)} />
-                      <div>
-                        <p className="text-[12px] font-semibold text-foreground">{cap.title}</p>
+                      <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-background/80 ring-1 ring-border/30">
+                        <Icon className={cn('h-4 w-4', cap.color)} />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[13px] font-semibold text-foreground">{cap.title}</p>
                         <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
                           {cap.description}
                         </p>
@@ -294,21 +317,25 @@ export default function DonixFullPage() {
                 })}
               </div>
 
-              {/* Suggested prompts */}
+              {/* Quick prompt pills */}
               <div className="flex w-full max-w-2xl flex-wrap justify-center gap-2">
-                {SUGGESTED_PROMPTS.map((prompt) => (
-                  <button
-                    key={prompt}
-                    onClick={() => sendMessage(prompt)}
-                    className={cn(
-                      'rounded-full px-3 py-1.5 text-[11px] font-medium',
-                      'text-muted-foreground transition-colors',
-                      'hover:bg-accent hover:text-foreground'
-                    )}
-                  >
-                    {prompt}
-                  </button>
-                ))}
+                {QUICK_PROMPTS.map((prompt) => {
+                  const Icon = prompt.icon;
+                  return (
+                    <button
+                      key={prompt.text}
+                      onClick={() => sendMessage(prompt.text)}
+                      className={cn(
+                        'inline-flex items-center gap-1.5 rounded-full border border-border/40 px-3 py-1.5',
+                        'text-[11px] font-medium text-muted-foreground',
+                        'transition-all duration-150 hover:border-primary/30 hover:bg-primary/5 hover:text-foreground'
+                      )}
+                    >
+                      <Icon className="h-3 w-3" />
+                      {prompt.text}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           ) : (
@@ -317,18 +344,17 @@ export default function DonixFullPage() {
                 <DonixMessage key={msg.id} message={msg} />
               ))}
 
+              {/* Active agent timeline */}
               {activeToolCalls.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 animate-msg-in">
-                  {activeToolCalls.map((tc) => (
-                    <DonixToolChip key={tc.id} toolCall={tc} />
-                  ))}
+                <div className="animate-msg-in">
+                  <DonixAgentTimeline toolCalls={activeToolCalls} isStreaming={isStreaming} />
                 </div>
               )}
 
               {streamingText && (
                 <div className="animate-msg-in max-w-[85%] rounded-2xl rounded-bl-sm bg-muted/60 px-4 py-3 text-[13px] leading-relaxed text-foreground">
                   {streamingText}
-                  <span className="ml-0.5 inline-block h-4 w-0.5 animate-pulse bg-primary align-middle" />
+                  <span className="ml-0.5 inline-block h-4 w-[3px] animate-pulse rounded-full bg-primary align-middle" />
                 </div>
               )}
 
@@ -342,8 +368,8 @@ export default function DonixFullPage() {
           <div className="mx-auto max-w-2xl">
             <div
               className={cn(
-                'flex items-end gap-3 rounded-xl bg-muted/40 px-4 py-3',
-                'transition-colors focus-within:bg-muted/60'
+                'flex items-end gap-3 rounded-xl border border-border/60 bg-background px-4 py-3',
+                'transition-all duration-150 focus-within:border-primary/40 focus-within:ring-2 focus-within:ring-primary/10'
               )}
             >
               <textarea
@@ -371,17 +397,17 @@ export default function DonixFullPage() {
                 aria-label="Send message"
                 className={cn(
                   'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-                  'text-muted-foreground',
+                  'bg-primary text-primary-foreground',
                   'transition-all duration-150',
-                  'hover:text-foreground active:scale-95',
+                  'hover:bg-primary/90 active:scale-95',
                   'disabled:cursor-not-allowed disabled:opacity-40'
                 )}
               >
-                <ArrowUp className="h-4 w-4" />
+                <ArrowUp className="h-4 w-4" strokeWidth={2.5} />
               </button>
             </div>
             <p className="mt-2 text-center text-[11px] text-muted-foreground/40">
-              Enter to send · Shift+Enter for newline · Donix has access to live CRM data
+              Enter to send · Shift+Enter for newline · Connected to live CRM data
             </p>
           </div>
         </div>

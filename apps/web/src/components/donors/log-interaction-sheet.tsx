@@ -14,6 +14,8 @@ import {
 } from '@dl/ui/components/ui/form';
 import { Input } from '@dl/ui/components/ui/input';
 import { Textarea } from '@dl/ui/components/ui/textarea';
+import { SmartInput } from '@/components/ui/smart-input';
+import { recordFieldValues } from '@/hooks/useFieldHistory';
 import {
   Select,
   SelectContent,
@@ -96,6 +98,7 @@ export function LogInteractionSheet({
       },
       {
         onSuccess: () => {
+          recordFieldValues({ 'interaction:subject': values.subject });
           toast.success('Interaction logged');
           onSuccess?.();
           onClose();
@@ -150,9 +153,11 @@ export function LogInteractionSheet({
             <FormItem>
               <FormLabel className="text-[12px]">Subject *</FormLabel>
               <FormControl>
-                <Input
+                <SmartInput
+                  fieldKey="interaction:subject"
                   placeholder="Follow-up call about annual fund"
                   className="h-8 text-[13px]"
+                  onSuggestionSelect={(v) => field.onChange(v)}
                   {...field}
                 />
               </FormControl>

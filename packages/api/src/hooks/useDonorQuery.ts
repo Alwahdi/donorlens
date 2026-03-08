@@ -14,7 +14,8 @@ export function useDonorListQuery(filters: DonorListFilters = {}) {
   return useQuery<Donor[]>({
     queryKey: donorKeys.list(filters),
     queryFn: () => donorApi.list(filters),
-    staleTime: 60 * 1000, // 1 minute
+    staleTime: 15_000,
+    refetchOnMount: 'always',
   });
 }
 
@@ -23,6 +24,7 @@ export function useDonorQuery(id: string) {
     queryKey: donorKeys.detail(id),
     queryFn: () => donorApi.getById(id),
     enabled: !!id,
-    staleTime: 60 * 1000,
+    staleTime: 15_000,
+    refetchOnMount: 'always',
   });
 }

@@ -5,7 +5,8 @@ export function useDashboardStatsQuery(params?: { from?: string; to?: string }) 
   return useQuery({
     queryKey: ['dashboard-stats', params?.from, params?.to],
     queryFn: () => dashboardApi.getStats(params),
-    staleTime: 60_000,
-    refetchInterval: 5 * 60_000,
+    staleTime: 15_000,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
   });
 }

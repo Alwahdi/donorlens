@@ -16,7 +16,7 @@ export function DonorSegmentsWidget() {
       </CardHeader>
       <CardContent className="pt-0">
         {isLoading ? (
-          <div className="h-48 rounded-md bg-muted/30 animate-pulse" />
+          <div className="h-48 rounded-md agent-shimmer" />
         ) : (
           <BarChart
             data={stats?.charts.donorSegments ?? []}

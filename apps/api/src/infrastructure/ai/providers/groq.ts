@@ -177,7 +177,7 @@ class GroqProvider {
    */
   private parseFailedGeneration(gen: string): { id: string; name: string; input: Record<string, unknown> } | null {
     try {
-      const match = gen.match(/<function=(\w+)\s*(\{[\s\S]*?\})\s*<\/function>/);
+      const match = gen.match(/<function=(\w+)\s*(\{[\s\S]*\})\s*>?\s*<\/function>/);
       if (!match) return null;
       const name = match[1];
       const input = JSON.parse(match[2]);

@@ -5,6 +5,14 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@dl/ui/components/ui/dialog';
+import {
   Form,
   FormField,
   FormItem,
@@ -35,10 +43,10 @@ import {
 import { Switch } from '@dl/ui/components/ui/switch';
 import { Label } from '@dl/ui/components/ui/label';
 import { toast } from 'sonner';
-import { Check, ChevronsUpDown, UserPlus, Loader2, RefreshCw } from 'lucide-react';
+import { Check, ChevronsUpDown, UserPlus, RefreshCw } from 'lucide-react';
+import { AgentDots } from '@/components/ui/agent-loader';
 import { useDonorListQuery, useDonorMutations, useCampaignListQuery } from '@dl/api';
 import type { Donor } from '@dl/api';
-import { EntityFormSheet } from '@/components/ui/entity-form-sheet';
 import { useDonations } from '@/hooks/use-donations';
 
 // ─── Schema ───────────────────────────────────────────────────────────────────
@@ -61,6 +69,9 @@ const recordDonationSchema = z.object({
   }),
   transactionRef: z.string().max(255).optional(),
   checkNumber: z.string().max(100).optional(),
+  cardLast4: z.string().max(4).optional(),
+  cardBrand: z.string().optional(),
+  cardholderName: z.string().optional(),
   notes: z.string().optional(),
   isRecurring: z.boolean().optional(),
   recurringFrequency: z.enum(['monthly', 'quarterly', 'annually']).optional(),
@@ -74,6 +85,7 @@ interface RecordDonationSheetProps {
   open: boolean;
   onClose: () => void;
   onSuccess?: (values: RecordDonationValues) => void;
+  defaultCampaignId?: string;
 }
 
 
@@ -81,7 +93,7 @@ function getDonorDisplayName(d: Donor) {
   return [d.firstName, d.lastName].filter(Boolean).join(' ') || 'Unnamed';
 }
 
-export function RecordDonationSheet({ open, onClose, onSuccess }: RecordDonationSheetProps) {
+export function RecordDonationSheet({ open, onClose, onSuccess, defaultCampaignId }: RecordDonationSheetProps) {
   const { createDonation } = useDonations();
   const today = new Date().toISOString().split('T')[0]!;
 
@@ -112,7 +124,7 @@ export function RecordDonationSheet({ open, onClose, onSuccess }: RecordDonation
       donorName: '',
       amount: undefined,
       date: today,
-      campaign: '',
+      campaign: defaultCampaignId || '',
       paymentMethod: undefined,
       notes: '',
     },
@@ -164,13 +176,23 @@ export function RecordDonationSheet({ open, onClose, onSuccess }: RecordDonation
   const selectedPaymentMethod = form.watch('paymentMethod');
   const showTransactionRef = ['zelle', 'venmo', 'paypal'].includes(selectedPaymentMethod ?? '');
   const showCheckNumber = selectedPaymentMethod === 'check';
+  const showCardFields = selectedPaymentMethod === 'card';
+
+  const handleClose = () => {
+    form.reset({ date: today });
+    resetDonorPicker();
+    onClose();
+  };
 
   const handleSubmit = form.handleSubmit(async (values) => {
     try {
-      // Append transaction ref / check number to notes (no dedicated DB columns)
+      // Append payment details to notes (no dedicated DB columns)
       let notes = values.notes || '';
       if (values.transactionRef) notes = `${notes}\nTransaction Ref: ${values.transactionRef}`.trim();
       if (values.checkNumber) notes = `${notes}\nCheck #: ${values.checkNumber}`.trim();
+      if (values.cardLast4) notes = `${notes}\nCard: ****${values.cardLast4}`.trim();
+      if (values.cardBrand) notes = `${notes}\nBrand: ${values.cardBrand}`.trim();
+      if (values.cardholderName) notes = `${notes}\nCardholder: ${values.cardholderName}`.trim();
 
       await createDonation({
         donorName: values.donorName,
@@ -192,365 +214,441 @@ export function RecordDonationSheet({ open, onClose, onSuccess }: RecordDonation
   });
 
   return (
-    <EntityFormSheet
-      open={open}
-      onClose={() => {
-        form.reset({ date: today });
-        resetDonorPicker();
-        onClose();
-      }}
-      title="Record Donation"
-      subtitle="Log a new donation transaction"
-      onSubmit={handleSubmit}
-      isSubmitting={isSubmitting}
-      submitLabel="Record Donation"
-    >
-      <Form {...form}>
-        <FormField
-          control={form.control}
-          name="donorName"
-          render={({ field }) => (
-            <FormItem className="flex flex-col">
-              <FormLabel className="text-[12px]">Donor *</FormLabel>
-              <Popover
-                open={donorPopoverOpen}
-                onOpenChange={(v) => {
-                  setDonorPopoverOpen(v);
-                  if (!v) resetDonorPicker();
-                }}
-              >
-                <PopoverTrigger asChild>
-                  <FormControl>
-                    <Button
-                      variant="outline"
-                      role="combobox"
-                      aria-expanded={donorPopoverOpen}
-                      className="h-8 w-full justify-between text-[13px] font-normal"
+    <Dialog open={open} onOpenChange={(v) => { if (!v) handleClose(); }}>
+      <DialogContent className="sm:max-w-[520px] max-h-[85vh] flex flex-col">
+        <DialogHeader>
+          <DialogTitle>Record Donation</DialogTitle>
+          <DialogDescription>Log a new donation transaction</DialogDescription>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit} className="flex-1 min-h-0 overflow-y-auto px-0.5 -mx-0.5">
+          <Form {...form}>
+            <div className="space-y-4">
+              <FormField
+                control={form.control}
+                name="donorName"
+                render={({ field }) => (
+                  <FormItem className="flex flex-col">
+                    <FormLabel className="text-[12px]">Donor *</FormLabel>
+                    <Popover
+                      open={donorPopoverOpen}
+                      onOpenChange={(v) => {
+                        setDonorPopoverOpen(v);
+                        if (!v) resetDonorPicker();
+                      }}
                     >
-                      {field.value || (
-                        <span className="text-muted-foreground">Search or create donor...</span>
-                      )}
-                      <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
-                    </Button>
-                  </FormControl>
-                </PopoverTrigger>
-                <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
-                  {creatingNewDonor ? (
-                    <div className="p-3 space-y-2">
-                      <p className="text-xs font-medium text-muted-foreground mb-2">New Donor</p>
-                      <div className="grid grid-cols-2 gap-2">
-                        <Input
-                          placeholder="First name"
-                          className="h-8 text-[13px]"
-                          value={newDonorFirstName}
-                          onChange={(e) => setNewDonorFirstName(e.target.value)}
-                          autoFocus
-                        />
-                        <Input
-                          placeholder="Last name"
-                          className="h-8 text-[13px]"
-                          value={newDonorLastName}
-                          onChange={(e) => setNewDonorLastName(e.target.value)}
-                        />
-                      </div>
-                      <Input
-                        placeholder="Email (optional)"
-                        type="email"
-                        className="h-8 text-[13px]"
-                        value={newDonorEmail}
-                        onChange={(e) => setNewDonorEmail(e.target.value)}
-                      />
-                      <div className="flex gap-2 pt-1">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="flex-1 h-7 text-[12px]"
-                          onClick={() => setCreatingNewDonor(false)}
-                        >
-                          Back
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          className="flex-1 h-7 text-[12px]"
-                          onClick={handleCreateNewDonor}
-                          disabled={createDonorMutation.isPending}
-                        >
-                          {createDonorMutation.isPending ? (
-                            <Loader2 className="h-3 w-3 animate-spin mr-1" />
-                          ) : null}
-                          Create
-                        </Button>
-                      </div>
-                    </div>
-                  ) : (
-                    <Command shouldFilter={false}>
-                      <CommandInput
-                        placeholder="Search donors..."
-                        value={donorSearch}
-                        onValueChange={setDonorSearch}
-                      />
-                      <CommandList>
-                        <CommandEmpty className="py-3 text-center text-xs text-muted-foreground">
-                          {donorsLoading ? 'Loading...' : 'No donors found.'}
-                        </CommandEmpty>
-                        <CommandGroup>
-                          {filteredDonors.slice(0, 50).map((donor) => {
-                            const name = getDonorDisplayName(donor);
-                            const isSelected = field.value === name;
-                            return (
-                              <CommandItem
-                                key={donor.id}
-                                value={donor.id}
-                                onSelect={() => selectDonor(donor)}
-                                className="cursor-pointer"
+                      <PopoverTrigger asChild>
+                        <FormControl>
+                          <Button
+                            variant="outline"
+                            role="combobox"
+                            aria-expanded={donorPopoverOpen}
+                            className="h-8 w-full justify-between text-[13px] font-normal"
+                          >
+                            {field.value || (
+                              <span className="text-muted-foreground">Search or create donor...</span>
+                            )}
+                            <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
+                          </Button>
+                        </FormControl>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+                        {creatingNewDonor ? (
+                          <div className="p-3 space-y-2">
+                            <p className="text-xs font-medium text-muted-foreground mb-2">New Donor</p>
+                            <div className="grid grid-cols-2 gap-2">
+                              <Input
+                                placeholder="First name"
+                                className="h-8 text-[13px]"
+                                value={newDonorFirstName}
+                                onChange={(e) => setNewDonorFirstName(e.target.value)}
+                                autoFocus
+                              />
+                              <Input
+                                placeholder="Last name"
+                                className="h-8 text-[13px]"
+                                value={newDonorLastName}
+                                onChange={(e) => setNewDonorLastName(e.target.value)}
+                              />
+                            </div>
+                            <Input
+                              placeholder="Email (optional)"
+                              type="email"
+                              className="h-8 text-[13px]"
+                              value={newDonorEmail}
+                              onChange={(e) => setNewDonorEmail(e.target.value)}
+                            />
+                            <div className="flex gap-2 pt-1">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="flex-1 h-7 text-[12px]"
+                                onClick={() => setCreatingNewDonor(false)}
                               >
-                                <Check
-                                  className={`mr-2 h-3.5 w-3.5 ${isSelected ? 'opacity-100' : 'opacity-0'}`}
-                                />
-                                <div className="flex-1 min-w-0">
-                                  <span className="text-[13px]">{name}</span>
-                                  {donor.email && (
-                                    <span className="ml-2 text-xs text-muted-foreground truncate">
-                                      {donor.email}
+                                Back
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                className="flex-1 h-7 text-[12px]"
+                                onClick={handleCreateNewDonor}
+                                disabled={createDonorMutation.isPending}
+                              >
+                                {createDonorMutation.isPending ? (
+                                  <AgentDots size="sm" />
+                                ) : null}
+                                Create
+                              </Button>
+                            </div>
+                          </div>
+                        ) : (
+                          <Command shouldFilter={false}>
+                            <CommandInput
+                              placeholder="Search donors..."
+                              value={donorSearch}
+                              onValueChange={setDonorSearch}
+                            />
+                            <CommandList>
+                              <CommandEmpty className="py-3 text-center text-xs text-muted-foreground">
+                                {donorsLoading ? 'Loading...' : 'No donors found.'}
+                              </CommandEmpty>
+                              <CommandGroup>
+                                {filteredDonors.slice(0, 50).map((donor) => {
+                                  const name = getDonorDisplayName(donor);
+                                  const isSelected = field.value === name;
+                                  return (
+                                    <CommandItem
+                                      key={donor.id}
+                                      value={donor.id}
+                                      onSelect={() => selectDonor(donor)}
+                                      className="cursor-pointer"
+                                    >
+                                      <Check
+                                        className={`mr-2 h-3.5 w-3.5 ${isSelected ? 'opacity-100' : 'opacity-0'}`}
+                                      />
+                                      <div className="flex-1 min-w-0">
+                                        <span className="text-[13px]">{name}</span>
+                                        {donor.email && (
+                                          <span className="ml-2 text-xs text-muted-foreground truncate">
+                                            {donor.email}
+                                          </span>
+                                        )}
+                                      </div>
+                                    </CommandItem>
+                                  );
+                                })}
+                              </CommandGroup>
+                              <CommandSeparator />
+                              <CommandGroup>
+                                <CommandItem
+                                  onSelect={() => {
+                                    if (donorSearch.trim()) {
+                                      const parts = donorSearch.trim().split(' ');
+                                      setNewDonorFirstName(parts[0] || '');
+                                      setNewDonorLastName(parts.slice(1).join(' '));
+                                    }
+                                    setCreatingNewDonor(true);
+                                  }}
+                                  className="cursor-pointer"
+                                >
+                                  <UserPlus className="mr-2 h-3.5 w-3.5" />
+                                  <span className="text-[13px]">Create new donor</span>
+                                  {donorSearch.trim() && (
+                                    <span className="ml-1 text-xs text-muted-foreground">
+                                      "{donorSearch.trim()}"
                                     </span>
                                   )}
-                                </div>
-                              </CommandItem>
-                            );
-                          })}
-                        </CommandGroup>
-                        <CommandSeparator />
-                        <CommandGroup>
-                          <CommandItem
-                            onSelect={() => {
-                              if (donorSearch.trim()) {
-                                const parts = donorSearch.trim().split(' ');
-                                setNewDonorFirstName(parts[0] || '');
-                                setNewDonorLastName(parts.slice(1).join(' '));
-                              }
-                              setCreatingNewDonor(true);
-                            }}
-                            className="cursor-pointer"
-                          >
-                            <UserPlus className="mr-2 h-3.5 w-3.5" />
-                            <span className="text-[13px]">Create new donor</span>
-                            {donorSearch.trim() && (
-                              <span className="ml-1 text-xs text-muted-foreground">
-                                "{donorSearch.trim()}"
-                              </span>
-                            )}
-                          </CommandItem>
-                        </CommandGroup>
-                      </CommandList>
-                    </Command>
+                                </CommandItem>
+                              </CommandGroup>
+                            </CommandList>
+                          </Command>
+                        )}
+                      </PopoverContent>
+                    </Popover>
+                    <FormMessage className="text-[11px]" />
+                  </FormItem>
+                )}
+              />
+
+              <div className="grid grid-cols-2 gap-3">
+                <FormField
+                  control={form.control}
+                  name="amount"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-[12px]">Amount (USD) *</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          min={1}
+                          step={1}
+                          placeholder="1000"
+                          className="h-8 text-[13px]"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage className="text-[11px]" />
+                    </FormItem>
                   )}
-                </PopoverContent>
-              </Popover>
-              <FormMessage className="text-[11px]" />
-            </FormItem>
-          )}
-        />
+                />
 
-        <div className="grid grid-cols-2 gap-3">
-          <FormField
-            control={form.control}
-            name="amount"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel className="text-[12px]">Amount (USD) *</FormLabel>
-                <FormControl>
-                  <Input
-                    type="number"
-                    min={1}
-                    step={1}
-                    placeholder="1000"
-                    className="h-8 text-[13px]"
-                    {...field}
-                  />
-                </FormControl>
-                <FormMessage className="text-[11px]" />
-              </FormItem>
-            )}
-          />
+                <FormField
+                  control={form.control}
+                  name="date"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-[12px]">Date *</FormLabel>
+                      <FormControl>
+                        <Input type="date" className="h-8 text-[13px]" {...field} />
+                      </FormControl>
+                      <FormMessage className="text-[11px]" />
+                    </FormItem>
+                  )}
+                />
+              </div>
 
-          <FormField
-            control={form.control}
-            name="date"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel className="text-[12px]">Date *</FormLabel>
-                <FormControl>
-                  <Input type="date" className="h-8 text-[13px]" {...field} />
-                </FormControl>
-                <FormMessage className="text-[11px]" />
-              </FormItem>
-            )}
-          />
-        </div>
+              <FormField
+                control={form.control}
+                name="paymentMethod"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-[12px]">Payment Method *</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <FormControl>
+                        <SelectTrigger className="h-8 text-[13px]">
+                          <SelectValue placeholder="Select method" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="card">Credit Card</SelectItem>
+                        <SelectItem value="bank">Bank Transfer (ACH)</SelectItem>
+                        <SelectItem value="zelle">Zelle</SelectItem>
+                        <SelectItem value="venmo">Venmo</SelectItem>
+                        <SelectItem value="paypal">PayPal</SelectItem>
+                        <SelectItem value="cash">Cash</SelectItem>
+                        <SelectItem value="check">Check</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage className="text-[11px]" />
+                  </FormItem>
+                )}
+              />
 
-        <FormField
-          control={form.control}
-          name="paymentMethod"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel className="text-[12px]">Payment Method *</FormLabel>
-              <Select onValueChange={field.onChange} defaultValue={field.value}>
-                <FormControl>
-                  <SelectTrigger className="h-8 text-[13px]">
-                    <SelectValue placeholder="Select method" />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  <SelectItem value="card">Credit Card</SelectItem>
-                  <SelectItem value="bank">Bank Transfer (ACH)</SelectItem>
-                  <SelectItem value="zelle">Zelle</SelectItem>
-                  <SelectItem value="venmo">Venmo</SelectItem>
-                  <SelectItem value="paypal">PayPal</SelectItem>
-                  <SelectItem value="cash">Cash</SelectItem>
-                  <SelectItem value="check">Check</SelectItem>
-                </SelectContent>
-              </Select>
-              <FormMessage className="text-[11px]" />
-            </FormItem>
-          )}
-        />
-
-        {showTransactionRef && (
-          <FormField
-            control={form.control}
-            name="transactionRef"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel className="text-[12px]">Transaction Reference</FormLabel>
-                <FormControl>
-                  <Input
-                    placeholder="Transaction ID or confirmation number"
-                    className="h-8 text-[13px]"
-                    {...field}
-                  />
-                </FormControl>
-                <FormMessage className="text-[11px]" />
-              </FormItem>
-            )}
-          />
-        )}
-
-        {showCheckNumber && (
-          <FormField
-            control={form.control}
-            name="checkNumber"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel className="text-[12px]">Check Number</FormLabel>
-                <FormControl>
-                  <Input
-                    placeholder="e.g. 1234"
-                    className="h-8 text-[13px]"
-                    {...field}
-                  />
-                </FormControl>
-                <FormMessage className="text-[11px]" />
-              </FormItem>
-            )}
-          />
-        )}
-
-        {/* Recurring toggle */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between rounded-lg border border-border/60 px-3 py-2.5">
-            <div className="flex items-center gap-2">
-              <RefreshCw className="h-3.5 w-3.5 text-muted-foreground" />
-              <Label htmlFor="recurring-toggle" className="text-[12px] font-medium cursor-pointer">
-                Recurring donation
-              </Label>
-            </div>
-            <FormField
-              control={form.control}
-              name="isRecurring"
-              render={({ field }) => (
-                <Switch
-                  id="recurring-toggle"
-                  checked={field.value || false}
-                  onCheckedChange={field.onChange}
+              {showTransactionRef && (
+                <FormField
+                  control={form.control}
+                  name="transactionRef"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-[12px]">Transaction Reference</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder="Transaction ID or confirmation number"
+                          className="h-8 text-[13px]"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage className="text-[11px]" />
+                    </FormItem>
+                  )}
                 />
               )}
-            />
-          </div>
-          {isRecurring && (
-            <FormField
-              control={form.control}
-              name="recurringFrequency"
-              render={({ field }) => (
-                <FormItem>
-                  <div className="flex gap-1.5">
-                    {FREQUENCY_OPTIONS.map((opt) => (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        className={`flex-1 rounded-md border px-3 py-1.5 text-[12px] font-medium transition-colors ${
-                          field.value === opt.value
-                            ? 'border-primary bg-primary/10 text-primary'
-                            : 'border-border/60 text-muted-foreground hover:border-border hover:text-foreground'
-                        }`}
-                        onClick={() => field.onChange(opt.value)}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
+
+              {showCheckNumber && (
+                <FormField
+                  control={form.control}
+                  name="checkNumber"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-[12px]">Check Number</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder="e.g. 1234"
+                          className="h-8 text-[13px]"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage className="text-[11px]" />
+                    </FormItem>
+                  )}
+                />
+              )}
+
+              {showCardFields && (
+                <>
+                  <FormField
+                    control={form.control}
+                    name="cardholderName"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-[12px]">Cardholder Name</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Name on card" className="h-8 text-[13px]" {...field} />
+                        </FormControl>
+                        <FormMessage className="text-[11px]" />
+                      </FormItem>
+                    )}
+                  />
+                  <div className="grid grid-cols-2 gap-3">
+                    <FormField
+                      control={form.control}
+                      name="cardLast4"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-[12px]">Last 4 Digits</FormLabel>
+                          <FormControl>
+                            <Input
+                              placeholder="1234"
+                              maxLength={4}
+                              className="h-8 text-[13px] tabular-nums"
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormMessage className="text-[11px]" />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="cardBrand"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-[12px]">Card Brand</FormLabel>
+                          <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <FormControl>
+                              <SelectTrigger className="h-8 text-[13px]">
+                                <SelectValue placeholder="Select brand" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              <SelectItem value="visa">Visa</SelectItem>
+                              <SelectItem value="mastercard">Mastercard</SelectItem>
+                              <SelectItem value="amex">American Express</SelectItem>
+                              <SelectItem value="discover">Discover</SelectItem>
+                              <SelectItem value="other">Other</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <FormMessage className="text-[11px]" />
+                        </FormItem>
+                      )}
+                    />
                   </div>
-                  <FormMessage className="text-[11px]" />
-                </FormItem>
+                </>
               )}
-            />
-          )}
-        </div>
 
-        <FormField
-          control={form.control}
-          name="campaign"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel className="text-[12px]">Campaign</FormLabel>
-              <Select onValueChange={field.onChange} defaultValue={field.value}>
-                <FormControl>
-                  <SelectTrigger className="h-8 text-[13px]">
-                    <SelectValue placeholder="General (no campaign)" />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  <SelectItem value="none">General</SelectItem>
-                  {campaigns.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <FormMessage className="text-[11px]" />
-            </FormItem>
-          )}
-        />
+              {/* Recurring toggle */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between rounded-lg border border-border/60 px-3 py-2.5">
+                  <div className="flex items-center gap-2">
+                    <RefreshCw className="h-3.5 w-3.5 text-muted-foreground" />
+                    <Label htmlFor="recurring-toggle" className="text-[12px] font-medium cursor-pointer">
+                      Recurring donation
+                    </Label>
+                  </div>
+                  <FormField
+                    control={form.control}
+                    name="isRecurring"
+                    render={({ field }) => (
+                      <Switch
+                        id="recurring-toggle"
+                        checked={field.value || false}
+                        onCheckedChange={field.onChange}
+                      />
+                    )}
+                  />
+                </div>
+                {isRecurring && (
+                  <FormField
+                    control={form.control}
+                    name="recurringFrequency"
+                    render={({ field }) => (
+                      <FormItem>
+                        <div className="flex gap-1.5">
+                          {FREQUENCY_OPTIONS.map((opt) => (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              className={`flex-1 rounded-md border px-3 py-1.5 text-[12px] font-medium transition-colors ${
+                                field.value === opt.value
+                                  ? 'border-primary bg-primary/10 text-primary'
+                                  : 'border-border/60 text-muted-foreground hover:border-border hover:text-foreground'
+                              }`}
+                              onClick={() => field.onChange(opt.value)}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                        <FormMessage className="text-[11px]" />
+                      </FormItem>
+                    )}
+                  />
+                )}
+              </div>
 
-        <FormField
-          control={form.control}
-          name="notes"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel className="text-[12px]">Notes</FormLabel>
-              <FormControl>
-                <Textarea
-                  placeholder="Any notes about this donation…"
-                  className="min-h-[80px] resize-none text-[13px]"
-                  {...field}
-                />
-              </FormControl>
-              <FormMessage className="text-[11px]" />
-            </FormItem>
-          )}
-        />
-      </Form>
-    </EntityFormSheet>
+              <FormField
+                control={form.control}
+                name="campaign"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-[12px]">Campaign</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value || 'none'}>
+                      <FormControl>
+                        <SelectTrigger className="h-8 text-[13px]">
+                          <SelectValue placeholder="General (no campaign)" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="none">General</SelectItem>
+                        {campaigns.map((c) => (
+                          <SelectItem key={c.id} value={c.id}>
+                            {c.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage className="text-[11px]" />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="notes"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-[12px]">Notes</FormLabel>
+                    <FormControl>
+                      <Textarea
+                        placeholder="Any notes about this donation..."
+                        className="min-h-[80px] resize-none text-[13px]"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage className="text-[11px]" />
+                  </FormItem>
+                )}
+              />
+            </div>
+          </Form>
+        </form>
+
+        <DialogFooter className="pt-4 border-t border-border/40">
+          <Button type="button" variant="outline" size="sm" onClick={handleClose}>
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            onClick={handleSubmit}
+            disabled={isSubmitting}
+          >
+            {isSubmitting ? <AgentDots size="sm" /> : null}
+            Record Donation
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

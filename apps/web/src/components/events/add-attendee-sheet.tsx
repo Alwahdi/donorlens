@@ -37,12 +37,12 @@ import {
   Search,
   UserPlus,
   Check,
-  Loader2,
   User,
   Mail,
   Phone,
   ArrowLeft,
 } from 'lucide-react';
+import { AgentDots } from '@/components/ui/agent-loader';
 import { useEventMutations, useDonorListQuery } from '@dl/api';
 import type { EventTicket, Donor } from '@dl/api';
 
@@ -235,7 +235,7 @@ export function AddAttendeeSheet({
                   </div>
                 ) : searchLoading ? (
                   <div className="flex items-center justify-center py-12">
-                    <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                    <AgentDots size="sm" />
                   </div>
                 ) : filteredContacts.length > 0 ? (
                   <div className="space-y-1 pt-2">
@@ -297,7 +297,7 @@ export function AddAttendeeSheet({
                             </div>
                           </div>
                           {registering === contact.id ? (
-                            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" />
+                            <AgentDots size="sm" />
                           ) : !already ? (
                             <UserPlus className="h-4 w-4 shrink-0 text-muted-foreground" />
                           ) : null}

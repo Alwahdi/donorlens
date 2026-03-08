@@ -17,6 +17,9 @@ export function usePaymentMutations() {
     mutationFn: paymentApi.refundPayment,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['payments'] });
+      queryClient.invalidateQueries({ queryKey: ['donations'] });
+      queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] });
     },
   });
 
@@ -46,6 +49,8 @@ export function usePaymentMutations() {
     mutationFn: (subscriptionId: string) => paymentApi.cancelRecurringDonation(subscriptionId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['payments'] });
+      queryClient.invalidateQueries({ queryKey: ['donations'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] });
     },
   });
 

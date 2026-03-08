@@ -21,8 +21,8 @@ import {
   Mail,
   Calendar,
   Clock,
-  Loader2,
 } from 'lucide-react';
+import { AgentDots } from '@/components/ui/agent-loader';
 import { containerVariants, itemVariants } from '@/lib/motion';
 import { formatRelativeDate } from '@/lib/format';
 import { useAdminUser, useAdminAuditLogs, adminKeys } from '@/hooks/useAdminQuery';
@@ -78,10 +78,10 @@ export default function AdminUserDetailPage() {
   if (isLoading) {
     return (
       <div className="space-y-6">
-        <div className="h-8 w-64 rounded bg-muted/30 animate-pulse" />
+        <div className="h-8 w-64 rounded agent-shimmer" />
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {[...Array(4)].map((_, i) => (
-            <div key={i} className="h-24 rounded-lg border border-border/40 bg-muted/30 animate-pulse" />
+            <div key={i} className="h-24 rounded-lg border border-border/40 agent-shimmer" />
           ))}
         </div>
       </div>
@@ -178,7 +178,7 @@ export default function AdminUserDetailPage() {
                   onClick={() => revokeAdmin.mutate()}
                   disabled={revokeAdmin.isPending}
                 >
-                  {revokeAdmin.isPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <ShieldOff className="mr-1.5 h-3.5 w-3.5" />}
+                  {revokeAdmin.isPending ? <AgentDots size="sm" /> : <ShieldOff className="mr-1.5 h-3.5 w-3.5" />}
                   Revoke Admin
                 </Button>
               ) : (
@@ -187,7 +187,7 @@ export default function AdminUserDetailPage() {
                   onClick={() => grantAdmin.mutate()}
                   disabled={grantAdmin.isPending}
                 >
-                  {grantAdmin.isPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Shield className="mr-1.5 h-3.5 w-3.5" />}
+                  {grantAdmin.isPending ? <AgentDots size="sm" /> : <Shield className="mr-1.5 h-3.5 w-3.5" />}
                   Grant Admin
                 </Button>
               )}
@@ -197,7 +197,7 @@ export default function AdminUserDetailPage() {
                 onClick={() => disableUser.mutate()}
                 disabled={disableUser.isPending}
               >
-                {disableUser.isPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <UserX className="mr-1.5 h-3.5 w-3.5" />}
+                {disableUser.isPending ? <AgentDots size="sm" /> : <UserX className="mr-1.5 h-3.5 w-3.5" />}
                 Disable User
               </Button>
               <Button
@@ -205,7 +205,7 @@ export default function AdminUserDetailPage() {
                 onClick={() => enableUser.mutate()}
                 disabled={enableUser.isPending}
               >
-                {enableUser.isPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <UserCheck className="mr-1.5 h-3.5 w-3.5" />}
+                {enableUser.isPending ? <AgentDots size="sm" /> : <UserCheck className="mr-1.5 h-3.5 w-3.5" />}
                 Enable User
               </Button>
             </div>

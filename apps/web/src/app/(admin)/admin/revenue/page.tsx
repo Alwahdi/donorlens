@@ -93,7 +93,7 @@ export default function AdminRevenuePage() {
             {Array.from({ length: 4 }).map((_, i) => (
               <div
                 key={i}
-                className="h-24 animate-pulse rounded-lg border border-border/40 bg-muted/30"
+                className="h-24 agent-shimmer rounded-lg border border-border/40"
               />
             ))}
           </div>
@@ -135,7 +135,7 @@ export default function AdminRevenuePage() {
           </CardHeader>
           <CardContent className="pt-0">
             {isLoading ? (
-              <div className="h-64 animate-pulse rounded-md bg-muted/30" />
+              <div className="h-64 agent-shimmer rounded-md" />
             ) : monthlyRevenue.length === 0 ? (
               <div className="flex h-64 items-center justify-center">
                 <div className="text-center">
@@ -175,7 +175,7 @@ export default function AdminRevenuePage() {
             {isLoading ? (
               <div className="space-y-2">
                 {Array.from({ length: 5 }).map((_, i) => (
-                  <div key={i} className="h-10 animate-pulse rounded bg-muted/30" />
+                  <div key={i} className="h-10 agent-shimmer rounded" />
                 ))}
               </div>
             ) : topOrganizations.length === 0 ? (
@@ -240,7 +240,7 @@ export default function AdminRevenuePage() {
             {isLoading ? (
               <div className="space-y-3">
                 {Array.from({ length: 3 }).map((_, i) => (
-                  <div key={i} className="h-12 animate-pulse rounded bg-muted/30" />
+                  <div key={i} className="h-12 agent-shimmer rounded" />
                 ))}
               </div>
             ) : subscriptions.length === 0 ? (

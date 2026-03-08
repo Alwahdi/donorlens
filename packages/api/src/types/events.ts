@@ -245,3 +245,47 @@ export interface CreateAttendeeInput {
   contact_id?: string;
   notes?: string;
 }
+
+// ── Clone / Template / Bulk Types ────────────────────────────────────────────
+
+export interface CloneEventInput {
+  name?: string;
+}
+
+export interface BulkStatusChangeInput {
+  event_ids: string[];
+  target_status: 'published' | 'cancelled' | 'completed';
+}
+
+export interface BulkStatusChangeResult {
+  updated: number;
+  failed: number;
+  errors: string[];
+}
+
+export interface SaveAsTemplateInput {
+  template_name: string;
+}
+
+export interface CreateFromTemplateInput {
+  name: string;
+  start_date: string;
+  end_date?: string;
+  venue_name?: string;
+  venue_address?: string;
+}
+
+export interface TemplateFilters {
+  page?: number;
+  limit?: number;
+}
+
+export interface EventActivityEntry {
+  id: string;
+  eventId: string;
+  action: string;
+  entityType?: string;
+  entityId?: string;
+  details: Record<string, unknown>;
+  createdAt: string;
+}

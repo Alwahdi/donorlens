@@ -44,7 +44,6 @@ import {
   AlertTriangle,
   User,
   CheckCheck,
-  Loader2,
   RefreshCw,
   CalendarClock,
   Ban,
@@ -52,6 +51,7 @@ import {
   MoreHorizontal,
 } from 'lucide-react';
 import { formatCurrency, formatDate, formatRelativeDate } from '@/lib/format';
+import { AgentDots } from '@/components/ui/agent-loader';
 import { getAvatarColor, getInitials } from '@/lib/avatar';
 import { ActivityTimeline, type Activity } from '@/components/timeline/activity-timeline';
 import { AiInsightBanner } from '@/components/ui/ai-insight-banner';
@@ -268,7 +268,7 @@ export default function DonationDetailPage({ params }: { params: Promise<{ id: s
     return (
       <DetailPageShell maxWidth="full">
         <div className="flex items-center justify-center py-20">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+          <AgentDots size="lg" className="text-muted-foreground" />
         </div>
       </DetailPageShell>
     );
@@ -721,7 +721,7 @@ export default function DonationDetailPage({ params }: { params: Promise<{ id: s
                     onClick={() => findAction('cancel-recurring')?.execute(donation, actionDeps)}
                   >
                     {cancelRecurring.isPending ? (
-                      <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                      <AgentDots size="sm" />
                     ) : (
                       <Ban className="mr-1.5 h-3.5 w-3.5" />
                     )}
