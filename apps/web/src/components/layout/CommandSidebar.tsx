@@ -185,11 +185,8 @@ export function CommandSidebar({ collapsed, onToggle }: CommandSidebarProps) {
           <TooltipProvider delayDuration={150}>
             <Tooltip>
               <TooltipTrigger asChild>
-                <div
-                  className="flex h-7 w-7 items-center justify-center rounded-lg"
-                  style={{ background: 'linear-gradient(135deg, #059669 0%, #34d399 100%)' }}
-                >
-                  <Heart className="h-3.5 w-3.5 fill-white text-white" />
+                <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary">
+                  <Heart className="h-3.5 w-3.5 fill-primary-foreground text-primary-foreground" />
                 </div>
               </TooltipTrigger>
               <TooltipContent side="right">DonorLens</TooltipContent>
@@ -197,11 +194,8 @@ export function CommandSidebar({ collapsed, onToggle }: CommandSidebarProps) {
           </TooltipProvider>
         ) : (
           <>
-            <div
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg"
-              style={{ background: 'linear-gradient(135deg, #059669 0%, #34d399 100%)' }}
-            >
-              <Heart className="h-3.5 w-3.5 fill-white text-white" />
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary">
+              <Heart className="h-3.5 w-3.5 fill-primary-foreground text-primary-foreground" />
             </div>
             <span className="text-[13px] font-semibold tracking-tight text-foreground">
               DonorLens
