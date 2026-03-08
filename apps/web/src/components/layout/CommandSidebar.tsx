@@ -40,38 +40,36 @@ import { useInsightUnreadCountQuery } from '@dl/api';
 import { AgentAwarenessDot } from '@/components/ui/agent-loader';
 import { useIsFetching } from '@tanstack/react-query';
 
-
 interface NavItem {
   label: string;
   href: string;
   icon: React.ElementType;
-  color: string;
 }
 
 const MAIN_NAV: NavItem[] = [
-  { label: 'Donix AI', href: '/dashboard/donix', icon: Sparkles, color: 'text-violet-400' },
-  { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, color: 'text-sky-400' },
-  { label: 'Donors', href: '/dashboard/donors', icon: Users, color: 'text-indigo-400' },
-  { label: 'Donations', href: '/dashboard/donations', icon: CreditCard, color: 'text-emerald-400' },
-  { label: 'Campaigns', href: '/dashboard/campaigns', icon: Megaphone, color: 'text-amber-400' },
-  { label: 'Segments', href: '/dashboard/segments', icon: Layers2, color: 'text-pink-400' },
-  { label: 'Tasks', href: '/dashboard/tasks', icon: CheckSquare, color: 'text-teal-400' },
-  { label: 'Automations', href: '/dashboard/automations', icon: Zap, color: 'text-yellow-400' },
-  { label: 'Communications', href: '/dashboard/communications', icon: Mail, color: 'text-rose-400' },
-  { label: 'Events', href: '/dashboard/events', icon: Calendar, color: 'text-orange-400' },
-  { label: 'Recurring', href: '/dashboard/recurring', icon: RefreshCw, color: 'text-lime-400' },
-  { label: 'Pledges', href: '/dashboard/pledges', icon: HandCoins, color: 'text-fuchsia-400' },
-  { label: 'Matching Gifts', href: '/dashboard/matching-gifts', icon: Building2, color: 'text-blue-400' },
-  { label: 'Forms', href: '/dashboard/forms', icon: FileText, color: 'text-purple-400' },
-  { label: 'Tax Receipts', href: '/dashboard/tax-receipts', icon: Receipt, color: 'text-stone-400' },
-  { label: 'Insights', href: '/dashboard/insights', icon: Lightbulb, color: 'text-violet-400' },
-  { label: 'Reports', href: '/dashboard/reports', icon: BarChart3, color: 'text-cyan-400' },
+  { label: 'Donix AI', href: '/dashboard/donix', icon: Sparkles },
+  { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
+  { label: 'Donors', href: '/dashboard/donors', icon: Users },
+  { label: 'Donations', href: '/dashboard/donations', icon: CreditCard },
+  { label: 'Campaigns', href: '/dashboard/campaigns', icon: Megaphone },
+  { label: 'Segments', href: '/dashboard/segments', icon: Layers2 },
+  { label: 'Tasks', href: '/dashboard/tasks', icon: CheckSquare },
+  { label: 'Automations', href: '/dashboard/automations', icon: Zap },
+  { label: 'Communications', href: '/dashboard/communications', icon: Mail },
+  { label: 'Events', href: '/dashboard/events', icon: Calendar },
+  { label: 'Recurring', href: '/dashboard/recurring', icon: RefreshCw },
+  { label: 'Pledges', href: '/dashboard/pledges', icon: HandCoins },
+  { label: 'Matching Gifts', href: '/dashboard/matching-gifts', icon: Building2 },
+  { label: 'Forms', href: '/dashboard/forms', icon: FileText },
+  { label: 'Tax Receipts', href: '/dashboard/tax-receipts', icon: Receipt },
+  { label: 'Insights', href: '/dashboard/insights', icon: Lightbulb },
+  { label: 'Reports', href: '/dashboard/reports', icon: BarChart3 },
 ];
 
 const BOTTOM_NAV: NavItem[] = [
-  { label: 'Settings', href: '/dashboard/settings', icon: Settings, color: 'text-slate-400' },
-  { label: 'Import/Export', href: '/dashboard/import-export', icon: Import, color: 'text-slate-400' },
-  { label: 'Help', href: '/dashboard/help', icon: HelpCircle, color: 'text-slate-400' },
+  { label: 'Settings', href: '/dashboard/settings', icon: Settings },
+  { label: 'Import/Export', href: '/dashboard/import-export', icon: Import },
+  { label: 'Help', href: '/dashboard/help', icon: HelpCircle },
 ];
 
 interface CommandSidebarProps {
@@ -84,7 +82,9 @@ export function CommandSidebar({ collapsed, onToggle }: CommandSidebarProps) {
   const { data: insightUnreadCount } = useInsightUnreadCountQuery();
   const isFetchingCount = useIsFetching();
   const [mounted, setMounted] = useState(false);
-  useEffect(() => { setMounted(true); }, []);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
   const isFetching = mounted && isFetchingCount > 0;
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -116,16 +116,16 @@ export function CommandSidebar({ collapsed, onToggle }: CommandSidebarProps) {
           'group relative flex items-center rounded-lg text-[13px] font-medium transition-all duration-100',
           collapsed ? 'h-9 w-9 justify-center' : 'h-8 gap-2.5 px-2.5',
           active
-            ? 'bg-sidebar-accent text-sidebar-accent-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]'
+            ? 'bg-sidebar-accent text-sidebar-accent-foreground'
             : 'text-sidebar-foreground/55 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground'
         )}
       >
         <Icon
           className={cn(
-            'h-4 w-4 shrink-0 transition-all duration-150',
+            'h-4 w-4 shrink-0',
             active
-              ? item.color
-              : 'text-sidebar-foreground/35 group-hover:text-sidebar-foreground/65 group-hover:scale-110'
+              ? 'text-sidebar-foreground'
+              : 'text-sidebar-foreground/40 group-hover:text-sidebar-foreground/70'
           )}
         />
         {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
@@ -133,7 +133,9 @@ export function CommandSidebar({ collapsed, onToggle }: CommandSidebarProps) {
           <span
             className={cn(
               'inline-flex items-center justify-center rounded-full bg-violet-600 text-[10px] font-semibold tabular-nums text-white animate-subtle-pulse',
-              collapsed ? 'absolute -right-0.5 -top-0.5 h-4 min-w-4 px-1' : 'ml-auto h-5 min-w-5 px-1.5'
+              collapsed
+                ? 'absolute -right-0.5 -top-0.5 h-4 min-w-4 px-1'
+                : 'ml-auto h-5 min-w-5 px-1.5'
             )}
           >
             {insightUnreadCount > 99 ? '99+' : insightUnreadCount}
@@ -219,7 +221,6 @@ export function CommandSidebar({ collapsed, onToggle }: CommandSidebarProps) {
           <div className="space-y-0.5">
             {MAIN_NAV.map((item) => renderNavLink(item, `nav-${item.label}`))}
           </div>
-
         </div>
       </ScrollArea>
 
