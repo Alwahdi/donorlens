@@ -1,0 +1,37 @@
+'use client';
+
+import { useMemo } from 'react';
+
+interface NarrativeBlockProps {
+  content: string;
+  section?: string;
+}
+
+function renderMarkdown(text: string): string {
+  return text
+    .replace(/\*\*(.*?)\*\*/g, '<strong class="font-semibold text-foreground">$1</strong>')
+    .replace(
+      /^\s*[-*]\s+(.*)$/gm,
+      '<li class="flex items-start gap-1.5"><span class="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-foreground/40"></span><span>$1</span></li>'
+    )
+    .replace(/((?:<li.*?<\/li>\s*)+)/g, '<ul class="list-none pl-0 space-y-1">$1</ul>')
+    .replace(/\n/g, '<br />');
+}
+
+export function NarrativeBlock({ content, section }: NarrativeBlockProps) {
+  const html = useMemo(() => renderMarkdown(content), [content]);
+
+  return (
+    <div>
+      {section && (
+        <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+          {section}
+        </p>
+      )}
+      <div
+        className="text-[13px] leading-relaxed text-foreground/80"
+        dangerouslySetInnerHTML={{ __html: html }}
+      />
+    </div>
+  );
+}
