@@ -152,7 +152,7 @@ export default function RecurringDonationsPage() {
   );
 
   const handleResume = useCallback(
-    (id: string) => resume.mutate({ id }),
+    (id: string) => resume.mutate(id),
     [resume],
   );
 

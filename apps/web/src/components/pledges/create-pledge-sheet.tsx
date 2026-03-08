@@ -143,7 +143,7 @@ export function CreatePledgeSheet({ open, onClose }: CreatePledgeSheetProps) {
                       <CommandEmpty>No donors found.</CommandEmpty>
                       <CommandGroup>
                         {donors.map((d) => {
-                          const name = `${d.firstName ?? ''} ${d.lastName ?? ''}`.trim() || d.email;
+                          const name = `${d.firstName ?? ''} ${d.lastName ?? ''}`.trim() || d.email || '';
                           return (
                             <CommandItem
                               key={d.id}

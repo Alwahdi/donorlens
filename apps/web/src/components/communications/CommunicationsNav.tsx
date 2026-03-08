@@ -7,9 +7,9 @@ import { cn } from '@dl/ui/lib/utils';
 
 const LINKS = [
   { href: '/dashboard/communications', label: 'Campaigns', icon: Mail, exact: true },
-  { href: '/dashboard/communications/templates', label: 'Templates', icon: FileText },
-  { href: '/dashboard/communications/analytics', label: 'Analytics', icon: BarChart3 },
-  { href: '/dashboard/communications/suppression', label: 'Suppression', icon: ShieldBan },
+  { href: '/dashboard/communications/templates', label: 'Templates', icon: FileText, exact: false },
+  { href: '/dashboard/communications/analytics', label: 'Analytics', icon: BarChart3, exact: false },
+  { href: '/dashboard/communications/suppression', label: 'Suppression', icon: ShieldBan, exact: false },
 ] as const;
 
 export function CommunicationsNav() {

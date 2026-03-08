@@ -70,7 +70,7 @@ function useDonorActivities(donorId: string | undefined): {
 } {
   const { data: donations = [], isLoading } = useDonationsByContact(donorId);
 
-  const activities: Activity[] = donations.map((d) => ({
+  const activities: Activity[] = donations.map((d: any) => ({
     id: d.id,
     type: 'donation' as const,
     title: d.campaign ? `Donated to ${d.campaign}` : 'Donated to General Fund',
