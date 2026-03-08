@@ -1,11 +1,18 @@
 'use client';
 
-import { useEffect } from 'react';
-import { motion, useSpring, useTransform } from 'framer-motion';
 import { TrendingUp, TrendingDown } from 'lucide-react';
 import { cn } from '@dl/ui/lib/utils';
 
-type AccentColor = 'blue' | 'emerald' | 'amber' | 'red' | 'violet' | 'slate' | 'rose' | 'cyan' | 'default';
+type AccentColor =
+  | 'blue'
+  | 'emerald'
+  | 'amber'
+  | 'red'
+  | 'violet'
+  | 'slate'
+  | 'rose'
+  | 'cyan'
+  | 'default';
 
 const ACCENT_STYLES: Record<AccentColor, string> = {
   blue: 'border-l-blue-500',
@@ -34,17 +41,6 @@ interface StatCardProps {
   delay?: number;
 }
 
-function AnimatedNumber({ value }: { value: number }) {
-  const spring = useSpring(0, { stiffness: 75, damping: 15 });
-  const display = useTransform(spring, (current) => Math.round(current).toLocaleString());
-
-  useEffect(() => {
-    spring.set(value);
-  }, [spring, value]);
-
-  return <motion.span>{display}</motion.span>;
-}
-
 export function StatCard({
   title,
   value,
@@ -52,21 +48,14 @@ export function StatCard({
   trend,
   subtitle,
   className,
-  delay = 0,
 }: StatCardProps) {
   const isPositive = trend && trend.value > 0;
   const isNegative = trend && trend.value < 0;
-  const numericValue =
-    typeof value === 'string' ? parseFloat(value.replace(/[^0-9.-]/g, '')) : value;
-  const shouldAnimate = !isNaN(numericValue);
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 4 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.2, delay, ease: [0.16, 1, 0.3, 1] }}
+    <div
       className={cn(
-        'group relative rounded-lg border border-border/70 border-l-[3px] bg-card px-4 py-3.5 transition-all duration-200 hover:border-border hover:bg-accent/30 hover:shadow-sm',
+        'rounded-md border border-border/70 border-l-[3px] bg-card px-4 py-3.5',
         ACCENT_STYLES[accent],
         className
       )}
@@ -76,17 +65,7 @@ export function StatCard({
       </p>
 
       <div className="mt-1.5 text-[22px] font-semibold tracking-tight text-foreground tabular-nums leading-none">
-        {shouldAnimate ? (
-          typeof value === 'string' && value.includes('$') ? (
-            <>
-              $<AnimatedNumber value={numericValue} />
-            </>
-          ) : (
-            <AnimatedNumber value={numericValue} />
-          )
-        ) : (
-          value
-        )}
+        {value}
       </div>
 
       {(trend || subtitle) && (
@@ -112,6 +91,6 @@ export function StatCard({
           )}
         </div>
       )}
-    </motion.div>
+    </div>
   );
 }
