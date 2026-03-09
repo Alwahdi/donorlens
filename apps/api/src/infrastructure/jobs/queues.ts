@@ -4,14 +4,16 @@ import { logger } from '../observability/logger.js';
 
 const redisUrl = env.REDIS_URL;
 
-interface NoopQueue {
-  add: (...args: any[]) => Promise<any>;
-  process: (...args: any[]) => void;
-  getRepeatableJobs: () => Promise<any[]>;
-  removeRepeatableByKey: (key: string) => Promise<void>;
-  close: () => Promise<void>;
-  on: (...args: any[]) => any;
-}
+/* eslint-disable no-unused-vars */
+type NoopQueue = {
+  add(...args: any[]): Promise<any>;
+  process(...args: any[]): void;
+  getRepeatableJobs(): Promise<any[]>;
+  removeRepeatableByKey(key: string): Promise<void>;
+  close(): Promise<void>;
+  on(...args: any[]): any;
+};
+/* eslint-enable no-unused-vars */
 
 function createNoopQueue(name: string): NoopQueue {
   return {
@@ -42,14 +44,27 @@ function createQueue(name: string): Bull.Queue | NoopQueue {
   });
 
   queue.on('failed', (job, err) => {
+    const errorInfo =
+      err instanceof Error ? { message: err.message, stack: err.stack } : { message: String(err) };
     const isFinalFailure = job && job.attemptsMade >= (job.opts?.attempts ?? 3);
     if (isFinalFailure) {
       logger.error(
-        { queueName: name, jobId: job.id, type: job.data?.type, to: job.data?.payload?.to, attempts: job.attemptsMade, error: err, tag: 'FINAL_FAILURE' },
+        {
+          queueName: name,
+          jobId: job.id,
+          type: job.data?.type,
+          to: job.data?.payload?.to,
+          attempts: job.attemptsMade,
+          error: errorInfo,
+          tag: 'FINAL_FAILURE',
+        },
         'Job permanently failed after all retries'
       );
     } else {
-      logger.warn({ queueName: name, jobId: job?.id, attempt: job?.attemptsMade, error: err }, 'Job failed, will retry');
+      logger.warn(
+        { queueName: name, jobId: job?.id, attempt: job?.attemptsMade, error: errorInfo },
+        'Job failed, will retry'
+      );
     }
   });
 
