@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import type { ColumnDef, Table as TanStackTable } from '@tanstack/react-table';
 import type { TypedColumnDef } from './columns';
 import type { FilterGroup } from './filters';
@@ -69,6 +69,9 @@ export interface DataTableProps<TData extends RowWithId> {
   // Column Visibility (4)
   columnPreferenceKey?: string;
 
+  // Column Manager (replaces simple column toggle)
+  enableColumnManager?: boolean;
+
   // Pagination (5)
   pagination?: PaginationConfig;
   onPaginationChange?: (pagination: PaginationConfig) => void;
@@ -98,16 +101,28 @@ export interface DataTableProps<TData extends RowWithId> {
   enableInlineEditing?: boolean;
   onCellEdit?: (rowId: string, columnId: string, value: unknown) => void | Promise<void>;
 
+  // URL state persistence (15)
+  enableUrlState?: boolean;
+
   // Views (13-15)
   urlStateKey?: string;
   savedViews?: SavedView[];
-  onSaveView?: (view: SavedView) => void;
+  activeViewId?: string | null;
+  onSelectView?: (viewId: string | null) => void;
+  onSaveView?: (name: string, description?: string) => void;
+  onUpdateView?: (viewId: string, state: Partial<DataTableViewState>) => void;
+  onDeleteView?: (viewId: string) => void;
+  onRenameView?: (viewId: string, name: string) => void;
 
   // Command Palette (16)
   enableCommandPalette?: boolean;
 
   // Keyboard (18)
   enableKeyboardNavigation?: boolean;
+
+  // Export
+  enableExport?: boolean;
+  exportFilename?: string;
 
   // Plugins (24)
   plugins?: DataTablePlugin<TData>[];
@@ -120,6 +135,9 @@ export interface DataTableProps<TData extends RowWithId> {
   // Display
   density?: DataTableDensity;
   emptyState?: ReactNode;
+  entityName?: string;
+  emptyIcon?: ComponentType<{ className?: string }>;
+  ariaLabel?: string;
   toolbarLeft?: ReactNode;
   toolbarRight?: ReactNode;
 }

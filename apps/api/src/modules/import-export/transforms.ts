@@ -10,9 +10,29 @@ const DATE_FORMATS = [
 ] as const;
 
 const MONTHS: Record<string, number> = {
-  january: 0, february: 1, march: 2, april: 3, may: 4, june: 5,
-  july: 6, august: 7, september: 8, october: 9, november: 10, december: 11,
-  jan: 0, feb: 1, mar: 2, apr: 3, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11,
+  january: 0,
+  february: 1,
+  march: 2,
+  april: 3,
+  may: 4,
+  june: 5,
+  july: 6,
+  august: 7,
+  september: 8,
+  october: 9,
+  november: 10,
+  december: 11,
+  jan: 0,
+  feb: 1,
+  mar: 2,
+  apr: 3,
+  jun: 5,
+  jul: 6,
+  aug: 7,
+  sep: 8,
+  oct: 9,
+  nov: 10,
+  dec: 11,
 };
 
 const PREFIXES = new Set(['mr', 'mrs', 'ms', 'dr', 'prof', 'rev', 'sir', 'hon']);
@@ -89,7 +109,10 @@ export function detectDateFormat(samples: string[]): string | null {
   let best: string | null = null;
   let max = 0;
   for (const [name, count] of Object.entries(counts)) {
-    if (count > max) { max = count; best = name; }
+    if (count > max) {
+      max = count;
+      best = name;
+    }
   }
   return best;
 }
@@ -99,7 +122,10 @@ export function parseCurrency(value: string): number | null {
   let v = value.trim();
 
   // Remove currency symbols/codes
-  v = v.replace(/^[A-Z]{3}\s+/i, '').replace(/^[$\u20AC\u00A3\u00A5\u20B9]+/, '').trim();
+  v = v
+    .replace(/^[A-Z]{3}\s+/i, '')
+    .replace(/^[$\u20AC\u00A3\u00A5\u20B9]+/, '')
+    .trim();
 
   // Detect EU format: "1.234,56" — dots as thousands, comma as decimal
   if (/^\d{1,3}(\.\d{3})*(,\d{1,2})?$/.test(v)) {
@@ -110,7 +136,7 @@ export function parseCurrency(value: string): number | null {
   }
 
   // Remove trailing non-digit chars
-  v = v.replace(/[^0-9.\-]/g, '');
+  v = v.replace(/[^0-9.-]/g, '');
 
   const n = parseFloat(v);
   return isNaN(n) ? null : n;
@@ -142,7 +168,10 @@ export function splitFullName(value: string): { firstName: string; lastName: str
   }
 
   // Strip suffix
-  if (parts.length > 1 && SUFFIXES.has(parts[parts.length - 1]!.toLowerCase().replace(/[.,]/g, ''))) {
+  if (
+    parts.length > 1 &&
+    SUFFIXES.has(parts[parts.length - 1]!.toLowerCase().replace(/[.,]/g, ''))
+  ) {
     parts.pop();
   }
 
@@ -165,10 +194,7 @@ export function normalizePhone(value: string): string | null {
   return hasPlus ? `+${digits}` : digits;
 }
 
-export function applyFieldTransform(
-  value: string,
-  fieldDef: ImportFieldDef
-): string {
+export function applyFieldTransform(value: string, fieldDef: ImportFieldDef): string {
   if (!value || value.trim() === '') return value;
 
   switch (fieldDef.type) {

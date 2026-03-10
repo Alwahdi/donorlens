@@ -29,7 +29,11 @@ function isRuleGroup(item: Rule | RuleGroup): item is RuleGroup {
 }
 
 function resolveColumn(field: string): string {
-  return FIELD_MAP[field] ?? field;
+  const col = FIELD_MAP[field];
+  if (!col) {
+    throw new Error(`Unknown segment field: ${field}`);
+  }
+  return col;
 }
 
 function buildRuleExpression(
@@ -49,12 +53,18 @@ function buildRuleExpression(
   if (NUMBER_FIELDS.has(rule.field)) {
     const num = Number(value);
     switch (operator) {
-      case '=':  return sql<SqlBool>`${sql.ref(col)} = ${num}`;
-      case '!=': return sql<SqlBool>`${sql.ref(col)} != ${num}`;
-      case '>':  return sql<SqlBool>`${sql.ref(col)} > ${num}`;
-      case '<':  return sql<SqlBool>`${sql.ref(col)} < ${num}`;
-      case '>=': return sql<SqlBool>`${sql.ref(col)} >= ${num}`;
-      case '<=': return sql<SqlBool>`${sql.ref(col)} <= ${num}`;
+      case '=':
+        return sql<SqlBool>`${sql.ref(col)} = ${num}`;
+      case '!=':
+        return sql<SqlBool>`${sql.ref(col)} != ${num}`;
+      case '>':
+        return sql<SqlBool>`${sql.ref(col)} > ${num}`;
+      case '<':
+        return sql<SqlBool>`${sql.ref(col)} < ${num}`;
+      case '>=':
+        return sql<SqlBool>`${sql.ref(col)} >= ${num}`;
+      case '<=':
+        return sql<SqlBool>`${sql.ref(col)} <= ${num}`;
       case 'between': {
         const [lo, hi] = Array.isArray(value) ? value : [0, 0];
         return sql<SqlBool>`${sql.ref(col)} BETWEEN ${Number(lo)} AND ${Number(hi)}`;
@@ -66,8 +76,10 @@ function buildRuleExpression(
 
   if (DATE_FIELDS.has(rule.field)) {
     switch (operator) {
-      case 'before': return sql<SqlBool>`${sql.ref(col)} < ${value}::timestamptz`;
-      case 'after':  return sql<SqlBool>`${sql.ref(col)} > ${value}::timestamptz`;
+      case 'before':
+        return sql<SqlBool>`${sql.ref(col)} < ${value}::timestamptz`;
+      case 'after':
+        return sql<SqlBool>`${sql.ref(col)} > ${value}::timestamptz`;
       case 'between': {
         const [lo, hi] = Array.isArray(value) ? value : [value, value];
         return sql<SqlBool>`${sql.ref(col)} BETWEEN ${lo}::timestamptz AND ${hi}::timestamptz`;
@@ -83,7 +95,10 @@ function buildRuleExpression(
         return sql<SqlBool>`${value} = ANY(${sql.ref(col)})`;
       case 'containsAny': {
         const arr = Array.isArray(value) ? value : [value];
-        return sql<SqlBool>`${sql.ref(col)} && ARRAY[${sql.join(arr.map((v: string) => sql`${v}`), sql`, `)}]::text[]`;
+        return sql<SqlBool>`${sql.ref(col)} && ARRAY[${sql.join(
+          arr.map((v: string) => sql`${v}`),
+          sql`, `
+        )}]::text[]`;
       }
       default:
         return sql<SqlBool>`TRUE`;
@@ -92,11 +107,16 @@ function buildRuleExpression(
 
   if (ENUM_FIELDS.has(rule.field)) {
     switch (operator) {
-      case '=':  return sql<SqlBool>`${sql.ref(col)} = ${value}`;
-      case '!=': return sql<SqlBool>`${sql.ref(col)} != ${value}`;
+      case '=':
+        return sql<SqlBool>`${sql.ref(col)} = ${value}`;
+      case '!=':
+        return sql<SqlBool>`${sql.ref(col)} != ${value}`;
       case 'in': {
         const arr = Array.isArray(value) ? value : [value];
-        return sql<SqlBool>`${sql.ref(col)} = ANY(ARRAY[${sql.join(arr.map((v: string) => sql`${v}`), sql`, `)}]::text[])`;
+        return sql<SqlBool>`${sql.ref(col)} = ANY(ARRAY[${sql.join(
+          arr.map((v: string) => sql`${v}`),
+          sql`, `
+        )}]::text[])`;
       }
       default:
         return sql<SqlBool>`TRUE`;
@@ -105,11 +125,16 @@ function buildRuleExpression(
 
   // String fields (default)
   switch (operator) {
-    case '=':          return sql<SqlBool>`${sql.ref(col)} = ${value}`;
-    case '!=':         return sql<SqlBool>`${sql.ref(col)} != ${value}`;
-    case 'contains':   return sql<SqlBool>`${sql.ref(col)} ILIKE ${'%' + value + '%'}`;
-    case 'startsWith': return sql<SqlBool>`${sql.ref(col)} ILIKE ${value + '%'}`;
-    case 'endsWith':   return sql<SqlBool>`${sql.ref(col)} ILIKE ${'%' + value}`;
+    case '=':
+      return sql<SqlBool>`${sql.ref(col)} = ${value}`;
+    case '!=':
+      return sql<SqlBool>`${sql.ref(col)} != ${value}`;
+    case 'contains':
+      return sql<SqlBool>`${sql.ref(col)} ILIKE ${'%' + value + '%'}`;
+    case 'startsWith':
+      return sql<SqlBool>`${sql.ref(col)} ILIKE ${value + '%'}`;
+    case 'endsWith':
+      return sql<SqlBool>`${sql.ref(col)} ILIKE ${'%' + value}`;
     default:
       return sql<SqlBool>`TRUE`;
   }

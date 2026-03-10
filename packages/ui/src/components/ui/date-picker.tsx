@@ -31,8 +31,8 @@ export function DatePicker({
           type="button"
           disabled={disabled}
           className={cn(
-            'inline-flex h-8 w-full items-center gap-2 rounded-lg border border-input bg-background px-3 text-sm font-normal shadow-xs transition-colors',
-            'focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2',
+            'inline-flex h-8 w-full items-center gap-2 rounded-lg border border-border/50 bg-background px-3 text-sm font-normal shadow-xs transition-colors',
+            'focus:outline-none focus:ring-1 focus:ring-ring/30 focus:border-border',
             'disabled:cursor-not-allowed disabled:opacity-50',
             !date && 'text-muted-foreground/70',
             date && 'text-foreground',
@@ -72,8 +72,8 @@ export function DateRangePicker({
           type="button"
           disabled={disabled}
           className={cn(
-            'inline-flex h-8 w-full items-center gap-2 rounded-lg border border-input bg-background px-3 text-sm font-normal shadow-xs transition-colors',
-            'focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2',
+            'inline-flex h-8 w-full items-center gap-2 rounded-lg border border-border/50 bg-background px-3 text-sm font-normal shadow-xs transition-colors',
+            'focus:outline-none focus:ring-1 focus:ring-ring/30 focus:border-border',
             'disabled:cursor-not-allowed disabled:opacity-50',
             !dateRange?.from && 'text-muted-foreground/70',
             dateRange?.from && 'text-foreground',

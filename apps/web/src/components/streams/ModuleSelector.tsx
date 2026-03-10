@@ -1,7 +1,6 @@
 'use client';
 
 import { cn } from '@/lib/utils';
-import { useStreams } from '@/hooks/useStreams';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,6 +14,7 @@ import { MODULES, type Module, type ModuleAction } from './ModuleActionMenu';
 interface ModuleSelectorProps {
   // eslint-disable-next-line no-unused-vars
   onActionSelect: (module: Module, action: ModuleAction) => void;
+  activeModuleId?: string;
 }
 
 const CATEGORY_LABELS: Record<ModuleAction['category'], string> = {
@@ -31,10 +31,7 @@ function groupByCategory(actions: ModuleAction[]) {
   return groups;
 }
 
-export function ModuleSelector({ onActionSelect }: ModuleSelectorProps) {
-  const { activeStream } = useStreams();
-  const activeModuleId = activeStream?.moduleContext?.module;
-
+export function ModuleSelector({ onActionSelect, activeModuleId }: ModuleSelectorProps) {
   return (
     <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
       {MODULES.map((mod) => {

@@ -13,6 +13,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  CurrencyCell,
   type ColumnDef,
 } from '@dl/ui/components/ui';
 import {
@@ -49,7 +50,13 @@ import {
 } from '@dl/ui/components/ui/alert-dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@dl/ui/components/ui/tabs';
 import { Input } from '@dl/ui/components/ui/input';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@dl/ui/components/ui/dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@dl/ui/components/ui/dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { cn } from '@dl/ui/lib/utils';
 import { formatCurrency, formatDate } from '@/lib/format';
@@ -70,6 +77,7 @@ import { useActions, useActionDeps } from '@/lib/actions';
 import { campaignCapabilities } from '@/lib/actions/modules/campaigns';
 import { narrateCampaignPortfolio } from '@/lib/campaign-nlp';
 import { toast } from 'sonner';
+import { useSavedViews } from '@/hooks/useSavedViews';
 
 function calculateProgress(raised: number, goal: number): number {
   return goal > 0 ? Math.min((raised / goal) * 100, 100) : 0;
@@ -181,26 +189,48 @@ export default function CampaignsPage() {
   const [createFromTemplateName, setCreateFromTemplateName] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
 
-  const serverFilters: CampaignListFilters = useMemo(() => ({
-    limit: 100,
-    ...(statusFilter !== 'all' && { status: statusFilter }),
-    ...(typeFilter !== 'all' && { type: typeFilter }),
-    sortBy,
-    sortOrder,
-  }), [statusFilter, typeFilter, sortBy, sortOrder]);
+  const serverFilters: CampaignListFilters = useMemo(
+    () => ({
+      limit: 100,
+      ...(statusFilter !== 'all' && { status: statusFilter }),
+      ...(typeFilter !== 'all' && { type: typeFilter }),
+      sortBy,
+      sortOrder,
+    }),
+    [statusFilter, typeFilter, sortBy, sortOrder]
+  );
 
   const { data: campaigns = [], isLoading } = useCampaignListQuery(serverFilters);
   const { data: templates = [], isLoading: templatesLoading } = useCampaignTemplatesQuery();
-  const { update, remove, clone, bulkStatusChange, saveAsTemplate, createFromTemplate, deleteTemplate } = useCampaignMutations();
+  const {
+    update,
+    remove,
+    clone,
+    bulkStatusChange,
+    saveAsTemplate,
+    createFromTemplate,
+    deleteTemplate,
+  } = useCampaignMutations();
   const { can } = usePermissions();
   const canCreate = can(Permission.CAMPAIGN_CREATE);
   const canDelete = can(Permission.CAMPAIGN_DELETE);
 
-  const actionDeps = useActionDeps({ mutations: { update, remove, clone, bulkStatusChange, saveAsTemplate } });
+  const actionDeps = useActionDeps({
+    mutations: { update, remove, clone, bulkStatusChange, saveAsTemplate },
+  });
   const { sheetState } = actionDeps;
   const { forRow, forBulk } = useActions(campaignCapabilities);
   const rowActions = useMemo(() => forRow(actionDeps), [forRow, actionDeps]);
   const bulkActions = useMemo(() => forBulk(actionDeps), [forBulk, actionDeps]);
+
+  const savedViews = useSavedViews('campaigns', () => ({
+    sorting: [],
+    columnFilters: [],
+    globalFilter: search ?? '',
+    columnVisibility: {},
+    columnOrder: [],
+    pagination: { pageIndex: 0, pageSize: 20 },
+  }));
 
   const execAction = (actionId: string, campaign: Campaign) => {
     if (actionId === 'save-template') {
@@ -272,7 +302,12 @@ export default function CampaignsPage() {
   // Keyboard shortcut: / to focus search
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (e.key === '/' && !e.metaKey && !e.ctrlKey && document.activeElement?.tagName !== 'INPUT') {
+      if (
+        e.key === '/' &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        document.activeElement?.tagName !== 'INPUT'
+      ) {
         e.preventDefault();
         searchRef.current?.focus();
       }
@@ -457,12 +492,8 @@ export default function CampaignsPage() {
       header: 'Avg / Donor',
       cell: ({ row }) => {
         const c = row.original;
-        const avg = c.donorCount > 0 ? c.raisedAmount / c.donorCount : 0;
-        return (
-          <span className="text-[13px] font-semibold tabular-nums text-foreground">
-            {c.donorCount > 0 ? formatCurrency(avg) : '—'}
-          </span>
-        );
+        const avg = c.donorCount > 0 ? c.raisedAmount / c.donorCount : null;
+        return <CurrencyCell amount={avg} />;
       },
     },
   ];
@@ -561,414 +592,474 @@ export default function CampaignsPage() {
       </motion.div>
 
       {/* Filter bar — campaigns tab only */}
-      {activeTab === 'campaigns' && <motion.div variants={itemVariants} className="space-y-2.5">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            {/* Status filter */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  className={cn(
-                    'flex items-center gap-2 rounded-lg border border-border/60 bg-card px-3 py-1.5 text-[13px] font-medium transition-colors',
-                    'hover:border-border hover:bg-accent/30'
-                  )}
-                >
-                  {STATUS_FILTERS.find((f) => f.value === statusFilter)?.label ?? 'All'}
-                  <span className="text-[11px] tabular-nums text-muted-foreground">
-                    {statusCounts[statusFilter] ?? 0}
-                  </span>
-                  <svg className="h-3.5 w-3.5 text-muted-foreground" viewBox="0 0 16 16" fill="none">
-                    <path d="M4 6l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-[180px]">
-                {STATUS_FILTERS.map((f) => {
-                  const count = statusCounts[f.value] ?? 0;
-                  return (
-                    <DropdownMenuItem
-                      key={f.value}
-                      onClick={() => setStatusFilter(f.value)}
-                      className={cn(
-                        'flex items-center justify-between gap-2',
-                        statusFilter === f.value && 'bg-accent'
-                      )}
-                    >
-                      <span>{f.label}</span>
-                      <span className="text-[11px] tabular-nums text-muted-foreground">{count}</span>
-                    </DropdownMenuItem>
-                  );
-                })}
-              </DropdownMenuContent>
-            </DropdownMenu>
-
-            {/* Type filter */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  className={cn(
-                    'flex items-center gap-2 rounded-lg border border-border/60 bg-card px-3 py-1.5 text-[13px] font-medium transition-colors',
-                    'hover:border-border hover:bg-accent/30',
-                    typeFilter !== 'all' && 'border-primary/30 bg-primary/5'
-                  )}
-                >
-                  {typeFilter === 'all' ? 'Type' : typeFilter}
-                  <svg className="h-3.5 w-3.5 text-muted-foreground" viewBox="0 0 16 16" fill="none">
-                    <path d="M4 6l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-[160px]">
-                <DropdownMenuItem onClick={() => setTypeFilter('all')} className={cn(typeFilter === 'all' && 'bg-accent')}>
-                  All Types
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                {(['Annual', 'Special', 'Program', 'Capital'] as CampaignType[]).map((t) => (
-                  <DropdownMenuItem
-                    key={t}
-                    onClick={() => setTypeFilter(t)}
-                    className={cn('flex items-center gap-2', typeFilter === t && 'bg-accent')}
-                  >
-                    <span className={cn('h-2 w-2 rounded-full', TYPE_COLORS[t]?.split(' ')[0] ?? 'bg-muted')} />
-                    {t}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-
-            {/* Sort */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  className={cn(
-                    'flex items-center gap-1.5 rounded-lg border border-border/60 bg-card px-3 py-1.5 text-[13px] font-medium transition-colors',
-                    'hover:border-border hover:bg-accent/30'
-                  )}
-                >
-                  <ArrowUpDown className="h-3 w-3 text-muted-foreground" />
-                  Sort
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-[200px]">
-                {[
-                  { value: 'created_at', label: 'Date Created' },
-                  { value: 'name', label: 'Name' },
-                  { value: 'raised_amount', label: 'Amount Raised' },
-                  { value: 'goal_amount', label: 'Goal Amount' },
-                  { value: 'donor_count', label: 'Donor Count' },
-                  { value: 'start_date', label: 'Start Date' },
-                ].map((s) => (
-                  <DropdownMenuItem
-                    key={s.value}
-                    onClick={() => {
-                      if (sortBy === s.value) {
-                        setSortOrder(sortOrder === 'desc' ? 'asc' : 'desc');
-                      } else {
-                        setSortBy(s.value as CampaignListFilters['sortBy']);
-                        setSortOrder('desc');
-                      }
-                    }}
-                    className={cn('flex items-center justify-between', sortBy === s.value && 'bg-accent')}
-                  >
-                    <span>{s.label}</span>
-                    {sortBy === s.value && (
-                      <span className="text-[10px] text-muted-foreground">{sortOrder === 'desc' ? '↓' : '↑'}</span>
+      {activeTab === 'campaigns' && (
+        <motion.div variants={itemVariants} className="space-y-2.5">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              {/* Status filter */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    className={cn(
+                      'flex items-center gap-2 rounded-lg border border-border/60 bg-card px-3 py-1.5 text-[13px] font-medium transition-colors',
+                      'hover:border-border hover:bg-accent/30'
                     )}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-
-            {/* Clear filters */}
-            {(statusFilter !== 'all' || typeFilter !== 'all' || sortBy !== 'created_at') && (
-              <button
-                onClick={() => {
-                  setStatusFilter('all');
-                  setTypeFilter('all');
-                  setSortBy('created_at');
-                  setSortOrder('desc');
-                }}
-                className="flex items-center gap-1 text-[12px] text-muted-foreground hover:text-foreground transition-colors"
-              >
-                <X className="h-3 w-3" />
-                Clear
-              </button>
-            )}
-          </div>
-
-          <div className="flex items-center rounded-md border border-border/60 p-0.5">
-            <button
-              onClick={() => setViewMode('gallery')}
-              className={cn(
-                'flex items-center justify-center rounded p-1.5 transition-colors',
-                viewMode === 'gallery'
-                  ? 'bg-muted text-foreground'
-                  : 'text-muted-foreground hover:text-foreground'
-              )}
-            >
-              <LayoutGrid className="h-3.5 w-3.5" />
-            </button>
-            <button
-              onClick={() => setViewMode('table')}
-              className={cn(
-                'flex items-center justify-center rounded p-1.5 transition-colors',
-                viewMode === 'table'
-                  ? 'bg-muted text-foreground'
-                  : 'text-muted-foreground hover:text-foreground'
-              )}
-            >
-              <List className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        </div>
-      </motion.div>}
-
-      {/* Content — campaigns tab */}
-      {activeTab === 'campaigns' && <AnimatePresence mode="wait">
-        {filtered.length === 0 && !isLoading ? (
-          <motion.div key="empty" variants={itemVariants}>
-            <EmptyState
-              icon={LayoutGrid}
-              title={statusFilter !== 'all' ? `No ${statusFilter} campaigns` : 'No campaigns yet'}
-              description={
-                statusFilter !== 'all'
-                  ? 'Try a different filter or create a new campaign'
-                  : 'Create your first fundraising campaign to get started'
-              }
-              action={
-                canCreate ? (
-                  <Button size="sm" onClick={() => router.push('/campaigns/new')}>
-                    <Plus className="mr-1.5 h-3.5 w-3.5" />
-                    New Campaign
-                  </Button>
-                ) : undefined
-              }
-            />
-          </motion.div>
-        ) : viewMode === 'table' ? (
-          <motion.div key="table" variants={itemVariants}>
-            <DataTable
-              columns={columns}
-              data={filtered}
-              globalFilter={search}
-              onGlobalFilterChange={setSearch}
-              enableRowSelection
-              actions={rowActions}
-              bulkActions={bulkActions}
-              enableContextMenu
-              pagination={{ pageIndex: 0, pageSize: 20, pageSizeOptions: [10, 20, 50] }}
-              onRowClick={(c) => router.push(`/dashboard/campaigns/${c.id}`)}
-              loading={isLoading}
-              density="normal"
-            />
-          </motion.div>
-        ) : (
-          <motion.div key="gallery" className="space-y-4" variants={containerVariants}>
-            {/* Spotlight: top active campaign — full-width, horizontal layout */}
-            {showSpotlight && (
-              <motion.div
-                variants={itemVariants}
-                className="group relative flex overflow-hidden rounded-xl border border-border/60 bg-card cursor-pointer transition-all hover:border-border hover:shadow-md"
-                onClick={() => router.push(`/dashboard/campaigns/${spotlight.id}`)}
-              >
-                {/* Left: image or gradient */}
-                <div className="relative hidden sm:block w-[280px] shrink-0 overflow-hidden bg-gradient-to-br from-primary/8 via-primary/4 to-transparent">
-                  {spotlight.imageUrl ? (
-                    <Image
-                      src={spotlight.imageUrl}
-                      alt={spotlight.name}
-                      fill
-                      className="object-cover transition-transform duration-500 group-hover:scale-105"
-                    />
-                  ) : (
-                    <div className="flex h-full items-center justify-center">
-                      <ProgressRing
-                        pct={calculateProgress(spotlight.raisedAmount, spotlight.goalAmount)}
-                        size={100}
-                        stroke={5}
+                  >
+                    {STATUS_FILTERS.find((f) => f.value === statusFilter)?.label ?? 'All'}
+                    <span className="text-[11px] tabular-nums text-muted-foreground">
+                      {statusCounts[statusFilter] ?? 0}
+                    </span>
+                    <svg
+                      className="h-3.5 w-3.5 text-muted-foreground"
+                      viewBox="0 0 16 16"
+                      fill="none"
+                    >
+                      <path
+                        d="M4 6l4 4 4-4"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
                       />
-                    </div>
-                  )}
-                </div>
-
-                {/* Right: details */}
-                <div className="flex flex-1 flex-col justify-between p-5 min-w-0">
-                  <div>
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-emerald-600 dark:text-emerald-400">
-                        Top Campaign
-                      </span>
-                      <span
+                    </svg>
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="w-[180px]">
+                  {STATUS_FILTERS.map((f) => {
+                    const count = statusCounts[f.value] ?? 0;
+                    return (
+                      <DropdownMenuItem
+                        key={f.value}
+                        onClick={() => setStatusFilter(f.value)}
                         className={cn(
-                          'inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-medium',
-                          STATUS_CONFIG[spotlight.status].badge
+                          'flex items-center justify-between gap-2',
+                          statusFilter === f.value && 'bg-accent'
                         )}
                       >
-                        <span className={cn('h-1 w-1 rounded-full', STATUS_CONFIG[spotlight.status].dot)} />
-                        {STATUS_CONFIG[spotlight.status].label}
-                      </span>
-                    </div>
-                    <h2 className="text-[16px] font-semibold text-foreground leading-snug mb-1 truncate">
-                      {spotlight.name}
-                    </h2>
-                    {spotlight.startDate && (
-                      <p className="text-[11px] text-muted-foreground">
-                        {formatDate(spotlight.startDate)}
-                        {spotlight.endDate ? ` – ${formatDate(spotlight.endDate)}` : ''}
-                      </p>
+                        <span>{f.label}</span>
+                        <span className="text-[11px] tabular-nums text-muted-foreground">
+                          {count}
+                        </span>
+                      </DropdownMenuItem>
+                    );
+                  })}
+                </DropdownMenuContent>
+              </DropdownMenu>
+
+              {/* Type filter */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    className={cn(
+                      'flex items-center gap-2 rounded-lg border border-border/60 bg-card px-3 py-1.5 text-[13px] font-medium transition-colors',
+                      'hover:border-border hover:bg-accent/30',
+                      typeFilter !== 'all' && 'border-primary/30 bg-primary/5'
+                    )}
+                  >
+                    {typeFilter === 'all' ? 'Type' : typeFilter}
+                    <svg
+                      className="h-3.5 w-3.5 text-muted-foreground"
+                      viewBox="0 0 16 16"
+                      fill="none"
+                    >
+                      <path
+                        d="M4 6l4 4 4-4"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="w-[160px]">
+                  <DropdownMenuItem
+                    onClick={() => setTypeFilter('all')}
+                    className={cn(typeFilter === 'all' && 'bg-accent')}
+                  >
+                    All Types
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  {(['Annual', 'Special', 'Program', 'Capital'] as CampaignType[]).map((t) => (
+                    <DropdownMenuItem
+                      key={t}
+                      onClick={() => setTypeFilter(t)}
+                      className={cn('flex items-center gap-2', typeFilter === t && 'bg-accent')}
+                    >
+                      <span
+                        className={cn(
+                          'h-2 w-2 rounded-full',
+                          TYPE_COLORS[t]?.split(' ')[0] ?? 'bg-muted'
+                        )}
+                      />
+                      {t}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+
+              {/* Sort */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    className={cn(
+                      'flex items-center gap-1.5 rounded-lg border border-border/60 bg-card px-3 py-1.5 text-[13px] font-medium transition-colors',
+                      'hover:border-border hover:bg-accent/30'
+                    )}
+                  >
+                    <ArrowUpDown className="h-3 w-3 text-muted-foreground" />
+                    Sort
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="w-[200px]">
+                  {[
+                    { value: 'created_at', label: 'Date Created' },
+                    { value: 'name', label: 'Name' },
+                    { value: 'raised_amount', label: 'Amount Raised' },
+                    { value: 'goal_amount', label: 'Goal Amount' },
+                    { value: 'donor_count', label: 'Donor Count' },
+                    { value: 'start_date', label: 'Start Date' },
+                  ].map((s) => (
+                    <DropdownMenuItem
+                      key={s.value}
+                      onClick={() => {
+                        if (sortBy === s.value) {
+                          setSortOrder(sortOrder === 'desc' ? 'asc' : 'desc');
+                        } else {
+                          setSortBy(s.value as CampaignListFilters['sortBy']);
+                          setSortOrder('desc');
+                        }
+                      }}
+                      className={cn(
+                        'flex items-center justify-between',
+                        sortBy === s.value && 'bg-accent'
+                      )}
+                    >
+                      <span>{s.label}</span>
+                      {sortBy === s.value && (
+                        <span className="text-[10px] text-muted-foreground">
+                          {sortOrder === 'desc' ? '↓' : '↑'}
+                        </span>
+                      )}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+
+              {/* Clear filters */}
+              {(statusFilter !== 'all' || typeFilter !== 'all' || sortBy !== 'created_at') && (
+                <button
+                  onClick={() => {
+                    setStatusFilter('all');
+                    setTypeFilter('all');
+                    setSortBy('created_at');
+                    setSortOrder('desc');
+                  }}
+                  className="flex items-center gap-1 text-[12px] text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  <X className="h-3 w-3" />
+                  Clear
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center rounded-md border border-border/60 p-0.5">
+              <button
+                onClick={() => setViewMode('gallery')}
+                className={cn(
+                  'flex items-center justify-center rounded p-1.5 transition-colors',
+                  viewMode === 'gallery'
+                    ? 'bg-muted text-foreground'
+                    : 'text-muted-foreground hover:text-foreground'
+                )}
+              >
+                <LayoutGrid className="h-3.5 w-3.5" />
+              </button>
+              <button
+                onClick={() => setViewMode('table')}
+                className={cn(
+                  'flex items-center justify-center rounded p-1.5 transition-colors',
+                  viewMode === 'table'
+                    ? 'bg-muted text-foreground'
+                    : 'text-muted-foreground hover:text-foreground'
+                )}
+              >
+                <List className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        </motion.div>
+      )}
+
+      {/* Content — campaigns tab */}
+      {activeTab === 'campaigns' && (
+        <AnimatePresence mode="wait">
+          {filtered.length === 0 && !isLoading ? (
+            <motion.div key="empty" variants={itemVariants}>
+              <EmptyState
+                icon={LayoutGrid}
+                title={statusFilter !== 'all' ? `No ${statusFilter} campaigns` : 'No campaigns yet'}
+                description={
+                  statusFilter !== 'all'
+                    ? 'Try a different filter or create a new campaign'
+                    : 'Create your first fundraising campaign to get started'
+                }
+                action={
+                  canCreate ? (
+                    <Button size="sm" onClick={() => router.push('/campaigns/new')}>
+                      <Plus className="mr-1.5 h-3.5 w-3.5" />
+                      New Campaign
+                    </Button>
+                  ) : undefined
+                }
+              />
+            </motion.div>
+          ) : viewMode === 'table' ? (
+            <motion.div key="table" variants={itemVariants}>
+              <DataTable
+                columns={columns}
+                data={filtered}
+                globalFilter={search}
+                onGlobalFilterChange={setSearch}
+                enableUrlState
+                enableRowSelection
+                enableExport
+                exportFilename="campaigns"
+                actions={rowActions}
+                bulkActions={bulkActions}
+                enableContextMenu
+                pagination={{ pageIndex: 0, pageSize: 20, pageSizeOptions: [10, 20, 50] }}
+                onRowClick={(c) => router.push(`/dashboard/campaigns/${c.id}`)}
+                loading={isLoading}
+                savedViews={savedViews.views}
+                activeViewId={savedViews.activeViewId}
+                onSelectView={savedViews.onSelectView}
+                onSaveView={savedViews.onSaveView}
+                onDeleteView={savedViews.onDeleteView}
+                onRenameView={savedViews.onRenameView}
+                enableColumnManager
+                density="normal"
+              />
+            </motion.div>
+          ) : (
+            <motion.div key="gallery" className="space-y-4" variants={containerVariants}>
+              {/* Spotlight: top active campaign — full-width, horizontal layout */}
+              {showSpotlight && (
+                <motion.div
+                  variants={itemVariants}
+                  className="group relative flex overflow-hidden rounded-xl border border-border/60 bg-card cursor-pointer transition-all hover:border-border hover:shadow-md"
+                  onClick={() => router.push(`/dashboard/campaigns/${spotlight.id}`)}
+                >
+                  {/* Left: image or gradient */}
+                  <div className="relative hidden sm:block w-[280px] shrink-0 overflow-hidden bg-gradient-to-br from-primary/8 via-primary/4 to-transparent">
+                    {spotlight.imageUrl ? (
+                      <Image
+                        src={spotlight.imageUrl}
+                        alt={spotlight.name}
+                        fill
+                        className="object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
+                    ) : (
+                      <div className="flex h-full items-center justify-center">
+                        <ProgressRing
+                          pct={calculateProgress(spotlight.raisedAmount, spotlight.goalAmount)}
+                          size={100}
+                          stroke={5}
+                        />
+                      </div>
                     )}
                   </div>
 
-                  <div className="mt-4 flex items-end justify-between gap-6">
-                    <div className="flex-1 space-y-2">
-                      <div className="flex items-baseline justify-between">
-                        <span className="text-[22px] font-bold tabular-nums text-foreground leading-none">
-                          {formatCurrency(spotlight.raisedAmount)}
+                  {/* Right: details */}
+                  <div className="flex flex-1 flex-col justify-between p-5 min-w-0">
+                    <div>
+                      <div className="flex items-center gap-2 mb-1">
+                        <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-emerald-600 dark:text-emerald-400">
+                          Top Campaign
                         </span>
-                        <span className="text-[12px] text-muted-foreground tabular-nums">
-                          of {formatCurrency(spotlight.goalAmount)}
-                        </span>
-                      </div>
-                      <Progress
-                        value={calculateProgress(spotlight.raisedAmount, spotlight.goalAmount)}
-                        className={cn(
-                          'h-2',
-                          spotlight.raisedAmount >= spotlight.goalAmount
-                            ? '[&>div]:bg-gradient-to-r [&>div]:from-emerald-400 [&>div]:to-emerald-600'
-                            : ''
-                        )}
-                      />
-                      <div className="flex items-center gap-4 text-[11px] text-muted-foreground">
-                        <span className="flex items-center gap-1">
-                          <Users className="h-3 w-3" />
-                          <span className="tabular-nums font-medium">{spotlight.donorCount}</span> donors
-                        </span>
-                        {spotlight.donorCount > 0 && (
-                          <span className="tabular-nums">
-                            {formatCurrency(spotlight.raisedAmount / spotlight.donorCount)} avg
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Progress ring — right side */}
-                    <div className="relative shrink-0 hidden sm:flex flex-col items-center">
-                      <ProgressRing
-                        pct={calculateProgress(spotlight.raisedAmount, spotlight.goalAmount)}
-                        size={68}
-                        stroke={4.5}
-                      />
-                      <span className="absolute inset-0 flex items-center justify-center text-[15px] font-bold tabular-nums text-foreground">
-                        {calculateProgress(spotlight.raisedAmount, spotlight.goalAmount).toFixed(0)}%
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Hover arrow */}
-                <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity">
-                  <ArrowUpRight className="h-4 w-4 text-muted-foreground" />
-                </div>
-              </motion.div>
-            )}
-
-            {/* Campaign grid */}
-            {gridCampaigns.length > 0 && (
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {gridCampaigns.map((c) => {
-                  const pct = calculateProgress(c.raisedAmount, c.goalAmount);
-                  const isOverGoal = pct >= 100;
-                  const cfg = STATUS_CONFIG[c.status];
-                  const typeCls = c.type
-                    ? (TYPE_COLORS[c.type] ?? 'bg-muted text-muted-foreground border-border')
-                    : null;
-
-                  return (
-                    <motion.div
-                      key={c.id}
-                      variants={itemVariants}
-                      className="group relative flex items-start gap-3.5 rounded-lg border border-border/60 bg-card p-3.5 transition-all hover:border-border hover:shadow-sm cursor-pointer"
-                      onClick={() => router.push(`/dashboard/campaigns/${c.id}`)}
-                    >
-                      {/* Ring */}
-                      <div className="relative shrink-0">
-                        <ProgressRing pct={pct} size={48} stroke={3.5} />
-                        <span className="absolute inset-0 flex items-center justify-center text-[11px] font-bold tabular-nums text-foreground">
-                          {pct.toFixed(0)}%
-                        </span>
-                      </div>
-
-                      {/* Content */}
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-start justify-between gap-1.5">
-                          <h3 className="text-[13px] font-semibold text-foreground leading-snug truncate">
-                            {c.name}
-                          </h3>
-                          <div className="opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
-                            <CampaignCardMenu
-                              campaign={c}
-                              canDelete={canDelete}
-                              onAction={execAction}
-                            />
-                          </div>
-                        </div>
-
-                        <div className="mt-1 flex items-center gap-1.5 flex-wrap">
+                        <span
+                          className={cn(
+                            'inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-medium',
+                            STATUS_CONFIG[spotlight.status].badge
+                          )}
+                        >
                           <span
                             className={cn(
-                              'inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-medium',
-                              cfg.badge
+                              'h-1 w-1 rounded-full',
+                              STATUS_CONFIG[spotlight.status].dot
                             )}
-                          >
-                            <span className={cn('h-1 w-1 rounded-full', cfg.dot)} />
-                            {cfg.label}
+                          />
+                          {STATUS_CONFIG[spotlight.status].label}
+                        </span>
+                      </div>
+                      <h2 className="text-[16px] font-semibold text-foreground leading-snug mb-1 truncate">
+                        {spotlight.name}
+                      </h2>
+                      {spotlight.startDate && (
+                        <p className="text-[11px] text-muted-foreground">
+                          {formatDate(spotlight.startDate)}
+                          {spotlight.endDate ? ` – ${formatDate(spotlight.endDate)}` : ''}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="mt-4 flex items-end justify-between gap-6">
+                      <div className="flex-1 space-y-2">
+                        <div className="flex items-baseline justify-between">
+                          <span className="text-[22px] font-bold tabular-nums text-foreground leading-none">
+                            {formatCurrency(spotlight.raisedAmount)}
                           </span>
-                          {c.type && typeCls && (
-                            <span
-                              className={cn(
-                                'inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-medium leading-none',
-                                typeCls
-                              )}
-                            >
-                              {c.type}
+                          <span className="text-[12px] text-muted-foreground tabular-nums">
+                            of {formatCurrency(spotlight.goalAmount)}
+                          </span>
+                        </div>
+                        <Progress
+                          value={calculateProgress(spotlight.raisedAmount, spotlight.goalAmount)}
+                          className={cn(
+                            'h-2',
+                            spotlight.raisedAmount >= spotlight.goalAmount
+                              ? '[&>div]:bg-gradient-to-r [&>div]:from-emerald-400 [&>div]:to-emerald-600'
+                              : ''
+                          )}
+                        />
+                        <div className="flex items-center gap-4 text-[11px] text-muted-foreground">
+                          <span className="flex items-center gap-1">
+                            <Users className="h-3 w-3" />
+                            <span className="tabular-nums font-medium">
+                              {spotlight.donorCount}
+                            </span>{' '}
+                            donors
+                          </span>
+                          {spotlight.donorCount > 0 && (
+                            <span className="tabular-nums">
+                              {formatCurrency(spotlight.raisedAmount / spotlight.donorCount)} avg
                             </span>
                           )}
                         </div>
-
-                        <div className="mt-2 flex items-baseline justify-between gap-2">
-                          <span
-                            className={cn(
-                              'text-[14px] font-bold tabular-nums leading-none',
-                              isOverGoal
-                                ? 'text-emerald-600 dark:text-emerald-400'
-                                : 'text-foreground'
-                            )}
-                          >
-                            {formatCurrency(c.raisedAmount)}
-                          </span>
-                          <span className="text-[11px] text-muted-foreground tabular-nums">
-                            of {formatCurrency(c.goalAmount)}
-                          </span>
-                        </div>
-
-                        <div className="mt-1.5 flex items-center gap-3 text-[11px] text-muted-foreground">
-                          <span className="flex items-center gap-1">
-                            <Users className="h-3 w-3" />
-                            <span className="tabular-nums font-medium">{c.donorCount}</span>
-                          </span>
-                          {c.startDate && (
-                            <span className="tabular-nums">{formatDate(c.startDate)}</span>
-                          )}
-                        </div>
                       </div>
-                    </motion.div>
-                  );
-                })}
-              </div>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>}
+
+                      {/* Progress ring — right side */}
+                      <div className="relative shrink-0 hidden sm:flex flex-col items-center">
+                        <ProgressRing
+                          pct={calculateProgress(spotlight.raisedAmount, spotlight.goalAmount)}
+                          size={68}
+                          stroke={4.5}
+                        />
+                        <span className="absolute inset-0 flex items-center justify-center text-[15px] font-bold tabular-nums text-foreground">
+                          {calculateProgress(spotlight.raisedAmount, spotlight.goalAmount).toFixed(
+                            0
+                          )}
+                          %
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Hover arrow */}
+                  <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <ArrowUpRight className="h-4 w-4 text-muted-foreground" />
+                  </div>
+                </motion.div>
+              )}
+
+              {/* Campaign grid */}
+              {gridCampaigns.length > 0 && (
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {gridCampaigns.map((c) => {
+                    const pct = calculateProgress(c.raisedAmount, c.goalAmount);
+                    const isOverGoal = pct >= 100;
+                    const cfg = STATUS_CONFIG[c.status];
+                    const typeCls = c.type
+                      ? (TYPE_COLORS[c.type] ?? 'bg-muted text-muted-foreground border-border')
+                      : null;
+
+                    return (
+                      <motion.div
+                        key={c.id}
+                        variants={itemVariants}
+                        className="group relative flex items-start gap-3.5 rounded-lg border border-border/60 bg-card p-3.5 transition-all hover:border-border hover:shadow-sm cursor-pointer"
+                        onClick={() => router.push(`/dashboard/campaigns/${c.id}`)}
+                      >
+                        {/* Ring */}
+                        <div className="relative shrink-0">
+                          <ProgressRing pct={pct} size={48} stroke={3.5} />
+                          <span className="absolute inset-0 flex items-center justify-center text-[11px] font-bold tabular-nums text-foreground">
+                            {pct.toFixed(0)}%
+                          </span>
+                        </div>
+
+                        {/* Content */}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-start justify-between gap-1.5">
+                            <h3 className="text-[13px] font-semibold text-foreground leading-snug truncate">
+                              {c.name}
+                            </h3>
+                            <div className="opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+                              <CampaignCardMenu
+                                campaign={c}
+                                canDelete={canDelete}
+                                onAction={execAction}
+                              />
+                            </div>
+                          </div>
+
+                          <div className="mt-1 flex items-center gap-1.5 flex-wrap">
+                            <span
+                              className={cn(
+                                'inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-medium',
+                                cfg.badge
+                              )}
+                            >
+                              <span className={cn('h-1 w-1 rounded-full', cfg.dot)} />
+                              {cfg.label}
+                            </span>
+                            {c.type && typeCls && (
+                              <span
+                                className={cn(
+                                  'inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-medium leading-none',
+                                  typeCls
+                                )}
+                              >
+                                {c.type}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="mt-2 flex items-baseline justify-between gap-2">
+                            <span
+                              className={cn(
+                                'text-[14px] font-bold tabular-nums leading-none',
+                                isOverGoal
+                                  ? 'text-emerald-600 dark:text-emerald-400'
+                                  : 'text-foreground'
+                              )}
+                            >
+                              {formatCurrency(c.raisedAmount)}
+                            </span>
+                            <span className="text-[11px] text-muted-foreground tabular-nums">
+                              of {formatCurrency(c.goalAmount)}
+                            </span>
+                          </div>
+
+                          <div className="mt-1.5 flex items-center gap-3 text-[11px] text-muted-foreground">
+                            <span className="flex items-center gap-1">
+                              <Users className="h-3 w-3" />
+                              <span className="tabular-nums font-medium">{c.donorCount}</span>
+                            </span>
+                            {c.startDate && (
+                              <span className="tabular-nums">{formatDate(c.startDate)}</span>
+                            )}
+                          </div>
+                        </div>
+                      </motion.div>
+                    );
+                  })}
+                </div>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      )}
 
       {/* Content — templates tab */}
       {activeTab === 'templates' && (
@@ -1062,7 +1153,8 @@ export default function CampaignsPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete template?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently remove this template. Campaigns created from it will not be affected.
+              This will permanently remove this template. Campaigns created from it will not be
+              affected.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -1112,7 +1204,10 @@ export default function CampaignsPage() {
       </Dialog>
 
       {/* Create from Template dialog */}
-      <Dialog open={!!createFromTemplateTarget} onOpenChange={(v) => !v && setCreateFromTemplateTarget(null)}>
+      <Dialog
+        open={!!createFromTemplateTarget}
+        onOpenChange={(v) => !v && setCreateFromTemplateTarget(null)}
+      >
         <DialogContent className="sm:max-w-[400px]">
           <DialogHeader>
             <DialogTitle>Create from Template</DialogTitle>

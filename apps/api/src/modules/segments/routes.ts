@@ -12,8 +12,12 @@ import {
   segmentFiltersSchema,
   ruleGroupSchema,
 } from './validation.js';
+import { segmentTemplateRoutes } from './segment-template.routes.js';
 
 export async function segmentRoutes(app: FastifyInstance) {
+  // Register template routes first so /templates doesn't collide with /:id
+  await segmentTemplateRoutes(app);
+
   const BASE = '/api/segments';
 
   app.get(

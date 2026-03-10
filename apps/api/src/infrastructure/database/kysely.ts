@@ -9,7 +9,11 @@ export interface Database {
     deleted_at: Date | null;
     created_by: string | null;
     updated_by: string | null;
-    branding: ColumnType<Record<string, unknown>, Record<string, unknown> | undefined, Record<string, unknown> | undefined>;
+    branding: ColumnType<
+      Record<string, unknown>,
+      Record<string, unknown> | undefined,
+      Record<string, unknown> | undefined
+    >;
   };
   users: User & {
     deleted_at: Date | null;
@@ -25,7 +29,11 @@ export interface Database {
     updated_by: string | null;
     is_template: ColumnType<boolean, boolean | undefined, boolean | undefined>;
     template_name: string | null;
-    branding_overrides: ColumnType<Record<string, unknown> | null, Record<string, unknown> | null | undefined, Record<string, unknown> | null | undefined>;
+    branding_overrides: ColumnType<
+      Record<string, unknown> | null,
+      Record<string, unknown> | null | undefined,
+      Record<string, unknown> | null | undefined
+    >;
   };
   donations: Donation;
   events: EventRow;
@@ -86,6 +94,7 @@ export interface Database {
   // Segments
   segments: SegmentRow;
   segment_members: SegmentMemberRow;
+  segment_templates: SegmentTemplateRow;
 
   // Tasks
   tasks: TaskRow;
@@ -139,6 +148,9 @@ export interface Database {
   // Matching Gifts
   matching_gift_companies: MatchingGiftCompanyRow;
   matching_gift_requests: MatchingGiftRequestRow;
+
+  // Saved Views
+  saved_views: SavedViewRow;
 }
 
 export interface NotificationRow {
@@ -678,6 +690,21 @@ export interface SegmentMemberRow {
   added_at: Generated<Date>;
 }
 
+export interface SegmentTemplateRow {
+  id: Generated<string>;
+  organization_id: string | null;
+  name: string;
+  description: string | null;
+  category: Generated<string>;
+  icon: string | null;
+  rules: Record<string, any>;
+  is_global: Generated<boolean>;
+  usage_count: Generated<number>;
+  created_by: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
 export interface TaskRow {
   id: Generated<string>;
   organization_id: string;
@@ -1125,6 +1152,23 @@ export interface MatchingGiftCompanyRow {
   updated_at: Generated<Date>;
 }
 
+export interface SavedViewRow {
+  id: Generated<string>;
+  user_id: string;
+  organization_id: string;
+  module: string;
+  name: string;
+  description: string | null;
+  state: ColumnType<Record<string, unknown>, string, string>;
+  is_default: Generated<boolean>;
+  is_shared: Generated<boolean>;
+  icon: string | null;
+  color: string | null;
+  sort_order: Generated<number>;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
 export interface MatchingGiftRequestRow {
   id: Generated<string>;
   organization_id: string;
@@ -1161,10 +1205,13 @@ export const db = new Kysely<Database>({
   ],
   log(event) {
     if (event.level === 'query' && process.env.NODE_ENV !== 'production') {
-      logger.debug({
-        sql: event.query.sql,
-        duration: `${event.queryDurationMillis.toFixed(2)}ms`,
-      }, 'Kysely query');
+      logger.debug(
+        {
+          sql: event.query.sql,
+          duration: `${event.queryDurationMillis.toFixed(2)}ms`,
+        },
+        'Kysely query'
+      );
     }
     if (event.level === 'error') {
       logger.error({ error: event.error }, 'Kysely error');

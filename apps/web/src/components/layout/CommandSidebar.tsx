@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
@@ -17,8 +17,6 @@ import {
   CreditCard,
   Megaphone,
   Calendar,
-  CheckSquare,
-  Zap,
   Mail,
   BarChart3,
   Settings,
@@ -27,14 +25,11 @@ import {
   PanelLeftOpen,
   Layers2,
   Heart,
-  Import,
-  Lightbulb,
-  RefreshCw,
-  FileText,
-  Receipt,
   HandCoins,
-  Building2,
   Sparkles,
+  ChevronRight,
+  Send,
+  Terminal,
 } from 'lucide-react';
 import { useInsightUnreadCountQuery } from '@dl/api';
 
@@ -44,29 +39,53 @@ interface NavItem {
   icon: React.ElementType;
 }
 
-const MAIN_NAV: NavItem[] = [
-  { label: 'Donix AI', href: '/dashboard/donix', icon: Sparkles },
+interface NavGroup {
+  label: string;
+  icon: React.ElementType;
+  children: NavItem[];
+}
+
+type NavEntry = NavItem | NavGroup;
+
+function isGroup(entry: NavEntry): entry is NavGroup {
+  return 'children' in entry;
+}
+
+const MAIN_NAV: NavEntry[] = [
+  { label: 'Donix', href: '/dashboard/streams', icon: Sparkles },
   { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-  { label: 'Donors', href: '/dashboard/donors', icon: Users },
-  { label: 'Donations', href: '/dashboard/donations', icon: CreditCard },
-  { label: 'Campaigns', href: '/dashboard/campaigns', icon: Megaphone },
-  { label: 'Segments', href: '/dashboard/segments', icon: Layers2 },
-  { label: 'Tasks', href: '/dashboard/tasks', icon: CheckSquare },
-  { label: 'Automations', href: '/dashboard/automations', icon: Zap },
-  { label: 'Communications', href: '/dashboard/communications', icon: Mail },
-  { label: 'Events', href: '/dashboard/events', icon: Calendar },
-  { label: 'Recurring', href: '/dashboard/recurring', icon: RefreshCw },
-  { label: 'Pledges', href: '/dashboard/pledges', icon: HandCoins },
-  { label: 'Matching Gifts', href: '/dashboard/matching-gifts', icon: Building2 },
-  { label: 'Forms', href: '/dashboard/forms', icon: FileText },
-  { label: 'Tax Receipts', href: '/dashboard/tax-receipts', icon: Receipt },
-  { label: 'Insights', href: '/dashboard/insights', icon: Lightbulb },
+  {
+    label: 'Donors',
+    icon: Users,
+    children: [
+      { label: 'All Donors', href: '/dashboard/donors', icon: Users },
+      { label: 'Segments', href: '/dashboard/segments', icon: Layers2 },
+    ],
+  },
+  {
+    label: 'Fundraising',
+    icon: HandCoins,
+    children: [
+      { label: 'Donations', href: '/dashboard/donations', icon: CreditCard },
+      { label: 'Pledges', href: '/dashboard/pledges', icon: HandCoins },
+      { label: 'Campaigns', href: '/dashboard/campaigns', icon: Megaphone },
+    ],
+  },
+  {
+    label: 'Engage',
+    icon: Send,
+    children: [
+      { label: 'Communications', href: '/dashboard/communications', icon: Mail },
+      { label: 'Events', href: '/dashboard/events', icon: Calendar },
+    ],
+  },
   { label: 'Reports', href: '/dashboard/reports', icon: BarChart3 },
+  { label: 'AI Analytics', href: '/dashboard/ai-analytics', icon: Sparkles },
+  { label: 'Command Center', href: '/dashboard/command-center', icon: Terminal },
 ];
 
 const BOTTOM_NAV: NavItem[] = [
   { label: 'Settings', href: '/dashboard/settings', icon: Settings },
-  { label: 'Import/Export', href: '/dashboard/import-export', icon: Import },
   { label: 'Help', href: '/dashboard/help', icon: HelpCircle },
 ];
 
@@ -78,6 +97,47 @@ interface CommandSidebarProps {
 export function CommandSidebar({ collapsed, onToggle }: CommandSidebarProps) {
   const pathname = usePathname();
   const { data: insightUnreadCount } = useInsightUnreadCountQuery();
+
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+  const [hydrated, setHydrated] = useState(false);
+
+  // Restore persisted state + auto-expand active group after hydration
+  useEffect(() => {
+    let restored: Record<string, boolean> = {};
+    try {
+      restored = JSON.parse(localStorage.getItem('dl-nav-groups') ?? '{}');
+    } catch {
+      /* ignore */
+    }
+
+    // Auto-expand group containing active route
+    for (const entry of MAIN_NAV) {
+      if (
+        isGroup(entry) &&
+        entry.children.some((c) => pathname === c.href || pathname.startsWith(c.href + '/'))
+      ) {
+        restored[entry.label] = true;
+      }
+    }
+
+    setOpenGroups(restored);
+    setHydrated(true);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const toggleGroup = useCallback((label: string) => {
+    setOpenGroups((prev) => {
+      const next = { ...prev, [label]: !prev[label] };
+      localStorage.setItem('dl-nav-groups', JSON.stringify(next));
+      return next;
+    });
+  }, []);
+
+  const isGroupActive = useCallback(
+    (group: NavGroup) =>
+      group.children.some((c) => pathname === c.href || pathname.startsWith(c.href + '/')),
+    [pathname]
+  );
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
@@ -92,12 +152,26 @@ export function CommandSidebar({ collapsed, onToggle }: CommandSidebarProps) {
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [onToggle]);
 
+  // Auto-expand group when navigating to a child route
+  useEffect(() => {
+    if (!hydrated) return;
+    for (const entry of MAIN_NAV) {
+      if (isGroup(entry) && isGroupActive(entry) && !openGroups[entry.label]) {
+        setOpenGroups((prev) => {
+          const next = { ...prev, [entry.label]: true };
+          localStorage.setItem('dl-nav-groups', JSON.stringify(next));
+          return next;
+        });
+      }
+    }
+  }, [pathname, hydrated]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const isActive = (href: string) => {
     if (href === '/dashboard') return pathname === '/dashboard';
     return pathname === href || pathname.startsWith(href + '/');
   };
 
-  const renderNavLink = (item: NavItem, key: string) => {
+  const renderNavLink = (item: NavItem, key: string, indent = false) => {
     const active = isActive(item.href);
     const Icon = item.icon;
 
@@ -107,9 +181,10 @@ export function CommandSidebar({ collapsed, onToggle }: CommandSidebarProps) {
         className={cn(
           'group relative flex items-center rounded-lg text-[13px] font-medium transition-all duration-100',
           collapsed ? 'h-9 w-9 justify-center' : 'h-8 gap-2.5 px-2.5',
+          indent && !collapsed && 'pl-8',
           active
             ? 'bg-sidebar-accent text-sidebar-accent-foreground'
-            : 'text-sidebar-foreground/55 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground'
+            : 'text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground'
         )}
       >
         <Icon
@@ -121,7 +196,7 @@ export function CommandSidebar({ collapsed, onToggle }: CommandSidebarProps) {
           )}
         />
         {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
-        {item.label === 'Insights' && !!insightUnreadCount && insightUnreadCount > 0 && (
+        {item.label === 'Reports' && !!insightUnreadCount && insightUnreadCount > 0 && (
           <span
             className={cn(
               'inline-flex items-center justify-center rounded-full bg-violet-600 text-[10px] font-semibold tabular-nums text-white',
@@ -151,8 +226,84 @@ export function CommandSidebar({ collapsed, onToggle }: CommandSidebarProps) {
     return <div key={key}>{el}</div>;
   };
 
+  const renderGroup = (group: NavGroup) => {
+    const open = !!openGroups[group.label];
+    const active = isGroupActive(group);
+    const Icon = group.icon;
+
+    if (collapsed) {
+      // In collapsed mode, show the group icon as a popover-style tooltip with children
+      return (
+        <TooltipProvider key={`group-${group.label}`} delayDuration={150}>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                className={cn(
+                  'group relative flex h-9 w-9 items-center justify-center rounded-lg text-[13px] font-medium transition-all duration-100',
+                  active
+                    ? 'bg-sidebar-accent text-sidebar-accent-foreground'
+                    : 'text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground'
+                )}
+                onClick={() => toggleGroup(group.label)}
+              >
+                <Icon
+                  className={cn(
+                    'h-4 w-4 shrink-0',
+                    active
+                      ? 'text-sidebar-foreground'
+                      : 'text-sidebar-foreground/40 group-hover:text-sidebar-foreground/70'
+                  )}
+                />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="right" className="font-medium">
+              {group.label}
+            </TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+      );
+    }
+
+    return (
+      <div key={`group-${group.label}`}>
+        <button
+          onClick={() => toggleGroup(group.label)}
+          aria-expanded={open}
+          className={cn(
+            'group flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium transition-all duration-100',
+            active
+              ? 'text-sidebar-foreground'
+              : 'text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground'
+          )}
+        >
+          <Icon
+            className={cn(
+              'h-4 w-4 shrink-0',
+              active
+                ? 'text-sidebar-foreground'
+                : 'text-sidebar-foreground/40 group-hover:text-sidebar-foreground/70'
+            )}
+          />
+          <span className="flex-1 truncate text-left">{group.label}</span>
+          <ChevronRight
+            className={cn(
+              'h-3 w-3 shrink-0 text-sidebar-foreground/30 transition-transform duration-150',
+              open && 'rotate-90'
+            )}
+          />
+        </button>
+        {open && (
+          <div className="mt-0.5 space-y-0.5">
+            {group.children.map((child) => renderNavLink(child, `nav-${child.label}`, true))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <aside
+      aria-label="Main navigation sidebar"
       className={cn(
         'sidebar-glass flex h-full flex-col transition-all duration-200',
         collapsed ? 'w-[52px]' : 'w-[220px]'
@@ -189,12 +340,16 @@ export function CommandSidebar({ collapsed, onToggle }: CommandSidebarProps) {
       </div>
 
       <ScrollArea className="flex-1">
-        <div className={cn('py-3', collapsed ? 'px-1.5' : 'px-2.5')}>
-          {/* Main Navigation */}
+        <nav
+          aria-label="Application navigation"
+          className={cn('py-3', collapsed ? 'px-1.5' : 'px-2.5')}
+        >
           <div className="space-y-0.5">
-            {MAIN_NAV.map((item) => renderNavLink(item, `nav-${item.label}`))}
+            {MAIN_NAV.map((entry) =>
+              isGroup(entry) ? renderGroup(entry) : renderNavLink(entry, `nav-${entry.label}`)
+            )}
           </div>
-        </div>
+        </nav>
       </ScrollArea>
 
       {/* Bottom section */}

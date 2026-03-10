@@ -34,17 +34,20 @@ export { DataTableRow } from './components/data-table-row';
 export { DataTableCell } from './components/data-table-cell';
 export { DataTableFooter } from './components/data-table-footer';
 export { DataTableToolbar } from './components/data-table-toolbar';
-export { DataTableSkeleton } from './components/data-table-skeleton';
+export { DataTableSkeleton, DataTableRowSkeleton } from './components/data-table-skeleton';
 export { DataTableEmpty } from './components/data-table-empty';
+export { DataTableEmptyState } from './components/data-table-empty-state';
 export { DataTableContextMenu } from './components/data-table-context-menu';
 export { DataTableColumnHeader, SortIndicator } from './components/data-table-column-header';
 export { DataTableFilterPopover } from './components/data-table-filter-popover';
 export { DataTableFilterBar } from './components/data-table-filter-bar';
+export { DataTableFilterChips } from './components/data-table-filter-chips';
 export { DataTableGlobalSearch } from './components/data-table-global-search';
 export { DataTablePagination } from './components/data-table-pagination';
 export { DataTableColumnToggle } from './components/data-table-column-toggle';
 export { DataTableViewSwitcher } from './components/data-table-view-switcher';
 export { DataTableBulkActions } from './components/data-table-bulk-actions';
+export { DataTableExport } from './components/data-table-export';
 export { DataTableInlineCell } from './components/data-table-inline-cell';
 
 // Filters
@@ -88,6 +91,13 @@ export { useExternalControl } from './features/use-external-control';
 export type { DataTableHandle } from './features/use-external-control';
 export { useVirtualization } from './features/use-virtualization';
 export { useDeterministicRender } from './features/use-deterministic-render';
+export { useDataTableExport } from './features/use-data-table-export';
+
+// Cells (shared renderers)
+export * from './cells';
+
+// Hooks
+export { useDataTableKeyboard } from './hooks';
 
 // Utils
 export {

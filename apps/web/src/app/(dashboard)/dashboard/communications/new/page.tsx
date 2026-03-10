@@ -1,55 +1,82 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { motion } from 'framer-motion';
-import { Button, Input, Label } from '@dl/ui/components/ui';
-import { ArrowLeft, Save, Send } from 'lucide-react';
-import { EmailEditor } from '@/components/communications/EmailEditor';
+import { useState, useCallback, useEffect, useRef } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
-import { cn } from '@dl/ui/lib/utils';
-import { containerVariants, itemVariants } from '@/lib/motion';
 import { useCommunicationMutations, useSegmentListQuery } from '@dl/api';
+import type { EmailTemplate } from '@dl/api';
+import { PanelLeftClose, PanelRightClose, Columns2, Eye, Pencil } from 'lucide-react';
+import { cn } from '@dl/ui/lib/utils';
+import { ComposeTopBar } from '@/components/communications/compose/ComposeTopBar';
+import { ComposeMetadataHeader } from '@/components/communications/compose/ComposeMetadataHeader';
+import { TemplatePicker } from '@/components/communications/compose/TemplatePicker';
+import { STARTER_TEMPLATES } from '@/components/communications/compose/email-templates';
+import { EmailEditor } from '@/components/communications/EmailEditor';
+import { EmailPreview } from '@/components/communications/EmailPreview';
+import { ContentAssistButton } from '@/components/content-assist';
+
+type TemplateSelection = Pick<EmailTemplate, 'htmlContent' | 'subject' | 'name'>;
+type ViewMode = 'split' | 'editor' | 'preview';
 
 export default function NewCampaignPage() {
   const router = useRouter();
-  const { createCampaign, sendCampaign } = useCommunicationMutations();
+  const searchParams = useSearchParams();
+  const { createCampaign, sendCampaign, sendTestEmail } = useCommunicationMutations();
   const { data: segments = [] } = useSegmentListQuery({});
 
-  const [name, setName] = useState('');
+  const [name, setName] = useState('Untitled Campaign');
   const [subject, setSubject] = useState('');
   const [fromName, setFromName] = useState('');
   const [previewText, setPreviewText] = useState('');
-  const [htmlContent, setHtmlContent] = useState('');
   const [segmentId, setSegmentId] = useState('');
+  const [htmlContent, setHtmlContent] = useState('');
+  const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
+  const [savedCampaignId, setSavedCampaignId] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<ViewMode>('editor');
 
-  const isValid = name.trim() && subject.trim() && htmlContent.trim();
+  // Pre-fill from starter template query param
+  useEffect(() => {
+    const starterId = searchParams.get('starter');
+    if (starterId) {
+      const starter = STARTER_TEMPLATES.find((t) => t.id === starterId);
+      if (starter) {
+        if (starter.subject) setSubject(starter.subject);
+        setName(starter.name);
+        setHtmlContent(starter.htmlContent);
+      }
+    }
+  }, [searchParams]);
 
-  const handleSaveDraft = async () => {
-    if (!isValid) return;
+  const saveDraft = useCallback(async () => {
+    if (!name.trim()) return null;
     try {
       const campaign = await createCampaign.mutateAsync({
         name,
-        subject,
+        subject: subject || '(No subject)',
         from_name: fromName || undefined,
         preview_text: previewText || undefined,
-        html_content: htmlContent,
+        html_content: htmlContent || '<p></p>',
         text_content: undefined,
         segment_id: segmentId || undefined,
       });
-      toast.success('Campaign saved as draft');
-      router.push(`/dashboard/communications/${campaign.id}`);
+      setSavedCampaignId(campaign.id);
+      return campaign;
     } catch (err: any) {
       toast.error(err?.message || 'Failed to save campaign');
+      return null;
+    }
+  }, [name, subject, fromName, previewText, segmentId, htmlContent, createCampaign]);
+
+  const handleSaveDraft = async () => {
+    const campaign = await saveDraft();
+    if (campaign) {
+      toast.success('Campaign saved as draft');
+      router.push(`/dashboard/communications/${campaign.id}`);
     }
   };
 
   const handleSendNow = async () => {
-    if (!isValid) return;
-    if (!segmentId) {
-      toast.error('Please select a segment to send to');
-      return;
-    }
+    if (!name.trim() || !subject.trim() || !htmlContent.trim() || !segmentId) return;
     try {
       const campaign = await createCampaign.mutateAsync({
         name,
@@ -68,134 +95,174 @@ export default function NewCampaignPage() {
     }
   };
 
+  const handleTestSend = async (email: string) => {
+    try {
+      let campaignId = savedCampaignId;
+      if (!campaignId) {
+        const campaign = await saveDraft();
+        if (!campaign) return;
+        campaignId = campaign.id;
+        toast.info('Draft auto-saved');
+      }
+      await sendTestEmail.mutateAsync({ id: campaignId, email });
+      toast.success(`Test email sent to ${email}`);
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to send test email');
+    }
+  };
+
+  const handleTemplateSelect = (template: TemplateSelection) => {
+    if (template.subject) setSubject(template.subject);
+    if (template.htmlContent) setHtmlContent(template.htmlContent);
+    toast.success(`Template "${template.name}" applied`);
+  };
+
+  const canSaveDraft = !!name.trim();
+  const canSend = !!(name.trim() && subject.trim() && segmentId && htmlContent.trim());
+
   return (
-    <motion.div
-      className="space-y-6 max-w-3xl mx-auto"
-      variants={containerVariants}
-      initial="hidden"
-      animate="visible"
-    >
-      <motion.div variants={itemVariants} className="flex items-center gap-3">
-        <button
-          className="flex h-8 w-8 items-center justify-center rounded-md border border-border/60 text-muted-foreground hover:bg-muted transition-colors"
-          onClick={() => router.push('/dashboard/communications')}
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </button>
-        <div>
-          <h1 className="text-[18px] font-semibold tracking-tight text-foreground">
-            New Email Campaign
-          </h1>
-          <p className="text-[13px] text-muted-foreground">
-            Create and send an email to your contacts
-          </p>
-        </div>
-      </motion.div>
+    <div className="flex flex-col h-[calc(100vh-5.25rem)] -mx-5 -mt-5 -mb-5 lg:-mx-7 w-[calc(100%+2.5rem)] lg:w-[calc(100%+3.5rem)]">
+      <ComposeTopBar
+        campaignName={name}
+        onCampaignNameChange={setName}
+        onSaveDraft={handleSaveDraft}
+        onSendNow={handleSendNow}
+        onTestSend={handleTestSend}
+        onOpenTemplates={() => setTemplatePickerOpen(true)}
+        isSaving={createCampaign.isPending}
+        isSending={sendCampaign.isPending}
+        canSave={canSaveDraft}
+        canSend={canSend}
+      />
 
-      <motion.div variants={itemVariants} className="space-y-4">
-        <div className="rounded-lg border border-border/60 bg-card p-5 space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="name" className="text-[12px] font-medium">
-                Campaign Name
-              </Label>
-              <Input
-                id="name"
-                placeholder="Monthly newsletter"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="subject" className="text-[12px] font-medium">
-                Email Subject
-              </Label>
-              <Input
-                id="subject"
-                placeholder="Your monthly update from..."
-                value={subject}
-                onChange={(e) => setSubject(e.target.value)}
-              />
-            </div>
-          </div>
+      <ComposeMetadataHeader
+        subject={subject}
+        onSubjectChange={setSubject}
+        fromName={fromName}
+        onFromNameChange={setFromName}
+        previewText={previewText}
+        onPreviewTextChange={setPreviewText}
+        segmentId={segmentId}
+        onSegmentIdChange={setSegmentId}
+        segments={segments}
+      />
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="fromName" className="text-[12px] font-medium">
-                From Name (optional)
-              </Label>
-              <Input
-                id="fromName"
-                placeholder="Organization name"
-                value={fromName}
-                onChange={(e) => setFromName(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="segment" className="text-[12px] font-medium">
-                Segment
-              </Label>
-              <select
-                id="segment"
-                className={cn(
-                  'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-[13px]',
-                  'shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
-                )}
-                value={segmentId}
-                onChange={(e) => setSegmentId(e.target.value)}
-              >
-                <option value="">Select a segment...</option>
-                {segments.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="previewText" className="text-[12px] font-medium">
-              Preview Text (optional)
-            </Label>
-            <Input
-              id="previewText"
-              placeholder="Brief preview shown in email clients..."
-              value={previewText}
-              onChange={(e) => setPreviewText(e.target.value)}
-            />
-          </div>
-        </div>
-
-        <div className="space-y-1.5">
-          <Label className="text-[12px] font-medium">Email Content</Label>
-          <EmailEditor
-            value={htmlContent}
-            onChange={setHtmlContent}
-            placeholder="Write your email content..."
+      {/* View mode tabs */}
+      <div className="flex items-center justify-between border-b border-border/40 bg-card/60 px-3 py-1 shrink-0">
+        <div className="flex items-center gap-0.5 rounded-md bg-muted/30 p-0.5">
+          <ViewModeButton
+            active={viewMode === 'editor'}
+            onClick={() => setViewMode('editor')}
+            icon={<Pencil className="h-3 w-3" />}
+            label="Editor"
+          />
+          <ViewModeButton
+            active={viewMode === 'split'}
+            onClick={() => setViewMode('split')}
+            icon={<Columns2 className="h-3 w-3" />}
+            label="Split"
+          />
+          <ViewModeButton
+            active={viewMode === 'preview'}
+            onClick={() => setViewMode('preview')}
+            icon={<Eye className="h-3 w-3" />}
+            label="Preview"
           />
         </div>
-      </motion.div>
+        <div className="flex items-center gap-1.5">
+          <ContentAssistButton
+            recipeId="email-body"
+            context={{ campaignName: name || 'Campaign', subject, orgName: fromName }}
+            onAccept={setHtmlContent}
+            disabled={!name && !subject}
+          />
+          <span className="text-[10px] text-muted-foreground tabular-nums">
+            {htmlContent.length > 0
+              ? `${Math.ceil(
+                  htmlContent
+                    .replace(/<[^>]*>/g, '')
+                    .split(/\s+/)
+                    .filter(Boolean).length / 200
+                )} min read`
+              : 'Empty'}
+          </span>
+        </div>
+      </div>
 
-      <motion.div variants={itemVariants} className="flex items-center gap-3">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={handleSaveDraft}
-          disabled={!isValid || createCampaign.isPending}
-        >
-          <Save className="mr-1.5 h-3.5 w-3.5" />
-          Save Draft
-        </Button>
-        <Button
-          size="sm"
-          onClick={handleSendNow}
-          disabled={!isValid || !segmentId || createCampaign.isPending || sendCampaign.isPending}
-        >
-          <Send className="mr-1.5 h-3.5 w-3.5" />
-          {sendCampaign.isPending ? 'Sending...' : 'Send Now'}
-        </Button>
-      </motion.div>
-    </motion.div>
+      {/* Editor + Preview area */}
+      <div className="flex-1 min-h-0 flex overflow-hidden">
+        {/* Editor pane */}
+        {viewMode !== 'preview' && (
+          <div
+            className={cn(
+              'flex flex-col min-h-0 overflow-hidden',
+              viewMode === 'split' ? 'w-1/2 border-r border-border/30' : 'w-full w-full'
+            )}
+          >
+            <EmailEditor
+              value={htmlContent}
+              onChange={setHtmlContent}
+              placeholder="Write your email content… press / for commands"
+              className="flex-1 min-h-0 !rounded-none !border-0 !ring-0"
+              showStatusBar
+              showBubbleMenu
+              showPreviewToggle={false}
+              minHeight="100%"
+            />
+          </div>
+        )}
+
+        {/* Preview pane */}
+        {viewMode !== 'editor' && (
+          <div
+            className={cn(
+              'flex flex-col min-h-0 overflow-hidden',
+              viewMode === 'split' ? 'w-1/2' : 'w-full w-full'
+            )}
+          >
+            <EmailPreview
+              html={htmlContent}
+              subject={subject || undefined}
+              fromName={fromName || undefined}
+              previewText={previewText || undefined}
+              className="flex-1 min-h-0"
+              showViewportToggle
+            />
+          </div>
+        )}
+      </div>
+
+      <TemplatePicker
+        open={templatePickerOpen}
+        onOpenChange={setTemplatePickerOpen}
+        onSelect={handleTemplateSelect}
+      />
+    </div>
+  );
+}
+
+function ViewModeButton({
+  active,
+  onClick,
+  icon,
+  label,
+}: {
+  active: boolean;
+  onClick: () => void;
+  icon: React.ReactNode;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        'flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-medium transition-all',
+        active ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+      )}
+    >
+      {icon}
+      {label}
+    </button>
   );
 }

@@ -326,7 +326,7 @@ describe('POST /api/segments/preview', () => {
       url: '/api/segments/preview',
       headers: { Authorization: `Bearer ${ownerToken()}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        rules: { combinator: 'and', rules: [{ field: 'total_given', operator: '>=', value: 1000 }] },
+        rules: { combinator: 'and', rules: [{ field: 'totalGiven', operator: '>=', value: 1000 }] },
       }),
     });
 

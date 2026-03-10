@@ -22,19 +22,30 @@ import { ScrollArea } from '@dl/ui/components/ui/scroll-area';
 import Avatar from 'boring-avatars';
 
 const PAGE_LABELS: Record<string, string> = {
-  '/donix': 'Donix AI',
+  '/dashboard/streams': 'Donix',
   '/dashboard': 'Dashboard',
   '/dashboard/donors': 'Donors',
+  '/dashboard/donors/new': 'Add Donor',
+  '/dashboard/segments': 'Smart Segments',
+  '/dashboard/forms': 'Forms',
   '/dashboard/donations': 'Donations',
   '/dashboard/donations/new': 'Record Donation',
+  '/dashboard/recurring': 'Recurring',
+  '/dashboard/pledges': 'Pledges',
+  '/dashboard/matching-gifts': 'Matching Gifts',
   '/dashboard/campaigns': 'Campaigns',
-  '/dashboard/donors/new': 'Add Donor',
   '/dashboard/campaigns/new': 'New Campaign',
-  '/dashboard/segments': 'Smart Segments',
+  '/dashboard/tax-receipts': 'Tax Receipts',
+  '/dashboard/communications': 'Communications',
   '/dashboard/events': 'Events',
+  '/dashboard/tasks': 'Tasks',
+  '/dashboard/automations': 'Automations',
+  '/dashboard/insights': 'Insights',
   '/dashboard/reports': 'Reports',
+  '/dashboard/command-center': 'Command Center',
   '/dashboard/settings': 'Settings',
   '/dashboard/help': 'Help & Support',
+  '/dashboard/import-export': 'Import / Export',
 };
 
 function getPageTitle(pathname: string): string {
@@ -53,12 +64,7 @@ function UserAvatar({ name, size = 28 }: { name?: string | null; size?: number }
   return (
     <div className="relative">
       <div className="overflow-hidden rounded-full ring-1 ring-primary/20">
-        <Avatar
-          size={size}
-          name={displayName}
-          variant="beam"
-          colors={AVATAR_PALETTE}
-        />
+        <Avatar size={size} name={displayName} variant="beam" colors={AVATAR_PALETTE} />
       </div>
       {/* Online presence dot */}
       <span className="absolute -bottom-0.5 -right-0.5 flex h-2.5 w-2.5 items-center justify-center">
@@ -138,10 +144,17 @@ export function DashboardHeader() {
               variant="ghost"
               size="icon"
               className="relative h-8 w-8 text-muted-foreground hover:text-foreground"
+              aria-label={
+                unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'
+              }
+              aria-haspopup="true"
             >
               <Bell className="h-3.5 w-3.5" />
               {unreadCount > 0 && (
-                <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-destructive text-[10px] font-medium text-white ring-1 ring-background animate-subtle-pulse">
+                <span
+                  aria-hidden="true"
+                  className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-destructive text-[10px] font-medium text-white ring-1 ring-background animate-subtle-pulse"
+                >
                   {unreadCount > 9 ? '9+' : unreadCount}
                 </span>
               )}
@@ -175,17 +188,21 @@ export function DashboardHeader() {
                   <div
                     key={notification.id}
                     className={cn(
-                      "relative border-b px-3 py-2.5 hover:bg-muted/50 transition-colors",
-                      !notification.read && "bg-muted/30"
+                      'relative border-b px-3 py-2.5 hover:bg-muted/50 transition-colors',
+                      !notification.read && 'bg-muted/30'
                     )}
                     style={{ animationDelay: `${i * 50}ms` }}
                   >
                     <div className="flex items-start gap-2">
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium truncate">{notification.title}</p>
-                        <p className="text-xs text-muted-foreground line-clamp-2">{notification.message}</p>
+                        <p className="text-xs text-muted-foreground line-clamp-2">
+                          {notification.message}
+                        </p>
                         <p className="text-[10px] text-muted-foreground mt-1">
-                          {formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true })}
+                          {formatDistanceToNow(new Date(notification.createdAt), {
+                            addSuffix: true,
+                          })}
                         </p>
                       </div>
                       <div className="flex items-center gap-1">
@@ -195,6 +212,7 @@ export function DashboardHeader() {
                             size="icon"
                             className="h-6 w-6"
                             onClick={() => markAsRead(notification.id)}
+                            aria-label="Mark as read"
                           >
                             <Check className="h-3 w-3" />
                           </Button>
@@ -204,6 +222,7 @@ export function DashboardHeader() {
                           size="icon"
                           className="h-6 w-6 text-muted-foreground hover:text-destructive"
                           onClick={() => clearNotification(notification.id)}
+                          aria-label="Dismiss notification"
                         >
                           <X className="h-3 w-3" />
                         </Button>
@@ -224,7 +243,10 @@ export function DashboardHeader() {
         {/* User menu */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button className="flex h-8 items-center gap-2 rounded-md px-2 transition-colors hover:bg-muted">
+            <button
+              aria-label="User menu"
+              className="flex h-8 items-center gap-2 rounded-md px-2 transition-colors hover:bg-muted"
+            >
               <UserAvatar name={user?.email} />
               <span className="hidden text-[12px] font-medium text-foreground/80 sm:inline-block">
                 {user?.email?.split('@')[0] ?? 'Account'}

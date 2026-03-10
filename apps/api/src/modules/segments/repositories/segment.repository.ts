@@ -26,7 +26,7 @@ export class SegmentRepository {
       .select((eb: any) => eb.fn.countAll().as('count'))
       .executeTakeFirst();
 
-    const total = Number(countResult?.count ?? 0);
+    const total = Number((countResult as any)?.count ?? 0);
     const totalPages = Math.ceil(total / limit);
 
     const data = await base()
@@ -64,7 +64,7 @@ export class SegmentRepository {
   async create(data: Record<string, any>): Promise<any> {
     const result = await this.database
       .insertInto('segments')
-      .values(data)
+      .values(data as any)
       .returningAll()
       .executeTakeFirstOrThrow();
 
@@ -103,14 +103,11 @@ export class SegmentRepository {
       .select((eb: any) => eb.fn.countAll().as('count'))
       .executeTakeFirst();
 
-    return Number(result?.count ?? 0);
+    return Number((result as any)?.count ?? 0);
   }
 
   async setMembers(segmentId: string, contactIds: string[]): Promise<void> {
-    await this.database
-      .deleteFrom('segment_members')
-      .where('segment_id', '=', segmentId)
-      .execute();
+    await this.database.deleteFrom('segment_members').where('segment_id', '=', segmentId).execute();
 
     if (contactIds.length > 0) {
       const rows = contactIds.map((contactId) => ({
@@ -118,10 +115,7 @@ export class SegmentRepository {
         contact_id: contactId,
       }));
 
-      await this.database
-        .insertInto('segment_members')
-        .values(rows)
-        .execute();
+      await this.database.insertInto('segment_members').values(rows).execute();
     }
   }
 
@@ -138,7 +132,7 @@ export class SegmentRepository {
       .select((eb: any) => eb.fn.countAll().as('count'))
       .executeTakeFirst();
 
-    const total = Number(countResult?.count ?? 0);
+    const total = Number((countResult as any)?.count ?? 0);
     const totalPages = Math.ceil(total / limit);
 
     const data = await this.database
@@ -179,18 +173,11 @@ export class SegmentRepository {
       .select((eb: any) => eb.fn.countAll().as('count'));
 
     const countResult = await countQuery.executeTakeFirst();
-    const count = Number(countResult?.count ?? 0);
+    const count = Number((countResult as any)?.count ?? 0);
 
     const samples = await baseQuery
       .where((eb: any) => buildSegmentQuery(eb, rules))
-      .select([
-        'id',
-        'first_name',
-        'last_name',
-        'email',
-        'donor_status',
-        'total_given',
-      ])
+      .select(['id', 'first_name', 'last_name', 'email', 'donor_status', 'total_given'])
       .limit(10)
       .execute();
 

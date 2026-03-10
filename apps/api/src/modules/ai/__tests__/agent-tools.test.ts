@@ -38,7 +38,7 @@ vi.mock('../../../infrastructure/env.js', () => ({
   env: { ANTHROPIC_API_KEY: '' },
 }));
 
-import { executeToolCall, CRM_TOOLS } from '../../../infrastructure/ai/agent-tools.js';
+import { executeToolCall, CRM_TOOLS } from '../../../infrastructure/ai/tools/index.js';
 
 const ORG_ID = 'org-test-123';
 const USER_ID = 'user-test-456';
@@ -59,7 +59,7 @@ const mockContact = {
 
 describe('CRM_TOOLS', () => {
   it('defines 15 tools', () => {
-    expect(CRM_TOOLS).toHaveLength(15);
+    expect(CRM_TOOLS).toHaveLength(19);
   });
 
   it('each tool has name, description, and input_schema', () => {
@@ -195,11 +195,7 @@ describe('executeToolCall', () => {
       mockDonationRepo.findPaginated.mockResolvedValue({
         data: [{ amount: 1000, contact_id: 'c1', date: '2026-01-01' }],
       });
-      await executeToolCall(
-        'get_donation_stats',
-        { entityType: 'contact', entityId: 'c1' },
-        CTX
-      );
+      await executeToolCall('get_donation_stats', { entityType: 'contact', entityId: 'c1' }, CTX);
       expect(mockDonationRepo.findPaginated).toHaveBeenCalledWith(
         ORG_ID,
         expect.objectContaining({ contactId: 'c1' })
@@ -266,7 +262,7 @@ describe('executeToolCall', () => {
       expect(result.contact).toEqual(mockContact);
       expect(result.insights.giving_pattern).toContain('active');
       expect(result.insights.recommendations).toContain(
-        'Configure ANTHROPIC_API_KEY in .env to enable AI-powered insights'
+        'Configure ANTHROPIC_API_KEY to enable AI-powered insights'
       );
     });
 

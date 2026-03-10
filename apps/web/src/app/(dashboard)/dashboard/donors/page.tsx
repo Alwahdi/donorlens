@@ -1,15 +1,7 @@
 'use client';
 
-import { useState, useMemo } from 'react';
-import {
-  DataTable,
-  Button,
-  Tabs,
-  TabsList,
-  TabsTrigger,
-  TabsContent,
-  type ColumnDef,
-} from '@dl/ui/components/ui';
+import { useState, useMemo, useCallback } from 'react';
+import { DataTable, Button, type ColumnDef, type SavedView } from '@dl/ui/components/ui';
 import { Plus, Users } from 'lucide-react';
 import { EmptyState } from '@/components/ui/empty-state';
 import { formatCurrency, formatDate } from '@/lib/format';
@@ -69,10 +61,83 @@ const TIER_ORDER: DonorTier[] = [
   'new',
 ];
 
+// ---------------------------------------------------------------------------
+// Preset views for donor table
+// ---------------------------------------------------------------------------
+
+const DONOR_PRESET_VIEWS: SavedView[] = [
+  {
+    id: 'preset-at-risk',
+    name: 'At Risk',
+    isPreset: true,
+    state: {
+      sorting: [{ id: 'risk', desc: true }],
+      columnFilters: [{ id: 'tier', value: ['at-risk', 'lapsed'] }],
+      globalFilter: '',
+      columnVisibility: {},
+      columnOrder: [],
+      pagination: { pageIndex: 0, pageSize: 10 },
+    },
+  },
+  {
+    id: 'preset-top-donors',
+    name: 'Top Donors',
+    isPreset: true,
+    state: {
+      sorting: [{ id: 'totalGiven', desc: true }],
+      columnFilters: [{ id: 'tier', value: ['champion', 'major'] }],
+      globalFilter: '',
+      columnVisibility: {},
+      columnOrder: [],
+      pagination: { pageIndex: 0, pageSize: 10 },
+    },
+  },
+  {
+    id: 'preset-prospects',
+    name: 'Prospects',
+    isPreset: true,
+    state: {
+      sorting: [{ id: 'engagement', desc: true }],
+      columnFilters: [{ id: 'tier', value: ['new'] }],
+      globalFilter: '',
+      columnVisibility: {},
+      columnOrder: [],
+      pagination: { pageIndex: 0, pageSize: 10 },
+    },
+  },
+  {
+    id: 'preset-growing',
+    name: 'Growing Donors',
+    isPreset: true,
+    state: {
+      sorting: [{ id: 'engagement', desc: true }],
+      columnFilters: [{ id: 'tier', value: ['growing', 'steady'] }],
+      globalFilter: '',
+      columnVisibility: {},
+      columnOrder: [],
+      pagination: { pageIndex: 0, pageSize: 10 },
+    },
+  },
+  {
+    id: 'preset-high-engagement',
+    name: 'High Engagement',
+    isPreset: true,
+    state: {
+      sorting: [{ id: 'engagement', desc: true }],
+      columnFilters: [],
+      globalFilter: '',
+      columnVisibility: {},
+      columnOrder: [],
+      pagination: { pageIndex: 0, pageSize: 10 },
+    },
+  },
+];
+
 export default function DonorsPage() {
   const [globalFilter, setGlobalFilter] = useState('');
   const [peekDonor, setPeekDonor] = useState<Donor | null>(null);
-  const [tab, setTab] = useState('overview');
+  const [activeViewId, setActiveViewId] = useState<string | null>(null);
+  const [userViews, setUserViews] = useState<SavedView[]>([]);
 
   const { data: donors = [], isLoading } = useDonorListQuery({ limit: 100 });
   const { remove } = useDonorMutations();
@@ -96,6 +161,99 @@ export default function DonorsPage() {
   }, [donors]);
 
   const portfolio = useMemo<PortfolioAnalysis>(() => analyzeDonorPortfolio(donors), [donors]);
+
+  const allViews = useMemo(() => [...userViews, ...DONOR_PRESET_VIEWS], [userViews]);
+
+  const handleSelectView = useCallback((viewId: string | null) => {
+    setActiveViewId(viewId);
+    setGlobalFilter('');
+  }, []);
+
+  const handleSaveView = useCallback(
+    (name: string) => {
+      const id = `user-${Date.now()}`;
+      // Snapshot the current filtered state — since we filter at page level,
+      // save the active preset's filters or empty for "all"
+      const activePreset = DONOR_PRESET_VIEWS.find((v) => v.id === activeViewId);
+      const newView: SavedView = {
+        id,
+        name,
+        createdAt: new Date().toISOString(),
+        state: activePreset?.state ?? {
+          sorting: [],
+          columnFilters: [],
+          globalFilter,
+          columnVisibility: {},
+          columnOrder: [],
+          pagination: { pageIndex: 0, pageSize: 10 },
+        },
+      };
+      setUserViews((prev) => [...prev, newView]);
+      setActiveViewId(id);
+    },
+    [activeViewId, globalFilter]
+  );
+
+  const handleDeleteView = useCallback(
+    (viewId: string) => {
+      setUserViews((prev) => prev.filter((v) => v.id !== viewId));
+      if (activeViewId === viewId) setActiveViewId(null);
+    },
+    [activeViewId]
+  );
+
+  const handleRenameView = useCallback((viewId: string, name: string) => {
+    setUserViews((prev) => prev.map((v) => (v.id === viewId ? { ...v, name } : v)));
+  }, []);
+
+  // Filter donors based on active view (preset or user-created)
+  const filteredDonors = useMemo(() => {
+    if (!activeViewId) return donors;
+    const view = allViews.find((v) => v.id === activeViewId);
+    if (!view) return donors;
+
+    let result = [...donors];
+
+    // Apply column filters from the view
+    for (const filter of view.state.columnFilters) {
+      if (filter.id === 'tier' && Array.isArray(filter.value)) {
+        const tiers = filter.value as string[];
+        result = result.filter((d) => {
+          const analysis = analysisMap.get(d.id);
+          return analysis && tiers.includes(analysis.tier);
+        });
+      }
+    }
+
+    // Apply sorting from the view
+    if (view.state.sorting.length > 0) {
+      const sort = view.state.sorting[0]!;
+      result.sort((a, b) => {
+        let aVal: number = 0;
+        let bVal: number = 0;
+        if (sort.id === 'totalGiven') {
+          aVal = Number(a.totalGiven ?? 0);
+          bVal = Number(b.totalGiven ?? 0);
+        } else if (sort.id === 'engagement') {
+          aVal = analysisMap.get(a.id)?.engagementScore ?? 0;
+          bVal = analysisMap.get(b.id)?.engagementScore ?? 0;
+        } else if (sort.id === 'risk') {
+          const riskOrder: Record<string, number> = {
+            none: 0,
+            low: 1,
+            medium: 2,
+            high: 3,
+            critical: 4,
+          };
+          aVal = riskOrder[analysisMap.get(a.id)?.risk.level ?? 'none'] ?? 0;
+          bVal = riskOrder[analysisMap.get(b.id)?.risk.level ?? 'none'] ?? 0;
+        }
+        return sort.desc ? bVal - aVal : aVal - bVal;
+      });
+    }
+
+    return result;
+  }, [activeViewId, donors, analysisMap]);
 
   const columns: ColumnDef<Donor>[] = [
     {
@@ -245,249 +403,42 @@ export default function DonorsPage() {
         )}
       </div>
 
-      <div>
-        <Tabs value={tab} onValueChange={setTab}>
-          <TabsList variant="underline" className="w-full justify-start">
-            <TabsTrigger value="overview" variant="underline">
-              Overview
-            </TabsTrigger>
-            <TabsTrigger value="donors" variant="underline">
-              All Donors
-            </TabsTrigger>
-          </TabsList>
-
-          {/* Overview — Intelligence Dashboard */}
-          <TabsContent value="overview" className="space-y-5">
-            {/* Health + Signals row */}
-            <div className="grid gap-3 sm:grid-cols-3">
-              {/* Health Score */}
-              <div className="rounded-md border border-border/70 bg-card p-4">
-                <p className="mb-3 text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
-                  Portfolio Health
-                </p>
-                <div className="flex items-end gap-2">
-                  <span className="text-[28px] font-semibold tabular-nums leading-none text-foreground">
-                    {portfolio.healthScore}
-                  </span>
-                  <span className="mb-0.5 text-[12px] text-muted-foreground">/100</span>
-                </div>
-                <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                  <div
-                    className={cn(
-                      'h-full rounded-full',
-                      portfolio.healthScore >= 70
-                        ? 'bg-emerald-500'
-                        : portfolio.healthScore >= 40
-                          ? 'bg-amber-500'
-                          : 'bg-red-500'
-                    )}
-                    style={{ width: `${portfolio.healthScore}%` }}
-                  />
-                </div>
-              </div>
-
-              {/* Key Signals */}
-              <div className="rounded-md border border-border/70 bg-card p-4">
-                <p className="mb-3 text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
-                  Signals
-                </p>
-                <div className="space-y-2">
-                  {portfolio.signals.length > 0 ? (
-                    portfolio.signals.map((signal, i) => (
-                      <div key={i} className="flex items-start gap-2">
-                        <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-violet-500" />
-                        <span className="text-[12px] text-foreground leading-tight">{signal}</span>
-                      </div>
-                    ))
-                  ) : (
-                    <span className="text-[12px] text-muted-foreground">No signals yet</span>
-                  )}
-                </div>
-              </div>
-
-              {/* Quick Stats */}
-              <div className="rounded-md border border-border/70 bg-card p-4">
-                <p className="mb-3 text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
-                  Quick Stats
-                </p>
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[12px] text-muted-foreground">Total donors</span>
-                    <span className="text-[13px] font-semibold tabular-nums text-foreground">
-                      {donors.length}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[12px] text-muted-foreground">At risk</span>
-                    <span
-                      className={cn(
-                        'text-[13px] font-semibold tabular-nums',
-                        portfolio.atRiskCount > 0
-                          ? 'text-red-600 dark:text-red-400'
-                          : 'text-foreground'
-                      )}
-                    >
-                      {portfolio.atRiskCount}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[12px] text-muted-foreground">Upgrade ready</span>
-                    <span
-                      className={cn(
-                        'text-[13px] font-semibold tabular-nums',
-                        portfolio.upgradeReadyCount > 0
-                          ? 'text-emerald-600 dark:text-emerald-400'
-                          : 'text-foreground'
-                      )}
-                    >
-                      {portfolio.upgradeReadyCount}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[12px] text-muted-foreground">Lifetime giving</span>
-                    <span className="text-[13px] font-semibold tabular-nums text-foreground">
-                      {formatCurrency(donors.reduce((s, d) => s + Number(d.totalGiven ?? 0), 0))}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Tier Distribution + Spotlight */}
-            <div className="grid gap-3 sm:grid-cols-2">
-              {/* Tier Distribution */}
-              <div className="rounded-lg border border-border/60 bg-card p-4">
-                <p className="mb-3 text-[12px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-                  Tier Distribution
-                </p>
-                <div className="space-y-3">
-                  {TIER_ORDER.map((tier) => {
-                    const count = portfolio.tierDistribution[tier] ?? 0;
-                    const pct = donors.length > 0 ? (count / donors.length) * 100 : 0;
-                    const cfg = TIER_CONFIG[tier];
-                    return (
-                      <div key={tier} className="space-y-1.5">
-                        <div className="flex items-center justify-between text-[12px]">
-                          <span className="flex items-center gap-1.5 font-medium text-foreground">
-                            <span className={cn('h-2 w-2 rounded-full', cfg.dot)} />
-                            {cfg.label}
-                          </span>
-                          <span className="tabular-nums text-muted-foreground">
-                            {count} <span className="text-[11px]">({pct.toFixed(0)}%)</span>
-                          </span>
-                        </div>
-                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                          <div
-                            className={cn('h-full rounded-full transition-all', cfg.dot)}
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Attention Spotlight */}
-              <div className="rounded-lg border border-border/60 bg-card p-4">
-                <p className="mb-3 text-[12px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-                  Needs Attention
-                </p>
-                <div className="space-y-2.5">
-                  {(() => {
-                    const atRiskDonors = donors
-                      .map((d) => ({ donor: d, analysis: analysisMap.get(d.id)! }))
-                      .filter(
-                        (x) =>
-                          x.analysis &&
-                          (x.analysis.tier === 'at-risk' || x.analysis.tier === 'lapsed')
-                      )
-                      .sort((a, b) => b.analysis.risk.score - a.analysis.risk.score)
-                      .slice(0, 4);
-
-                    if (atRiskDonors.length === 0) {
-                      return (
-                        <p className="py-6 text-center text-[12px] text-muted-foreground">
-                          No donors need immediate attention
-                        </p>
-                      );
-                    }
-
-                    return atRiskDonors.map(({ donor, analysis }) => {
-                      const name =
-                        `${donor.firstName ?? ''} ${donor.lastName ?? ''}`.trim() ||
-                        (donor.email ?? 'Unknown');
-                      return (
-                        <button
-                          key={donor.id}
-                          onClick={() => setPeekDonor(donor)}
-                          className="flex w-full items-center gap-3 rounded-md bg-muted/50 px-3 py-2.5 text-left transition-colors hover:bg-muted"
-                        >
-                          <div
-                            className={cn(
-                              'flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold',
-                              getAvatarColor(name)
-                            )}
-                          >
-                            {getInitials(donor.firstName, donor.lastName, donor.email)}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="truncate text-[12px] font-medium text-foreground">
-                              {name}
-                            </p>
-                            <p className="truncate text-[11px] text-muted-foreground">
-                              {analysis.risk.signals[0] ?? analysis.subtitle}
-                            </p>
-                          </div>
-                          <span
-                            className={cn(
-                              'inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-medium',
-                              TIER_CONFIG[analysis.tier].badge
-                            )}
-                          >
-                            {TIER_CONFIG[analysis.tier].label}
-                          </span>
-                        </button>
-                      );
-                    });
-                  })()}
-                </div>
-              </div>
-            </div>
-          </TabsContent>
-
-          {/* All Donors */}
-          <TabsContent value="donors">
-            <DataTable
-              columns={columns}
-              data={donors}
-              globalFilter={globalFilter}
-              onGlobalFilterChange={setGlobalFilter}
-              enableRowSelection
-              actions={rowActions}
-              bulkActions={bulkActions}
-              enableContextMenu
-              pagination={{ pageIndex: 0, pageSize: 10, pageSizeOptions: [10, 20, 50] }}
-              onRowClick={(d) => setPeekDonor(d)}
-              loading={isLoading}
-              emptyState={
-                <EmptyState
-                  icon={Users}
-                  title="No donors yet"
-                  description="Add your first donor to get started"
-                  action={
-                    <Button size="sm" onClick={() => sheetState.openSheet('add-donor')}>
-                      <Plus className="mr-1.5 h-3.5 w-3.5" />
-                      Add Donor
-                    </Button>
-                  }
-                />
-              }
-              density="normal"
-            />
-          </TabsContent>
-        </Tabs>
-      </div>
+      <DataTable
+        columns={columns}
+        data={filteredDonors}
+        globalFilter={globalFilter}
+        onGlobalFilterChange={setGlobalFilter}
+        enableRowSelection
+        actions={rowActions}
+        bulkActions={bulkActions}
+        enableContextMenu
+        enableColumnManager
+        enableExport
+        exportFilename="donors"
+        savedViews={allViews}
+        activeViewId={activeViewId}
+        onSelectView={handleSelectView}
+        onSaveView={handleSaveView}
+        onDeleteView={handleDeleteView}
+        onRenameView={handleRenameView}
+        pagination={{ pageIndex: 0, pageSize: 10, pageSizeOptions: [10, 20, 50] }}
+        onRowClick={(d) => setPeekDonor(d)}
+        loading={isLoading}
+        emptyState={
+          <EmptyState
+            icon={Users}
+            title="No donors yet"
+            description="Add your first donor to get started"
+            action={
+              <Button size="sm" onClick={() => sheetState.openSheet('add-donor')}>
+                <Plus className="mr-1.5 h-3.5 w-3.5" />
+                Add Donor
+              </Button>
+            }
+          />
+        }
+        density="normal"
+      />
 
       <AddDonorSheet
         open={sheetState.isOpen('add-donor') && !sheetState.getData('add-donor')}

@@ -1,5 +1,6 @@
 import { DonationRepository, donationRepository } from './repositories/donation.repository.js';
 import { cache } from '../../infrastructure/cache/redis.js';
+import { writeToOutbox } from '../../infrastructure/events/durable-bus.js';
 import { eventBus } from '../../infrastructure/events/bus.js';
 import { NotFoundError, badRequest } from '../../infrastructure/errors/index.js';
 import { generateReceiptPdf } from '../../infrastructure/pdf/receipt.js';
@@ -137,7 +138,9 @@ export class DonationService {
       // 2. Resolve Campaign ID (accepts UUID or name)
       let campaignId: string | null = null;
       if (data.campaign && data.campaign !== 'none') {
-        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.campaign);
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+          data.campaign
+        );
         const campaign = await trx
           .selectFrom('campaigns')
           .where('organization_id', '=', organizationId)
@@ -199,9 +202,23 @@ export class DonationService {
           .execute();
       }
 
+      // Write to outbox within transaction — survives process crash
+      await writeToOutbox(
+        trx as never,
+        'donation.created',
+        {
+          donationId: donationRow.id,
+          organizationId,
+          userId,
+          data: donationRow,
+        },
+        organizationId
+      );
+
       return donationRow;
     });
 
+    // Fire-and-forget to in-memory bus for immediate processing
     await eventBus.publish('donation.created', {
       donationId: donation.id,
       organizationId,
@@ -358,8 +375,11 @@ export class DonationService {
     if (!toEmail) throw badRequest('No email address on file for this donation');
 
     const donorName =
-      (row.donorName ?? row.donor_name ??
-        [row.firstName ?? row.first_name, row.lastName ?? row.last_name].filter(Boolean).join(' ')) ||
+      (row.donorName ??
+        row.donor_name ??
+        [row.firstName ?? row.first_name, row.lastName ?? row.last_name]
+          .filter(Boolean)
+          .join(' ')) ||
       'Valued Donor';
 
     const date = new Date(row.date ?? new Date());

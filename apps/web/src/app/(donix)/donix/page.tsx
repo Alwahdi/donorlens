@@ -22,9 +22,9 @@ import {
   Filter,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useDonix } from '@/providers/DonixProvider';
-import { DonixMessage } from '@/components/donix/DonixMessage';
-import { DonixAgentTimeline } from '@/components/donix/DonixAgentTimeline';
+import { useStreamPanel } from '@/providers/StreamPanelProvider';
+import { StreamMessage } from '@/components/streams/StreamMessage';
+import { StreamAgentTimeline } from '@/components/streams/StreamAgentTimeline';
 import { useCurrentUser } from '@/hooks/useAuth';
 import { containerVariants, itemVariants } from '@/lib/motion';
 
@@ -32,7 +32,8 @@ const CAPABILITIES = [
   {
     icon: Users,
     title: 'Donor Intelligence',
-    description: 'Search donors, analyze patterns, predict behavior, and get actionable recommendations.',
+    description:
+      'Search donors, analyze patterns, predict behavior, and get actionable recommendations.',
     prompt: 'Show me my top 10 donors this month with their giving trends',
     color: 'text-primary',
     gradient: 'from-primary/10 to-primary/5',
@@ -40,7 +41,8 @@ const CAPABILITIES = [
   {
     icon: BarChart3,
     title: 'Campaign Analytics',
-    description: 'Track performance, forecast outcomes, and get optimization suggestions in real time.',
+    description:
+      'Track performance, forecast outcomes, and get optimization suggestions in real time.',
     prompt: 'Analyze our active campaigns and suggest improvements',
     color: 'text-violet-600 dark:text-violet-400',
     gradient: 'from-violet-500/10 to-violet-500/5',
@@ -56,7 +58,8 @@ const CAPABILITIES = [
   {
     icon: Brain,
     title: 'Predictive Insights',
-    description: 'Forecast donor behavior, identify at-risk relationships, and surface hidden opportunities.',
+    description:
+      'Forecast donor behavior, identify at-risk relationships, and surface hidden opportunities.',
     prompt: 'Find donors at risk of lapsing and suggest retention strategies',
     color: 'text-amber-600 dark:text-amber-400',
     gradient: 'from-amber-500/10 to-amber-500/5',
@@ -67,7 +70,7 @@ const QUICK_PROMPTS = [
   { text: 'Show me donation trends this quarter', icon: TrendingUp },
   { text: 'Draft a re-engagement email for lapsed donors', icon: Mail },
   { text: 'Build a segment of major gift prospects', icon: Filter },
-  { text: 'What\'s our donor retention rate?', icon: Target },
+  { text: "What's our donor retention rate?", icon: Target },
   { text: 'Compare campaign performance year-over-year', icon: BarChart3 },
   { text: 'Find donors who increased their giving', icon: Search },
 ];
@@ -79,8 +82,8 @@ function getGreeting(): string {
   return 'Good evening';
 }
 
-export default function DonixFullPage() {
-  const { chat } = useDonix();
+export default function StreamFullPage() {
+  const { chat } = useStreamPanel();
   const {
     messages,
     streamingText,
@@ -136,10 +139,12 @@ export default function DonixFullPage() {
       >
         <div className="flex items-center gap-3 px-1 py-1">
           <div className="relative">
-            <div className={cn(
-              'flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-violet-500 to-violet-600 shadow-sm shadow-violet-500/20',
-              isStreaming && 'animate-orb-think'
-            )}>
+            <div
+              className={cn(
+                'flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-violet-500 to-violet-600 shadow-sm shadow-violet-500/20',
+                isStreaming && 'animate-orb-think'
+              )}
+            >
               <Sparkles className="h-4 w-4 text-white" />
             </div>
             {isStreaming && (
@@ -149,7 +154,7 @@ export default function DonixFullPage() {
             )}
           </div>
           <div>
-            <p className="text-[13px] font-semibold text-foreground">Donix</p>
+            <p className="text-[13px] font-semibold text-foreground">Stream</p>
             <p className="text-[10px] text-muted-foreground">AI co-pilot</p>
           </div>
         </div>
@@ -202,7 +207,8 @@ export default function DonixFullPage() {
             </span>
           </div>
           <p className="text-[11px] leading-relaxed text-muted-foreground">
-            Donix analyzes your live CRM data to deliver insights, draft outreach, and automate workflows.
+            Stream analyzes your live CRM data to deliver insights, draft outreach, and automate
+            workflows.
           </p>
         </div>
 
@@ -254,7 +260,9 @@ export default function DonixFullPage() {
             {conversationId && (
               <div className="flex items-center gap-1.5">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                <span className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400">Connected</span>
+                <span className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+                  Connected
+                </span>
               </div>
             )}
             <div className="flex items-center gap-1.5">
@@ -283,8 +291,8 @@ export default function DonixFullPage() {
                     {getGreeting()}, {firstName}
                   </h2>
                   <p className="mt-1 max-w-md text-[13px] leading-relaxed text-muted-foreground">
-                    I can analyze your donors, forecast campaigns, draft outreach,
-                    and surface insights from your data in real time.
+                    I can analyze your donors, forecast campaigns, draft outreach, and surface
+                    insights from your data in real time.
                   </p>
                 </div>
               </div>
@@ -341,13 +349,13 @@ export default function DonixFullPage() {
           ) : (
             <div className="mx-auto flex max-w-2xl flex-col gap-4">
               {messages.map((msg) => (
-                <DonixMessage key={msg.id} message={msg} />
+                <StreamMessage key={msg.id} message={msg} />
               ))}
 
               {/* Active agent timeline */}
               {activeToolCalls.length > 0 && (
                 <div className="animate-msg-in">
-                  <DonixAgentTimeline toolCalls={activeToolCalls} isStreaming={isStreaming} />
+                  <StreamAgentTimeline toolCalls={activeToolCalls} isStreaming={isStreaming} />
                 </div>
               )}
 
@@ -375,7 +383,7 @@ export default function DonixFullPage() {
               <textarea
                 ref={textareaRef}
                 rows={1}
-                placeholder="Ask Donix anything about your donors or campaigns..."
+                placeholder="Ask anything anything about your donors or campaigns..."
                 disabled={isStreaming}
                 onKeyDown={handleKeyDown}
                 className={cn(

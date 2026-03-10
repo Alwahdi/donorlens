@@ -1,21 +1,31 @@
 import js from '@eslint/js';
 import tseslintParser from '@typescript-eslint/parser';
 import tseslintPlugin from '@typescript-eslint/eslint-plugin';
+import reactHooksPlugin from 'eslint-plugin-react-hooks';
 
 export default [
+  js.configs.recommended,
   {
     ignores: [
       '**/node_modules/**',
       '**/.next/**',
+      '**/.next-old/**',
       '**/dist/**',
       '**/coverage/**',
       '**/.turbo/**',
       '**/generated/**',
+      '**/docs/build/**',
       'ANIMATIONS_QUICKSTART.ts',
       '**/test/**',
+      'e2e/**',
       'examples-archive/**',
       'tools/**',
     ],
+  },
+  {
+    linterOptions: {
+      reportUnusedDisableDirectives: 'off',
+    },
   },
   {
     files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx'],
@@ -109,14 +119,33 @@ export default [
         KeyboardEventInit: 'readonly',
         WebSocket: 'readonly',
         NodeJS: 'readonly',
+        HTMLParagraphElement: 'readonly',
+        HTMLTableSectionElement: 'readonly',
+        HTMLTableCellElement: 'readonly',
+        HTMLTableRowElement: 'readonly',
+        HTMLTableElement: 'readonly',
+        HTMLTableCaptionElement: 'readonly',
+        HTMLImageElement: 'readonly',
+        HTMLSpanElement: 'readonly',
+        HTMLHeadingElement: 'readonly',
+        HTMLIFrameElement: 'readonly',
+        EventListener: 'readonly',
+        PointerEvent: 'readonly',
+        MouseEvent: 'readonly',
+        MessageEvent: 'readonly',
+        FileReader: 'readonly',
+        queueMicrotask: 'readonly',
+        confirm: 'readonly',
+        prompt: 'readonly',
       },
     },
     rules: {
       'no-console': 'off',
       'no-unused-vars': 'off',
       'no-useless-assignment': 'off',
-      'no-useless-catch': 'off',
-      'no-constant-binary-expression': 'off',
+      'no-useless-catch': 'warn',
+      'no-constant-binary-expression': 'warn',
+      'no-empty': ['warn', { allowEmptyCatch: true }],
       'preserve-caught-error': 'off',
     },
   },
@@ -127,15 +156,23 @@ export default [
     },
     plugins: {
       '@typescript-eslint': tseslintPlugin,
+      'react-hooks': reactHooksPlugin,
     },
     rules: {
-      '@typescript-eslint/no-unused-vars': 'off',
-      '@typescript-eslint/no-explicit-any': 'off',
+      'no-unused-vars': 'off',
+      'no-redeclare': 'off',
+      'no-undef': 'off',
+      '@typescript-eslint/no-unused-vars': [
+        'warn',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' },
+      ],
+      '@typescript-eslint/no-explicit-any': 'warn',
       '@typescript-eslint/explicit-function-return-type': 'off',
       '@typescript-eslint/explicit-module-boundary-types': 'off',
       '@typescript-eslint/no-empty-function': 'off',
-      '@typescript-eslint/no-non-null-assertion': 'off',
+      '@typescript-eslint/no-non-null-assertion': 'warn',
+      'react-hooks/rules-of-hooks': 'error',
+      'react-hooks/exhaustive-deps': 'warn',
     },
   },
-  js.configs.recommended,
 ];

@@ -10,6 +10,7 @@ import { DonationReceiptEmail } from './templates/DonationReceiptEmail.js';
 import { WelcomeEmail } from './templates/WelcomeEmail.js';
 import { env } from '../env.js';
 import { logger } from '../observability/logger.js';
+import { CircuitBreaker } from '../resilience/circuit-breaker.js';
 
 // =============================================================================
 // Types
@@ -44,10 +45,23 @@ export interface EmailService {
 class SendGridEmailService implements EmailService {
   private readonly defaultFrom: string;
   private readonly enabled: boolean;
+  private readonly breaker: CircuitBreaker;
 
   constructor() {
     this.defaultFrom = env.SENDGRID_FROM_EMAIL || 'noreply@donorlens.ai';
     this.enabled = !!env.SENDGRID_API_KEY;
+    this.breaker = new CircuitBreaker({
+      name: 'sendgrid',
+      failureThreshold: 5,
+      resetTimeout: 30_000,
+      isTransient: (err: unknown) => {
+        if (err && typeof err === 'object' && 'code' in err) {
+          const code = (err as { code: number }).code;
+          return code >= 500 || code === 429;
+        }
+        return err instanceof Error && err.message.includes('ECONNREFUSED');
+      },
+    });
 
     if (this.enabled) {
       sgMail.setApiKey(env.SENDGRID_API_KEY!);
@@ -75,14 +89,13 @@ class SendGridEmailService implements EmailService {
       return;
     }
 
-    try {
+    await this.breaker.execute(async () => {
       const msg: any = {
         to,
         from,
         subject,
       };
 
-      // Use template or HTML/text
       if (templateId) {
         msg.templateId = templateId;
         msg.dynamicTemplateData = templateData || {};
@@ -102,13 +115,14 @@ class SendGridEmailService implements EmailService {
         msg.attachments = attachments;
       }
 
-      await sgMail.send(msg);
-
-      logger.info({ to, subject, templateId }, 'Email sent successfully');
-    } catch (error) {
-      logger.error({ err: error, to, subject, templateId }, 'Failed to send email');
-      throw error;
-    }
+      try {
+        await sgMail.send(msg);
+        logger.info({ to, subject, templateId }, 'Email sent successfully');
+      } catch (error) {
+        logger.error({ err: error, to, subject, templateId }, 'Failed to send email');
+        throw error;
+      }
+    });
   }
 
   async sendTemplate(templateId: string, to: string, data: Record<string, unknown>): Promise<void> {

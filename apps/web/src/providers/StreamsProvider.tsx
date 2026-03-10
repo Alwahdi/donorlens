@@ -9,7 +9,14 @@ import {
   useMemo,
   type ReactNode,
 } from 'react';
-import type { Stream, StreamMessage, StreamBlock, StreamModuleContext } from '@/types/stream';
+import type {
+  Stream,
+  StreamMessage,
+  StreamBlock,
+  StreamModuleContext,
+  StreamToolCall,
+} from '@/types/stream';
+import { consumeSSEStream } from '@/lib/sse-stream-parser';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
 const STORAGE_KEY = 'dl-streams-v2';
@@ -32,7 +39,12 @@ export interface StreamsContextValue {
   renameStream: (id: string, name: string) => void;
 
   addMessage: (streamId: string, message: Omit<StreamMessage, 'id' | 'timestamp'>) => void;
-  updateLastMessage: (streamId: string, content: string, blocks?: StreamBlock[]) => void;
+  updateLastMessage: (
+    streamId: string,
+    content: string,
+    blocks?: StreamBlock[],
+    suggestions?: string[]
+  ) => void;
 
   sendMessage: (content: string, moduleHint?: StreamModuleContext) => void;
   isStreaming: boolean;
@@ -55,7 +67,15 @@ type StreamsAction =
   | { type: 'UPDATE_STREAM'; id: string; updates: Partial<Stream> }
   | { type: 'DELETE_STREAM'; id: string }
   | { type: 'ADD_MESSAGE'; streamId: string; message: StreamMessage }
-  | { type: 'UPDATE_LAST_MESSAGE'; streamId: string; content: string; blocks?: StreamBlock[] };
+  | {
+      type: 'UPDATE_LAST_MESSAGE';
+      streamId: string;
+      content: string;
+      blocks?: StreamBlock[];
+      suggestions?: string[];
+    }
+  | { type: 'TOOL_START'; streamId: string; tool: StreamToolCall }
+  | { type: 'TOOL_END'; streamId: string; toolId: string; result?: unknown };
 
 function updateStreamInList(streams: Stream[], id: string, updates: Partial<Stream>): Stream[] {
   return streams.map((s) =>
@@ -115,8 +135,46 @@ function streamsReducer(state: StreamsState, action: StreamsAction): StreamsStat
             ...last,
             content: action.content,
             ...(action.blocks ? { blocks: action.blocks } : {}),
+            ...(action.suggestions ? { suggestions: action.suggestions } : {}),
           };
           return { ...s, messages: msgs, updatedAt: new Date().toISOString() };
+        }),
+      };
+    }
+
+    case 'TOOL_START': {
+      return {
+        ...state,
+        streams: state.streams.map((s) => {
+          if (s.id !== action.streamId || s.messages.length === 0) return s;
+          const msgs = [...s.messages];
+          const last = msgs[msgs.length - 1];
+          msgs[msgs.length - 1] = {
+            ...last,
+            toolCalls: [...(last.toolCalls ?? []), action.tool],
+          };
+          return { ...s, messages: msgs };
+        }),
+      };
+    }
+
+    case 'TOOL_END': {
+      return {
+        ...state,
+        streams: state.streams.map((s) => {
+          if (s.id !== action.streamId || s.messages.length === 0) return s;
+          const msgs = [...s.messages];
+          const last = msgs[msgs.length - 1];
+          if (!last.toolCalls) return s;
+          msgs[msgs.length - 1] = {
+            ...last,
+            toolCalls: last.toolCalls.map((tc) =>
+              tc.id === action.toolId
+                ? { ...tc, status: 'done' as const, result: action.result }
+                : tc
+            ),
+          };
+          return { ...s, messages: msgs };
         }),
       };
     }
@@ -142,30 +200,42 @@ function createHomeStream(): Stream {
   };
 }
 
-function loadFromStorage(): StreamsState {
-  if (typeof window === 'undefined') return { streams: [], activeStreamId: null };
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as StreamsState;
-      if (Array.isArray(parsed.streams) && parsed.streams.length > 0) {
-        return parsed;
-      }
-    }
-  } catch {
-    /* ignored */
-  }
-  const home = createHomeStream();
-  return { streams: [home], activeStreamId: home.id };
+function getInitialState(): StreamsState {
+  return { streams: [], activeStreamId: null };
 }
 
 // ── Provider ───────────────────────────────────────────────────────────
 
 export function StreamsProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(streamsReducer, undefined, loadFromStorage);
+  const [state, dispatch] = useReducer(streamsReducer, undefined, getInitialState);
+  const hydratedRef = useRef(false);
   const isStreamingState = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
   const conversationIds = useRef<Record<string, string | null>>({});
+
+  // Load from localStorage after mount to avoid hydration mismatch
+  useEffect(() => {
+    if (hydratedRef.current) return;
+    hydratedRef.current = true;
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as StreamsState;
+        if (Array.isArray(parsed.streams) && parsed.streams.length > 0) {
+          dispatch({
+            type: 'SET_STREAMS',
+            streams: parsed.streams,
+            activeStreamId: parsed.activeStreamId,
+          });
+          return;
+        }
+      }
+    } catch {
+      /* ignored */
+    }
+    const home = createHomeStream();
+    dispatch({ type: 'SET_STREAMS', streams: [home], activeStreamId: home.id });
+  }, []);
 
   // Force re-render when isStreaming changes
   const [, forceRender] = useReducer((x: number) => x + 1, 0);
@@ -266,13 +336,13 @@ export function StreamsProvider({ children }: { children: ReactNode }) {
   );
 
   const updateLastMessage = useCallback(
-    (streamId: string, content: string, blocks?: StreamBlock[]) => {
-      dispatch({ type: 'UPDATE_LAST_MESSAGE', streamId, content, blocks });
+    (streamId: string, content: string, blocks?: StreamBlock[], suggestions?: string[]) => {
+      dispatch({ type: 'UPDATE_LAST_MESSAGE', streamId, content, blocks, suggestions });
     },
     []
   );
 
-  // ── Send (SSE streaming, mirrors useDonixChat) ────────────────────
+  // ── Send (SSE streaming, mirrors useStreamChat) ────────────────────
 
   const sendMessage = useCallback(
     async (content: string, moduleHint?: StreamModuleContext) => {
@@ -312,7 +382,14 @@ export function StreamsProvider({ children }: { children: ReactNode }) {
             ...(conversationId ? { conversationId } : {}),
             ...(moduleHint
               ? { context: { module: moduleHint.module, action: moduleHint.action } }
-              : {}),
+              : activeStream?.moduleContext
+                ? {
+                    context: {
+                      module: activeStream.moduleContext.module,
+                      action: activeStream.moduleContext.action,
+                    },
+                  }
+                : {}),
           }),
           signal: abortRef.current.signal,
         });
@@ -321,108 +398,41 @@ export function StreamsProvider({ children }: { children: ReactNode }) {
           throw new Error(`HTTP ${response.status}`);
         }
 
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = '';
-        let assistantText = '';
-        const finalBlocks: StreamBlock[] = [];
-
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-
-          buffer += decoder.decode(value, { stream: true });
-          const parts = buffer.split('\n\n');
-          buffer = parts.pop() ?? '';
-
-          for (const part of parts) {
-            if (!part.trim()) continue;
-
-            let eventName = 'message';
-            let dataLine = '';
-
-            for (const line of part.split('\n')) {
-              if (line.startsWith('event: ')) {
-                eventName = line.slice(7).trim();
-              } else if (line.startsWith('data: ')) {
-                dataLine = line.slice(6).trim();
-              }
-            }
-
-            if (!dataLine) continue;
-
-            let data: Record<string, unknown>;
-            try {
-              data = JSON.parse(dataLine);
-            } catch {
-              continue;
-            }
-
-            switch (eventName) {
-              case 'chat_start': {
-                conversationIds.current[streamId] = data.conversationId as string;
-                break;
-              }
-              case 'text_delta': {
-                const chunk = data.text as string;
-                assistantText += chunk;
-                const display = assistantText
-                  .replace(/<!--SUGGESTIONS:?\s*\[[\s\S]*?\]\s*-->/g, '')
-                  .trimEnd();
-                dispatch({ type: 'UPDATE_LAST_MESSAGE', streamId, content: display });
-                break;
-              }
-              case 'structured_block': {
-                const block: StreamBlock = {
-                  type: (data.type ?? data.blockType) as StreamBlock['type'],
-                  data: (data.data ?? data.blockData ?? data) as Record<string, any>,
-                };
-                finalBlocks.push(block);
-                break;
-              }
-              case 'chat_done': {
-                const doneSuggestions: string[] = [];
-                const sugMatch = assistantText.match(/<!--SUGGESTIONS:?\s*(\[[\s\S]*?\])\s*-->/);
-                if (sugMatch) {
-                  assistantText = assistantText.replace(sugMatch[0], '').trimEnd();
-                  try {
-                    const parsed = JSON.parse(sugMatch[1]);
-                    if (Array.isArray(parsed)) doneSuggestions.push(...parsed);
-                  } catch {
-                    /* ignored */
-                  }
-                }
-                if (Array.isArray(data.suggestions)) {
-                  doneSuggestions.push(...(data.suggestions as string[]));
-                }
-
-                dispatch({
-                  type: 'UPDATE_LAST_MESSAGE',
-                  streamId,
-                  content: assistantText,
-                  blocks: finalBlocks.length > 0 ? [...finalBlocks] : undefined,
-                });
-
-                // Update suggestions on the last message via a full state update
-                // We handle this by dispatching an update with blocks that include suggestions
-                // Since suggestions are on StreamMessage, we update via ADD_MESSAGE replacement isn't ideal.
-                // Instead, we stored suggestions as part of the message update flow.
-                // For now, suggestions are embedded in blocks or accessible via the stream's last message.
-                break;
-              }
-              case 'error': {
-                const errMsg: StreamMessage = {
-                  id: crypto.randomUUID(),
-                  role: 'assistant',
-                  content: `Error: ${data.message as string}`,
-                  timestamp: new Date().toISOString(),
-                };
-                dispatch({ type: 'ADD_MESSAGE', streamId, message: errMsg });
-                break;
-              }
-            }
-          }
-        }
+        await consumeSSEStream(response.body, {
+          onChatStart(convId) {
+            conversationIds.current[streamId] = convId;
+          },
+          onTextDelta(_full, display) {
+            dispatch({ type: 'UPDATE_LAST_MESSAGE', streamId, content: display });
+          },
+          onToolStart(tool) {
+            dispatch({ type: 'TOOL_START', streamId, tool: tool as StreamToolCall });
+          },
+          onToolEnd(toolId, result) {
+            dispatch({ type: 'TOOL_END', streamId, toolId, result });
+          },
+          onStructuredBlock(block) {
+            // block accumulated internally by consumeSSEStream
+          },
+          onChatDone(finalText, blocks, doneSuggestions) {
+            dispatch({
+              type: 'UPDATE_LAST_MESSAGE',
+              streamId,
+              content: finalText,
+              blocks: blocks.length > 0 ? (blocks as StreamBlock[]) : undefined,
+              suggestions: doneSuggestions.length > 0 ? doneSuggestions : undefined,
+            });
+          },
+          onError(message) {
+            const errMsg: StreamMessage = {
+              id: crypto.randomUUID(),
+              role: 'assistant',
+              content: `Error: ${message}`,
+              timestamp: new Date().toISOString(),
+            };
+            dispatch({ type: 'ADD_MESSAGE', streamId, message: errMsg });
+          },
+        });
       } catch (err) {
         if ((err as Error).name !== 'AbortError') {
           dispatch({

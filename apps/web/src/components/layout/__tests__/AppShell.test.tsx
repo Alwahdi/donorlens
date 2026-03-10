@@ -22,12 +22,12 @@ vi.mock('@/providers/TabsProvider', () => ({
   TabsProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
-vi.mock('@/providers/DonixProvider', () => ({
-  DonixProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+vi.mock('@/providers/StreamPanelProvider', () => ({
+  StreamPanelProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
-vi.mock('@/components/donix/Donix', () => ({
-  Donix: () => <div data-testid="donix">Donix</div>,
+vi.mock('@/components/streams/StreamOrb', () => ({
+  StreamOrb: () => <div data-testid="stream-orb">StreamOrb</div>,
 }));
 
 beforeEach(() => {
@@ -45,7 +45,7 @@ describe('AppShell', () => {
     expect(screen.getByText('Page content')).toBeInTheDocument();
   });
 
-  it('renders header, sidebar, tabbar, and donix', () => {
+  it('renders header, sidebar, tabbar, and stream-orb', () => {
     render(
       <AppShell>
         <div />
@@ -54,7 +54,7 @@ describe('AppShell', () => {
     expect(screen.getByTestId('header')).toBeInTheDocument();
     expect(screen.getByTestId('sidebar')).toBeInTheDocument();
     expect(screen.getByTestId('tabbar')).toBeInTheDocument();
-    expect(screen.getByTestId('donix')).toBeInTheDocument();
+    expect(screen.getByTestId('stream-orb')).toBeInTheDocument();
   });
 
   it('renders verification banner when provided', () => {

@@ -13,6 +13,7 @@ import {
   FormMessage,
 } from '@dl/ui/components/ui/form';
 import { Input } from '@dl/ui/components/ui/input';
+import { DatePicker } from '@dl/ui/components/ui/date-picker';
 import { Textarea } from '@dl/ui/components/ui/textarea';
 import {
   Select,
@@ -127,10 +128,14 @@ export function CreatePledgeSheet({ open, onClose }: CreatePledgeSheetProps) {
                     <Button
                       variant="outline"
                       role="combobox"
-                      className={cn('w-full justify-between text-sm', !field.value && 'text-muted-foreground')}
+                      className={cn(
+                        'w-full justify-between text-sm',
+                        !field.value && 'text-muted-foreground'
+                      )}
                     >
                       {selectedDonor
-                        ? `${selectedDonor.firstName ?? ''} ${selectedDonor.lastName ?? ''}`.trim() || selectedDonor.email
+                        ? `${selectedDonor.firstName ?? ''} ${selectedDonor.lastName ?? ''}`.trim() ||
+                          selectedDonor.email
                         : 'Select donor…'}
                       <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                     </Button>
@@ -143,7 +148,8 @@ export function CreatePledgeSheet({ open, onClose }: CreatePledgeSheetProps) {
                       <CommandEmpty>No donors found.</CommandEmpty>
                       <CommandGroup>
                         {donors.map((d) => {
-                          const name = `${d.firstName ?? ''} ${d.lastName ?? ''}`.trim() || d.email || '';
+                          const name =
+                            `${d.firstName ?? ''} ${d.lastName ?? ''}`.trim() || d.email || '';
                           return (
                             <CommandItem
                               key={d.id}
@@ -153,7 +159,12 @@ export function CreatePledgeSheet({ open, onClose }: CreatePledgeSheetProps) {
                                 setDonorOpen(false);
                               }}
                             >
-                              <Check className={cn('mr-2 h-4 w-4', field.value === d.id ? 'opacity-100' : 'opacity-0')} />
+                              <Check
+                                className={cn(
+                                  'mr-2 h-4 w-4',
+                                  field.value === d.id ? 'opacity-100' : 'opacity-0'
+                                )}
+                              />
                               {name}
                             </CommandItem>
                           );
@@ -181,7 +192,10 @@ export function CreatePledgeSheet({ open, onClose }: CreatePledgeSheetProps) {
                     <Button
                       variant="outline"
                       role="combobox"
-                      className={cn('w-full justify-between text-sm', !field.value && 'text-muted-foreground')}
+                      className={cn(
+                        'w-full justify-between text-sm',
+                        !field.value && 'text-muted-foreground'
+                      )}
                     >
                       {selectedCampaign?.name ?? 'None'}
                       <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
@@ -201,7 +215,12 @@ export function CreatePledgeSheet({ open, onClose }: CreatePledgeSheetProps) {
                             setCampaignOpen(false);
                           }}
                         >
-                          <Check className={cn('mr-2 h-4 w-4', !field.value ? 'opacity-100' : 'opacity-0')} />
+                          <Check
+                            className={cn(
+                              'mr-2 h-4 w-4',
+                              !field.value ? 'opacity-100' : 'opacity-0'
+                            )}
+                          />
                           None
                         </CommandItem>
                         {campaigns.map((c) => (
@@ -213,7 +232,12 @@ export function CreatePledgeSheet({ open, onClose }: CreatePledgeSheetProps) {
                               setCampaignOpen(false);
                             }}
                           >
-                            <Check className={cn('mr-2 h-4 w-4', field.value === c.id ? 'opacity-100' : 'opacity-0')} />
+                            <Check
+                              className={cn(
+                                'mr-2 h-4 w-4',
+                                field.value === c.id ? 'opacity-100' : 'opacity-0'
+                              )}
+                            />
                             {c.name}
                           </CommandItem>
                         ))}
@@ -276,7 +300,11 @@ export function CreatePledgeSheet({ open, onClose }: CreatePledgeSheetProps) {
             <FormItem>
               <FormLabel>Start Date</FormLabel>
               <FormControl>
-                <Input type="date" {...field} />
+                <DatePicker
+                  date={field.value ? new Date(field.value) : undefined}
+                  onSelect={(d) => field.onChange(d ? d.toISOString().slice(0, 10) : '')}
+                  placeholder="Pick a date"
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -291,7 +319,11 @@ export function CreatePledgeSheet({ open, onClose }: CreatePledgeSheetProps) {
             <FormItem>
               <FormLabel>End Date (optional)</FormLabel>
               <FormControl>
-                <Input type="date" {...field} />
+                <DatePicker
+                  date={field.value ? new Date(field.value) : undefined}
+                  onSelect={(d) => field.onChange(d ? d.toISOString().slice(0, 10) : '')}
+                  placeholder="Pick a date"
+                />
               </FormControl>
               <FormMessage />
             </FormItem>

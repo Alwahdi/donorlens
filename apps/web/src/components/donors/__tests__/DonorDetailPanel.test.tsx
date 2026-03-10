@@ -45,24 +45,37 @@ vi.mock('@/components/timeline/activity-timeline', () => ({
   ),
 }));
 
-const mockUseDonationsByContact = vi.fn(() => ({ data: [], isLoading: false }));
+const mockUseDonationsByContact = vi.fn(
+  (_contactId?: string): { data: any[]; isLoading: boolean } => ({ data: [], isLoading: false })
+);
 vi.mock('@/hooks/use-donations', () => ({
-  useDonationsByContact: (...args: any[]) => mockUseDonationsByContact(...args),
+  useDonationsByContact: (contactId?: string) => mockUseDonationsByContact(contactId),
 }));
 
 import { DonorDetailPanel } from '../donor-detail-panel';
 
 const testDonor = {
   id: 'donor-1',
+  organizationId: 'org-1',
   firstName: 'Jane',
   lastName: 'Doe',
   email: 'jane@example.com',
   phone: '555-0100',
+  addressLine1: null,
+  addressLine2: null,
+  city: null,
+  state: null,
+  postalCode: null,
+  country: null,
   donorStatus: 'active' as const,
   totalGiven: 5000,
   totalGifts: 12,
   lastGiftDate: '2026-01-15',
+  notes: null,
   tags: ['major-donor', 'volunteer'],
+  customFields: {},
+  createdAt: '2025-01-01T00:00:00Z',
+  updatedAt: '2025-01-01T00:00:00Z',
 };
 
 describe('DonorDetailPanel', () => {

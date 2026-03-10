@@ -4,7 +4,7 @@
  * Deterministic template-based analysis producing rich natural language
  * insights from campaign + donation data. No AI API calls — pure computation.
  *
- * Ported from apps/web/src/lib/campaign-nlp.ts for use in Donix agent tools.
+ * Ported from apps/web/src/lib/campaign-nlp.ts for use in Stream agent tools.
  */
 
 const DAY_MS = 86_400_000;
@@ -155,11 +155,11 @@ function computePace(c: CampaignInput, donations: DonationInput[], t: TimelineIn
   const remaining = Math.max(0, goal - raised);
   const requiredDaily =
     t.daysRemaining !== null && t.daysRemaining > 0 ? remaining / t.daysRemaining : null;
-  const projectedTotal =
-    t.daysRemaining !== null ? raised + dailyVelocity * t.daysRemaining : null;
-  const onTrack = requiredDaily !== null
-    ? dailyVelocity >= requiredDaily * 0.9
-    : !(t.isOverdue && goal > 0 && raised < goal);
+  const projectedTotal = t.daysRemaining !== null ? raised + dailyVelocity * t.daysRemaining : null;
+  const onTrack =
+    requiredDaily !== null
+      ? dailyVelocity >= requiredDaily * 0.9
+      : !(t.isOverdue && goal > 0 && raised < goal);
 
   const thisWeek = donations.filter((d) => daysSince(d.date) <= 7);
   const lastWeek = donations.filter((d) => daysSince(d.date) > 7 && daysSince(d.date) <= 14);
@@ -172,20 +172,40 @@ function computePace(c: CampaignInput, donations: DonationInput[], t: TimelineIn
     lastWeekAmount > 0 ? ((thisWeekAmount - lastWeekAmount) / lastWeekAmount) * 100 : 0;
   const trend: Trend = isFirstWeek
     ? 'stable'
-    : velocityChangePct > 10 ? 'rising' : velocityChangePct < -10 ? 'falling' : 'stable';
+    : velocityChangePct > 10
+      ? 'rising'
+      : velocityChangePct < -10
+        ? 'falling'
+        : 'stable';
 
   return {
-    dailyVelocity, weeklyVelocity, requiredDaily, projectedTotal, onTrack,
-    thisWeekAmount, thisWeekCount, lastWeekAmount, lastWeekCount,
-    velocityChangePct, trend, isFirstWeek,
+    dailyVelocity,
+    weeklyVelocity,
+    requiredDaily,
+    projectedTotal,
+    onTrack,
+    thisWeekAmount,
+    thisWeekCount,
+    lastWeekAmount,
+    lastWeekCount,
+    velocityChangePct,
+    trend,
+    isFirstWeek,
   };
 }
 
 function computeDonors(c: CampaignInput, donations: DonationInput[]): DonorInfo {
   const empty: DonorInfo = {
-    unique: 0, repeatCount: 0, repeatPct: 0, avgGift: 0, medianGift: 0,
-    largest: { amount: 0, donor: 'N/A' }, smallest: { amount: 0, donor: 'N/A' },
-    topConcentrationPct: 0, newThisWeek: 0, totalGifts: 0,
+    unique: 0,
+    repeatCount: 0,
+    repeatPct: 0,
+    avgGift: 0,
+    medianGift: 0,
+    largest: { amount: 0, donor: 'N/A' },
+    smallest: { amount: 0, donor: 'N/A' },
+    topConcentrationPct: 0,
+    newThisWeek: 0,
+    totalGifts: 0,
   };
   if (!donations.length) return empty;
 
@@ -207,7 +227,10 @@ function computeDonors(c: CampaignInput, donations: DonationInput[]): DonorInfo 
   const medianGift = computeMedian(amounts);
   const sorted = [...normalized].sort((a, b) => b.amount - a.amount);
   const largest = { amount: sorted[0].amount, donor: sorted[0].donorName };
-  const smallest = { amount: sorted[sorted.length - 1].amount, donor: sorted[sorted.length - 1].donorName };
+  const smallest = {
+    amount: sorted[sorted.length - 1].amount,
+    donor: sorted[sorted.length - 1].donorName,
+  };
 
   const raised = num(c.raisedAmount) || sum;
   let topConcentrationPct = 0;
@@ -233,7 +256,18 @@ function computeDonors(c: CampaignInput, donations: DonationInput[]): DonorInfo 
     return daysSince(earliest.toISOString()) <= 7;
   }).length;
 
-  return { unique, repeatCount, repeatPct, avgGift, medianGift, largest, smallest, topConcentrationPct, newThisWeek, totalGifts };
+  return {
+    unique,
+    repeatCount,
+    repeatPct,
+    avgGift,
+    medianGift,
+    largest,
+    smallest,
+    topConcentrationPct,
+    newThisWeek,
+    totalGifts,
+  };
 }
 
 function computeTopDonors(donations: DonationInput[]): TopDonor[] {
@@ -251,73 +285,154 @@ function computeTopDonors(donations: DonationInput[]): TopDonor[] {
     .slice(0, 10);
 }
 
-function detectRisks(c: CampaignInput, pace: PaceInfo, donors: DonorInfo, timeline: TimelineInfo): RiskSignal[] {
+function detectRisks(
+  c: CampaignInput,
+  pace: PaceInfo,
+  donors: DonorInfo,
+  timeline: TimelineInfo
+): RiskSignal[] {
   const risks: RiskSignal[] = [];
   const pct = num(c.goalAmount) > 0 ? (num(c.raisedAmount) / num(c.goalAmount)) * 100 : 0;
 
   if (c.status === 'draft') {
-    if (num(c.goalAmount) === 0) risks.push({ severity: 'high', title: 'No goal amount set', detail: 'Set a specific, achievable fundraising target.' });
-    if (!c.endDate) risks.push({ severity: 'medium', title: 'No deadline', detail: 'Setting a deadline drives donor action and enables pace tracking.' });
+    if (num(c.goalAmount) === 0)
+      risks.push({
+        severity: 'high',
+        title: 'No goal amount set',
+        detail: 'Set a specific, achievable fundraising target.',
+      });
+    if (!c.endDate)
+      risks.push({
+        severity: 'medium',
+        title: 'No deadline',
+        detail: 'Setting a deadline drives donor action and enables pace tracking.',
+      });
     return risks;
   }
 
   if (donors.unique >= 5 && donors.topConcentrationPct > 60)
-    risks.push({ severity: 'high', title: 'High donor concentration', detail: `Top 10% of donors account for ${donors.topConcentrationPct.toFixed(0)}% of funds. If any major donor disengages, revenue could drop significantly.` });
+    risks.push({
+      severity: 'high',
+      title: 'High donor concentration',
+      detail: `Top 10% of donors account for ${donors.topConcentrationPct.toFixed(0)}% of funds. If any major donor disengages, revenue could drop significantly.`,
+    });
 
   if (pace.trend === 'falling' && pace.velocityChangePct < -25)
-    risks.push({ severity: 'high', title: 'Sharp velocity decline', detail: `Donation volume dropped ${Math.abs(pace.velocityChangePct).toFixed(0)}% this week versus last.` });
+    risks.push({
+      severity: 'high',
+      title: 'Sharp velocity decline',
+      detail: `Donation volume dropped ${Math.abs(pace.velocityChangePct).toFixed(0)}% this week versus last.`,
+    });
 
   if (timeline.isOverdue && c.status === 'active')
-    risks.push({ severity: 'high', title: 'Past deadline', detail: 'Campaign end date has passed but the campaign is still active.' });
+    risks.push({
+      severity: 'high',
+      title: 'Past deadline',
+      detail: 'Campaign end date has passed but the campaign is still active.',
+    });
   else if (timeline.daysRemaining !== null && timeline.daysRemaining <= 7 && pct < 80)
-    risks.push({ severity: 'high', title: 'Final week with significant gap', detail: `Only ${timeline.daysRemaining} days remain at ${pct.toFixed(0)}% of goal.` });
+    risks.push({
+      severity: 'high',
+      title: 'Final week with significant gap',
+      detail: `Only ${timeline.daysRemaining} days remain at ${pct.toFixed(0)}% of goal.`,
+    });
 
   if (pace.thisWeekCount === 0 && c.status === 'active' && donors.unique > 0)
-    risks.push({ severity: 'medium', title: 'No recent activity', detail: 'No donations in the past 7 days. Consider a reminder email or social push.' });
+    risks.push({
+      severity: 'medium',
+      title: 'No recent activity',
+      detail: 'No donations in the past 7 days. Consider a reminder email or social push.',
+    });
 
   if (donors.unique === 0 && c.status === 'active')
-    risks.push({ severity: 'medium', title: 'No donors yet', detail: 'Campaign is live but hasn\'t received any donations.' });
+    risks.push({
+      severity: 'medium',
+      title: 'No donors yet',
+      detail: "Campaign is live but hasn't received any donations.",
+    });
 
   return risks;
 }
 
-function detectOpportunities(c: CampaignInput, pace: PaceInfo, donors: DonorInfo, timeline: TimelineInfo): Opportunity[] {
+function detectOpportunities(
+  c: CampaignInput,
+  pace: PaceInfo,
+  donors: DonorInfo,
+  timeline: TimelineInfo
+): Opportunity[] {
   const opps: Opportunity[] = [];
   const pct = num(c.goalAmount) > 0 ? (num(c.raisedAmount) / num(c.goalAmount)) * 100 : 0;
   const remaining = Math.max(0, num(c.goalAmount) - num(c.raisedAmount));
 
   if (c.status === 'draft') {
-    opps.push({ impact: 'high', title: 'Prepare launch communications', detail: 'Draft launch email and social posts before going live.' });
-    if (!c.endDate) opps.push({ impact: 'high', title: 'Set a campaign deadline', detail: 'Campaigns with deadlines create urgency.' });
+    opps.push({
+      impact: 'high',
+      title: 'Prepare launch communications',
+      detail: 'Draft launch email and social posts before going live.',
+    });
+    if (!c.endDate)
+      opps.push({
+        impact: 'high',
+        title: 'Set a campaign deadline',
+        detail: 'Campaigns with deadlines create urgency.',
+      });
     return opps;
   }
 
   if (c.status === 'completed') {
-    opps.push({ impact: 'high', title: 'Send impact report', detail: `Your ${donors.unique} donors should receive an impact report showing how their donations will be used.` });
+    opps.push({
+      impact: 'high',
+      title: 'Send impact report',
+      detail: `Your ${donors.unique} donors should receive an impact report showing how their donations will be used.`,
+    });
     if (donors.repeatPct < 30 && donors.unique >= 3)
-      opps.push({ impact: 'high', title: 'Convert to recurring donors', detail: `Only ${donors.repeatPct.toFixed(0)}% of donors gave more than once.` });
+      opps.push({
+        impact: 'high',
+        title: 'Convert to recurring donors',
+        detail: `Only ${donors.repeatPct.toFixed(0)}% of donors gave more than once.`,
+      });
     return opps;
   }
 
   const milestones = [25, 50, 75, 90];
   for (const m of milestones) {
     if (pct >= m && pct < m + 10) {
-      opps.push({ impact: 'high', title: `${m}% milestone — communicate it`, detail: `You've crossed ${m}%. Sharing progress creates social proof and urgency.` });
+      opps.push({
+        impact: 'high',
+        title: `${m}% milestone — communicate it`,
+        detail: `You've crossed ${m}%. Sharing progress creates social proof and urgency.`,
+      });
       break;
     }
   }
 
   if (pct >= 100)
-    opps.push({ impact: 'high', title: 'Goal exceeded — set a stretch target', detail: 'Capitalize on momentum by announcing a stretch goal.' });
+    opps.push({
+      impact: 'high',
+      title: 'Goal exceeded — set a stretch target',
+      detail: 'Capitalize on momentum by announcing a stretch goal.',
+    });
 
   if (remaining > 0 && remaining <= donors.largest.amount * 5 && pct >= 65 && donors.unique >= 3)
-    opps.push({ impact: 'high', title: 'Close to goal — targeted major ask', detail: `Only ${fmt(remaining)} remaining. Largest gift so far: ${fmt(donors.largest.amount)}.` });
+    opps.push({
+      impact: 'high',
+      title: 'Close to goal — targeted major ask',
+      detail: `Only ${fmt(remaining)} remaining. Largest gift so far: ${fmt(donors.largest.amount)}.`,
+    });
 
   if (donors.repeatPct < 15 && donors.unique >= 5)
-    opps.push({ impact: 'high', title: 'Untapped repeat giving potential', detail: `Only ${donors.repeatPct.toFixed(0)}% of donors gave more than once.` });
+    opps.push({
+      impact: 'high',
+      title: 'Untapped repeat giving potential',
+      detail: `Only ${donors.repeatPct.toFixed(0)}% of donors gave more than once.`,
+    });
 
   if (pace.trend === 'rising' && pace.velocityChangePct > 15)
-    opps.push({ impact: 'medium', title: 'Capitalize on rising momentum', detail: `Velocity up ${pace.velocityChangePct.toFixed(0)}% this week — amplify now.` });
+    opps.push({
+      impact: 'medium',
+      title: 'Capitalize on rising momentum',
+      detail: `Velocity up ${pace.velocityChangePct.toFixed(0)}% this week — amplify now.`,
+    });
 
   return opps;
 }
@@ -330,16 +445,36 @@ function projectScenarios(c: CampaignInput, pace: PaceInfo, timeline: TimelineIn
 
   if (timeline.daysRemaining !== null && timeline.daysRemaining > 0) {
     const current = raised + pace.dailyVelocity * timeline.daysRemaining;
-    scenarios.push({ label: 'Current trajectory', description: `Maintain ${fmt(pace.dailyVelocity)}/day for ${timeline.daysRemaining} days`, projected: Math.round(current), vsGoalPct: (current / goal) * 100 });
+    scenarios.push({
+      label: 'Current trajectory',
+      description: `Maintain ${fmt(pace.dailyVelocity)}/day for ${timeline.daysRemaining} days`,
+      projected: Math.round(current),
+      vsGoalPct: (current / goal) * 100,
+    });
     const boosted = raised + pace.dailyVelocity * 1.3 * timeline.daysRemaining;
-    scenarios.push({ label: 'With outreach push (+30%)', description: 'Email + social drives 30% velocity increase', projected: Math.round(boosted), vsGoalPct: (boosted / goal) * 100 });
+    scenarios.push({
+      label: 'With outreach push (+30%)',
+      description: 'Email + social drives 30% velocity increase',
+      projected: Math.round(boosted),
+      vsGoalPct: (boosted / goal) * 100,
+    });
   } else {
     const remaining = Math.max(0, goal - raised);
     const daysToGoal = pace.dailyVelocity > 0 ? Math.ceil(remaining / pace.dailyVelocity) : null;
     if (daysToGoal !== null)
-      scenarios.push({ label: 'At current pace', description: `Reach goal in ~${daysToGoal} days at ${fmt(pace.dailyVelocity)}/day`, projected: goal, vsGoalPct: 100 });
+      scenarios.push({
+        label: 'At current pace',
+        description: `Reach goal in ~${daysToGoal} days at ${fmt(pace.dailyVelocity)}/day`,
+        projected: goal,
+        vsGoalPct: 100,
+      });
     const in30 = raised + pace.dailyVelocity * 30;
-    scenarios.push({ label: '30-day projection', description: 'Where you\'ll be in 30 days at current pace', projected: Math.round(in30), vsGoalPct: (in30 / goal) * 100 });
+    scenarios.push({
+      label: '30-day projection',
+      description: "Where you'll be in 30 days at current pace",
+      projected: Math.round(in30),
+      vsGoalPct: (in30 / goal) * 100,
+    });
   }
 
   return scenarios;
@@ -347,7 +482,10 @@ function projectScenarios(c: CampaignInput, pace: PaceInfo, timeline: TimelineIn
 
 // ─── Summary Text Generator ──────────────────────────────────────────────────
 
-function buildSummaryText(c: CampaignInput, analysis: Omit<CampaignAnalysis, 'summary' | 'suggestions'>): string {
+function buildSummaryText(
+  c: CampaignInput,
+  analysis: Omit<CampaignAnalysis, 'summary' | 'suggestions'>
+): string {
   const { pct, timeline, pace, donors, risks, opportunities, scenarios } = analysis;
   const lines: string[] = [];
   const name = c.name;
@@ -356,20 +494,27 @@ function buildSummaryText(c: CampaignInput, analysis: Omit<CampaignAnalysis, 'su
 
   // Header
   const sentimentLabels: Record<Sentiment, string> = {
-    strong: 'performing strongly', steady: 'on a steady track',
-    concerning: 'showing some concerns', critical: 'at risk',
+    strong: 'performing strongly',
+    steady: 'on a steady track',
+    concerning: 'showing some concerns',
+    critical: 'at risk',
   };
-  lines.push(`**"${name}"** is ${sentimentLabels[analysis.sentiment]} — ${pct.toFixed(1)}% of its ${fmt(goal)} goal reached (${fmt(raised)} raised).`);
+  lines.push(
+    `**"${name}"** is ${sentimentLabels[analysis.sentiment]} — ${pct.toFixed(1)}% of its ${fmt(goal)} goal reached (${fmt(raised)} raised).`
+  );
 
   // Timeline
   if (c.status === 'draft') {
-    lines.push(`\n**Status:** Draft${timeline.totalDuration ? ` — ${timeline.totalDuration}-day campaign window planned` : ''}.`);
+    lines.push(
+      `\n**Status:** Draft${timeline.totalDuration ? ` — ${timeline.totalDuration}-day campaign window planned` : ''}.`
+    );
   } else if (c.status === 'completed') {
     lines.push(`\n**Status:** Completed after ${timeline.daysActive} days.`);
   } else {
-    const timeStr = timeline.daysRemaining !== null
-      ? `${timeline.daysActive} days active, ${timeline.daysRemaining} remaining`
-      : `${timeline.daysActive} days active (no end date)`;
+    const timeStr =
+      timeline.daysRemaining !== null
+        ? `${timeline.daysActive} days active, ${timeline.daysRemaining} remaining`
+        : `${timeline.daysActive} days active (no end date)`;
     lines.push(`\n**Timeline:** ${timeStr}.`);
   }
 
@@ -377,18 +522,34 @@ function buildSummaryText(c: CampaignInput, analysis: Omit<CampaignAnalysis, 'su
   if (c.status === 'active') {
     lines.push(`**Pace:** ${fmt(pace.dailyVelocity)}/day (${fmt(pace.weeklyVelocity)}/week).`);
     if (pace.requiredDaily !== null)
-      lines.push(`Required pace: ${fmt(pace.requiredDaily)}/day — ${pace.onTrack ? 'on track' : 'behind pace'}.`);
+      lines.push(
+        `Required pace: ${fmt(pace.requiredDaily)}/day — ${pace.onTrack ? 'on track' : 'behind pace'}.`
+      );
     if (!pace.isFirstWeek) {
-      const trendLabel = pace.trend === 'rising' ? `up ${pace.velocityChangePct.toFixed(0)}%` : pace.trend === 'falling' ? `down ${Math.abs(pace.velocityChangePct).toFixed(0)}%` : 'holding steady';
-      lines.push(`Week-over-week: ${trendLabel}. This week: ${pace.thisWeekCount} donations (${fmt(pace.thisWeekAmount)}).`);
+      const trendLabel =
+        pace.trend === 'rising'
+          ? `up ${pace.velocityChangePct.toFixed(0)}%`
+          : pace.trend === 'falling'
+            ? `down ${Math.abs(pace.velocityChangePct).toFixed(0)}%`
+            : 'holding steady';
+      lines.push(
+        `Week-over-week: ${trendLabel}. This week: ${pace.thisWeekCount} donations (${fmt(pace.thisWeekAmount)}).`
+      );
     }
   }
 
   // Donors
   if (donors.unique > 0) {
-    lines.push(`\n**Donors:** ${donors.unique} unique, ${donors.totalGifts} total gifts. Avg gift: ${fmt(donors.avgGift)}, median: ${fmt(donors.medianGift)}.`);
-    lines.push(`Largest: ${fmt(donors.largest.amount)} (${donors.largest.donor}). Repeat rate: ${donors.repeatPct.toFixed(0)}%.`);
-    if (donors.unique >= 5) lines.push(`Concentration: top 10% contribute ${donors.topConcentrationPct.toFixed(0)}% of total.`);
+    lines.push(
+      `\n**Donors:** ${donors.unique} unique, ${donors.totalGifts} total gifts. Avg gift: ${fmt(donors.avgGift)}, median: ${fmt(donors.medianGift)}.`
+    );
+    lines.push(
+      `Largest: ${fmt(donors.largest.amount)} (${donors.largest.donor}). Repeat rate: ${donors.repeatPct.toFixed(0)}%.`
+    );
+    if (donors.unique >= 5)
+      lines.push(
+        `Concentration: top 10% contribute ${donors.topConcentrationPct.toFixed(0)}% of total.`
+      );
   } else {
     lines.push(`\n**Donors:** No donations received yet.`);
   }
@@ -408,13 +569,19 @@ function buildSummaryText(c: CampaignInput, analysis: Omit<CampaignAnalysis, 'su
   // Scenarios
   if (scenarios.length > 0) {
     lines.push(`\n**Projections:**`);
-    for (const s of scenarios) lines.push(`- ${s.label}: ${fmt(s.projected)} (${s.vsGoalPct.toFixed(0)}% of goal) — ${s.description}`);
+    for (const s of scenarios)
+      lines.push(
+        `- ${s.label}: ${fmt(s.projected)} (${s.vsGoalPct.toFixed(0)}% of goal) — ${s.description}`
+      );
   }
 
   return lines.join('\n');
 }
 
-function buildSuggestions(c: CampaignInput, analysis: Omit<CampaignAnalysis, 'summary' | 'suggestions'>): string[] {
+function buildSuggestions(
+  c: CampaignInput,
+  analysis: Omit<CampaignAnalysis, 'summary' | 'suggestions'>
+): string[] {
   const suggestions: string[] = [];
   if (c.status === 'active') {
     if (analysis.donors.unique > 0) suggestions.push(`View top donors for ${c.name}`);
@@ -433,7 +600,10 @@ function buildSuggestions(c: CampaignInput, analysis: Omit<CampaignAnalysis, 'su
 
 // ─── Main Entry ──────────────────────────────────────────────────────────────
 
-export function analyzeCampaign(campaign: CampaignInput, donations: DonationInput[]): CampaignAnalysis {
+export function analyzeCampaign(
+  campaign: CampaignInput,
+  donations: DonationInput[]
+): CampaignAnalysis {
   const c = {
     ...campaign,
     goalAmount: num(campaign.goalAmount),
@@ -456,18 +626,37 @@ export function analyzeCampaign(campaign: CampaignInput, donations: DonationInpu
   // Sentiment
   let sentiment: Sentiment;
   if (c.status === 'completed') {
-    sentiment = pct >= 100 ? 'strong' : pct >= 75 ? 'steady' : pct >= 40 ? 'concerning' : 'critical';
+    sentiment =
+      pct >= 100 ? 'strong' : pct >= 75 ? 'steady' : pct >= 40 ? 'concerning' : 'critical';
   } else if (c.status === 'draft') {
     sentiment = 'steady';
   } else if (pct >= 100) {
     sentiment = 'strong';
   } else {
     const highRisks = risks.filter((r) => r.severity === 'high').length;
-    sentiment = highRisks >= 2 ? 'critical' : highRisks === 1 ? 'concerning' : pace.onTrack ? 'steady' : 'concerning';
+    sentiment =
+      highRisks >= 2
+        ? 'critical'
+        : highRisks === 1
+          ? 'concerning'
+          : pace.onTrack
+            ? 'steady'
+            : 'concerning';
     if (pace.trend === 'rising' && pace.onTrack && pct >= 30) sentiment = 'strong';
   }
 
-  const partial = { sentiment, pct, remaining, timeline, pace, donors, topDonors, risks, opportunities, scenarios };
+  const partial = {
+    sentiment,
+    pct,
+    remaining,
+    timeline,
+    pace,
+    donors,
+    topDonors,
+    risks,
+    opportunities,
+    scenarios,
+  };
   const summary = buildSummaryText(c, partial);
   const suggestions = buildSuggestions(c, partial);
 

@@ -4,6 +4,7 @@ import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { Button, Input } from '@dl/ui/components/ui';
+import { DatePicker } from '@dl/ui/components/ui/date-picker';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -14,6 +15,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@dl/ui/components/ui/alert-dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@dl/ui/components/ui/select';
 import {
   Plus,
   Mail,
@@ -36,7 +44,17 @@ import {
   FileText,
   BarChart3,
   ShieldBan,
+  Filter,
+  LayoutGrid,
+  List,
+  MoreHorizontal,
 } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@dl/ui/components/ui/dropdown-menu';
 import { CommunicationsNav } from '@/components/communications/CommunicationsNav';
 import { toast } from 'sonner';
 import { cn } from '@dl/ui/lib/utils';
@@ -164,18 +182,11 @@ function CampaignCard({
       variants={itemVariants}
       className="group flex flex-col rounded-lg border border-border/60 bg-card transition-colors hover:border-border hover:shadow-sm"
     >
-      <div
-        className="flex-1 cursor-pointer p-5 space-y-3"
-        onClick={onView}
-      >
+      <div className="flex-1 cursor-pointer p-5 space-y-3" onClick={onView}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <h3 className="text-[14px] font-semibold text-foreground truncate">
-              {campaign.name}
-            </h3>
-            <p className="mt-0.5 text-[12px] text-muted-foreground truncate">
-              {campaign.subject}
-            </p>
+            <h3 className="text-[14px] font-semibold text-foreground truncate">{campaign.name}</h3>
+            <p className="mt-0.5 text-[12px] text-muted-foreground truncate">{campaign.subject}</p>
           </div>
           <span
             className={cn(
@@ -269,19 +280,176 @@ function CampaignCard({
   );
 }
 
+function CampaignTable({
+  campaigns,
+  segmentMap,
+  onView,
+  onClone,
+  onDelete,
+  onSend,
+  cloningId,
+}: {
+  campaigns: EmailCampaign[];
+  segmentMap: Map<string, string>;
+  onView: (c: EmailCampaign) => void;
+  onClone: (c: EmailCampaign) => void;
+  onDelete: (c: EmailCampaign) => void;
+  onSend: (c: EmailCampaign) => void;
+  cloningId: string | null;
+}) {
+  return (
+    <div className="rounded-lg border border-border/60 overflow-hidden">
+      <table className="w-full text-left">
+        <thead>
+          <tr className="border-b border-border/40 bg-muted/30">
+            <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Name
+            </th>
+            <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Status
+            </th>
+            <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground hidden md:table-cell">
+              Segment
+            </th>
+            <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground hidden lg:table-cell">
+              Sent
+            </th>
+            <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground hidden lg:table-cell">
+              Opens
+            </th>
+            <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground hidden lg:table-cell">
+              Clicks
+            </th>
+            <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Date
+            </th>
+            <th className="px-4 py-2.5 w-10" />
+          </tr>
+        </thead>
+        <tbody>
+          {campaigns.map((campaign) => {
+            const cfg = STATUS_CONFIG[campaign.status] ?? STATUS_CONFIG.draft;
+            const segName = campaign.segmentId ? segmentMap.get(campaign.segmentId) : undefined;
+            return (
+              <tr
+                key={campaign.id}
+                className="border-b border-border/30 last:border-0 cursor-pointer transition-colors hover:bg-muted/20"
+                onClick={() => onView(campaign)}
+              >
+                <td className="px-4 py-3">
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-medium text-foreground/90 truncate max-w-[240px]">
+                      {campaign.name}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground/70 truncate max-w-[240px]">
+                      {campaign.subject}
+                    </p>
+                  </div>
+                </td>
+                <td className="px-4 py-3">
+                  <span
+                    className={cn(
+                      'inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-medium',
+                      cfg.badge
+                    )}
+                  >
+                    <span className={cn('h-1.5 w-1.5 rounded-full', cfg.dot)} />
+                    {cfg.label}
+                  </span>
+                </td>
+                <td className="px-4 py-3 hidden md:table-cell">
+                  {segName ? (
+                    <span className="text-[12px] text-muted-foreground">{segName}</span>
+                  ) : (
+                    <span className="text-[11px] text-muted-foreground/40">—</span>
+                  )}
+                </td>
+                <td className="px-4 py-3 hidden lg:table-cell">
+                  <span className="text-[12px] text-muted-foreground tabular-nums">
+                    {campaign.sentCount}
+                  </span>
+                </td>
+                <td className="px-4 py-3 hidden lg:table-cell">
+                  <span className="text-[12px] text-muted-foreground tabular-nums">
+                    {computeRate(campaign.openCount, campaign.sentCount)}
+                  </span>
+                </td>
+                <td className="px-4 py-3 hidden lg:table-cell">
+                  <span className="text-[12px] text-muted-foreground tabular-nums">
+                    {computeRate(campaign.clickCount, campaign.sentCount)}
+                  </span>
+                </td>
+                <td className="px-4 py-3">
+                  <span className="text-[11px] text-muted-foreground whitespace-nowrap">
+                    {formatDate(campaign.createdAt)}
+                  </span>
+                </td>
+                <td className="px-4 py-3">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/50 transition-colors"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <MoreHorizontal className="h-3.5 w-3.5" />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-[140px]">
+                      <DropdownMenuItem onClick={() => onView(campaign)}>
+                        <Eye className="mr-2 h-3.5 w-3.5" />
+                        View
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => onClone(campaign)}
+                        disabled={cloningId === campaign.id}
+                      >
+                        <Copy className="mr-2 h-3.5 w-3.5" />
+                        Clone
+                      </DropdownMenuItem>
+                      {campaign.status === 'draft' && (
+                        <DropdownMenuItem onClick={() => onSend(campaign)}>
+                          <Send className="mr-2 h-3.5 w-3.5" />
+                          Send
+                        </DropdownMenuItem>
+                      )}
+                      <DropdownMenuItem
+                        className="text-destructive focus:text-destructive"
+                        onClick={() => onDelete(campaign)}
+                      >
+                        <Trash2 className="mr-2 h-3.5 w-3.5" />
+                        Delete
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export default function CommunicationsPage() {
   const router = useRouter();
   const [statusFilter, setStatusFilter] = useState<EmailCampaignStatus | undefined>();
   const [searchInput, setSearchInput] = useState('');
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
+  const [dateFrom, setDateFrom] = useState<Date | undefined>();
+  const [dateTo, setDateTo] = useState<Date | undefined>();
   const [page, setPage] = useState(1);
+  const [viewMode, setViewMode] = useState<'grid' | 'table'>('table');
   const [deleteTarget, setDeleteTarget] = useState<EmailCampaign | null>(null);
   const [cloningId, setCloningId] = useState<string | null>(null);
 
   const debouncedSearch = useDebounce(searchInput, 300);
 
-  const { data: campaigns = [], isLoading, isError, refetch } = useEmailCampaignListQuery({
+  const {
+    data: campaigns = [],
+    isLoading,
+    isError,
+    refetch,
+  } = useEmailCampaignListQuery({
     limit: 100,
     status: statusFilter,
     search: debouncedSearch || undefined,
@@ -302,10 +470,9 @@ export default function CommunicationsPage() {
     let result = [...campaigns];
 
     if (dateFrom) {
-      const from = new Date(dateFrom);
       result = result.filter((c) => {
         const d = c.sentAt ? new Date(c.sentAt) : null;
-        return d && d >= from;
+        return d && d >= dateFrom;
       });
     }
     if (dateTo) {
@@ -332,26 +499,29 @@ export default function CommunicationsPage() {
     setPage(1);
   }, []);
 
-  const handleClone = useCallback(async (campaign: EmailCampaign) => {
-    setCloningId(campaign.id);
-    try {
-      const cloned = await createCampaign.mutateAsync({
-        name: `${campaign.name} (Copy)`,
-        subject: campaign.subject,
-        from_name: campaign.fromName,
-        preview_text: campaign.previewText,
-        html_content: campaign.htmlContent,
-        text_content: campaign.textContent,
-        segment_id: campaign.segmentId,
-      });
-      toast.success('Campaign cloned');
-      router.push(`/dashboard/communications/${cloned.id}`);
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to clone campaign');
-    } finally {
-      setCloningId(null);
-    }
-  }, [createCampaign, router]);
+  const handleClone = useCallback(
+    async (campaign: EmailCampaign) => {
+      setCloningId(campaign.id);
+      try {
+        const cloned = await createCampaign.mutateAsync({
+          name: `${campaign.name} (Copy)`,
+          subject: campaign.subject,
+          from_name: campaign.fromName,
+          preview_text: campaign.previewText,
+          html_content: campaign.htmlContent,
+          text_content: campaign.textContent,
+          segment_id: campaign.segmentId,
+        });
+        toast.success('Campaign cloned');
+        router.push(`/dashboard/communications/${cloned.id}`);
+      } catch (err: any) {
+        toast.error(err?.message || 'Failed to clone campaign');
+      } finally {
+        setCloningId(null);
+      }
+    },
+    [createCampaign, router]
+  );
 
   const handleDeleteConfirm = useCallback(async () => {
     if (!deleteTarget) return;
@@ -364,18 +534,21 @@ export default function CommunicationsPage() {
     setDeleteTarget(null);
   }, [deleteTarget, deleteCampaign]);
 
-  const handleSend = useCallback(async (campaign: EmailCampaign) => {
-    if (!campaign.segmentId) {
-      toast.error('Campaign has no segment assigned. Edit the campaign first.');
-      return;
-    }
-    try {
-      await sendCampaign.mutateAsync(campaign.id);
-      toast.success('Campaign is being sent');
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to send campaign');
-    }
-  }, [sendCampaign]);
+  const handleSend = useCallback(
+    async (campaign: EmailCampaign) => {
+      if (!campaign.segmentId) {
+        toast.error('Campaign has no segment assigned. Edit the campaign first.');
+        return;
+      }
+      try {
+        await sendCampaign.mutateAsync(campaign.id);
+        toast.success('Campaign is being sent');
+      } catch (err: any) {
+        toast.error(err?.message || 'Failed to send campaign');
+      }
+    },
+    [sendCampaign]
+  );
 
   return (
     <motion.div
@@ -394,10 +567,40 @@ export default function CommunicationsPage() {
             {filteredCampaigns.length} campaign{filteredCampaigns.length !== 1 ? 's' : ''}
           </p>
         </div>
-        <Button size="sm" onClick={() => router.push('/dashboard/communications/new')}>
-          <Plus className="mr-1.5 h-3.5 w-3.5" />
-          New Campaign
-        </Button>
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-0.5 rounded-md border border-border/60 bg-muted/20 p-0.5">
+            <button
+              type="button"
+              className={cn(
+                'flex items-center justify-center h-7 w-7 rounded transition-all',
+                viewMode === 'table'
+                  ? 'bg-card text-foreground shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              )}
+              onClick={() => setViewMode('table')}
+              title="Table view"
+            >
+              <List className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              className={cn(
+                'flex items-center justify-center h-7 w-7 rounded transition-all',
+                viewMode === 'grid'
+                  ? 'bg-card text-foreground shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              )}
+              onClick={() => setViewMode('grid')}
+              title="Grid view"
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <Button size="sm" onClick={() => router.push('/dashboard/communications/new')}>
+            <Plus className="mr-1.5 h-3.5 w-3.5" />
+            New Campaign
+          </Button>
+        </div>
       </motion.div>
 
       {/* Sub-navigation */}
@@ -405,7 +608,7 @@ export default function CommunicationsPage() {
         <CommunicationsNav />
       </motion.div>
 
-      {/* Search + Date Filters */}
+      {/* Search + Status + Date Filters */}
       <motion.div variants={itemVariants} className="flex flex-col gap-3 sm:flex-row sm:items-end">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -419,39 +622,51 @@ export default function CommunicationsPage() {
             }}
           />
         </div>
+        <Select
+          value={statusFilter ?? '__all'}
+          onValueChange={(val) =>
+            handleStatusChange(val === '__all' ? undefined : (val as EmailCampaignStatus))
+          }
+        >
+          <SelectTrigger className="w-[140px]">
+            <Filter className="mr-1.5 h-3.5 w-3.5 text-muted-foreground" />
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {STATUS_TABS.map((tab) => (
+              <SelectItem key={String(tab.value ?? '__all')} value={tab.value ?? '__all'}>
+                {tab.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <div className="flex items-center gap-2">
-          <div className="space-y-1">
-            <label className="text-[11px] font-medium text-muted-foreground">From</label>
-            <Input
-              type="date"
-              className="h-9 w-36 text-[13px]"
-              value={dateFrom}
-              onChange={(e) => {
-                setDateFrom(e.target.value);
-                setPage(1);
-              }}
-            />
-          </div>
-          <div className="space-y-1">
-            <label className="text-[11px] font-medium text-muted-foreground">To</label>
-            <Input
-              type="date"
-              className="h-9 w-36 text-[13px]"
-              value={dateTo}
-              onChange={(e) => {
-                setDateTo(e.target.value);
-                setPage(1);
-              }}
-            />
-          </div>
+          <DatePicker
+            date={dateFrom}
+            onSelect={(d) => {
+              setDateFrom(d);
+              setPage(1);
+            }}
+            placeholder="From"
+            className="w-[160px]"
+          />
+          <DatePicker
+            date={dateTo}
+            onSelect={(d) => {
+              setDateTo(d);
+              setPage(1);
+            }}
+            placeholder="To"
+            className="w-[160px]"
+          />
           {(dateFrom || dateTo) && (
             <Button
               variant="ghost"
               size="sm"
-              className="mt-4 h-9 px-2 text-[12px]"
+              className="h-9 px-2 text-[12px]"
               onClick={() => {
-                setDateFrom('');
-                setDateTo('');
+                setDateFrom(undefined);
+                setDateTo(undefined);
                 setPage(1);
               }}
             >
@@ -459,24 +674,6 @@ export default function CommunicationsPage() {
             </Button>
           )}
         </div>
-      </motion.div>
-
-      {/* Status Filter Pills */}
-      <motion.div variants={itemVariants} className="flex flex-wrap gap-1.5">
-        {STATUS_TABS.map((tab) => (
-          <button
-            key={String(tab.value)}
-            className={cn(
-              'rounded-full px-3 py-1.5 text-[12px] font-medium transition-colors',
-              statusFilter === tab.value
-                ? 'bg-primary text-primary-foreground shadow-sm'
-                : 'bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground'
-            )}
-            onClick={() => handleStatusChange(tab.value)}
-          >
-            {tab.label}
-          </button>
-        ))}
       </motion.div>
 
       {/* Content */}
@@ -493,7 +690,9 @@ export default function CommunicationsPage() {
               <AlertTriangle className="h-6 w-6 text-destructive" />
             </div>
             <p className="text-[14px] font-medium text-foreground">Failed to load campaigns</p>
-            <p className="text-[13px] text-muted-foreground">Something went wrong. Please try again.</p>
+            <p className="text-[13px] text-muted-foreground">
+              Something went wrong. Please try again.
+            </p>
             <Button variant="outline" size="sm" onClick={() => refetch()}>
               <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
               Retry
@@ -527,25 +726,39 @@ export default function CommunicationsPage() {
           </div>
         ) : (
           <>
-            <motion.div
-              className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
-              variants={containerVariants}
-              initial="hidden"
-              animate="visible"
-            >
-              {paginatedCampaigns.map((campaign) => (
-                <CampaignCard
-                  key={campaign.id}
-                  campaign={campaign}
-                  segmentName={campaign.segmentId ? segmentMap.get(campaign.segmentId) : undefined}
-                  onView={() => router.push(`/dashboard/communications/${campaign.id}`)}
-                  onClone={() => handleClone(campaign)}
-                  onDelete={() => setDeleteTarget(campaign)}
-                  onSend={() => handleSend(campaign)}
-                  isCloning={cloningId === campaign.id}
-                />
-              ))}
-            </motion.div>
+            {viewMode === 'grid' ? (
+              <motion.div
+                className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+                variants={containerVariants}
+                initial="hidden"
+                animate="visible"
+              >
+                {paginatedCampaigns.map((campaign) => (
+                  <CampaignCard
+                    key={campaign.id}
+                    campaign={campaign}
+                    segmentName={
+                      campaign.segmentId ? segmentMap.get(campaign.segmentId) : undefined
+                    }
+                    onView={() => router.push(`/dashboard/communications/${campaign.id}`)}
+                    onClone={() => handleClone(campaign)}
+                    onDelete={() => setDeleteTarget(campaign)}
+                    onSend={() => handleSend(campaign)}
+                    isCloning={cloningId === campaign.id}
+                  />
+                ))}
+              </motion.div>
+            ) : (
+              <CampaignTable
+                campaigns={paginatedCampaigns}
+                segmentMap={segmentMap}
+                onView={(c) => router.push(`/dashboard/communications/${c.id}`)}
+                onClone={handleClone}
+                onDelete={setDeleteTarget}
+                onSend={handleSend}
+                cloningId={cloningId}
+              />
+            )}
 
             {totalPages > 1 && (
               <div className="mt-4 flex items-center justify-between border-t border-border/40 pt-4">
@@ -597,8 +810,8 @@ export default function CommunicationsPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete campaign?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently delete &ldquo;{deleteTarget?.name}&rdquo;. This action cannot
-              be undone.
+              This will permanently delete &ldquo;{deleteTarget?.name}&rdquo;. This action cannot be
+              undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

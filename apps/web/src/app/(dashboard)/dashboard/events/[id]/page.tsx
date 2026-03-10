@@ -15,12 +15,7 @@ import {
   DropdownMenuTrigger,
 } from '@dl/ui/components/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@dl/ui/components/ui/popover';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@dl/ui/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@dl/ui/components/ui/dialog';
 import { ScrollArea } from '@dl/ui/components/ui/scroll-area';
 import {
   Calendar,
@@ -71,13 +66,8 @@ import { useActionDeps } from '@/lib/actions/use-action-deps';
 import { AuditHistory } from '@/components/audit/audit-history';
 import { AddAttendeeSheet } from '@/components/events/add-attendee-sheet';
 import { SendInvitationsSheet } from '@/components/events/send-invitations-sheet';
-import {
-  useInvitationListQuery,
-  useInvitationStatsQuery,
-  useInvitationMutations,
-} from '@dl/api';
+import { useInvitationListQuery, useInvitationStatsQuery, useInvitationMutations } from '@dl/api';
 import type { EventInvitation, InvitationStatus } from '@dl/api';
-import { DonixContextBar } from '@/components/donix/DonixContextBar';
 
 // ── Status config ─────────────────────────────────────────────────────────────
 
@@ -149,14 +139,46 @@ const ATTENDEE_STATUS_CONFIG: Record<string, { label: string; dot: string; badge
 };
 
 const INVITATION_STATUS_CONFIG: Record<string, { label: string; dot: string; badge: string }> = {
-  pending: { label: 'Pending', dot: 'bg-slate-400', badge: 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/20' },
-  sent: { label: 'Sent', dot: 'bg-sky-500', badge: 'bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-500/20' },
-  delivered: { label: 'Delivered', dot: 'bg-blue-500', badge: 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20' },
-  opened: { label: 'Opened', dot: 'bg-violet-500', badge: 'bg-violet-500/10 text-violet-700 dark:text-violet-400 border-violet-500/20' },
-  accepted: { label: 'Accepted', dot: 'bg-emerald-500', badge: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20' },
-  declined: { label: 'Declined', dot: 'bg-red-400', badge: 'bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20' },
-  maybe: { label: 'Maybe', dot: 'bg-amber-500', badge: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20' },
-  expired: { label: 'Expired', dot: 'bg-slate-300', badge: 'bg-slate-500/10 text-slate-500 dark:text-slate-500 border-slate-500/20' },
+  pending: {
+    label: 'Pending',
+    dot: 'bg-slate-400',
+    badge: 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/20',
+  },
+  sent: {
+    label: 'Sent',
+    dot: 'bg-sky-500',
+    badge: 'bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-500/20',
+  },
+  delivered: {
+    label: 'Delivered',
+    dot: 'bg-blue-500',
+    badge: 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20',
+  },
+  opened: {
+    label: 'Opened',
+    dot: 'bg-violet-500',
+    badge: 'bg-violet-500/10 text-violet-700 dark:text-violet-400 border-violet-500/20',
+  },
+  accepted: {
+    label: 'Accepted',
+    dot: 'bg-emerald-500',
+    badge: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20',
+  },
+  declined: {
+    label: 'Declined',
+    dot: 'bg-red-400',
+    badge: 'bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20',
+  },
+  maybe: {
+    label: 'Maybe',
+    dot: 'bg-amber-500',
+    badge: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20',
+  },
+  expired: {
+    label: 'Expired',
+    dot: 'bg-slate-300',
+    badge: 'bg-slate-500/10 text-slate-500 dark:text-slate-500 border-slate-500/20',
+  },
 };
 
 // ── Status changer dropdown ────────────────────────────────────────────────────
@@ -185,9 +207,7 @@ function StatusChanger({
         >
           <span className={cn('h-1.5 w-1.5 rounded-full', cfg.dot)} />
           {cfg.label}
-          {transitions.length > 0 && (
-            <ChevronDown className="h-3 w-3" />
-          )}
+          {transitions.length > 0 && <ChevronDown className="h-3 w-3" />}
         </button>
       </DropdownMenuTrigger>
       {transitions.length > 0 && (
@@ -258,9 +278,7 @@ function ShareButton({ eventSlug, orgSlug }: { eventSlug: string; orgSlug: strin
           Public event link
         </p>
         <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2 mb-3">
-          <span className="flex-1 truncate text-[12px] text-foreground font-mono">
-            {publicUrl}
-          </span>
+          <span className="flex-1 truncate text-[12px] text-foreground font-mono">{publicUrl}</span>
           <button
             onClick={copyLink}
             className="shrink-0 text-muted-foreground hover:text-foreground transition-colors"
@@ -648,9 +666,7 @@ const attendeeColumns: ColumnDef<EventAttendee>[] = [
           <p className="text-[13px] font-medium text-foreground">
             {a.firstName} {a.lastName}
           </p>
-          {a.phone && (
-            <p className="text-[11px] text-muted-foreground">{a.phone}</p>
-          )}
+          {a.phone && <p className="text-[11px] text-muted-foreground">{a.phone}</p>}
         </div>
       );
     },
@@ -673,8 +689,7 @@ const attendeeColumns: ColumnDef<EventAttendee>[] = [
       })),
     },
     cell: ({ row }) => {
-      const cfg =
-        ATTENDEE_STATUS_CONFIG[row.original.status] ?? ATTENDEE_STATUS_CONFIG.registered;
+      const cfg = ATTENDEE_STATUS_CONFIG[row.original.status] ?? ATTENDEE_STATUS_CONFIG.registered;
       return (
         <span
           className={cn(
@@ -696,7 +711,9 @@ const invitationColumns: ColumnDef<EventInvitation>[] = [
   {
     id: 'name',
     accessorFn: (row: EventInvitation) =>
-      row.firstName || row.lastName ? `${row.firstName ?? ''} ${row.lastName ?? ''}`.trim() : row.email,
+      row.firstName || row.lastName
+        ? `${row.firstName ?? ''} ${row.lastName ?? ''}`.trim()
+        : row.email,
     header: 'Name',
     cell: ({ row }) => {
       const inv = row.original;
@@ -706,9 +723,7 @@ const invitationColumns: ColumnDef<EventInvitation>[] = [
           <p className="text-[13px] font-medium text-foreground">
             {hasName ? `${inv.firstName ?? ''} ${inv.lastName ?? ''}`.trim() : inv.email}
           </p>
-          {hasName && (
-            <p className="text-[11px] text-muted-foreground">{inv.email}</p>
-          )}
+          {hasName && <p className="text-[11px] text-muted-foreground">{inv.email}</p>}
         </div>
       );
     },
@@ -731,8 +746,7 @@ const invitationColumns: ColumnDef<EventInvitation>[] = [
       })),
     },
     cell: ({ row }) => {
-      const cfg =
-        INVITATION_STATUS_CONFIG[row.original.status] ?? INVITATION_STATUS_CONFIG.pending;
+      const cfg = INVITATION_STATUS_CONFIG[row.original.status] ?? INVITATION_STATUS_CONFIG.pending;
       return (
         <span
           className={cn(
@@ -842,7 +856,10 @@ export default function EventDetailPage({ params }: { params: Promise<{ id: stri
   );
 
   const nonRespondedInvitations = useMemo(
-    () => invitations.filter((inv: EventInvitation) => !['accepted', 'declined', 'maybe'].includes(inv.status)),
+    () =>
+      invitations.filter(
+        (inv: EventInvitation) => !['accepted', 'declined', 'maybe'].includes(inv.status)
+      ),
     [invitations]
   );
 
@@ -932,7 +949,9 @@ export default function EventDetailPage({ params }: { params: Promise<{ id: stri
       : 0;
 
   const orgSlug = user?.orgSlug ?? '';
-  const eventType = (event.type ?? 'other').replace('_', ' ').replace(/\b\w/g, (c: string) => c.toUpperCase());
+  const eventType = (event.type ?? 'other')
+    .replace('_', ' ')
+    .replace(/\b\w/g, (c: string) => c.toUpperCase());
 
   const topAttendees = attendees
     .filter((a: EventAttendee) => a.status === 'checked_in' || a.status === 'registered')
@@ -1006,6 +1025,12 @@ export default function EventDetailPage({ params }: { params: Promise<{ id: stri
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <Link href={`/dashboard/events/${event.id}/ai`}>
+              <Button size="sm" variant="outline" className="gap-1.5">
+                <Sparkles className="h-3.5 w-3.5" />
+                Intelligence Report
+              </Button>
+            </Link>
             <Button
               size="sm"
               variant="outline"
@@ -1053,27 +1078,6 @@ export default function EventDetailPage({ params }: { params: Promise<{ id: stri
             </div>
           </motion.div>
         )}
-
-        {/* ═══ AI CONTEXT BAR ═══ */}
-        <motion.div variants={itemVariants}>
-          <DonixContextBar
-            entityType="event"
-            entityId={id}
-            entityName={event.name}
-          />
-        </motion.div>
-
-        {/* ═══ INTELLIGENCE REPORT LINK ═══ */}
-        <motion.div variants={itemVariants}>
-          <button
-            onClick={() => router.push(`/dashboard/events/${id}/ai`)}
-            className="inline-flex items-center gap-1.5 rounded-md border border-primary/20 bg-primary/5 px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary/10 transition-colors"
-          >
-            <Sparkles className="h-3 w-3" />
-            Full Intelligence Report
-          </button>
-        </motion.div>
-
 
         {/* ═══ MAIN CONTENT AREA (two-column) ═══ */}
         <motion.div variants={itemVariants} className="grid gap-6 lg:grid-cols-[1fr_320px]">
@@ -1151,7 +1155,9 @@ export default function EventDetailPage({ params }: { params: Promise<{ id: stri
                       </div>
                       <div className="text-center">
                         <p className="text-[13px] font-medium">No attendees yet</p>
-                        <p className="text-[12px] text-muted-foreground mt-1">Add your first attendee to get started</p>
+                        <p className="text-[12px] text-muted-foreground mt-1">
+                          Add your first attendee to get started
+                        </p>
                       </div>
                       <Button size="sm" variant="outline" onClick={() => setShowAddAttendee(true)}>
                         <Plus className="mr-1.5 h-3.5 w-3.5" />
@@ -1169,11 +1175,33 @@ export default function EventDetailPage({ params }: { params: Promise<{ id: stri
                 {invitationStats && invitationStats.total > 0 && (
                   <div className="flex flex-wrap items-center gap-2">
                     {[
-                      { label: 'Accepted', value: invitationStats.accepted, color: 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20' },
-                      { label: 'Declined', value: invitationStats.declined, color: 'text-red-600 dark:text-red-400 bg-red-500/10 border-red-500/20' },
-                      { label: 'Maybe', value: invitationStats.maybe, color: 'text-amber-700 dark:text-amber-400 bg-amber-500/10 border-amber-500/20' },
-                      { label: 'Awaiting', value: invitationStats.noResponse, color: 'text-sky-700 dark:text-sky-400 bg-sky-500/10 border-sky-500/20' },
-                      { label: 'Total', value: invitationStats.total, color: 'text-foreground bg-muted border-border/60' },
+                      {
+                        label: 'Accepted',
+                        value: invitationStats.accepted,
+                        color:
+                          'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
+                      },
+                      {
+                        label: 'Declined',
+                        value: invitationStats.declined,
+                        color: 'text-red-600 dark:text-red-400 bg-red-500/10 border-red-500/20',
+                      },
+                      {
+                        label: 'Maybe',
+                        value: invitationStats.maybe,
+                        color:
+                          'text-amber-700 dark:text-amber-400 bg-amber-500/10 border-amber-500/20',
+                      },
+                      {
+                        label: 'Awaiting',
+                        value: invitationStats.noResponse,
+                        color: 'text-sky-700 dark:text-sky-400 bg-sky-500/10 border-sky-500/20',
+                      },
+                      {
+                        label: 'Total',
+                        value: invitationStats.total,
+                        color: 'text-foreground bg-muted border-border/60',
+                      },
                     ].map((s) => (
                       <span
                         key={s.label}
@@ -1191,14 +1219,16 @@ export default function EventDetailPage({ params }: { params: Promise<{ id: stri
                 {/* Action buttons */}
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2 flex-wrap">
-                    {([
-                      { label: 'All', value: undefined },
-                      { label: 'Sent', value: 'sent' as InvitationStatus },
-                      { label: 'Accepted', value: 'accepted' as InvitationStatus },
-                      { label: 'Declined', value: 'declined' as InvitationStatus },
-                      { label: 'Maybe', value: 'maybe' as InvitationStatus },
-                      { label: 'Pending', value: 'pending' as InvitationStatus },
-                    ] as const).map((f) => (
+                    {(
+                      [
+                        { label: 'All', value: undefined },
+                        { label: 'Sent', value: 'sent' as InvitationStatus },
+                        { label: 'Accepted', value: 'accepted' as InvitationStatus },
+                        { label: 'Declined', value: 'declined' as InvitationStatus },
+                        { label: 'Maybe', value: 'maybe' as InvitationStatus },
+                        { label: 'Pending', value: 'pending' as InvitationStatus },
+                      ] as const
+                    ).map((f) => (
                       <button
                         key={f.label}
                         type="button"
@@ -1228,7 +1258,12 @@ export default function EventDetailPage({ params }: { params: Promise<{ id: stri
                         disabled={resendInvitation.isPending}
                         className="gap-1.5"
                       >
-                        <RefreshCw className={cn('h-3.5 w-3.5', resendInvitation.isPending && 'animate-spin')} />
+                        <RefreshCw
+                          className={cn(
+                            'h-3.5 w-3.5',
+                            resendInvitation.isPending && 'animate-spin'
+                          )}
+                        />
                         Resend All
                       </Button>
                     )}
@@ -1257,7 +1292,12 @@ export default function EventDetailPage({ params }: { params: Promise<{ id: stri
                           Send your first invitations to get RSVPs for this event
                         </p>
                       </div>
-                      <Button size="sm" variant="outline" onClick={() => setShowInviteSheet(true)} className="gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setShowInviteSheet(true)}
+                        className="gap-1.5"
+                      >
                         <Mail className="mr-1.5 h-3.5 w-3.5" />
                         Send Invitations
                       </Button>
@@ -1286,8 +1326,11 @@ export default function EventDetailPage({ params }: { params: Promise<{ id: stri
                         ? Math.min((t.soldCount / t.capacity) * 100, 100)
                         : 0;
                       const remaining = t.capacity ? Math.max(0, t.capacity - t.soldCount) : null;
-                      const isSoldOut = t.capacity !== undefined && t.capacity !== null && remaining === 0;
-                      const ticketBuyers = attendees.filter((a: EventAttendee) => a.ticketId === t.id);
+                      const isSoldOut =
+                        t.capacity !== undefined && t.capacity !== null && remaining === 0;
+                      const ticketBuyers = attendees.filter(
+                        (a: EventAttendee) => a.ticketId === t.id
+                      );
 
                       return (
                         <Card
@@ -1377,12 +1420,15 @@ export default function EventDetailPage({ params }: { params: Promise<{ id: stri
                                 </p>
                               </div>
                             ) : (
-                              <p className="text-[10px] text-muted-foreground">Unlimited capacity</p>
+                              <p className="text-[10px] text-muted-foreground">
+                                Unlimited capacity
+                              </p>
                             )}
 
                             <p className="text-[10px] text-primary/70 flex items-center gap-1">
                               <Users className="h-3 w-3" />
-                              {ticketBuyers.length} holder{ticketBuyers.length !== 1 ? 's' : ''} — click to view
+                              {ticketBuyers.length} holder{ticketBuyers.length !== 1 ? 's' : ''} —
+                              click to view
                             </p>
                           </CardContent>
                         </Card>
@@ -1393,64 +1439,77 @@ export default function EventDetailPage({ params }: { params: Promise<{ id: stri
               </TabsContent>
 
               {/* ── Ticket Holders Dialog ── */}
-              {expandedTicketId && (() => {
-                const selectedTicket = tickets.find((t: EventTicket) => t.id === expandedTicketId);
-                const ticketHolders = attendees.filter((a: EventAttendee) => a.ticketId === expandedTicketId);
-                if (!selectedTicket) return null;
-                return (
-                  <Dialog open onOpenChange={(open) => !open && setExpandedTicketId(null)}>
-                    <DialogContent className="max-w-2xl p-0 gap-0 max-h-[85vh] flex flex-col">
-                      <DialogHeader className="shrink-0 border-b border-border px-6 py-4">
-                        <div className="flex items-center gap-3">
-                          <div
-                            className={cn(
-                              'flex h-9 w-9 items-center justify-center rounded-lg',
-                              selectedTicket.price === 0
-                                ? 'bg-emerald-500/10 text-emerald-600'
-                                : 'bg-primary/10 text-primary'
-                            )}
-                          >
-                            <Ticket className="h-4 w-4" />
-                          </div>
-                          <div>
-                            <DialogTitle className="text-[15px] font-semibold">
-                              {selectedTicket.name}
-                            </DialogTitle>
-                            <p className="text-[12px] text-muted-foreground mt-0.5">
-                              {selectedTicket.price === 0 ? 'Free' : formatCurrency(selectedTicket.price)}
-                              {' '}&middot;{' '}
-                              {ticketHolders.length} holder{ticketHolders.length !== 1 ? 's' : ''}
-                              {selectedTicket.capacity ? ` of ${selectedTicket.capacity} capacity` : ''}
-                            </p>
-                          </div>
-                        </div>
-                      </DialogHeader>
-                      <div className="flex-1 min-h-0 p-4">
-                        {ticketHolders.length === 0 ? (
-                          <div className="flex flex-col items-center gap-3 py-12">
-                            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted">
-                              <Users className="h-6 w-6 text-muted-foreground" />
+              {expandedTicketId &&
+                (() => {
+                  const selectedTicket = tickets.find(
+                    (t: EventTicket) => t.id === expandedTicketId
+                  );
+                  const ticketHolders = attendees.filter(
+                    (a: EventAttendee) => a.ticketId === expandedTicketId
+                  );
+                  if (!selectedTicket) return null;
+                  return (
+                    <Dialog open onOpenChange={(open) => !open && setExpandedTicketId(null)}>
+                      <DialogContent className="max-w-2xl p-0 gap-0 max-h-[85vh] flex flex-col">
+                        <DialogHeader className="shrink-0 border-b border-border px-6 py-4">
+                          <div className="flex items-center gap-3">
+                            <div
+                              className={cn(
+                                'flex h-9 w-9 items-center justify-center rounded-lg',
+                                selectedTicket.price === 0
+                                  ? 'bg-emerald-500/10 text-emerald-600'
+                                  : 'bg-primary/10 text-primary'
+                              )}
+                            >
+                              <Ticket className="h-4 w-4" />
                             </div>
-                            <p className="text-[13px] font-medium">No holders yet</p>
-                            <p className="text-[12px] text-muted-foreground">
-                              No one has purchased this ticket tier yet.
-                            </p>
+                            <div>
+                              <DialogTitle className="text-[15px] font-semibold">
+                                {selectedTicket.name}
+                              </DialogTitle>
+                              <p className="text-[12px] text-muted-foreground mt-0.5">
+                                {selectedTicket.price === 0
+                                  ? 'Free'
+                                  : formatCurrency(selectedTicket.price)}{' '}
+                                &middot; {ticketHolders.length} holder
+                                {ticketHolders.length !== 1 ? 's' : ''}
+                                {selectedTicket.capacity
+                                  ? ` of ${selectedTicket.capacity} capacity`
+                                  : ''}
+                              </p>
+                            </div>
                           </div>
-                        ) : (
-                          <DataTable
-                            columns={attendeeColumns}
-                            data={ticketHolders}
-                            actions={attendeeActions}
-                            enableContextMenu
-                            pagination={{ pageIndex: 0, pageSize: 10, pageSizeOptions: [10, 25, 50] }}
-                            density="compact"
-                          />
-                        )}
-                      </div>
-                    </DialogContent>
-                  </Dialog>
-                );
-              })()}
+                        </DialogHeader>
+                        <div className="flex-1 min-h-0 p-4">
+                          {ticketHolders.length === 0 ? (
+                            <div className="flex flex-col items-center gap-3 py-12">
+                              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted">
+                                <Users className="h-6 w-6 text-muted-foreground" />
+                              </div>
+                              <p className="text-[13px] font-medium">No holders yet</p>
+                              <p className="text-[12px] text-muted-foreground">
+                                No one has purchased this ticket tier yet.
+                              </p>
+                            </div>
+                          ) : (
+                            <DataTable
+                              columns={attendeeColumns}
+                              data={ticketHolders}
+                              actions={attendeeActions}
+                              enableContextMenu
+                              pagination={{
+                                pageIndex: 0,
+                                pageSize: 10,
+                                pageSizeOptions: [10, 25, 50],
+                              }}
+                              density="compact"
+                            />
+                          )}
+                        </div>
+                      </DialogContent>
+                    </Dialog>
+                  );
+                })()}
 
               {/* ── History Tab ── */}
               <TabsContent value="history" className="mt-0">
@@ -1478,9 +1537,7 @@ export default function EventDetailPage({ params }: { params: Promise<{ id: stri
                   <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                     Start
                   </span>
-                  <span className="text-[12px] text-foreground">
-                    {formatDate(event.startDate)}
-                  </span>
+                  <span className="text-[12px] text-foreground">{formatDate(event.startDate)}</span>
                 </div>
 
                 {event.endDate && (
@@ -1488,9 +1545,7 @@ export default function EventDetailPage({ params }: { params: Promise<{ id: stri
                     <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                       End
                     </span>
-                    <span className="text-[12px] text-foreground">
-                      {formatDate(event.endDate)}
-                    </span>
+                    <span className="text-[12px] text-foreground">{formatDate(event.endDate)}</span>
                   </div>
                 )}
 
@@ -1639,7 +1694,6 @@ export default function EventDetailPage({ params }: { params: Promise<{ id: stri
                 </CardContent>
               </Card>
             )}
-
           </div>
         </motion.div>
       </motion.div>
@@ -1668,7 +1722,9 @@ export default function EventDetailPage({ params }: { params: Promise<{ id: stri
         onClose={() => setShowAddAttendee(false)}
         eventId={id}
         tickets={tickets}
-        existingAttendeeEmails={attendees.map((a: EventAttendee) => a.email?.toLowerCase()).filter(Boolean) as string[]}
+        existingAttendeeEmails={
+          attendees.map((a: EventAttendee) => a.email?.toLowerCase()).filter(Boolean) as string[]
+        }
       />
 
       <SendInvitationsSheet

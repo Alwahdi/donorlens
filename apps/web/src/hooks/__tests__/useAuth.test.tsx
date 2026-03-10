@@ -123,7 +123,7 @@ describe('useRegister', () => {
       await result.current.mutateAsync({
         email: 'new@test.com',
         password: 'password123',
-        organizationName: 'Test Org',
+        name: 'Test Org',
       });
     });
 
@@ -141,7 +141,7 @@ describe('useRegister', () => {
       await result.current.mutateAsync({
         email: 'new@test.com',
         password: 'password123',
-        organizationName: 'Test Org',
+        name: 'Test Org',
       });
     });
 
@@ -159,7 +159,7 @@ describe('useRegister', () => {
       await result.current.mutateAsync({
         email: 'new@test.com',
         password: 'password123',
-        organizationName: 'Test Org',
+        name: 'Test Org',
       });
     });
 

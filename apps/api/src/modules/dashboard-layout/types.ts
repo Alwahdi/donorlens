@@ -9,7 +9,7 @@ export const WIDGET_TYPES = [
   'list-recent-donations',
   'list-recent-donors',
   'insight-feed',
-  'donix-briefing',
+  'stream-briefing',
   'impact-card',
   'campaign-progress',
   'event-calendar',
@@ -90,7 +90,7 @@ export const TEMPLATE_COMPACT: WidgetInstance[] = [
 ];
 
 export const TEMPLATE_AI_FIRST: WidgetInstance[] = [
-  { id: 'briefing', type: 'donix-briefing', x: 0, y: 0, w: 12, h: 3 },
+  { id: 'briefing', type: 'stream-briefing', x: 0, y: 0, w: 12, h: 3 },
   { id: 'insights', type: 'insight-feed', x: 0, y: 3, w: 12, h: 3 },
   { id: 'kpi-rev', type: 'kpi-revenue', x: 0, y: 6, w: 3, h: 1 },
   { id: 'kpi-don', type: 'kpi-donors', x: 3, y: 6, w: 3, h: 1 },
@@ -135,7 +135,7 @@ export const BUILT_IN_TEMPLATES: DashboardTemplate[] = [
   {
     id: 'ai-first',
     name: 'AI-First',
-    description: 'Donix briefing and AI insights front and center',
+    description: 'Stream briefing and AI insights front and center',
     category: 'analytics',
     widgets: TEMPLATE_AI_FIRST,
     isBuiltIn: true,

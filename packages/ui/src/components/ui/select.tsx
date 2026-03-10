@@ -31,12 +31,12 @@ const SelectTrigger = React.forwardRef<
     className={cn(
       // Sizing - matches button/input heights
       'flex h-8 w-full items-center justify-between gap-2',
-      // Styling - rounded-lg for consistency
-      'rounded-lg border border-input bg-background px-4 py-2',
+      // Styling
+      'rounded-lg border border-border/50 bg-background px-4 py-2',
       'text-sm shadow-xs',
       // States
-      'ring-offset-background placeholder:text-muted-foreground/70',
-      'focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2',
+      'placeholder:text-muted-foreground/70',
+      'focus:outline-none focus:ring-1 focus:ring-ring/30 focus:border-border',
       'disabled:cursor-not-allowed disabled:opacity-50',
       // Text handling
       '[&>span]:line-clamp-1 [&>span]:text-left',
@@ -101,8 +101,8 @@ const SelectContent = React.forwardRef<
         // Sizing
         'relative z-50 max-h-96 min-w-[12rem] overflow-hidden',
         // Styling - rounded-lg for consistency
-        'rounded-lg bg-popover p-1 text-popover-foreground',
-        'shadow-md backdrop-blur-sm',
+        'rounded-lg border border-border/50 bg-popover p-1 text-popover-foreground',
+        'shadow-lg shadow-black/20 backdrop-blur-sm',
         // Animations - fade only, no zoom
         'data-[state=open]:animate-in data-[state=closed]:animate-out',
         'data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
@@ -158,8 +158,10 @@ const SelectItem = React.forwardRef<
       // Sizing - compact padding
       'rounded-md border-0 py-1.5 pl-3 pr-8 text-sm',
       // States
-      'outline-none transition-colors duration-150',
-      'hover:bg-secondary hover:text-secondary-foreground focus:bg-secondary focus:text-secondary-foreground',
+      'outline-none ring-0 transition-colors duration-100',
+      'text-popover-foreground/80',
+      'hover:bg-primary/10 hover:text-popover-foreground focus:bg-primary/10 focus:text-popover-foreground',
+      'data-[highlighted]:bg-primary/10 data-[highlighted]:text-popover-foreground',
       'data-[disabled]:pointer-events-none data-[disabled]:opacity-40',
       className
     )}

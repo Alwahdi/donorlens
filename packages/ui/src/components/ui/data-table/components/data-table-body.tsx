@@ -2,7 +2,7 @@
 
 import type { Table as TanStackTable } from '@tanstack/react-table';
 import { DataTableRow } from './data-table-row';
-import { DataTableSkeleton } from './data-table-skeleton';
+import { DataTableRowSkeleton } from './data-table-skeleton';
 import { DataTableEmpty } from './data-table-empty';
 import type { DataTableDensity, HighlightRule, RowWithId } from '../types';
 import { DEFAULT_LOADING_ROWS } from '../core/constants';
@@ -59,7 +59,7 @@ export function DataTableBody<TData extends RowWithId>({
   return (
     <tbody>
       {loading ? (
-        <DataTableSkeleton columns={columnCount} rows={loadingRows} />
+        <DataTableRowSkeleton columns={columnCount} rows={loadingRows} />
       ) : rows.length > 0 ? (
         rows.map((row, index) => (
           <DataTableRow

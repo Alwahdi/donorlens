@@ -83,16 +83,6 @@ export const donorCapabilities: ModuleCapabilities<Donor> = {
           execute: (donor, deps) =>
             deps.openSheet('log-interaction', { type: 'meeting', contactId: donor.id }),
         },
-        {
-          id: 'log-email',
-          label: 'Log Email',
-          icon: MessageSquare,
-          intent: 'communication',
-          scope: 'single',
-          keywords: ['log', 'email', 'record'],
-          execute: (donor, deps) =>
-            deps.openSheet('log-interaction', { type: 'email', contactId: donor.id }),
-        },
       ],
     },
     {
@@ -107,18 +97,17 @@ export const donorCapabilities: ModuleCapabilities<Donor> = {
           intent: 'engagement',
           scope: 'single',
           keywords: ['log', 'interaction', 'note'],
-          execute: (donor, deps) =>
-            deps.openSheet('log-interaction', { contactId: donor.id }),
+          execute: (donor, deps) => deps.openSheet('log-interaction', { contactId: donor.id }),
         },
         {
           id: 'complete-task',
-          label: 'Complete Task',
+          label: 'Log Task',
           icon: CheckSquare,
           intent: 'engagement',
           scope: 'single',
           keywords: ['task', 'complete', 'done'],
           execute: (donor, deps) =>
-            deps.openSheet('complete-task', { contactId: donor.id }),
+            deps.openSheet('log-interaction', { type: 'task', contactId: donor.id }),
         },
       ],
     },
@@ -171,15 +160,6 @@ export const donorCapabilities: ModuleCapabilities<Donor> = {
           scope: 'single',
           execute: (donor, deps) => deps.router.push(`/dashboard/donors/${donor.id}`),
         },
-        {
-          id: 'view-profile',
-          label: 'View Full Profile',
-          icon: ExternalLink,
-          intent: 'navigation',
-          scope: 'single',
-          keywords: ['view', 'profile', 'open'],
-          execute: (donor, deps) => deps.router.push(`/dashboard/donors/${donor.id}`),
-        },
       ],
     },
     {
@@ -203,7 +183,7 @@ export const donorCapabilities: ModuleCapabilities<Donor> = {
           execute: async (donor, deps) => {
             await deps.mutations.remove.mutateAsync(donor.id);
             deps.toast.success(
-              `${[donor.firstName, donor.lastName].filter(Boolean).join(' ')} deleted`,
+              `${[donor.firstName, donor.lastName].filter(Boolean).join(' ')} deleted`
             );
           },
         },
@@ -224,16 +204,9 @@ export const donorCapabilities: ModuleCapabilities<Donor> = {
           scope: 'bulk',
           permission: Permission.CONTACT_EXPORT,
           execute: (donors, deps) => {
-            const headers = [
-              'First Name',
-              'Last Name',
-              'Email',
-              'Phone',
-              'Status',
-              'Total Given',
-            ];
+            const headers = ['First Name', 'Last Name', 'Email', 'Phone', 'Status', 'Total Given'];
             const csvRows = donors.map((r) =>
-              [r.firstName, r.lastName, r.email, r.phone, r.donorStatus, r.totalGiven].join(','),
+              [r.firstName, r.lastName, r.email, r.phone, r.donorStatus, r.totalGiven].join(',')
             );
             const csv = [headers.join(','), ...csvRows].join('\n');
             const blob = new Blob([csv], { type: 'text/csv' });
@@ -288,7 +261,8 @@ export const donorCapabilities: ModuleCapabilities<Donor> = {
           permission: Permission.CONTACT_DELETE,
           confirm: {
             title: 'Delete donors',
-            description: (donors) => `Delete ${donors.length} donors? This action cannot be undone.`,
+            description: (donors) =>
+              `Delete ${donors.length} donors? This action cannot be undone.`,
           },
           execute: async (donors, deps) => {
             for (const d of donors) {

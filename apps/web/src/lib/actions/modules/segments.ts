@@ -4,6 +4,12 @@ import {
   Eye,
   RefreshCw,
   Trash2,
+  Mail,
+  Download,
+  Copy,
+  Bookmark,
+  Send,
+  Users,
 } from 'lucide-react';
 import type { ModuleCapabilities } from '../types';
 import type { Segment } from '@dl/api';
@@ -37,14 +43,81 @@ export const segmentCapabilities: ModuleCapabilities<Segment> = {
         },
         {
           id: 'refresh',
-          label: 'Refresh',
+          label: 'Refresh Members',
           icon: RefreshCw,
           intent: 'lifecycle',
           scope: 'single',
           isAvailable: (s) => s.isDynamic,
+          keywords: ['refresh', 'recompute', 'update'],
           execute: async (segment, deps) => {
             await deps.mutations.refresh.mutateAsync(segment.id);
             deps.toast.success('Segment refreshed');
+          },
+        },
+        {
+          id: 'duplicate',
+          label: 'Duplicate',
+          icon: Copy,
+          intent: 'lifecycle',
+          scope: 'single',
+          keywords: ['duplicate', 'clone', 'copy'],
+          execute: (segment, deps) => {
+            deps.openSheet('create-segment', {
+              name: `${segment.name} (Copy)`,
+              description: segment.description,
+              rules: segment.rules,
+            });
+          },
+        },
+        {
+          id: 'save-template',
+          label: 'Save as Template',
+          icon: Bookmark,
+          intent: 'lifecycle',
+          scope: 'single',
+          keywords: ['template', 'save', 'reuse'],
+          execute: (segment, deps) => {
+            deps.openSheet('save-segment-template', segment);
+          },
+        },
+      ],
+    },
+    {
+      id: 'communication',
+      label: 'Communicate',
+      intent: 'communication',
+      actions: [
+        {
+          id: 'send-email',
+          label: 'Send Email Campaign',
+          icon: Send,
+          intent: 'communication',
+          scope: 'single',
+          isAvailable: (s) => (s.contactCount ?? 0) > 0,
+          keywords: ['email', 'send', 'campaign', 'blast'],
+          execute: (segment, deps) => {
+            deps.router.push(
+              `/dashboard/communications/new?segmentId=${segment.id}&segmentName=${encodeURIComponent(segment.name)}`
+            );
+          },
+        },
+      ],
+    },
+    {
+      id: 'export',
+      label: 'Export',
+      intent: 'export',
+      actions: [
+        {
+          id: 'export-contacts',
+          label: 'Export Contacts',
+          icon: Download,
+          intent: 'export',
+          scope: 'single',
+          isAvailable: (s) => (s.contactCount ?? 0) > 0,
+          keywords: ['export', 'download', 'csv'],
+          execute: (segment, deps) => {
+            deps.openSheet('export-segment', segment);
           },
         },
       ],
@@ -61,6 +134,16 @@ export const segmentCapabilities: ModuleCapabilities<Segment> = {
           intent: 'navigation',
           scope: 'single',
           execute: (segment, deps) => deps.router.push(`/dashboard/segments/${segment.id}`),
+        },
+        {
+          id: 'view-contacts',
+          label: 'View Contacts',
+          icon: Users,
+          intent: 'navigation',
+          scope: 'single',
+          isAvailable: (s) => (s.contactCount ?? 0) > 0,
+          execute: (segment, deps) =>
+            deps.router.push(`/dashboard/segments/${segment.id}#contacts`),
         },
       ],
     },
@@ -79,7 +162,7 @@ export const segmentCapabilities: ModuleCapabilities<Segment> = {
           confirm: {
             title: 'Delete segment',
             description: (s) =>
-              `Delete "${s.name}"? This action cannot be undone.`,
+              `Delete "${s.name}"? This will remove the segment and its ${s.contactCount?.toLocaleString() ?? 0} member assignments. This action cannot be undone.`,
           },
           execute: async (segment, deps) => {
             await deps.mutations.remove.mutateAsync(segment.id);

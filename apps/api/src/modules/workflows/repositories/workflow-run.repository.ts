@@ -4,11 +4,7 @@ import type { PaginationResult } from '../../../infrastructure/database/base-rep
 
 export class WorkflowRunRepository {
   async create(data: any): Promise<any> {
-    return db
-      .insertInto('workflow_runs')
-      .values(data)
-      .returningAll()
-      .executeTakeFirstOrThrow();
+    return db.insertInto('workflow_runs').values(data).returningAll().executeTakeFirstOrThrow();
   }
 
   async findByWorkflow(
@@ -25,7 +21,7 @@ export class WorkflowRunRepository {
       .select((eb: any) => eb.fn.countAll().as('count'))
       .executeTakeFirst();
 
-    const total = Number(countResult?.count || 0);
+    const total = Number((countResult as any)?.count || 0);
     const totalPages = Math.ceil(total / limit);
 
     const data = await db

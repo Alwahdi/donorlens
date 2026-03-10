@@ -32,6 +32,7 @@ import {
 } from '@dl/ui/components/ui/select';
 import { cn } from '@dl/ui/lib/utils';
 import { AgentDots } from '@/components/ui/agent-loader';
+import { ContentAssistButton } from '@/components/content-assist';
 import { containerVariants, itemVariants } from '@/lib/motion';
 
 // ---------------------------------------------------------------------------
@@ -302,7 +303,6 @@ function LivePreview({ branding }: { branding: OrgBranding }) {
         <span className="text-sm font-medium text-muted-foreground">Live Preview</span>
       </div>
 
-      {/* eslint-disable-next-line @next/next/no-page-custom-font */}
       <link rel="stylesheet" href={fontLink} />
 
       <div
@@ -316,14 +316,19 @@ function LivePreview({ branding }: { branding: OrgBranding }) {
         <div
           className={cn(
             'relative',
-            branding.headerStyle === 'hero' ? 'h-36' : branding.headerStyle === 'banner' ? 'h-20' : 'h-14'
+            branding.headerStyle === 'hero'
+              ? 'h-36'
+              : branding.headerStyle === 'banner'
+                ? 'h-20'
+                : 'h-14'
           )}
           style={{
             backgroundColor:
               branding.headerStyle === 'minimal' ? branding.backgroundColor : branding.primaryColor,
-            backgroundImage: branding.coverImageUrl && branding.headerStyle === 'hero'
-              ? `linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.3)), url(${branding.coverImageUrl})`
-              : undefined,
+            backgroundImage:
+              branding.coverImageUrl && branding.headerStyle === 'hero'
+                ? `linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.3)), url(${branding.coverImageUrl})`
+                : undefined,
             backgroundSize: 'cover',
             backgroundPosition: 'center',
           }}
@@ -334,7 +339,9 @@ function LivePreview({ branding }: { branding: OrgBranding }) {
                 src={branding.logoUrl}
                 alt="Logo"
                 className="h-8 w-8 rounded object-cover"
-                onError={(e: React.SyntheticEvent<HTMLImageElement>) => { e.currentTarget.style.display = 'none'; }}
+                onError={(e: React.SyntheticEvent<HTMLImageElement>) => {
+                  e.currentTarget.style.display = 'none';
+                }}
               />
             ) : (
               <div
@@ -478,7 +485,10 @@ export default function BrandingSettingsPage() {
       animate="visible"
     >
       {/* Header */}
-      <motion.div variants={itemVariants} className="flex items-start justify-between gap-4 flex-wrap">
+      <motion.div
+        variants={itemVariants}
+        className="flex items-start justify-between gap-4 flex-wrap"
+      >
         <div>
           <div className="flex items-center gap-2 mb-1">
             <Link
@@ -536,7 +546,9 @@ export default function BrandingSettingsPage() {
                       src={branding.logoUrl}
                       alt="Logo preview"
                       className="h-full w-full object-cover"
-                      onError={(e: React.SyntheticEvent<HTMLImageElement>) => { e.currentTarget.style.display = 'none'; }}
+                      onError={(e: React.SyntheticEvent<HTMLImageElement>) => {
+                        e.currentTarget.style.display = 'none';
+                      }}
                     />
                   </div>
                 )}
@@ -556,7 +568,9 @@ export default function BrandingSettingsPage() {
                       src={branding.faviconUrl}
                       alt="Favicon preview"
                       className="h-full w-full object-cover"
-                      onError={(e: React.SyntheticEvent<HTMLImageElement>) => { e.currentTarget.style.display = 'none'; }}
+                      onError={(e: React.SyntheticEvent<HTMLImageElement>) => {
+                        e.currentTarget.style.display = 'none';
+                      }}
                     />
                   </div>
                 )}
@@ -577,7 +591,9 @@ export default function BrandingSettingsPage() {
                     src={branding.coverImageUrl}
                     alt="Cover preview"
                     className="h-full w-full object-cover"
-                    onError={(e: React.SyntheticEvent<HTMLImageElement>) => { e.currentTarget.style.display = 'none'; }}
+                    onError={(e: React.SyntheticEvent<HTMLImageElement>) => {
+                      e.currentTarget.style.display = 'none';
+                    }}
                   />
                 </div>
               )}
@@ -706,8 +722,16 @@ export default function BrandingSettingsPage() {
               {[
                 { key: 'facebook', label: 'Facebook', placeholder: 'https://facebook.com/yourorg' },
                 { key: 'twitter', label: 'Twitter / X', placeholder: 'https://x.com/yourorg' },
-                { key: 'instagram', label: 'Instagram', placeholder: 'https://instagram.com/yourorg' },
-                { key: 'linkedin', label: 'LinkedIn', placeholder: 'https://linkedin.com/company/yourorg' },
+                {
+                  key: 'instagram',
+                  label: 'Instagram',
+                  placeholder: 'https://instagram.com/yourorg',
+                },
+                {
+                  key: 'linkedin',
+                  label: 'LinkedIn',
+                  placeholder: 'https://linkedin.com/company/yourorg',
+                },
               ].map(({ key, label, placeholder }) => (
                 <div key={key} className="space-y-2">
                   <Label htmlFor={`social-${key}`}>{label}</Label>
@@ -731,7 +755,14 @@ export default function BrandingSettingsPage() {
 
             <div className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="thank-you">Thank You Message</Label>
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="thank-you">Thank You Message</Label>
+                  <ContentAssistButton
+                    recipeId="branding-thank-you"
+                    context={{ orgName: 'Our Organization' }}
+                    onAccept={(text) => update({ thankYouMessage: text })}
+                  />
+                </div>
                 <Textarea
                   id="thank-you"
                   value={branding.thankYouMessage ?? ''}
@@ -742,7 +773,18 @@ export default function BrandingSettingsPage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="receipt-msg">Receipt Message</Label>
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="receipt-msg">Receipt Message</Label>
+                  <ContentAssistButton
+                    recipeId="branding-receipt"
+                    context={{
+                      orgName: 'Our Organization',
+                      amount: '{{amount}}',
+                      date: '{{date}}',
+                    }}
+                    onAccept={(text) => update({ receiptMessage: text })}
+                  />
+                </div>
                 <Textarea
                   id="receipt-msg"
                   value={branding.receiptMessage ?? ''}

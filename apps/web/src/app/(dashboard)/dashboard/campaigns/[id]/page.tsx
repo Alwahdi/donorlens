@@ -6,7 +6,13 @@ import { motion } from 'framer-motion';
 import { DetailPageShell } from '@dl/ui/components';
 import { DataTable, Button, type ColumnDef } from '@dl/ui/components/ui';
 import { Input } from '@dl/ui/components/ui/input';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@dl/ui/components/ui/dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@dl/ui/components/ui/dialog';
 import { Card, CardContent, CardHeader, CardTitle } from '@dl/ui/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@dl/ui/components/ui/tabs';
 import {
@@ -65,12 +71,14 @@ import {
   useCampaignQuery,
   useCampaignMutations,
   useConnectAccountQuery,
+  useCampaignInsightsQuery,
   type Campaign,
   type CampaignStatus,
 } from '@dl/api';
+import { ContextualInsightBar } from '@/components/ai/ContextualInsightBar';
 import { useDonationsByCampaign, type Donation } from '@/hooks/use-donations';
 import { useActionDeps } from '@/lib/actions';
-import { useDonix } from '@/providers/DonixProvider';
+import { useStreamPanel } from '@/providers/StreamPanelProvider';
 import {
   useCampaignAnalysis,
   computeNudges,
@@ -154,8 +162,9 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
   const [templateName, setTemplateName] = useState('');
   const [recordDonationOpen, setRecordDonationOpen] = useState(false);
 
-  const { sendAndOpen } = useDonix();
+  const { sendAndOpen } = useStreamPanel();
   const { data: apiCampaign, isLoading, isError } = useCampaignQuery(id);
+  const { data: campaignAIInsights = [] } = useCampaignInsightsQuery(id);
   const { update, remove, clone, saveAsTemplate } = useCampaignMutations();
   const { data: campaignDonations = [], isLoading: donationsLoading } = useDonationsByCampaign(
     apiCampaign?.id
@@ -181,8 +190,7 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
   );
 
   const feedEntries = useMemo(
-    () =>
-      campaign ? buildFeed(enriched, campaign.goalAmount, campaign.donorCount) : [],
+    () => (campaign ? buildFeed(enriched, campaign.goalAmount, campaign.donorCount) : []),
     [enriched, campaign]
   );
 
@@ -320,7 +328,10 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
         </motion.div>
 
         {/* ═══ HERO HEADER ═══ */}
-        <motion.div variants={itemVariants} className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+        <motion.div
+          variants={itemVariants}
+          className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between"
+        >
           <div className="flex items-start gap-4 min-w-0 flex-1">
             <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary shrink-0">
               <Megaphone className="h-6 w-6" />
@@ -335,7 +346,12 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
                   stripeReady={stripeReady}
                 />
                 {sentimentCfg && (
-                  <span className={cn('inline-flex items-center gap-1.5 text-[11px] font-medium', sentimentCfg.color)}>
+                  <span
+                    className={cn(
+                      'inline-flex items-center gap-1.5 text-[11px] font-medium',
+                      sentimentCfg.color
+                    )}
+                  >
                     <span className={cn('h-1.5 w-1.5 rounded-full', sentimentCfg.dot)} />
                     {analysis!.momentum.score}/100
                   </span>
@@ -343,22 +359,14 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
               </div>
               <div className="flex items-center gap-3 text-[13px] text-muted-foreground">
                 {campaign.type && <span>{campaign.type} Campaign</span>}
-                {campaign.startDate && (
-                  <span>Started {formatDate(campaign.startDate)}</span>
-                )}
-                {campaign.endDate && (
-                  <span>Ends {formatRelativeDate(campaign.endDate)}</span>
-                )}
+                {campaign.startDate && <span>Started {formatDate(campaign.startDate)}</span>}
+                {campaign.endDate && <span>Ends {formatRelativeDate(campaign.endDate)}</span>}
               </div>
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setRecordDonationOpen(true)}
-            >
+            <Button size="sm" variant="outline" onClick={() => setRecordDonationOpen(true)}>
               <Plus className="mr-1.5 h-3.5 w-3.5" />
               Record Donation
             </Button>
@@ -390,7 +398,9 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
-                <DropdownMenuItem onClick={() => sheetState.openSheet('edit-campaign', apiCampaign)}>
+                <DropdownMenuItem
+                  onClick={() => sheetState.openSheet('edit-campaign', apiCampaign)}
+                >
                   <Pencil className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
                   Edit Campaign
                 </DropdownMenuItem>
@@ -408,7 +418,11 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
                 </DropdownMenuItem>
                 {campaign.status === 'active' && campaign.slug && (
                   <DropdownMenuItem asChild>
-                    <a href={`${appUrl}/c/${campaign.slug}`} target="_blank" rel="noopener noreferrer">
+                    <a
+                      href={`${appUrl}/c/${campaign.slug}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
                       <ExternalLink className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
                       View Public Page
                     </a>
@@ -513,7 +527,10 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
               </CardHeader>
               <CardContent className="pt-0 space-y-2">
                 {nudges.slice(0, 4).map((nudge, i) => (
-                  <div key={i} className="flex items-start gap-2 text-[12px] leading-relaxed text-muted-foreground">
+                  <div
+                    key={i}
+                    className="flex items-start gap-2 text-[12px] leading-relaxed text-muted-foreground"
+                  >
                     <span className="mt-1.5 h-1 w-1 rounded-full bg-muted-foreground/40 shrink-0" />
                     <span className="flex-1">
                       {nudge.text}
@@ -531,6 +548,13 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
                 ))}
               </CardContent>
             </Card>
+          </motion.div>
+        )}
+
+        {/* ═══ AI INSIGHTS ═══ */}
+        {campaignAIInsights.length > 0 && (
+          <motion.div variants={itemVariants}>
+            <ContextualInsightBar insights={campaignAIInsights} className="mt-4" />
           </motion.div>
         )}
 

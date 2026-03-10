@@ -30,7 +30,7 @@ class BrandingRepository {
       .where('deleted_at', 'is', null)
       .executeTakeFirst();
 
-    return (row?.brandingOverrides as BrandingOverrides) ?? null;
+    return (row?.branding_overrides as BrandingOverrides) ?? null;
   }
 
   async updateCampaignBrandingOverrides(
@@ -52,7 +52,7 @@ class BrandingRepository {
       .where('deleted_at', 'is', null)
       .executeTakeFirst();
 
-    return (row?.brandingOverrides as BrandingOverrides) ?? null;
+    return (row?.branding_overrides as BrandingOverrides) ?? null;
   }
 
   async updateEventBrandingOverrides(

@@ -29,11 +29,20 @@ export type StreamBlockType =
   | 'action-card'
   | 'email-draft'
   | 'entity-card'
-  | 'chart-summary';
+  | 'chart-summary'
+  | 'entity-picker';
 
 export interface StreamBlock {
   type: StreamBlockType;
   data: Record<string, any>;
+}
+
+export interface StreamToolCall {
+  id: string;
+  name: string;
+  label: string;
+  status: 'running' | 'done';
+  result?: unknown;
 }
 
 export interface StreamMessage {
@@ -42,5 +51,6 @@ export interface StreamMessage {
   content: string;
   blocks?: StreamBlock[];
   suggestions?: string[];
+  toolCalls?: StreamToolCall[];
   timestamp: string;
 }

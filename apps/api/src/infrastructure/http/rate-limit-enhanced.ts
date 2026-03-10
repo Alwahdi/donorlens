@@ -45,6 +45,56 @@ export const aiRateLimit = {
 };
 
 /**
+ * Per-user AI rate limiting (prevents a single user from hogging org quota)
+ * 30 AI requests per hour per user
+ */
+export const aiUserRateLimit = {
+  max: 30,
+  timeWindow: '1 hour',
+  keyGenerator: (request: FastifyRequest) => {
+    const tenant = (request as any).tenant;
+    if (tenant?.userId) {
+      return `ai:user:${tenant.userId}`;
+    }
+    return `ai:ip:${request.ip}`;
+  },
+  errorResponseBuilder: (_request: FastifyRequest, context: any) => ({
+    success: false,
+    error: {
+      message: 'Personal AI rate limit exceeded. Please wait before sending more requests.',
+      code: 'AI_USER_RATE_LIMIT_EXCEEDED',
+      statusCode: 429,
+      retryAfter: context.after,
+    },
+  }),
+};
+
+/**
+ * AI streaming rate limit (SSE endpoints are more expensive)
+ * 20 streaming requests per hour per user
+ */
+export const aiStreamRateLimit = {
+  max: 20,
+  timeWindow: '1 hour',
+  keyGenerator: (request: FastifyRequest) => {
+    const tenant = (request as any).tenant;
+    if (tenant?.userId) {
+      return `ai:stream:${tenant.userId}`;
+    }
+    return `ai:stream:ip:${request.ip}`;
+  },
+  errorResponseBuilder: (_request: FastifyRequest, context: any) => ({
+    success: false,
+    error: {
+      message: 'AI streaming rate limit exceeded. Please wait before starting new conversations.',
+      code: 'AI_STREAM_RATE_LIMIT_EXCEEDED',
+      statusCode: 429,
+      retryAfter: context.after,
+    },
+  }),
+};
+
+/**
  * Donation rate limiting (prevent abuse)
  * 50 donations per hour per org
  */

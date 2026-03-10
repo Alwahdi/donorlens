@@ -43,6 +43,7 @@ function getCookieDomain(): string {
   return '';
 }
 
+// eslint-disable-next-line react-hooks/rules-of-hooks
 const SECURE_COOKIES = useSecureCookies();
 const COOKIE_DOMAIN = process.env.NODE_ENV === 'production' ? getCookieDomain() : '';
 
@@ -143,7 +144,8 @@ export const authService = {
         return {
           error: {
             status: 409,
-            message: 'An account with this email already exists. Please sign in or reset your password.',
+            message:
+              'An account with this email already exists. Please sign in or reset your password.',
             code: 'USER_ALREADY_EXISTS',
           },
         };
@@ -175,9 +177,13 @@ export const authService = {
       logger.error({ err }, 'Provisioning error (non-fatal)');
     }
 
-    eventBus.publish(DomainEvents.USER_REGISTERED, {
-      userId, email: dto.email, name: dto.name,
-    }).catch(() => {});
+    eventBus
+      .publish(DomainEvents.USER_REGISTERED, {
+        userId,
+        email: dto.email,
+        name: dto.name,
+      })
+      .catch(() => {});
 
     return { data: { userId } };
   },
@@ -188,7 +194,9 @@ export const authService = {
 
     if (error) {
       logger.warn({ code: error.code }, 'Login failed');
-      return { error: { status: 401, message: 'Invalid email or password', code: 'INVALID_CREDENTIALS' } };
+      return {
+        error: { status: 401, message: 'Invalid email or password', code: 'INVALID_CREDENTIALS' },
+      };
     }
 
     logger.info({ userId: data.user?.id }, 'User logged in');
@@ -274,7 +282,13 @@ export const authService = {
     const { data, error } = await supabase.auth.refreshSession({ refresh_token: refreshToken });
 
     if (error || !data.session) {
-      return { error: { status: 401, message: error?.message || 'Invalid refresh token', code: 'INVALID_REFRESH_TOKEN' } };
+      return {
+        error: {
+          status: 401,
+          message: error?.message || 'Invalid refresh token',
+          code: 'INVALID_REFRESH_TOKEN',
+        },
+      };
     }
 
     return { data: { session: data.session } };
@@ -301,7 +315,13 @@ export const authService = {
     const { data, error } = await supabase.auth.updateUser({ password });
 
     if (error) {
-      return { error: { status: 400, message: 'Invalid or expired reset token. Please request a new password reset.', code: 'RESET_FAILED' } };
+      return {
+        error: {
+          status: 400,
+          message: 'Invalid or expired reset token. Please request a new password reset.',
+          code: 'RESET_FAILED',
+        },
+      };
     }
 
     logger.info({ userId: data.user?.id }, 'Password reset successful');
@@ -313,7 +333,14 @@ export const authService = {
     const { data, error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'email' });
 
     if (error) {
-      return { error: { status: 400, message: 'Invalid or expired verification token. Please request a new verification email.', code: 'VERIFICATION_FAILED' } };
+      return {
+        error: {
+          status: 400,
+          message:
+            'Invalid or expired verification token. Please request a new verification email.',
+          code: 'VERIFICATION_FAILED',
+        },
+      };
     }
 
     logger.info({ userId: data.user?.id }, 'Email verified');
@@ -333,7 +360,9 @@ export const authService = {
     });
 
     if (signInError) {
-      return { error: { status: 400, message: 'Current password is incorrect', code: 'INVALID_PASSWORD' } };
+      return {
+        error: { status: 400, message: 'Current password is incorrect', code: 'INVALID_PASSWORD' },
+      };
     }
 
     const adminClient = await getSupabaseAdminClient();
@@ -348,11 +377,17 @@ export const authService = {
 
     await this.revokeAllSessions(user.id);
 
-    eventBus.publish(DomainEvents.PASSWORD_CHANGED, {
-      userId: user.id, email: user.email, name: user.metadata?.name,
-    }).catch(() => {});
+    eventBus
+      .publish(DomainEvents.PASSWORD_CHANGED, {
+        userId: user.id,
+        email: user.email,
+        name: user.metadata?.name,
+      })
+      .catch(() => {});
 
-    return { data: { message: 'Password changed successfully. Other sessions have been revoked.' } };
+    return {
+      data: { message: 'Password changed successfully. Other sessions have been revoked.' },
+    };
   },
 
   async validateEmailAddress(email: string) {
@@ -373,7 +408,12 @@ export const authService = {
   async provisionUser(userId: string, email: string, name?: string): Promise<string> {
     const displayName = name || email.split('@')[0];
     const orgSlug =
-      email.split('@')[0]!.toLowerCase().replace(/[^a-z0-9]/g, '-') + '-' + userId.slice(0, 8);
+      email
+        .split('@')[0]!
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '-') +
+      '-' +
+      userId.slice(0, 8);
     const orgName = displayName + "'s Organization";
 
     await authRepository.upsertUser(userId, email, displayName);

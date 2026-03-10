@@ -1,4 +1,8 @@
-import { BaseRepository, type PaginationResult, type PaginationParams } from '../../../infrastructure/database/base-repository.js';
+import {
+  BaseRepository,
+  type PaginationResult,
+  type PaginationParams,
+} from '../../../infrastructure/database/base-repository.js';
 import { sql } from 'kysely';
 import type { CampaignFiltersDto } from '../validation.js';
 
@@ -36,8 +40,7 @@ export class CampaignRepository extends BaseRepository<'campaigns', any> {
     const limit = Math.min(100, Math.max(1, params.limit || 20));
     const offset = (page - 1) * limit;
 
-    let base = this.query()
-      .where('organization_id', '=', organizationId);
+    let base = this.query().where('organization_id', '=', organizationId);
 
     if (await this.checkTemplateColumn()) {
       base = base.where(sql`coalesce(is_template, false) = false`);
@@ -151,14 +154,16 @@ export class CampaignRepository extends BaseRepository<'campaigns', any> {
     const limit = Math.min(50, Math.max(1, params.limit || 20));
     const offset = (page - 1) * limit;
 
-    let base = this.query()
-      .where('organization_id', '=', organizationId);
+    let base = this.query().where('organization_id', '=', organizationId);
 
     if (await this.checkTemplateColumn()) {
       base = base.where(sql`is_template = true`);
     } else {
       // Column doesn't exist yet — no templates possible
-      return { data: [], pagination: { page, limit, total: 0, totalPages: 0, hasNext: false, hasPrev: false } };
+      return {
+        data: [],
+        pagination: { page, limit, total: 0, totalPages: 0, hasNext: false, hasPrev: false },
+      };
     }
 
     const countResult = await base
@@ -191,7 +196,7 @@ export class CampaignRepository extends BaseRepository<'campaigns', any> {
       .where('deleted_at', 'is', null);
 
     if (await this.checkTemplateColumn()) {
-      q = q.where(sql`coalesce(is_template, false) = false`);
+      q = q.where(sql`coalesce(is_template, false) = false` as any);
     }
 
     return q.select(['id', 'organization_id']).execute();

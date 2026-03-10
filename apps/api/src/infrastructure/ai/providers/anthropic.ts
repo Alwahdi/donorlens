@@ -7,6 +7,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { env } from '../../env.js';
 import { logger } from '../../observability/logger.js';
+import { CircuitBreaker } from '../../resilience/circuit-breaker.js';
 
 // =============================================================================
 // Types
@@ -71,6 +72,7 @@ export type StreamEvent =
 class AnthropicProvider {
   private client: Anthropic;
   private model: string;
+  private breaker: CircuitBreaker;
 
   constructor() {
     this.client = new Anthropic({
@@ -78,6 +80,21 @@ class AnthropicProvider {
       timeout: 30000,
     });
     this.model = env.AI_MODEL;
+    this.breaker = new CircuitBreaker({
+      name: 'anthropic',
+      failureThreshold: 3,
+      resetTimeout: 60_000,
+      isTransient: (err) => {
+        if (err instanceof Anthropic.APIConnectionError) return true;
+        if (err instanceof Anthropic.RateLimitError) return true;
+        if (err instanceof Anthropic.InternalServerError) return true;
+        return false;
+      },
+    });
+  }
+
+  get circuitState() {
+    return this.breaker.stats;
   }
 
   /**
@@ -86,25 +103,27 @@ class AnthropicProvider {
   async complete(options: AICompletionOptions): Promise<string> {
     const { messages, system, maxTokens = 4096, temperature = 1.0, tools } = options;
 
-    try {
-      const response = await this.client.messages.create({
-        model: this.model,
-        max_tokens: maxTokens,
-        temperature,
-        system,
-        messages: messages.map((m) => ({
-          role: m.role as 'user' | 'assistant',
-          content: m.content,
-        })),
-        ...(tools && { tools }),
-      });
+    return this.breaker.execute(async () => {
+      try {
+        const response = await this.client.messages.create({
+          model: this.model,
+          max_tokens: maxTokens,
+          temperature,
+          system,
+          messages: messages.map((m) => ({
+            role: m.role as 'user' | 'assistant',
+            content: m.content,
+          })),
+          ...(tools && { tools }),
+        });
 
-      const textContent = response.content.find((c) => c.type === 'text');
-      return textContent && 'text' in textContent ? textContent.text : '';
-    } catch (error) {
-      logger.error({ err: error }, 'AI completion failed');
-      throw error;
-    }
+        const textContent = response.content.find((c) => c.type === 'text');
+        return textContent && 'text' in textContent ? textContent.text : '';
+      } catch (error) {
+        logger.error({ err: error }, 'AI completion failed');
+        throw error;
+      }
+    });
   }
 
   /**
@@ -112,6 +131,11 @@ class AnthropicProvider {
    */
   async *stream(options: AICompletionOptions): AsyncGenerator<string> {
     const { messages, system, maxTokens = 4096, temperature = 1.0, tools } = options;
+
+    // Circuit breaker check (can't wrap generators, so check before starting)
+    if (this.breaker.currentState === 'OPEN') {
+      throw new Error('Circuit breaker OPEN for anthropic — service temporarily unavailable');
+    }
 
     try {
       const stream = await this.client.messages.create({
@@ -143,6 +167,10 @@ class AnthropicProvider {
    */
   async *streamWithTools(options: AICompletionOptions): AsyncGenerator<StreamEvent> {
     const { messages, system, maxTokens = 4096, temperature = 1.0, tools } = options;
+
+    if (this.breaker.currentState === 'OPEN') {
+      throw new Error('Circuit breaker OPEN for anthropic — service temporarily unavailable');
+    }
 
     try {
       const stream = await this.client.messages.create({
@@ -217,38 +245,40 @@ class AnthropicProvider {
       return { text, toolCalls: [] };
     }
 
-    try {
-      const response = await this.client.messages.create({
-        model: this.model,
-        max_tokens: maxTokens,
-        temperature,
-        system,
-        messages: messages.map((m) => ({
-          role: m.role as 'user' | 'assistant',
-          content: m.content,
-        })),
-        tools,
-      });
+    return this.breaker.execute(async () => {
+      try {
+        const response = await this.client.messages.create({
+          model: this.model,
+          max_tokens: maxTokens,
+          temperature,
+          system,
+          messages: messages.map((m) => ({
+            role: m.role as 'user' | 'assistant',
+            content: m.content,
+          })),
+          tools,
+        });
 
-      const textContent = response.content.find((c) => c.type === 'text');
-      const text = textContent && 'text' in textContent ? textContent.text : '';
+        const textContent = response.content.find((c) => c.type === 'text');
+        const text = textContent && 'text' in textContent ? textContent.text : '';
 
-      const toolCalls: AIToolCall[] = [];
-      for (const c of response.content) {
-        if (c.type === 'tool_use') {
-          toolCalls.push({
-            id: c.id,
-            name: c.name,
-            parameters: c.input as Record<string, unknown>,
-          });
+        const toolCalls: AIToolCall[] = [];
+        for (const c of response.content) {
+          if (c.type === 'tool_use') {
+            toolCalls.push({
+              id: c.id,
+              name: c.name,
+              parameters: c.input as Record<string, unknown>,
+            });
+          }
         }
-      }
 
-      return { text, toolCalls };
-    } catch (error) {
-      logger.error({ err: error }, 'AI tool completion failed');
-      throw error;
-    }
+        return { text, toolCalls };
+      } catch (error) {
+        logger.error({ err: error }, 'AI tool completion failed');
+        throw error;
+      }
+    });
   }
 }
 

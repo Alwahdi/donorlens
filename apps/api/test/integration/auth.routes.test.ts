@@ -230,7 +230,7 @@ describe('POST /api/auth/register', () => {
     expect(res.statusCode).toBe(201);
     const body = res.json();
     expect(body.data.message).toContain('Account created');
-    expect(body.data.redirectTo).toBe('/login');
+    expect(body.data.redirectTo).toBe('/verify-email');
   });
 
   it('201 when email confirmation required (no session)', async () => {
@@ -255,7 +255,7 @@ describe('POST /api/auth/register', () => {
     expect(body.data.message).toContain('Account created');
   });
 
-  it('400 when supabase returns error', async () => {
+  it('409 when supabase returns user already registered', async () => {
     mockSupabaseAuth.signUp.mockResolvedValueOnce({
       data: { user: null, session: null },
       error: { message: 'User already registered' },
@@ -268,7 +268,7 @@ describe('POST /api/auth/register', () => {
       body: JSON.stringify({ email: 'dupe@example.com', password: 'password123' }),
     });
 
-    expect(res.statusCode).toBe(400);
+    expect(res.statusCode).toBe(409);
   });
 });
 

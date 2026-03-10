@@ -1,14 +1,24 @@
 'use client';
 
 import { useMemo } from 'react';
+import DOMPurify from 'isomorphic-dompurify';
 
 interface NarrativeBlockProps {
   content: string;
   section?: string;
 }
 
-function renderMarkdown(text: string): string {
+function escapeHtml(text: string): string {
   return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function renderMarkdown(text: string): string {
+  // Escape HTML entities first to prevent injection, then apply markdown transforms
+  return escapeHtml(text)
     .replace(/\*\*(.*?)\*\*/g, '<strong class="font-semibold text-foreground">$1</strong>')
     .replace(
       /^\s*[-*]\s+(.*)$/gm,
@@ -19,7 +29,10 @@ function renderMarkdown(text: string): string {
 }
 
 export function NarrativeBlock({ content, section }: NarrativeBlockProps) {
-  const html = useMemo(() => renderMarkdown(content), [content]);
+  const html = useMemo(
+    () => DOMPurify.sanitize(renderMarkdown(content), { ADD_ATTR: ['class'] }),
+    [content]
+  );
 
   return (
     <div>

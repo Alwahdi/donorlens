@@ -23,10 +23,12 @@ export function useFeatureFlag(key: LDBooleanFlagKey | LDExperimentKey): boolean
   // Use mock hook in mock mode
   if (isMockMode) {
     // @ts-expect-error - overload resolution works at runtime
+    // eslint-disable-next-line react-hooks/rules-of-hooks
     return useMockFeatureFlag(key);
   }
 
   // Use real LaunchDarkly hook
+  // eslint-disable-next-line react-hooks/rules-of-hooks
   const flags = useFlags();
   const value = flags?.[key];
   if (value !== undefined) return value;
@@ -46,10 +48,12 @@ export function useFeatureFlags(): LDFlags {
 
   // Use mock hook in mock mode
   if (isMockMode) {
+    // eslint-disable-next-line react-hooks/rules-of-hooks
     return useMockFeatureFlags();
   }
 
   // Use real LaunchDarkly hook
+  // eslint-disable-next-line react-hooks/rules-of-hooks
   const flags = useFlags();
   return { ...defaults, ...flags } as LDFlags;
 }

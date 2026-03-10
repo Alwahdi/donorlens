@@ -23,39 +23,14 @@ import {
   Shield,
   Globe,
   Navigation,
+  Minus,
+  Plus,
+  Share2,
 } from 'lucide-react';
 import { cn } from '@dl/ui/lib/utils';
 import { formatCurrency } from '@/lib/format';
 import { downloadIcs, googleCalendarUrl } from '@/lib/calendar';
-
-// ===== Navy Dark Theme Tokens =====
-// Instead of CSS variables, we bake the dark navy palette directly.
-
-const T = {
-  bg: 'bg-[#0a0f1e]',
-  bgCard: 'bg-[#111827]/80',
-  bgCardSolid: 'bg-[#111827]',
-  bgMuted: 'bg-[#1a2237]',
-  bgHover: 'hover:bg-[#1a2237]',
-  border: 'border-[#1e293b]',
-  borderLight: 'border-[#1e293b]/60',
-  borderHover: 'hover:border-[#3b82f6]/40',
-  text: 'text-[#f1f5f9]',
-  textMuted: 'text-[#94a3b8]',
-  textDim: 'text-[#64748b]',
-  accent: 'text-[#60a5fa]',
-  accentBg: 'bg-[#3b82f6]',
-  accentBgSoft: 'bg-[#3b82f6]/10',
-  accentBorder: 'border-[#3b82f6]/20',
-  ring: 'ring-[#3b82f6]/20',
-  success: 'text-[#34d399]',
-  successBg: 'bg-[#34d399]/10',
-  successBorder: 'border-[#34d399]/20',
-  warning: 'text-[#fbbf24]',
-  destructive: 'text-[#f87171]',
-  destructiveBg: 'bg-[#f87171]/10',
-  destructiveBorder: 'border-[#f87171]/20',
-} as const;
+import { useBranding } from '@/providers/BrandingProvider';
 
 // ===== Stripe =====
 
@@ -126,11 +101,20 @@ type Step = 'tickets' | 'info' | 'payment' | 'success';
 // ===== Formatters =====
 
 function fmtDate(iso: string) {
-  return new Date(iso).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+  return new Date(iso).toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  });
 }
 
 function fmtTime(iso: string) {
-  return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
+  return new Date(iso).toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZoneName: 'short',
+  });
 }
 
 function fmtDateRange(start?: string, end?: string) {
@@ -140,13 +124,24 @@ function fmtDateRange(start?: string, end?: string) {
   const startTime = fmtTime(start);
   if (!end) return { date: startDate, time: startTime };
   const e = new Date(end);
-  if (s.toDateString() === e.toDateString()) return { date: startDate, time: `${startTime} – ${fmtTime(end)}` };
+  if (s.toDateString() === e.toDateString())
+    return { date: startDate, time: `${startTime} – ${fmtTime(end)}` };
   return { date: `${startDate} – ${fmtDate(end)}`, time: `${startTime} – ${fmtTime(end)}` };
 }
 
 // ===== Animated Counter =====
 
-function AnimatedValue({ to, prefix = '', suffix = '', className }: { to: number; prefix?: string; suffix?: string; className?: string }) {
+function AnimatedValue({
+  to,
+  prefix = '',
+  suffix = '',
+  className,
+}: {
+  to: number;
+  prefix?: string;
+  suffix?: string;
+  className?: string;
+}) {
   const [val, setVal] = useState(0);
   const ref = useRef<HTMLSpanElement>(null);
   const started = useRef(false);
@@ -175,7 +170,9 @@ function AnimatedValue({ to, prefix = '', suffix = '', className }: { to: number
 
   return (
     <span ref={ref} className={className}>
-      {prefix}{val.toLocaleString()}{suffix}
+      {prefix}
+      {val.toLocaleString()}
+      {suffix}
     </span>
   );
 }
@@ -206,17 +203,38 @@ function CountdownTimer({ targetDate }: { targetDate: string }) {
   ];
 
   return (
-    <div className="flex items-center gap-2" aria-live="polite" aria-label={`${days} days, ${hours} hours, ${minutes} minutes until event`}>
+    <div
+      className="flex items-center gap-2"
+      aria-live="polite"
+      aria-label={`${days} days, ${hours} hours, ${minutes} minutes until event`}
+    >
       {blocks.map((b, i) => (
         <div key={b.label} className="flex items-center gap-2">
-          <div className="flex flex-col items-center rounded-xl bg-[#1a2237] border border-[#1e293b] px-3 py-2 min-w-[52px]">
-            <span className="text-xl font-bold tabular-nums leading-none text-white">
+          <div
+            className="flex flex-col items-center px-2.5 py-1.5 min-w-[46px] border"
+            style={{
+              borderRadius: 'var(--brand-radius)',
+              backgroundColor: 'color-mix(in srgb, var(--brand-bg-light) 80%, transparent)',
+              borderColor: 'color-mix(in srgb, var(--brand-text) 12%, transparent)',
+            }}
+          >
+            <span className="text-lg font-bold tabular-nums leading-none text-[var(--brand-text)]">
               {String(b.value).padStart(2, '0')}
             </span>
-            <span className="text-[9px] font-semibold uppercase tracking-widest text-[#64748b] mt-1">{b.label}</span>
+            <span
+              className="text-[9px] font-semibold uppercase tracking-widest mt-1"
+              style={{ color: 'color-mix(in srgb, var(--brand-text) 40%, transparent)' }}
+            >
+              {b.label}
+            </span>
           </div>
           {i < blocks.length - 1 && (
-            <span className="text-[#334155] text-xl font-bold leading-none">:</span>
+            <span
+              className="text-xl font-bold leading-none"
+              style={{ color: 'color-mix(in srgb, var(--brand-text) 25%, transparent)' }}
+            >
+              :
+            </span>
           )}
         </div>
       ))}
@@ -255,7 +273,12 @@ function EventJsonLd({ event, tickets }: { event: PublicEvent; tickets: TicketTy
           : 'https://schema.org/InStock',
     }));
   }
-  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />;
+  return (
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+    />
+  );
 }
 
 // ===== Stripe Payment Form =====
@@ -295,38 +318,84 @@ function StripePaymentForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
-      {/* Summary pill */}
-      <div className="flex items-center justify-between rounded-xl bg-[#3b82f6]/[0.06] border border-[#3b82f6]/15 px-4 py-3">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#3b82f6]/15">
-            <Ticket className="h-4 w-4 text-[#60a5fa]" />
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div
+        className="flex items-center justify-between px-4 py-3 border"
+        style={{
+          borderRadius: 'var(--brand-radius)',
+          backgroundColor: 'color-mix(in srgb, var(--brand-primary) 6%, transparent)',
+          borderColor: 'color-mix(in srgb, var(--brand-primary) 15%, transparent)',
+        }}
+      >
+        <div className="flex items-center gap-2">
+          <div
+            className="flex h-8 w-8 items-center justify-center"
+            style={{
+              borderRadius: 'var(--brand-radius)',
+              backgroundColor: 'color-mix(in srgb, var(--brand-primary) 15%, transparent)',
+            }}
+          >
+            <Ticket className="h-4 w-4" style={{ color: 'var(--brand-primary)' }} />
           </div>
           <div>
-            <p className="text-xs text-[#64748b] leading-none">Registering for</p>
-            <p className="text-sm font-semibold text-[#f1f5f9] mt-0.5 leading-none truncate max-w-[180px]">{eventName}</p>
+            <p
+              className="text-xs leading-none"
+              style={{ color: 'color-mix(in srgb, var(--brand-text) 45%, transparent)' }}
+            >
+              Registering for
+            </p>
+            <p className="text-sm font-semibold mt-0.5 leading-none truncate max-w-[180px] text-[var(--brand-text)]">
+              {eventName}
+            </p>
           </div>
         </div>
-        <span className="text-lg font-bold tabular-nums text-[#60a5fa]">{formatCurrency(amountCents / 100)}</span>
+        <span className="text-lg font-bold tabular-nums" style={{ color: 'var(--brand-primary)' }}>
+          {formatCurrency(amountCents / 100)}
+        </span>
       </div>
 
-      <div className="rounded-xl border border-[#1e293b] bg-[#0f172a] p-4">
-        <PaymentElement onLoadError={() => setErrorMsg('Unable to load payment form. Please refresh and try again.')} />
+      <div
+        className="p-4 border"
+        style={{
+          borderRadius: 'var(--brand-radius)',
+          borderColor: 'color-mix(in srgb, var(--brand-text) 12%, transparent)',
+          backgroundColor: 'var(--brand-bg)',
+        }}
+      >
+        <PaymentElement
+          onLoadError={() =>
+            setErrorMsg('Unable to load payment form. Please refresh and try again.')
+          }
+        />
       </div>
 
       {errorMsg && (
-        <div className="flex items-center gap-2 rounded-xl bg-[#f87171]/10 border border-[#f87171]/20 p-3 text-sm text-[#f87171]">
+        <div
+          className="flex items-center gap-2 p-3 text-sm border"
+          style={{
+            borderRadius: 'var(--brand-radius)',
+            backgroundColor: 'color-mix(in srgb, #f87171 10%, transparent)',
+            borderColor: 'color-mix(in srgb, #f87171 20%, transparent)',
+            color: '#f87171',
+          }}
+        >
           <XCircle className="h-4 w-4 shrink-0" />
           {errorMsg}
         </div>
       )}
 
-      <div className="flex gap-2.5">
+      <div className="flex gap-2">
         <button
           type="button"
           onClick={onBack}
           disabled={status === 'processing'}
-          className="flex items-center gap-1.5 rounded-xl border border-[#1e293b] bg-[#111827] px-4 py-3 text-sm font-medium text-[#94a3b8] hover:bg-[#1a2237] transition-all disabled:opacity-50"
+          className="flex items-center gap-1.5 px-4 py-3 text-sm font-medium transition-all disabled:opacity-50 border"
+          style={{
+            borderRadius: 'var(--brand-radius)',
+            borderColor: 'color-mix(in srgb, var(--brand-text) 12%, transparent)',
+            backgroundColor: 'var(--brand-bg-light)',
+            color: 'var(--brand-text-muted)',
+          }}
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
@@ -334,17 +403,37 @@ function StripePaymentForm({
           type="submit"
           disabled={!stripe || !elements || status === 'processing'}
           className={cn(
-            'flex-1 relative flex items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-sm font-semibold text-white transition-all disabled:cursor-not-allowed overflow-hidden',
-            status === 'processing'
-              ? 'bg-[#3b82f6]/70'
-              : 'bg-[#3b82f6] hover:bg-[#2563eb] active:scale-[0.98] shadow-[0_0_20px_rgba(59,130,246,0.25)]'
+            'flex-1 relative flex items-center justify-center gap-2 px-6 py-2.5 text-sm font-semibold text-white transition-all disabled:cursor-not-allowed overflow-hidden',
+            status === 'processing' ? 'opacity-70' : 'hover:opacity-90 active:scale-[0.98]'
           )}
+          style={{
+            borderRadius: 'var(--brand-radius)',
+            backgroundColor:
+              status === 'processing' ? 'var(--brand-primary)' : 'var(--brand-primary)',
+            boxShadow:
+              status !== 'processing'
+                ? '0 0 20px color-mix(in srgb, var(--brand-primary) 25%, transparent)'
+                : undefined,
+          }}
         >
           {status === 'processing' ? (
             <>
               <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
-                <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" className="opacity-25" />
-                <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+                <circle
+                  cx="12"
+                  cy="12"
+                  r="10"
+                  stroke="currentColor"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                  className="opacity-25"
+                />
+                <path
+                  d="M12 2a10 10 0 0 1 10 10"
+                  stroke="currentColor"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                />
               </svg>
               Processing securely...
             </>
@@ -357,7 +446,10 @@ function StripePaymentForm({
         </button>
       </div>
 
-      <div className="flex items-center justify-center gap-1.5 text-[11px] text-[#475569]">
+      <div
+        className="flex items-center justify-center gap-1.5 text-[11px]"
+        style={{ color: 'color-mix(in srgb, var(--brand-text) 35%, transparent)' }}
+      >
         <Lock className="h-2.5 w-2.5" />
         <span>Secured by Stripe with 256-bit encryption</span>
       </div>
@@ -378,10 +470,16 @@ function TicketSidebar({
   orgSlug: string;
   eventSlug: string;
 }) {
+  const branding = useBranding();
   const [step, setStep] = useState<Step>('tickets');
   const [selectedTicket, setSelectedTicket] = useState<TicketType | null>(null);
   const [qty, setQty] = useState(1);
-  const [attendeeInfo, setAttendeeInfo] = useState<AttendeeInfo>({ firstName: '', lastName: '', email: '', phone: '' });
+  const [attendeeInfo, setAttendeeInfo] = useState<AttendeeInfo>({
+    firstName: '',
+    lastName: '',
+    email: '',
+    phone: '',
+  });
   const [intentLoading, setIntentLoading] = useState(false);
   const [intentError, setIntentError] = useState<string | null>(null);
   const [clientSecret, setClientSecret] = useState<string | null>(null);
@@ -393,9 +491,9 @@ function TicketSidebar({
   const pageUrl = `${APP_URL}/e/${orgSlug}/${eventSlug}`;
 
   const lowestPrice = useMemo(() => {
-    const active = tickets.filter(t => t.status !== 'inactive');
+    const active = tickets.filter((t) => t.status !== 'inactive');
     if (!active.length) return null;
-    return Math.min(...active.map(t => t.price));
+    return Math.min(...active.map((t) => t.price));
   }, [tickets]);
 
   function handleCopyLink() {
@@ -456,80 +554,169 @@ function TicketSidebar({
     }
   }, [step]);
 
-  const inputCls = 'w-full rounded-xl border border-[#1e293b] bg-[#0f172a] px-3.5 py-2.5 text-sm text-[#f1f5f9] placeholder:text-[#475569] outline-none focus:border-[#3b82f6]/50 focus:ring-4 focus:ring-[#3b82f6]/10 transition-all';
-  const labelCls = 'block text-[11px] font-bold uppercase tracking-wider text-[#64748b] mb-1.5';
+  const inputStyle: React.CSSProperties = {
+    borderRadius: 'var(--brand-radius)',
+    borderColor: 'color-mix(in srgb, var(--brand-text) 12%, transparent)',
+    backgroundColor: 'var(--brand-bg)',
+    color: 'var(--brand-text)',
+  };
 
   // ---- SUCCESS ----
   if (step === 'success') {
     return (
-      <div ref={formRef} className="space-y-6 py-2">
-        <div className="text-center space-y-5 py-2">
-          <div className="relative mx-auto w-24 h-24">
-            <div className="absolute inset-0 rounded-full bg-[#34d399]/20 animate-[ping_3s_ease-out_infinite] scale-125" />
-            <div className="absolute inset-0 rounded-full bg-[#3b82f6]/10 animate-[ping_2.5s_ease-out_0.5s_infinite] scale-150" />
-            <div className="relative w-24 h-24 rounded-full bg-gradient-to-br from-[#34d399]/30 via-[#34d399]/10 to-transparent border border-[#34d399]/30 flex items-center justify-center shadow-[0_0_30px_rgba(52,211,153,0.15)]">
-              <CheckCircle2 className="h-12 w-12 text-[#34d399] drop-shadow-[0_0_12px_rgba(52,211,153,0.4)]" />
+      <div ref={formRef} className="space-y-4 py-2">
+        <div className="text-center space-y-4 py-2">
+          <div className="relative mx-auto w-16 h-16">
+            <div
+              className="absolute inset-0 rounded-full animate-[ping_3s_ease-out_infinite] scale-125"
+              style={{
+                backgroundColor: 'color-mix(in srgb, var(--brand-primary) 20%, transparent)',
+              }}
+            />
+            <div
+              className="absolute inset-0 rounded-full animate-[ping_2.5s_ease-out_0.5s_infinite] scale-150"
+              style={{
+                backgroundColor: 'color-mix(in srgb, var(--brand-secondary) 10%, transparent)',
+              }}
+            />
+            <div
+              className="relative w-16 h-16 rounded-full border flex items-center justify-center"
+              style={{
+                background: `linear-gradient(135deg, color-mix(in srgb, var(--brand-primary) 30%, transparent), color-mix(in srgb, var(--brand-primary) 10%, transparent), transparent)`,
+                borderColor: 'color-mix(in srgb, var(--brand-primary) 30%, transparent)',
+                boxShadow: '0 0 30px color-mix(in srgb, var(--brand-primary) 15%, transparent)',
+              }}
+            >
+              <CheckCircle2
+                className="h-10 w-12"
+                style={{
+                  color: 'var(--brand-primary)',
+                  filter:
+                    'drop-shadow(0 0 12px color-mix(in srgb, var(--brand-primary) 40%, transparent))',
+                }}
+              />
             </div>
           </div>
           <div className="space-y-2">
-            <h2 className="text-2xl font-extrabold text-white tracking-tight leading-tight">You&apos;re registered!</h2>
-            <p className="text-sm text-[#94a3b8] max-w-[280px] mx-auto leading-relaxed">
-              Confirmation sent to <span className="font-bold text-white bg-[#3b82f6]/10 px-1.5 py-0.5 rounded-md">{attendeeInfo.email}</span>
+            <h2 className="text-xl font-bold tracking-tight leading-tight text-[var(--brand-text)]">
+              You&apos;re registered!
+            </h2>
+            <p className="text-sm max-w-[280px] mx-auto leading-relaxed text-[var(--brand-text-muted)]">
+              Confirmation sent to{' '}
+              <span
+                className="font-bold px-1.5 py-0.5 rounded-md text-[var(--brand-text)]"
+                style={{
+                  backgroundColor: 'color-mix(in srgb, var(--brand-primary) 10%, transparent)',
+                }}
+              >
+                {attendeeInfo.email}
+              </span>
             </p>
           </div>
         </div>
 
-        {/* Event summary */}
-        <div className="rounded-xl border border-[#1e293b] bg-[#0f172a] p-4 space-y-2.5">
-          <p className="text-sm font-semibold text-white">{event.name}</p>
+        <div
+          className="p-4 space-y-2.5 border"
+          style={{
+            borderRadius: 'var(--brand-radius)',
+            borderColor: 'color-mix(in srgb, var(--brand-text) 12%, transparent)',
+            backgroundColor: 'var(--brand-bg)',
+          }}
+        >
+          <p className="text-sm font-semibold text-[var(--brand-text)]">{event.name}</p>
           {event.startDate && (
-            <div className="flex items-center gap-2 text-sm text-[#94a3b8]">
-              <Calendar className="h-3.5 w-3.5 shrink-0 text-[#64748b]" />
-              <span>{fmtDate(event.startDate)} · {fmtTime(event.startDate)}</span>
+            <div className="flex items-center gap-2 text-sm text-[var(--brand-text-muted)]">
+              <Calendar
+                className="h-3.5 w-3.5 shrink-0"
+                style={{ color: 'color-mix(in srgb, var(--brand-text) 45%, transparent)' }}
+              />
+              <span>
+                {fmtDate(event.startDate)} &middot; {fmtTime(event.startDate)}
+              </span>
             </div>
           )}
           {event.isVirtual ? (
-            <div className="flex items-center gap-2 text-sm text-[#94a3b8]">
-              <Globe className="h-3.5 w-3.5 shrink-0 text-[#64748b]" /> Online event
+            <div className="flex items-center gap-2 text-sm text-[var(--brand-text-muted)]">
+              <Globe
+                className="h-3.5 w-3.5 shrink-0"
+                style={{ color: 'color-mix(in srgb, var(--brand-text) 45%, transparent)' }}
+              />{' '}
+              Online event
             </div>
           ) : event.venueName ? (
-            <div className="flex items-center gap-2 text-sm text-[#94a3b8]">
-              <MapPin className="h-3.5 w-3.5 shrink-0 text-[#64748b]" /> {event.venueName}
+            <div className="flex items-center gap-2 text-sm text-[var(--brand-text-muted)]">
+              <MapPin
+                className="h-3.5 w-3.5 shrink-0"
+                style={{ color: 'color-mix(in srgb, var(--brand-text) 45%, transparent)' }}
+              />{' '}
+              {event.venueName}
             </div>
           ) : null}
           {selectedTicket && (
-            <div className="flex items-center gap-2 text-sm text-[#94a3b8]">
-              <Ticket className="h-3.5 w-3.5 shrink-0 text-[#64748b]" />
-              {selectedTicket.name}{qty > 1 ? ` × ${qty}` : ''}
-              {amountCents > 0 ? ` · ${formatCurrency(amountCents / 100)}` : ' · Free'}
+            <div className="flex items-center gap-2 text-sm text-[var(--brand-text-muted)]">
+              <Ticket
+                className="h-3.5 w-3.5 shrink-0"
+                style={{ color: 'color-mix(in srgb, var(--brand-text) 45%, transparent)' }}
+              />
+              {selectedTicket.name}
+              {qty > 1 ? ` \u00D7 ${qty}` : ''}
+              {amountCents > 0 ? ` \u00B7 ${formatCurrency(amountCents / 100)}` : ' \u00B7 Free'}
             </div>
           )}
         </div>
 
-        {/* Add to calendar */}
         {event.startDate && (
           <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#64748b] text-center">Add to calendar</p>
+            <p
+              className="text-xs font-semibold uppercase tracking-wider text-center"
+              style={{ color: 'color-mix(in srgb, var(--brand-text) 45%, transparent)' }}
+            >
+              Add to calendar
+            </p>
             <div className="grid grid-cols-2 gap-2">
               <button
-                onClick={() => downloadIcs({
-                  name: event.name, description: event.description, startDate: event.startDate!,
-                  endDate: event.endDate, venueName: event.venueName, venueAddress: event.venueAddress,
-                  isVirtual: event.isVirtual, virtualUrl: event.virtualUrl,
-                })}
-                className="flex items-center justify-center gap-1.5 rounded-xl border border-[#1e293b] bg-[#111827] py-2.5 text-xs font-medium text-[#e2e8f0] hover:bg-[#1a2237] transition-colors"
+                onClick={() =>
+                  downloadIcs({
+                    name: event.name,
+                    description: event.description,
+                    startDate: event.startDate!,
+                    endDate: event.endDate,
+                    venueName: event.venueName,
+                    venueAddress: event.venueAddress,
+                    isVirtual: event.isVirtual,
+                    virtualUrl: event.virtualUrl,
+                  })
+                }
+                className="flex items-center justify-center gap-1.5 py-2.5 text-xs font-medium transition-colors border hover:opacity-80"
+                style={{
+                  borderRadius: 'var(--brand-radius)',
+                  borderColor: 'color-mix(in srgb, var(--brand-text) 12%, transparent)',
+                  backgroundColor: 'var(--brand-bg-light)',
+                  color: 'var(--brand-text)',
+                }}
               >
                 <Calendar className="h-3 w-3" /> Apple / Outlook
               </button>
               <a
                 href={googleCalendarUrl({
-                  name: event.name, description: event.description, startDate: event.startDate!,
-                  endDate: event.endDate, venueName: event.venueName, venueAddress: event.venueAddress,
-                  isVirtual: event.isVirtual, virtualUrl: event.virtualUrl,
+                  name: event.name,
+                  description: event.description,
+                  startDate: event.startDate!,
+                  endDate: event.endDate,
+                  venueName: event.venueName,
+                  venueAddress: event.venueAddress,
+                  isVirtual: event.isVirtual,
+                  virtualUrl: event.virtualUrl,
                 })}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-center gap-1.5 rounded-xl border border-[#1e293b] bg-[#111827] py-2.5 text-xs font-medium text-[#e2e8f0] hover:bg-[#1a2237] transition-colors"
+                className="flex items-center justify-center gap-1.5 py-2.5 text-xs font-medium transition-colors border hover:opacity-80"
+                style={{
+                  borderRadius: 'var(--brand-radius)',
+                  borderColor: 'color-mix(in srgb, var(--brand-text) 12%, transparent)',
+                  backgroundColor: 'var(--brand-bg-light)',
+                  color: 'var(--brand-text)',
+                }}
               >
                 <Calendar className="h-3 w-3" /> Google
               </a>
@@ -537,29 +724,55 @@ function TicketSidebar({
           </div>
         )}
 
-        {/* Share */}
         <div className="space-y-2.5">
-          <p className="text-xs font-medium text-center text-[#64748b]">Spread the word — invite others</p>
+          <p
+            className="text-xs font-medium text-center"
+            style={{ color: 'color-mix(in srgb, var(--brand-text) 45%, transparent)' }}
+          >
+            Spread the word &mdash; invite others
+          </p>
           <div className="grid grid-cols-3 gap-2">
             <a
               href={`https://x.com/intent/tweet?text=${encodeURIComponent(`I'm attending ${event.name}! Join me:`)}&url=${encodeURIComponent(pageUrl)}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-center gap-1.5 rounded-lg border border-[#1e293b] bg-[#111827] py-2.5 text-xs font-medium text-[#e2e8f0] hover:bg-[#1a2237] transition-colors"
+              className="flex items-center justify-center gap-1.5 py-2.5 text-xs font-medium transition-colors border hover:opacity-80"
+              style={{
+                borderRadius: 'var(--brand-radius)',
+                borderColor: 'color-mix(in srgb, var(--brand-text) 12%, transparent)',
+                backgroundColor: 'var(--brand-bg-light)',
+                color: 'var(--brand-text)',
+              }}
             >
               <ExternalLink className="h-3 w-3" /> Share
             </a>
             <a
               href={`mailto:?subject=${encodeURIComponent(`Join me at ${event.name}`)}&body=${encodeURIComponent(`Check out this event: ${pageUrl}`)}`}
-              className="flex items-center justify-center gap-1.5 rounded-lg border border-[#1e293b] bg-[#111827] py-2.5 text-xs font-medium text-[#e2e8f0] hover:bg-[#1a2237] transition-colors"
+              className="flex items-center justify-center gap-1.5 py-2.5 text-xs font-medium transition-colors border hover:opacity-80"
+              style={{
+                borderRadius: 'var(--brand-radius)',
+                borderColor: 'color-mix(in srgb, var(--brand-text) 12%, transparent)',
+                backgroundColor: 'var(--brand-bg-light)',
+                color: 'var(--brand-text)',
+              }}
             >
               <Mail className="h-3 w-3" /> Email
             </a>
             <button
               onClick={handleCopyLink}
-              className="flex items-center justify-center gap-1.5 rounded-lg border border-[#1e293b] bg-[#111827] py-2.5 text-xs font-medium text-[#e2e8f0] hover:bg-[#1a2237] transition-colors"
+              className="flex items-center justify-center gap-1.5 py-2.5 text-xs font-medium transition-colors border hover:opacity-80"
+              style={{
+                borderRadius: 'var(--brand-radius)',
+                borderColor: 'color-mix(in srgb, var(--brand-text) 12%, transparent)',
+                backgroundColor: 'var(--brand-bg-light)',
+                color: 'var(--brand-text)',
+              }}
             >
-              {copied ? <Check className="h-3 w-3 text-[#34d399]" /> : <Copy className="h-3 w-3" />}
+              {copied ? (
+                <Check className="h-3 w-3 text-emerald-400" />
+              ) : (
+                <Copy className="h-3 w-3" />
+              )}
               {copied ? 'Copied!' : 'Link'}
             </button>
           </div>
@@ -569,8 +782,7 @@ function TicketSidebar({
   }
 
   return (
-    <div ref={formRef} id="register" className="space-y-5">
-
+    <div ref={formRef} id="register" className="space-y-4">
       {/* Step indicator */}
       <div className="flex gap-1">
         {(['tickets', 'info', 'payment'] as Step[]).map((s, i) => {
@@ -578,10 +790,13 @@ function TicketSidebar({
           return (
             <div
               key={s}
-              className={cn(
-                'h-[3px] flex-1 rounded-full transition-all duration-500',
-                i <= stepIndex ? 'bg-[#3b82f6]' : 'bg-[#1e293b]'
-              )}
+              className="h-[3px] flex-1 rounded-full transition-all duration-500"
+              style={{
+                backgroundColor:
+                  i <= stepIndex
+                    ? 'var(--brand-primary)'
+                    : 'color-mix(in srgb, var(--brand-text) 12%, transparent)',
+              }}
             />
           );
         })}
@@ -589,31 +804,69 @@ function TicketSidebar({
 
       {/* ---- TICKETS STEP ---- */}
       {step === 'tickets' && (
-        <div className="space-y-5">
+        <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-[17px] font-bold text-white tracking-tight">Get tickets</h2>
-              <p className="text-xs text-[#64748b] mt-0.5">
+              <h2 className="text-[17px] font-bold tracking-tight text-[var(--brand-text)]">
+                Get tickets
+              </h2>
+              <p
+                className="text-xs mt-0.5"
+                style={{ color: 'color-mix(in srgb, var(--brand-text) 45%, transparent)' }}
+              >
                 {lowestPrice !== null
-                  ? lowestPrice === 0 ? 'Free registration' : `From ${formatCurrency(lowestPrice)}`
+                  ? lowestPrice === 0
+                    ? 'Free registration'
+                    : `From ${formatCurrency(lowestPrice)}`
                   : 'Select a ticket type'}
               </p>
             </div>
             {event.attendeeCount != null && event.attendeeCount > 0 && (
-              <div className="flex items-center gap-1.5 rounded-full bg-[#3b82f6]/[0.08] border border-[#3b82f6]/15 px-2.5 py-1">
+              <div
+                className="flex items-center gap-1.5 rounded-full px-2.5 py-1 border"
+                style={{
+                  backgroundColor: 'color-mix(in srgb, var(--brand-primary) 8%, transparent)',
+                  borderColor: 'color-mix(in srgb, var(--brand-primary) 15%, transparent)',
+                }}
+              >
                 <span className="relative flex h-1.5 w-1.5">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#3b82f6] opacity-75" />
-                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#3b82f6]" />
+                  <span
+                    className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-75"
+                    style={{ backgroundColor: 'var(--brand-primary)' }}
+                  />
+                  <span
+                    className="relative inline-flex h-1.5 w-1.5 rounded-full"
+                    style={{ backgroundColor: 'var(--brand-primary)' }}
+                  />
                 </span>
-                <span className="text-[11px] font-semibold text-[#60a5fa] tabular-nums">{event.attendeeCount} attending</span>
+                <span
+                  className="text-[11px] font-semibold tabular-nums"
+                  style={{ color: 'var(--brand-primary)' }}
+                >
+                  {event.attendeeCount} attending
+                </span>
               </div>
             )}
           </div>
 
           {tickets.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[#1e293b] bg-[#0f172a] p-8 text-center">
-              <Ticket className="h-6 w-6 mx-auto text-[#334155] mb-2" />
-              <p className="text-sm text-[#64748b]">No tickets available yet</p>
+            <div
+              className="rounded-lg border border-dashed p-8 text-center"
+              style={{
+                borderColor: 'color-mix(in srgb, var(--brand-text) 12%, transparent)',
+                backgroundColor: 'var(--brand-bg)',
+              }}
+            >
+              <Ticket
+                className="h-6 w-6 mx-auto mb-2"
+                style={{ color: 'color-mix(in srgb, var(--brand-text) 25%, transparent)' }}
+              />
+              <p
+                className="text-sm"
+                style={{ color: 'color-mix(in srgb, var(--brand-text) 45%, transparent)' }}
+              >
+                No tickets available yet
+              </p>
             </div>
           ) : (
             <div className="space-y-2.5">
@@ -629,38 +882,88 @@ function TicketSidebar({
                     disabled={isSoldOut}
                     onClick={() => handleSelectTicket(ticket)}
                     className={cn(
-                      'group w-full rounded-2xl border p-4 text-left transition-all duration-200',
+                      'group w-full rounded-lg border p-3 text-left transition-all duration-200',
                       isSoldOut
-                        ? 'border-[#1e293b] bg-[#0f172a]/50 opacity-50 cursor-not-allowed'
-                        : 'border-[#1e293b] hover:border-[#3b82f6]/40 hover:bg-[#3b82f6]/[0.04] hover:shadow-[0_0_20px_rgba(59,130,246,0.08)] hover:scale-[1.01] cursor-pointer active:scale-[0.99]'
+                        ? 'opacity-50 cursor-not-allowed'
+                        : 'cursor-pointer hover:scale-[1.01] active:scale-[0.99]'
                     )}
+                    style={{
+                      borderColor: isSoldOut
+                        ? 'color-mix(in srgb, var(--brand-text) 10%, transparent)'
+                        : 'color-mix(in srgb, var(--brand-text) 12%, transparent)',
+                      backgroundColor: isSoldOut
+                        ? 'color-mix(in srgb, var(--brand-bg) 50%, transparent)'
+                        : 'transparent',
+                    }}
+                    onMouseEnter={(e) => {
+                      if (!isSoldOut) {
+                        e.currentTarget.style.borderColor =
+                          'color-mix(in srgb, var(--brand-primary) 40%, transparent)';
+                        e.currentTarget.style.backgroundColor =
+                          'color-mix(in srgb, var(--brand-primary) 4%, transparent)';
+                        e.currentTarget.style.boxShadow =
+                          '0 0 20px color-mix(in srgb, var(--brand-primary) 8%, transparent)';
+                      }
+                    }}
+                    onMouseLeave={(e) => {
+                      if (!isSoldOut) {
+                        e.currentTarget.style.borderColor =
+                          'color-mix(in srgb, var(--brand-text) 12%, transparent)';
+                        e.currentTarget.style.backgroundColor = 'transparent';
+                        e.currentTarget.style.boxShadow = 'none';
+                      }
+                    }}
                     aria-label={`${ticket.name} - ${ticket.price === 0 ? 'Free' : formatCurrency(ticket.price)}${remaining !== null ? ` - ${remaining} remaining` : ''}`}
                   >
                     <div className="flex items-center justify-between gap-3">
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
-                          <p className="text-sm font-semibold text-[#f1f5f9] truncate">{ticket.name}</p>
+                          <p className="text-sm font-semibold truncate text-[var(--brand-text)]">
+                            {ticket.name}
+                          </p>
                           {isSoldOut && (
-                            <span className="shrink-0 rounded-full bg-[#f87171]/10 border border-[#f87171]/20 px-2 py-0.5 text-[10px] font-semibold text-[#f87171]">
+                            <span
+                              className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold border"
+                              style={{
+                                backgroundColor: 'color-mix(in srgb, #f87171 10%, transparent)',
+                                borderColor: 'color-mix(in srgb, #f87171 20%, transparent)',
+                                color: '#f87171',
+                              }}
+                            >
                               Sold out
                             </span>
                           )}
                         </div>
                         {ticket.description && (
-                          <p className="text-xs text-[#64748b] mt-1 line-clamp-2 leading-relaxed">{ticket.description}</p>
+                          <p
+                            className="text-xs mt-1 line-clamp-2 leading-relaxed"
+                            style={{
+                              color: 'color-mix(in srgb, var(--brand-text) 45%, transparent)',
+                            }}
+                          >
+                            {ticket.description}
+                          </p>
                         )}
                         {remaining !== null && remaining > 0 && remaining <= 10 && (
-                          <p className="text-[11px] font-semibold text-[#fbbf24] mt-1.5 flex items-center gap-1">
+                          <p className="text-[11px] font-semibold text-amber-400 mt-1.5 flex items-center gap-1">
                             <Clock className="h-3 w-3" /> Only {remaining} left
                           </p>
                         )}
                       </div>
                       <div className="flex items-center gap-3 shrink-0">
-                        <span className="text-base font-bold text-white tabular-nums">
+                        <span className="text-base font-bold tabular-nums text-[var(--brand-text)]">
                           {ticket.price === 0 ? 'Free' : formatCurrency(ticket.price)}
                         </span>
                         {!isSoldOut && (
-                          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#3b82f6]/10 text-[#60a5fa] group-hover:bg-[#3b82f6]/20 transition-colors">
+                          <div
+                            className="flex h-8 w-8 items-center justify-center transition-colors"
+                            style={{
+                              borderRadius: 'var(--brand-radius)',
+                              backgroundColor:
+                                'color-mix(in srgb, var(--brand-primary) 10%, transparent)',
+                              color: 'var(--brand-primary)',
+                            }}
+                          >
                             <ArrowRight className="h-4 w-4" />
                           </div>
                         )}
@@ -672,16 +975,26 @@ function TicketSidebar({
             </div>
           )}
 
-          {/* Trust signals */}
           <div className="flex items-center justify-center gap-4 pt-1">
-            <span className="flex items-center gap-1 text-[11px] text-[#475569]">
+            <span
+              className="flex items-center gap-1 text-[11px]"
+              style={{ color: 'color-mix(in srgb, var(--brand-text) 35%, transparent)' }}
+            >
               <Shield className="h-2.5 w-2.5" /> Secure
             </span>
-            <span className="flex items-center gap-1 text-[11px] text-[#475569]">
+            <span
+              className="flex items-center gap-1 text-[11px]"
+              style={{ color: 'color-mix(in srgb, var(--brand-text) 35%, transparent)' }}
+            >
               <Lock className="h-2.5 w-2.5" /> Encrypted
             </span>
             {event.ein && (
-              <span className="text-[11px] text-[#475569]">Tax-deductible</span>
+              <span
+                className="text-[11px]"
+                style={{ color: 'color-mix(in srgb, var(--brand-text) 35%, transparent)' }}
+              >
+                Tax-deductible
+              </span>
             )}
           </div>
         </div>
@@ -689,96 +1002,245 @@ function TicketSidebar({
 
       {/* ---- INFO STEP ---- */}
       {step === 'info' && selectedTicket && (
-        <form onSubmit={handleInfoSubmit} className="space-y-5">
+        <form onSubmit={handleInfoSubmit} className="space-y-4">
           <div>
-            <h2 className="text-[17px] font-bold text-white tracking-tight">Your information</h2>
+            <h2 className="text-[17px] font-bold tracking-tight text-[var(--brand-text)]">
+              Your information
+            </h2>
             <div className="flex items-center gap-2 mt-1">
-              <span className="text-xs text-[#64748b]">{selectedTicket.name}</span>
-              <span className="text-xs text-[#334155]">·</span>
-              <span className="text-xs font-semibold text-[#f1f5f9]">
+              <span
+                className="text-xs"
+                style={{ color: 'color-mix(in srgb, var(--brand-text) 45%, transparent)' }}
+              >
+                {selectedTicket.name}
+              </span>
+              <span
+                className="text-xs"
+                style={{ color: 'color-mix(in srgb, var(--brand-text) 25%, transparent)' }}
+              >
+                &middot;
+              </span>
+              <span className="text-xs font-semibold text-[var(--brand-text)]">
                 {selectedTicket.price === 0 ? 'Free' : formatCurrency(selectedTicket.price * qty)}
               </span>
-              {qty > 1 && <span className="text-xs text-[#64748b]">× {qty}</span>}
+              {qty > 1 && (
+                <span
+                  className="text-xs"
+                  style={{ color: 'color-mix(in srgb, var(--brand-text) 45%, transparent)' }}
+                >
+                  &times; {qty}
+                </span>
+              )}
             </div>
           </div>
 
           {intentError && (
-            <div className="flex items-center gap-2 rounded-xl bg-[#f87171]/10 border border-[#f87171]/20 p-3 text-sm text-[#f87171]">
+            <div
+              className="flex items-center gap-2 p-3 text-sm border"
+              style={{
+                borderRadius: 'var(--brand-radius)',
+                backgroundColor: 'color-mix(in srgb, #f87171 10%, transparent)',
+                borderColor: 'color-mix(in srgb, #f87171 20%, transparent)',
+                color: '#f87171',
+              }}
+            >
               <XCircle className="h-4 w-4 shrink-0" />
               {intentError}
             </div>
           )}
 
-          {/* Quantity */}
           <div>
-            <label className={labelCls}>Quantity</label>
+            <label
+              className="block text-[11px] font-bold uppercase tracking-wider mb-1.5"
+              style={{ color: 'color-mix(in srgb, var(--brand-text) 45%, transparent)' }}
+            >
+              Quantity
+            </label>
             <div className="flex items-center gap-3">
               <button
                 type="button"
-                onClick={() => setQty(q => Math.max(1, q - 1))}
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#1e293b] bg-[#111827] text-[#e2e8f0] hover:bg-[#1a2237] transition-colors disabled:opacity-40"
+                onClick={() => setQty((q) => Math.max(1, q - 1))}
+                className="flex h-8 w-8 items-center justify-center text-sm transition-colors disabled:opacity-40 border"
+                style={{
+                  borderRadius: 'var(--brand-radius)',
+                  borderColor: 'color-mix(in srgb, var(--brand-text) 12%, transparent)',
+                  backgroundColor: 'var(--brand-bg-light)',
+                  color: 'var(--brand-text)',
+                }}
                 disabled={qty <= 1}
               >
-                −
+                <Minus className="h-3.5 w-3.5" />
               </button>
-              <span className="text-base font-bold tabular-nums text-white min-w-[2ch] text-center">{qty}</span>
+              <span className="text-base font-bold tabular-nums min-w-[2ch] text-center text-[var(--brand-text)]">
+                {qty}
+              </span>
               <button
                 type="button"
-                onClick={() => setQty(q => Math.min(10, q + 1))}
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#1e293b] bg-[#111827] text-[#e2e8f0] hover:bg-[#1a2237] transition-colors disabled:opacity-40"
+                onClick={() => setQty((q) => Math.min(10, q + 1))}
+                className="flex h-8 w-8 items-center justify-center text-sm transition-colors disabled:opacity-40 border"
+                style={{
+                  borderRadius: 'var(--brand-radius)',
+                  borderColor: 'color-mix(in srgb, var(--brand-text) 12%, transparent)',
+                  backgroundColor: 'var(--brand-bg-light)',
+                  color: 'var(--brand-text)',
+                }}
                 disabled={qty >= 10}
               >
-                +
+                <Plus className="h-3.5 w-3.5" />
               </button>
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className={labelCls}>First name</label>
-              <input required type="text" autoComplete="given-name" placeholder="Jane"
+              <label
+                className="block text-[11px] font-bold uppercase tracking-wider mb-1.5"
+                style={{ color: 'color-mix(in srgb, var(--brand-text) 45%, transparent)' }}
+              >
+                First name
+              </label>
+              <input
+                required
+                type="text"
+                autoComplete="given-name"
+                placeholder="Jane"
                 value={attendeeInfo.firstName}
                 onChange={(e) => setAttendeeInfo((a) => ({ ...a, firstName: e.target.value }))}
-                className={inputCls}
+                className="w-full px-3.5 py-2.5 text-sm border outline-none transition-all placeholder:opacity-40"
+                style={{
+                  ...inputStyle,
+                  boxShadow: 'none',
+                }}
+                onFocus={(e) => {
+                  e.currentTarget.style.borderColor =
+                    'color-mix(in srgb, var(--brand-primary) 50%, transparent)';
+                  e.currentTarget.style.boxShadow =
+                    '0 0 0 4px color-mix(in srgb, var(--brand-primary) 10%, transparent)';
+                }}
+                onBlur={(e) => {
+                  e.currentTarget.style.borderColor =
+                    'color-mix(in srgb, var(--brand-text) 12%, transparent)';
+                  e.currentTarget.style.boxShadow = 'none';
+                }}
               />
             </div>
             <div>
-              <label className={labelCls}>Last name</label>
-              <input required type="text" autoComplete="family-name" placeholder="Smith"
+              <label
+                className="block text-[11px] font-bold uppercase tracking-wider mb-1.5"
+                style={{ color: 'color-mix(in srgb, var(--brand-text) 45%, transparent)' }}
+              >
+                Last name
+              </label>
+              <input
+                required
+                type="text"
+                autoComplete="family-name"
+                placeholder="Smith"
                 value={attendeeInfo.lastName}
                 onChange={(e) => setAttendeeInfo((a) => ({ ...a, lastName: e.target.value }))}
-                className={inputCls}
+                className="w-full px-3.5 py-2.5 text-sm border outline-none transition-all placeholder:opacity-40"
+                style={{
+                  ...inputStyle,
+                  boxShadow: 'none',
+                }}
+                onFocus={(e) => {
+                  e.currentTarget.style.borderColor =
+                    'color-mix(in srgb, var(--brand-primary) 50%, transparent)';
+                  e.currentTarget.style.boxShadow =
+                    '0 0 0 4px color-mix(in srgb, var(--brand-primary) 10%, transparent)';
+                }}
+                onBlur={(e) => {
+                  e.currentTarget.style.borderColor =
+                    'color-mix(in srgb, var(--brand-text) 12%, transparent)';
+                  e.currentTarget.style.boxShadow = 'none';
+                }}
               />
             </div>
           </div>
 
           <div>
-            <label className={labelCls}>Email</label>
+            <label
+              className="block text-[11px] font-bold uppercase tracking-wider mb-1.5"
+              style={{ color: 'color-mix(in srgb, var(--brand-text) 45%, transparent)' }}
+            >
+              Email
+            </label>
             <div className="relative">
-              <input required type="email" autoComplete="email" placeholder="jane@example.com"
+              <input
+                required
+                type="email"
+                autoComplete="email"
+                placeholder="jane@example.com"
                 value={attendeeInfo.email}
                 onChange={(e) => setAttendeeInfo((a) => ({ ...a, email: e.target.value }))}
-                className={cn(inputCls, 'pr-10')}
+                className="w-full px-3.5 py-2.5 pr-10 text-sm border outline-none transition-all placeholder:opacity-40"
+                style={{
+                  ...inputStyle,
+                  boxShadow: 'none',
+                }}
+                onFocus={(e) => {
+                  e.currentTarget.style.borderColor =
+                    'color-mix(in srgb, var(--brand-primary) 50%, transparent)';
+                  e.currentTarget.style.boxShadow =
+                    '0 0 0 4px color-mix(in srgb, var(--brand-primary) 10%, transparent)';
+                }}
+                onBlur={(e) => {
+                  e.currentTarget.style.borderColor =
+                    'color-mix(in srgb, var(--brand-text) 12%, transparent)';
+                  e.currentTarget.style.boxShadow = 'none';
+                }}
               />
-              <Mail className="absolute right-3.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#334155]" />
+              <Mail
+                className="absolute right-3.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5"
+                style={{ color: 'color-mix(in srgb, var(--brand-text) 25%, transparent)' }}
+              />
             </div>
           </div>
 
           <div>
-            <label className={labelCls}>Phone <span className="font-normal normal-case tracking-normal">(optional)</span></label>
-            <input type="tel" autoComplete="tel" placeholder="+1 (555) 000-0000"
+            <label
+              className="block text-[11px] font-bold uppercase tracking-wider mb-1.5"
+              style={{ color: 'color-mix(in srgb, var(--brand-text) 45%, transparent)' }}
+            >
+              Phone <span className="font-normal normal-case tracking-normal">(optional)</span>
+            </label>
+            <input
+              type="tel"
+              autoComplete="tel"
+              placeholder="+1 (555) 000-0000"
               value={attendeeInfo.phone}
               onChange={(e) => setAttendeeInfo((a) => ({ ...a, phone: e.target.value }))}
-              className={inputCls}
+              className="w-full px-3.5 py-2.5 text-sm border outline-none transition-all placeholder:opacity-40"
+              style={{
+                ...inputStyle,
+                boxShadow: 'none',
+              }}
+              onFocus={(e) => {
+                e.currentTarget.style.borderColor =
+                  'color-mix(in srgb, var(--brand-primary) 50%, transparent)';
+                e.currentTarget.style.boxShadow =
+                  '0 0 0 4px color-mix(in srgb, var(--brand-primary) 10%, transparent)';
+              }}
+              onBlur={(e) => {
+                e.currentTarget.style.borderColor =
+                  'color-mix(in srgb, var(--brand-text) 12%, transparent)';
+                e.currentTarget.style.boxShadow = 'none';
+              }}
             />
           </div>
 
-          <div className="flex gap-2.5">
+          <div className="flex gap-2">
             <button
               type="button"
               onClick={() => setStep('tickets')}
               disabled={intentLoading}
-              className="flex items-center gap-1.5 rounded-xl border border-[#1e293b] bg-[#111827] px-4 py-3 text-sm font-medium text-[#94a3b8] hover:bg-[#1a2237] transition-all disabled:opacity-50"
+              className="flex items-center gap-1.5 px-4 py-3 text-sm font-medium transition-all disabled:opacity-50 border"
+              style={{
+                borderRadius: 'var(--brand-radius)',
+                borderColor: 'color-mix(in srgb, var(--brand-text) 12%, transparent)',
+                backgroundColor: 'var(--brand-bg-light)',
+                color: 'var(--brand-text-muted)',
+              }}
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -786,17 +1248,35 @@ function TicketSidebar({
               type="submit"
               disabled={intentLoading}
               className={cn(
-                'flex-1 flex items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-sm font-semibold text-white transition-all',
-                intentLoading
-                  ? 'bg-[#3b82f6]/70'
-                  : 'bg-[#3b82f6] hover:bg-[#2563eb] active:scale-[0.98] shadow-[0_0_20px_rgba(59,130,246,0.25)]'
+                'flex-1 flex items-center justify-center gap-2 px-6 py-2.5 text-sm font-semibold text-white transition-all',
+                intentLoading ? 'opacity-70' : 'hover:opacity-90 active:scale-[0.98]'
               )}
+              style={{
+                borderRadius: 'var(--brand-radius)',
+                backgroundColor: 'var(--brand-primary)',
+                boxShadow: !intentLoading
+                  ? '0 0 20px color-mix(in srgb, var(--brand-primary) 25%, transparent)'
+                  : undefined,
+              }}
             >
               {intentLoading ? (
                 <>
                   <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
-                    <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" className="opacity-25" />
-                    <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+                    <circle
+                      cx="12"
+                      cy="12"
+                      r="10"
+                      stroke="currentColor"
+                      strokeWidth="3"
+                      strokeLinecap="round"
+                      className="opacity-25"
+                    />
+                    <path
+                      d="M12 2a10 10 0 0 1 10 10"
+                      stroke="currentColor"
+                      strokeWidth="3"
+                      strokeLinecap="round"
+                    />
                   </svg>
                   Processing...
                 </>
@@ -820,22 +1300,57 @@ function TicketSidebar({
             appearance: {
               theme: 'night',
               variables: {
-                colorPrimary: '#3b82f6',
-                colorBackground: '#0f172a',
-                colorText: '#f1f5f9',
-                colorTextSecondary: '#94a3b8',
-                colorTextPlaceholder: '#475569',
+                colorPrimary: branding.primaryColor,
+                colorBackground: branding.backgroundColor,
+                colorText: branding.textColor,
+                colorTextSecondary:
+                  'color-mix(in srgb, ' + branding.textColor + ' 60%, transparent)',
+                colorTextPlaceholder:
+                  'color-mix(in srgb, ' + branding.textColor + ' 35%, transparent)',
                 colorDanger: '#f87171',
-                fontFamily: '"Inter", system-ui, -apple-system, sans-serif',
-                borderRadius: '10px',
+                fontFamily: `'${branding.fontFamily}', system-ui, -apple-system, sans-serif`,
+                borderRadius:
+                  branding.buttonStyle === 'pill'
+                    ? '9999px'
+                    : branding.buttonStyle === 'square'
+                      ? '4px'
+                      : '10px',
                 spacingUnit: '4px',
               },
               rules: {
-                '.Input': { borderColor: '#1e293b', backgroundColor: '#0a0f1e', boxShadow: 'none', padding: '12px 16px', color: '#f1f5f9' },
-                '.Input:focus': { borderColor: '#3b82f6', boxShadow: '0 0 0 4px rgba(59,130,246,0.1)' },
-                '.Label': { fontWeight: '500', fontSize: '12px', marginBottom: '6px', color: '#94a3b8' },
-                '.Tab': { borderColor: '#1e293b', backgroundColor: '#111827', color: '#94a3b8' },
-                '.Tab--selected': { borderColor: '#3b82f6', backgroundColor: '#3b82f6', color: '#ffffff' },
+                '.Input': {
+                  borderColor: 'color-mix(in srgb, ' + branding.textColor + ' 12%, transparent)',
+                  backgroundColor: branding.backgroundColor,
+                  boxShadow: 'none',
+                  padding: '12px 16px',
+                  color: branding.textColor,
+                },
+                '.Input:focus': {
+                  borderColor: branding.primaryColor,
+                  boxShadow:
+                    '0 0 0 4px color-mix(in srgb, ' + branding.primaryColor + ' 10%, transparent)',
+                },
+                '.Label': {
+                  fontWeight: '500',
+                  fontSize: '12px',
+                  marginBottom: '6px',
+                  color: 'color-mix(in srgb, ' + branding.textColor + ' 60%, transparent)',
+                },
+                '.Tab': {
+                  borderColor: 'color-mix(in srgb, ' + branding.textColor + ' 12%, transparent)',
+                  backgroundColor:
+                    'color-mix(in srgb, ' +
+                    branding.backgroundColor +
+                    ' 80%, ' +
+                    branding.textColor +
+                    ')',
+                  color: 'color-mix(in srgb, ' + branding.textColor + ' 60%, transparent)',
+                },
+                '.Tab--selected': {
+                  borderColor: branding.primaryColor,
+                  backgroundColor: branding.primaryColor,
+                  color: '#ffffff',
+                },
               },
             },
           }}
@@ -870,7 +1385,10 @@ function EventPageInner({ orgSlug, eventSlug }: { orgSlug: string; eventSlug: st
           fetch(`${API_BASE}/public/events/${orgSlug}/${eventSlug}`),
           fetch(`${API_BASE}/public/events/${orgSlug}/${eventSlug}/tickets`),
         ]);
-        if (!evtRes.ok) { setNotFound(true); return; }
+        if (!evtRes.ok) {
+          setNotFound(true);
+          return;
+        }
         const evtJson = await evtRes.json();
         const tkJson = tkRes.ok ? await tkRes.json() : { data: [] };
         setEvent(evtJson.data ?? evtJson);
@@ -894,15 +1412,20 @@ function EventPageInner({ orgSlug, eventSlug }: { orgSlug: string; eventSlug: st
     return () => observer.disconnect();
   }, [loading]);
 
-  const dateInfo = useMemo(() => event?.startDate ? fmtDateRange(event.startDate, event.endDate) : null, [event]);
+  const dateInfo = useMemo(
+    () => (event?.startDate ? fmtDateRange(event.startDate, event.endDate) : null),
+    [event]
+  );
   const totalSold = useMemo(() => tickets.reduce((s, t) => s + (t.soldCount ?? 0), 0), [tickets]);
   const totalCapacity = event?.capacity ?? null;
-  const capacityPct = totalCapacity ? Math.min(100, Math.round((totalSold / totalCapacity) * 100)) : null;
+  const capacityPct = totalCapacity
+    ? Math.min(100, Math.round((totalSold / totalCapacity) * 100))
+    : null;
   const spotsLeft = totalCapacity ? Math.max(0, totalCapacity - totalSold) : null;
   const lowestPrice = useMemo(() => {
-    const active = tickets.filter(t => t.status !== 'inactive');
+    const active = tickets.filter((t) => t.status !== 'inactive');
     if (!active.length) return null;
-    return Math.min(...active.map(t => t.price));
+    return Math.min(...active.map((t) => t.price));
   }, [tickets]);
 
   const pageUrl = `${APP_URL}/e/${orgSlug}/${eventSlug}`;
@@ -917,29 +1440,63 @@ function EventPageInner({ orgSlug, eventSlug }: { orgSlug: string; eventSlug: st
   if (notFound || !event) return <NotFoundView />;
 
   return (
-    <div className="min-h-screen bg-[#0a0f1e] text-[#f1f5f9]">
+    <div
+      className="min-h-screen"
+      style={{
+        backgroundColor: 'var(--brand-bg)',
+        color: 'var(--brand-text)',
+        fontFamily: 'var(--brand-font)',
+      }}
+    >
       <EventJsonLd event={event} tickets={tickets} />
 
       {/* ===== HERO ===== */}
-      <div className="relative w-full overflow-hidden" style={{ height: event.coverImageUrl ? 'clamp(280px, 42vw, 480px)' : '200px' }}>
+      <div
+        className="relative w-full overflow-hidden"
+        style={{ height: event.coverImageUrl ? 'clamp(280px, 42vw, 480px)' : '200px' }}
+      >
         {event.coverImageUrl ? (
           <>
-            <Image src={event.coverImageUrl} alt={event.name} fill className="object-cover" priority />
-            {/* Navy gradient overlay */}
-            <div className="absolute inset-0 bg-gradient-to-t from-[#0a0f1e] via-[#0a0f1e]/40 to-[#0a0f1e]/10" />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#0a0f1e]/30 to-transparent" />
+            <Image
+              src={event.coverImageUrl}
+              alt={event.name}
+              fill
+              className="object-cover"
+              priority
+            />
+            <div
+              className="absolute inset-0"
+              style={{
+                background: `linear-gradient(to top, var(--brand-bg), color-mix(in srgb, var(--brand-bg) 40%, transparent), color-mix(in srgb, var(--brand-bg) 10%, transparent))`,
+              }}
+            />
+            <div
+              className="absolute inset-0"
+              style={{
+                background: `linear-gradient(to right, color-mix(in srgb, var(--brand-bg) 30%, transparent), transparent)`,
+              }}
+            />
           </>
         ) : (
-          <div className="absolute inset-0 bg-gradient-to-br from-[#0f172a] via-[#0a0f1e] to-[#1e1b4b]">
+          <div
+            className="absolute inset-0"
+            style={{
+              background: `linear-gradient(135deg, var(--brand-bg-light), var(--brand-bg), color-mix(in srgb, var(--brand-secondary) 15%, var(--brand-bg)))`,
+            }}
+          >
             <div
               className="absolute inset-0 opacity-[0.08]"
               style={{
-                backgroundImage: 'radial-gradient(circle, #3b82f6 1px, transparent 1px)',
+                backgroundImage: `radial-gradient(circle, var(--brand-primary) 1px, transparent 1px)`,
                 backgroundSize: '32px 32px',
               }}
             />
-            {/* Ambient glow */}
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] bg-[#3b82f6]/[0.06] rounded-full blur-[120px]" />
+            <div
+              className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] rounded-full blur-[120px]"
+              style={{
+                backgroundColor: 'color-mix(in srgb, var(--brand-primary) 6%, transparent)',
+              }}
+            />
           </div>
         )}
 
@@ -952,16 +1509,22 @@ function EventPageInner({ orgSlug, eventSlug }: { orgSlug: string; eventSlug: st
                 <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-white" />
               </span>
               {capacityPct >= 95
-                ? `Almost full — only ${spotsLeft} spot${spotsLeft !== 1 ? 's' : ''} left`
-                : `Filling up fast — ${spotsLeft} spots remaining`}
+                ? `Almost full \u2014 only ${spotsLeft} spot${spotsLeft !== 1 ? 's' : ''} left`
+                : `Filling up fast \u2014 ${spotsLeft} spots remaining`}
             </div>
           </div>
         )}
       </div>
 
       {/* ===== STICKY ORG BAR ===== */}
-      <div className="sticky top-0 z-20 bg-[#0a0f1e]/80 backdrop-blur-xl border-b border-[#1e293b]/60">
-        <div className="mx-auto max-w-5xl flex items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
+      <div
+        className="sticky top-0 z-20 backdrop-blur-xl border-b"
+        style={{
+          backgroundColor: 'color-mix(in srgb, var(--brand-bg) 80%, transparent)',
+          borderColor: 'color-mix(in srgb, var(--brand-text) 8%, transparent)',
+        }}
+      >
+        <div className="mx-auto max-w-[1120px] flex items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3 min-w-0">
             {event.orgLogo ? (
               <div className="relative">
@@ -970,84 +1533,154 @@ function EventPageInner({ orgSlug, eventSlug }: { orgSlug: string; eventSlug: st
                   alt={event.orgName ?? ''}
                   width={32}
                   height={32}
-                  className="rounded-lg object-cover ring-2 ring-[#1e293b]"
+                  className="rounded-lg object-cover"
+                  style={{
+                    boxShadow: '0 0 0 2px color-mix(in srgb, var(--brand-text) 12%, transparent)',
+                  }}
                 />
                 {event.isVerified && (
-                  <div className="absolute -bottom-0.5 -right-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#3b82f6] ring-2 ring-[#0a0f1e]">
+                  <div
+                    className="absolute -bottom-0.5 -right-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full"
+                    style={{
+                      backgroundColor: 'var(--brand-primary)',
+                      boxShadow: '0 0 0 2px var(--brand-bg)',
+                    }}
+                  >
                     <Check className="h-2 w-2 text-white" />
                   </div>
                 )}
               </div>
             ) : (
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#1a2237] ring-2 ring-[#1e293b]">
-                <Building2 className="h-4 w-4 text-[#64748b]" />
+              <div
+                className="flex h-8 w-8 items-center justify-center rounded-lg"
+                style={{
+                  backgroundColor: 'var(--brand-bg-light)',
+                  boxShadow: '0 0 0 2px color-mix(in srgb, var(--brand-text) 12%, transparent)',
+                }}
+              >
+                <Building2
+                  className="h-4 w-4"
+                  style={{ color: 'color-mix(in srgb, var(--brand-text) 45%, transparent)' }}
+                />
               </div>
             )}
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <p className="text-sm font-semibold text-[#e2e8f0] truncate">{event.orgName ?? 'Organization'}</p>
+                <p className="text-sm font-semibold truncate text-[var(--brand-text)]">
+                  {event.orgName ?? 'Organization'}
+                </p>
                 {event.isVerified && !event.orgLogo && (
-                  <Shield className="h-3 w-3 text-[#3b82f6] shrink-0" />
+                  <Shield className="h-3 w-3 shrink-0" style={{ color: 'var(--brand-primary)' }} />
                 )}
               </div>
               {event.ein && (
-                <p className="text-[10px] text-[#64748b]">EIN {event.ein} · Tax-deductible</p>
+                <p
+                  className="text-[10px]"
+                  style={{ color: 'color-mix(in srgb, var(--brand-text) 40%, transparent)' }}
+                >
+                  EIN {event.ein} &middot; Tax-deductible
+                </p>
               )}
             </div>
           </div>
           <button
             onClick={handleCopyLink}
-            className="flex items-center gap-1.5 rounded-lg border border-[#1e293b] bg-[#111827] px-2.5 py-1.5 text-xs font-medium text-[#94a3b8] hover:bg-[#1a2237] hover:text-[#e2e8f0] transition-colors"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium transition-colors border hover:opacity-80"
+            style={{
+              borderRadius: 'var(--brand-radius)',
+              borderColor: 'color-mix(in srgb, var(--brand-text) 12%, transparent)',
+              backgroundColor: 'var(--brand-bg-light)',
+              color: 'var(--brand-text-muted)',
+            }}
           >
-            {copied ? <Check className="h-3 w-3 text-[#34d399]" /> : <Copy className="h-3 w-3" />}
+            {copied ? (
+              <Check className="h-3 w-3 text-emerald-400" />
+            ) : (
+              <Share2 className="h-3 w-3" />
+            )}
             {copied ? 'Copied' : 'Share'}
           </button>
         </div>
       </div>
 
       {/* ===== MAIN CONTENT ===== */}
-      <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className={cn(
-          'flex flex-col gap-8 lg:flex-row lg:gap-10',
-          event.coverImageUrl && '-mt-20 relative z-10'
-        )}>
-
-          {/* ── LEFT COLUMN ── */}
-          <div className="min-w-0 flex-1 space-y-8">
-
+      <div className="mx-auto max-w-[1120px] px-4 py-8 sm:px-6 lg:px-8">
+        <div
+          className={cn(
+            'flex flex-col gap-6 lg:flex-row lg:gap-8',
+            event.coverImageUrl && '-mt-20 relative z-10'
+          )}
+        >
+          {/* -- LEFT COLUMN -- */}
+          <div className="min-w-0 flex-1 space-y-6">
             {/* Title + badges */}
             <div className="space-y-4">
               <div className="flex flex-wrap items-center gap-2">
                 {event.isVirtual ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-violet-500/10 border border-violet-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-violet-400">
+                  <span
+                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold border"
+                    style={{
+                      backgroundColor:
+                        'color-mix(in srgb, var(--brand-secondary) 10%, transparent)',
+                      borderColor: 'color-mix(in srgb, var(--brand-secondary) 20%, transparent)',
+                      color: 'var(--brand-secondary)',
+                    }}
+                  >
                     <Globe className="h-3 w-3" /> Online
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-400">
+                  <span
+                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold border"
+                    style={{
+                      backgroundColor: 'color-mix(in srgb, var(--brand-primary) 10%, transparent)',
+                      borderColor: 'color-mix(in srgb, var(--brand-primary) 20%, transparent)',
+                      color: 'var(--brand-primary)',
+                    }}
+                  >
                     <MapPin className="h-3 w-3" /> In-person
                   </span>
                 )}
                 {event.attendeeCount != null && event.attendeeCount > 0 && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#1a2237] border border-[#1e293b] px-2.5 py-0.5 text-[11px] font-medium text-[#94a3b8]">
-                    <Users className="h-3 w-3" /> <AnimatedValue to={event.attendeeCount} /> attending
+                  <span
+                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium border"
+                    style={{
+                      backgroundColor: 'var(--brand-bg-light)',
+                      borderColor: 'color-mix(in srgb, var(--brand-text) 12%, transparent)',
+                      color: 'var(--brand-text-muted)',
+                    }}
+                  >
+                    <Users className="h-3 w-3" /> <AnimatedValue to={event.attendeeCount} />{' '}
+                    attending
                   </span>
                 )}
               </div>
-              <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl lg:text-[2.75rem] leading-[1.1]">
+              <h1 className="text-2xl font-bold tracking-tight sm:text-3xl lg:text-[2.25rem] leading-[1.1] text-[var(--brand-text)]">
                 {event.name}
               </h1>
             </div>
 
             {/* Countdown */}
-            {event.startDate && (
-              <CountdownTimer targetDate={event.startDate} />
-            )}
+            {event.startDate && <CountdownTimer targetDate={event.startDate} />}
 
             {/* Date & Time card */}
             {dateInfo && (
-              <div className="rounded-2xl border border-[#1e293b] bg-[#111827]/80 p-5 backdrop-blur-sm">
+              <div
+                className="rounded-lg border p-5 backdrop-blur-sm"
+                style={{
+                  borderColor: 'color-mix(in srgb, var(--brand-text) 12%, transparent)',
+                  backgroundColor: 'color-mix(in srgb, var(--brand-bg-light) 80%, transparent)',
+                }}
+              >
                 <div className="flex items-start gap-4">
-                  <div className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-xl bg-gradient-to-br from-[#3b82f6]/20 to-[#3b82f6]/5 text-[#60a5fa] ring-1 ring-[#3b82f6]/20">
+                  <div
+                    className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-lg"
+                    style={{
+                      background: `linear-gradient(135deg, color-mix(in srgb, var(--brand-primary) 20%, transparent), color-mix(in srgb, var(--brand-primary) 5%, transparent))`,
+                      color: 'var(--brand-primary)',
+                      boxShadow:
+                        'inset 0 0 0 1px color-mix(in srgb, var(--brand-primary) 20%, transparent)',
+                    }}
+                  >
                     <span className="text-[10px] font-bold uppercase leading-none tracking-wide">
                       {new Date(event.startDate!).toLocaleDateString('en-US', { month: 'short' })}
                     </span>
@@ -1056,9 +1689,15 @@ function EventPageInner({ orgSlug, eventSlug }: { orgSlug: string; eventSlug: st
                     </span>
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-[#f1f5f9]">{dateInfo.date}</p>
-                    <p className="text-sm text-[#94a3b8] mt-0.5 flex items-center gap-1.5">
-                      <Clock className="h-3.5 w-3.5 shrink-0 text-[#64748b]" /> {dateInfo.time}
+                    <p className="text-sm font-semibold text-[var(--brand-text)]">
+                      {dateInfo.date}
+                    </p>
+                    <p className="text-sm mt-0.5 flex items-center gap-1.5 text-[var(--brand-text-muted)]">
+                      <Clock
+                        className="h-3.5 w-3.5 shrink-0"
+                        style={{ color: 'color-mix(in srgb, var(--brand-text) 45%, transparent)' }}
+                      />
+                      {dateInfo.time}
                     </p>
                   </div>
                 </div>
@@ -1066,34 +1705,67 @@ function EventPageInner({ orgSlug, eventSlug }: { orgSlug: string; eventSlug: st
             )}
 
             {/* Location card */}
-            <div className="rounded-2xl border border-[#1e293b] bg-[#111827]/80 p-5 backdrop-blur-sm">
+            <div
+              className="rounded-lg border p-5 backdrop-blur-sm"
+              style={{
+                borderColor: 'color-mix(in srgb, var(--brand-text) 12%, transparent)',
+                backgroundColor: 'color-mix(in srgb, var(--brand-bg-light) 80%, transparent)',
+              }}
+            >
               <div className="flex items-start gap-4">
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-[#1a2237]">
+                <div
+                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg"
+                  style={{ backgroundColor: 'var(--brand-bg-light)' }}
+                >
                   {event.isVirtual ? (
-                    <Globe className="h-6 w-6 text-[#64748b]" />
+                    <Globe
+                      className="h-6 w-6"
+                      style={{ color: 'color-mix(in srgb, var(--brand-text) 45%, transparent)' }}
+                    />
                   ) : (
-                    <MapPin className="h-6 w-6 text-[#64748b]" />
+                    <MapPin
+                      className="h-6 w-6"
+                      style={{ color: 'color-mix(in srgb, var(--brand-text) 45%, transparent)' }}
+                    />
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
                   {event.isVirtual ? (
                     <>
-                      <p className="text-sm font-semibold text-[#f1f5f9]">Online event</p>
-                      <p className="text-sm text-[#94a3b8] mt-0.5">Link will be provided after registration</p>
+                      <p className="text-sm font-semibold text-[var(--brand-text)]">Online event</p>
+                      <p className="text-sm mt-0.5 text-[var(--brand-text-muted)]">
+                        Link will be provided after registration
+                      </p>
                     </>
                   ) : (
                     <>
-                      {event.venueName && <p className="text-sm font-semibold text-[#f1f5f9]">{event.venueName}</p>}
-                      {event.venueAddress && <p className="text-sm text-[#94a3b8] mt-0.5">{event.venueAddress}</p>}
+                      {event.venueName && (
+                        <p className="text-sm font-semibold text-[var(--brand-text)]">
+                          {event.venueName}
+                        </p>
+                      )}
+                      {event.venueAddress && (
+                        <p className="text-sm mt-0.5 text-[var(--brand-text-muted)]">
+                          {event.venueAddress}
+                        </p>
+                      )}
                       {!event.venueName && !event.venueAddress && (
-                        <p className="text-sm text-[#64748b]">Venue details to be announced</p>
+                        <p
+                          className="text-sm"
+                          style={{
+                            color: 'color-mix(in srgb, var(--brand-text) 45%, transparent)',
+                          }}
+                        >
+                          Venue details to be announced
+                        </p>
                       )}
                       {event.venueAddress && (
                         <a
                           href={`https://maps.google.com/?q=${encodeURIComponent(event.venueAddress)}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 mt-2 text-xs font-medium text-[#60a5fa] hover:text-[#93bbfd] transition-colors"
+                          className="inline-flex items-center gap-1 mt-2 text-xs font-medium transition-colors hover:opacity-80"
+                          style={{ color: 'var(--brand-primary)' }}
                         >
                           <Navigation className="h-3 w-3" /> Get directions
                         </a>
@@ -1106,16 +1778,29 @@ function EventPageInner({ orgSlug, eventSlug }: { orgSlug: string; eventSlug: st
 
             {/* Capacity */}
             {capacityPct !== null && (
-              <div className="rounded-2xl border border-[#1e293b] bg-[#111827]/80 p-5 backdrop-blur-sm">
+              <div
+                className="rounded-lg border p-5 backdrop-blur-sm"
+                style={{
+                  borderColor: 'color-mix(in srgb, var(--brand-text) 12%, transparent)',
+                  backgroundColor: 'color-mix(in srgb, var(--brand-bg-light) 80%, transparent)',
+                }}
+              >
                 <div className="flex items-center justify-between mb-3">
-                  <span className="flex items-center gap-1.5 text-sm font-medium text-[#e2e8f0]">
-                    <Users className="h-4 w-4 text-[#64748b]" /> Attendance
+                  <span className="flex items-center gap-1.5 text-sm font-medium text-[var(--brand-text)]">
+                    <Users
+                      className="h-4 w-4"
+                      style={{ color: 'color-mix(in srgb, var(--brand-text) 45%, transparent)' }}
+                    />{' '}
+                    Attendance
                   </span>
-                  <span className="text-sm font-bold text-white tabular-nums">
+                  <span className="text-sm font-bold tabular-nums text-[var(--brand-text)]">
                     <AnimatedValue to={totalSold} /> / {totalCapacity}
                   </span>
                 </div>
-                <div className="h-2.5 rounded-full bg-[#1a2237] overflow-hidden">
+                <div
+                  className="h-2 rounded-full overflow-hidden"
+                  style={{ backgroundColor: 'var(--brand-bg-light)' }}
+                >
                   <div
                     className={cn(
                       'h-full rounded-full transition-all duration-1000 ease-out',
@@ -1123,17 +1808,33 @@ function EventPageInner({ orgSlug, eventSlug }: { orgSlug: string; eventSlug: st
                         ? 'bg-gradient-to-r from-red-500 to-orange-500 shadow-[0_0_10px_rgba(239,68,68,0.3)]'
                         : capacityPct >= 70
                           ? 'bg-gradient-to-r from-amber-500 to-yellow-500 shadow-[0_0_10px_rgba(245,158,11,0.2)]'
-                          : 'bg-gradient-to-r from-[#3b82f6] via-[#3b82f6] to-[#60a5fa] shadow-[0_0_10px_rgba(59,130,246,0.2)]'
+                          : ''
                     )}
-                    style={{ width: `${capacityPct}%` }}
+                    style={{
+                      width: `${capacityPct}%`,
+                      ...(capacityPct < 70
+                        ? {
+                            background: `linear-gradient(to right, var(--brand-primary), var(--brand-primary-light))`,
+                            boxShadow:
+                              '0 0 10px color-mix(in srgb, var(--brand-primary) 20%, transparent)',
+                          }
+                        : {}),
+                    }}
                   />
                 </div>
-                <p className={cn(
-                  'text-xs mt-2 font-medium',
-                  capacityPct >= 90 ? 'text-red-400' : capacityPct >= 70 ? 'text-amber-400' : 'text-[#64748b]'
-                )}>
+                <p
+                  className={cn(
+                    'text-xs mt-2 font-medium',
+                    capacityPct >= 90 ? 'text-red-400' : capacityPct >= 70 ? 'text-amber-400' : ''
+                  )}
+                  style={
+                    capacityPct < 70
+                      ? { color: 'color-mix(in srgb, var(--brand-text) 45%, transparent)' }
+                      : undefined
+                  }
+                >
                   {capacityPct >= 95
-                    ? `Almost full — only ${spotsLeft} spot${spotsLeft !== 1 ? 's' : ''} left`
+                    ? `Almost full \u2014 only ${spotsLeft} spot${spotsLeft !== 1 ? 's' : ''} left`
                     : capacityPct >= 70
                       ? `${spotsLeft} spots remaining`
                       : `${capacityPct}% filled`}
@@ -1142,36 +1843,62 @@ function EventPageInner({ orgSlug, eventSlug }: { orgSlug: string; eventSlug: st
             )}
 
             {/* Divider */}
-            <div className="h-px bg-[#1e293b]" />
+            <div
+              className="h-px"
+              style={{ backgroundColor: 'color-mix(in srgb, var(--brand-text) 10%, transparent)' }}
+            />
 
             {/* About */}
             {event.description && (
               <div className="space-y-3">
-                <h2 className="text-base font-bold text-white tracking-tight">About this event</h2>
-                <div className="text-sm text-[#94a3b8] leading-relaxed whitespace-pre-wrap">
+                <h2 className="text-base font-bold tracking-tight text-[var(--brand-text)]">
+                  About this event
+                </h2>
+                <div className="text-sm leading-relaxed whitespace-pre-wrap text-[var(--brand-text-muted)]">
                   {event.description}
                 </div>
               </div>
             )}
 
-            <div className="h-px bg-[#1e293b]" />
+            <div
+              className="h-px"
+              style={{ backgroundColor: 'color-mix(in srgb, var(--brand-text) 10%, transparent)' }}
+            />
 
             {/* Share */}
             <div className="space-y-3">
-              <h2 className="text-base font-bold text-white tracking-tight">Share this event</h2>
+              <h2 className="text-base font-bold tracking-tight text-[var(--brand-text)]">
+                Share this event
+              </h2>
               <div className="flex flex-wrap gap-2">
                 <button
                   onClick={handleCopyLink}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#1e293b] bg-[#111827] px-3 py-2 text-xs font-medium text-[#e2e8f0] hover:bg-[#1a2237] transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium transition-colors border hover:opacity-80"
+                  style={{
+                    borderRadius: 'var(--brand-radius)',
+                    borderColor: 'color-mix(in srgb, var(--brand-text) 12%, transparent)',
+                    backgroundColor: 'var(--brand-bg-light)',
+                    color: 'var(--brand-text)',
+                  }}
                 >
-                  {copied ? <Check className="h-3.5 w-3.5 text-[#34d399]" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copied ? (
+                    <Check className="h-3.5 w-3.5 text-emerald-400" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
                   {copied ? 'Copied' : 'Copy link'}
                 </button>
                 <a
                   href={`https://x.com/intent/tweet?text=${encodeURIComponent(event.name)}&url=${encodeURIComponent(pageUrl)}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#1e293b] bg-[#111827] px-3 py-2 text-xs font-medium text-[#e2e8f0] hover:bg-[#1a2237] transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium transition-colors border hover:opacity-80"
+                  style={{
+                    borderRadius: 'var(--brand-radius)',
+                    borderColor: 'color-mix(in srgb, var(--brand-text) 12%, transparent)',
+                    backgroundColor: 'var(--brand-bg-light)',
+                    color: 'var(--brand-text)',
+                  }}
                 >
                   <ExternalLink className="h-3.5 w-3.5" /> X / Twitter
                 </a>
@@ -1179,13 +1906,25 @@ function EventPageInner({ orgSlug, eventSlug }: { orgSlug: string; eventSlug: st
                   href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(pageUrl)}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#1e293b] bg-[#111827] px-3 py-2 text-xs font-medium text-[#e2e8f0] hover:bg-[#1a2237] transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium transition-colors border hover:opacity-80"
+                  style={{
+                    borderRadius: 'var(--brand-radius)',
+                    borderColor: 'color-mix(in srgb, var(--brand-text) 12%, transparent)',
+                    backgroundColor: 'var(--brand-bg-light)',
+                    color: 'var(--brand-text)',
+                  }}
                 >
                   <ExternalLink className="h-3.5 w-3.5" /> Facebook
                 </a>
                 <a
                   href={`mailto:?subject=${encodeURIComponent(`Join me at ${event.name}`)}&body=${encodeURIComponent(`Check out this event: ${pageUrl}`)}`}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#1e293b] bg-[#111827] px-3 py-2 text-xs font-medium text-[#e2e8f0] hover:bg-[#1a2237] transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium transition-colors border hover:opacity-80"
+                  style={{
+                    borderRadius: 'var(--brand-radius)',
+                    borderColor: 'color-mix(in srgb, var(--brand-text) 12%, transparent)',
+                    backgroundColor: 'var(--brand-bg-light)',
+                    color: 'var(--brand-text)',
+                  }}
                 >
                   <Mail className="h-3.5 w-3.5" /> Email
                 </a>
@@ -1193,10 +1932,18 @@ function EventPageInner({ orgSlug, eventSlug }: { orgSlug: string; eventSlug: st
             </div>
           </div>
 
-          {/* ── RIGHT COLUMN — Ticket Sidebar ── */}
+          {/* -- RIGHT COLUMN -- Ticket Sidebar */}
           <div ref={sidebarRef} className="w-full lg:w-[400px] lg:shrink-0">
             <div className="lg:sticky lg:top-16">
-              <div className="rounded-2xl border border-[#1e293b] bg-[#111827]/90 backdrop-blur-sm p-6 shadow-[0_0_40px_rgba(0,0,0,0.3),0_0_80px_rgba(59,130,246,0.05)]">
+              <div
+                className="rounded-lg border p-6 backdrop-blur-sm"
+                style={{
+                  borderColor: 'color-mix(in srgb, var(--brand-text) 12%, transparent)',
+                  backgroundColor: 'color-mix(in srgb, var(--brand-bg-light) 90%, transparent)',
+                  boxShadow:
+                    '0 0 40px color-mix(in srgb, var(--brand-bg) 70%, transparent), 0 0 80px color-mix(in srgb, var(--brand-primary) 5%, transparent)',
+                }}
+              >
                 <TicketSidebar
                   event={event}
                   tickets={tickets}
@@ -1205,9 +1952,19 @@ function EventPageInner({ orgSlug, eventSlug }: { orgSlug: string; eventSlug: st
                 />
               </div>
 
-              <p className="text-center text-[11px] text-[#475569] mt-3">
+              <p
+                className="text-center text-[11px] mt-3"
+                style={{ color: 'color-mix(in srgb, var(--brand-text) 35%, transparent)' }}
+              >
                 By registering, you agree to the organizer&apos;s terms.
-                <br />Powered by <span className="font-medium text-[#64748b]">DonorLens</span>
+                <br />
+                Powered by{' '}
+                <span
+                  className="font-medium"
+                  style={{ color: 'color-mix(in srgb, var(--brand-text) 50%, transparent)' }}
+                >
+                  DonorLens
+                </span>
               </p>
             </div>
           </div>
@@ -1217,22 +1974,39 @@ function EventPageInner({ orgSlug, eventSlug }: { orgSlug: string; eventSlug: st
       {/* ===== MOBILE FIXED CTA ===== */}
       <div
         className={cn(
-          'fixed bottom-0 inset-x-0 z-30 border-t border-[#1e293b] bg-[#0a0f1e]/95 backdrop-blur-xl px-4 py-3 transition-all duration-300 lg:hidden',
+          'fixed bottom-0 inset-x-0 z-30 border-t backdrop-blur-xl px-4 py-3 transition-all duration-300 lg:hidden',
           showMobileCta ? 'translate-y-0 opacity-100' : 'translate-y-full opacity-0'
         )}
+        style={{
+          backgroundColor: 'color-mix(in srgb, var(--brand-bg) 95%, transparent)',
+          borderColor: 'color-mix(in srgb, var(--brand-text) 10%, transparent)',
+          paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))',
+        }}
       >
         <div className="flex items-center justify-between gap-4 max-w-md mx-auto">
           <div className="min-w-0">
-            <p className="text-sm font-bold text-white truncate">{event.name}</p>
-            <p className="text-xs text-[#64748b]">
+            <p className="text-sm font-bold truncate text-[var(--brand-text)]">{event.name}</p>
+            <p
+              className="text-xs"
+              style={{ color: 'color-mix(in srgb, var(--brand-text) 45%, transparent)' }}
+            >
               {lowestPrice !== null
-                ? lowestPrice === 0 ? 'Free' : `From ${formatCurrency(lowestPrice)}`
+                ? lowestPrice === 0
+                  ? 'Free'
+                  : `From ${formatCurrency(lowestPrice)}`
                 : 'Registration'}
             </p>
           </div>
           <button
-            onClick={() => sidebarRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-            className="shrink-0 flex items-center gap-2 rounded-xl bg-[#3b82f6] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_0_20px_rgba(59,130,246,0.3)] active:scale-[0.98] transition-all"
+            onClick={() =>
+              sidebarRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+            }
+            className="shrink-0 flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white active:scale-[0.98] transition-all min-h-[44px]"
+            style={{
+              borderRadius: 'var(--brand-radius)',
+              backgroundColor: 'var(--brand-primary)',
+              boxShadow: '0 0 20px color-mix(in srgb, var(--brand-primary) 30%, transparent)',
+            }}
           >
             <Ticket className="h-4 w-4" /> Get Tickets
           </button>
@@ -1246,47 +2020,133 @@ function EventPageInner({ orgSlug, eventSlug }: { orgSlug: string; eventSlug: st
 
 function EventSkeleton() {
   return (
-    <div className="min-h-screen bg-[#0a0f1e]">
-      <div className="relative w-full bg-gradient-to-br from-[#0f172a] to-[#1e1b4b]" style={{ height: 'clamp(280px, 42vw, 480px)' }}>
-        <div className="absolute inset-0 animate-pulse bg-[#111827]/50" />
+    <div className="min-h-screen" style={{ backgroundColor: 'var(--brand-bg, #0c1929)' }}>
+      <div
+        className="relative w-full"
+        style={{
+          height: 'clamp(280px, 42vw, 480px)',
+          background: `linear-gradient(135deg, var(--brand-bg-light, #112240), var(--brand-bg, #0c1929))`,
+        }}
+      >
+        <div
+          className="absolute inset-0 animate-pulse"
+          style={{
+            backgroundColor: 'color-mix(in srgb, var(--brand-bg-light, #112240) 50%, transparent)',
+          }}
+        />
       </div>
 
-      <div className="border-b border-[#1e293b]/60 bg-[#0a0f1e]">
-        <div className="mx-auto max-w-5xl flex items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
-          <div className="h-8 w-8 rounded-lg bg-[#1a2237] animate-pulse" />
+      <div
+        className="border-b"
+        style={{
+          borderColor: 'color-mix(in srgb, var(--brand-text, #fff) 8%, transparent)',
+          backgroundColor: 'var(--brand-bg, #0c1929)',
+        }}
+      >
+        <div className="mx-auto max-w-[1120px] flex items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
+          <div
+            className="h-8 w-8 rounded-lg animate-pulse"
+            style={{ backgroundColor: 'var(--brand-bg-light, #112240)' }}
+          />
           <div className="space-y-1.5 flex-1">
-            <div className="h-3.5 w-32 rounded bg-[#1a2237] animate-pulse" />
-            <div className="h-2.5 w-20 rounded bg-[#1a2237] animate-pulse" />
+            <div
+              className="h-3.5 w-32 rounded animate-pulse"
+              style={{ backgroundColor: 'var(--brand-bg-light, #112240)' }}
+            />
+            <div
+              className="h-2.5 w-20 rounded animate-pulse"
+              style={{ backgroundColor: 'var(--brand-bg-light, #112240)' }}
+            />
           </div>
         </div>
       </div>
 
-      <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="flex flex-col gap-8 lg:flex-row lg:gap-10 -mt-20 relative z-10">
-          <div className="flex-1 space-y-6">
+      <div className="mx-auto max-w-[1120px] px-4 py-8 sm:px-6 lg:px-8">
+        <div className="flex flex-col gap-6 lg:flex-row lg:gap-8 -mt-20 relative z-10">
+          <div className="flex-1 space-y-4">
             <div className="space-y-3">
               <div className="flex gap-2">
-                <div className="h-5 w-16 rounded-full bg-[#1a2237] animate-pulse" />
-                <div className="h-5 w-20 rounded-full bg-[#1a2237] animate-pulse" />
+                <div
+                  className="h-5 w-16 rounded-full animate-pulse"
+                  style={{ backgroundColor: 'var(--brand-bg-light, #112240)' }}
+                />
+                <div
+                  className="h-5 w-20 rounded-full animate-pulse"
+                  style={{ backgroundColor: 'var(--brand-bg-light, #112240)' }}
+                />
               </div>
-              <div className="h-10 w-3/4 rounded bg-[#1a2237] animate-pulse" />
+              <div
+                className="h-10 w-3/4 rounded animate-pulse"
+                style={{ backgroundColor: 'var(--brand-bg-light, #112240)' }}
+              />
             </div>
-            <div className="h-20 rounded-2xl bg-[#111827] animate-pulse" />
-            <div className="h-20 rounded-2xl bg-[#111827] animate-pulse" />
-            <div className="h-px bg-[#1e293b]" />
+            <div
+              className="h-20 rounded-lg animate-pulse"
+              style={{
+                backgroundColor:
+                  'color-mix(in srgb, var(--brand-bg-light, #112240) 80%, transparent)',
+              }}
+            />
+            <div
+              className="h-20 rounded-lg animate-pulse"
+              style={{
+                backgroundColor:
+                  'color-mix(in srgb, var(--brand-bg-light, #112240) 80%, transparent)',
+              }}
+            />
+            <div
+              className="h-px"
+              style={{
+                backgroundColor: 'color-mix(in srgb, var(--brand-text, #fff) 10%, transparent)',
+              }}
+            />
             <div className="space-y-2">
-              <div className="h-4 w-40 rounded bg-[#1a2237] animate-pulse" />
-              <div className="h-3 w-full rounded bg-[#1a2237] animate-pulse" />
-              <div className="h-3 w-5/6 rounded bg-[#1a2237] animate-pulse" />
-              <div className="h-3 w-2/3 rounded bg-[#1a2237] animate-pulse" />
+              <div
+                className="h-4 w-40 rounded animate-pulse"
+                style={{ backgroundColor: 'var(--brand-bg-light, #112240)' }}
+              />
+              <div
+                className="h-3 w-full rounded animate-pulse"
+                style={{ backgroundColor: 'var(--brand-bg-light, #112240)' }}
+              />
+              <div
+                className="h-3 w-5/6 rounded animate-pulse"
+                style={{ backgroundColor: 'var(--brand-bg-light, #112240)' }}
+              />
+              <div
+                className="h-3 w-2/3 rounded animate-pulse"
+                style={{ backgroundColor: 'var(--brand-bg-light, #112240)' }}
+              />
             </div>
           </div>
           <div className="w-full lg:w-[400px]">
-            <div className="rounded-2xl border border-[#1e293b] bg-[#111827] p-6 space-y-4">
-              <div className="h-5 w-28 rounded bg-[#1a2237] animate-pulse" />
-              <div className="h-16 rounded-2xl bg-[#1a2237] animate-pulse" />
-              <div className="h-16 rounded-2xl bg-[#1a2237] animate-pulse" />
-              <div className="h-12 rounded-xl bg-[#3b82f6]/20 animate-pulse" />
+            <div
+              className="rounded-lg border p-6 space-y-4"
+              style={{
+                borderColor: 'color-mix(in srgb, var(--brand-text, #fff) 12%, transparent)',
+                backgroundColor:
+                  'color-mix(in srgb, var(--brand-bg-light, #112240) 80%, transparent)',
+              }}
+            >
+              <div
+                className="h-5 w-28 rounded animate-pulse"
+                style={{ backgroundColor: 'var(--brand-bg-light, #112240)' }}
+              />
+              <div
+                className="h-16 rounded-lg animate-pulse"
+                style={{ backgroundColor: 'var(--brand-bg-light, #112240)' }}
+              />
+              <div
+                className="h-16 rounded-lg animate-pulse"
+                style={{ backgroundColor: 'var(--brand-bg-light, #112240)' }}
+              />
+              <div
+                className="h-10 rounded-lg animate-pulse"
+                style={{
+                  backgroundColor:
+                    'color-mix(in srgb, var(--brand-primary, #10b981) 20%, transparent)',
+                }}
+              />
             </div>
           </div>
         </div>
@@ -1299,17 +2159,41 @@ function EventSkeleton() {
 
 function NotFoundView() {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center px-4 text-center bg-[#0a0f1e]">
-      <div className="space-y-5">
-        <div className="relative mx-auto w-20 h-20">
-          <div className="absolute inset-0 rounded-full bg-[#1a2237] animate-pulse" />
-          <div className="relative w-20 h-20 rounded-full bg-[#111827] border border-[#1e293b] flex items-center justify-center">
-            <Ticket className="h-8 w-8 text-[#64748b]" />
+    <main
+      className="flex min-h-screen flex-col items-center justify-center px-4 text-center"
+      style={{ backgroundColor: 'var(--brand-bg, #0c1929)' }}
+    >
+      <div className="space-y-4">
+        <div className="relative mx-auto w-14 h-14">
+          <div
+            className="absolute inset-0 rounded-full animate-pulse"
+            style={{ backgroundColor: 'var(--brand-bg-light, #112240)' }}
+          />
+          <div
+            className="relative w-14 h-14 rounded-full border flex items-center justify-center"
+            style={{
+              backgroundColor:
+                'color-mix(in srgb, var(--brand-bg-light, #112240) 80%, transparent)',
+              borderColor: 'color-mix(in srgb, var(--brand-text, #fff) 12%, transparent)',
+            }}
+          >
+            <Ticket
+              className="h-8 w-8"
+              style={{ color: 'color-mix(in srgb, var(--brand-text, #fff) 45%, transparent)' }}
+            />
           </div>
         </div>
         <div className="space-y-2">
-          <h1 className="text-xl font-bold text-white tracking-tight">Event not found</h1>
-          <p className="max-w-xs text-sm text-[#64748b] leading-relaxed">
+          <h1
+            className="text-xl font-bold tracking-tight"
+            style={{ color: 'var(--brand-text, #fff)' }}
+          >
+            Event not found
+          </h1>
+          <p
+            className="max-w-xs text-sm leading-relaxed"
+            style={{ color: 'color-mix(in srgb, var(--brand-text, #fff) 45%, transparent)' }}
+          >
             This event may have ended, been cancelled, or the link may be incorrect.
           </p>
         </div>

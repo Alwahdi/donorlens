@@ -266,7 +266,7 @@ describe('AddDonorSheet', () => {
   // ─── Edit mode ───────────────────────────────────────────────────────────────
 
   it('renders "Edit Donor" title and "Save Changes" button when donorId is provided', () => {
-    render(<AddDonorSheet open={true} onClose={mockOnClose} donorId="donor-123" />);
+    render(<AddDonorSheet open={true} onClose={mockOnClose} donor={{ id: 'donor-123' } as any} />);
     expect(screen.getByText('Edit Donor')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /save changes/i })).toBeInTheDocument();
   });

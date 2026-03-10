@@ -27,6 +27,9 @@ export async function initializeEventHandlers(): Promise<void> {
   await import('./ontology/sync/relationship-sync.js');
   await import('./ontology/signals/signal-triggers.js');
 
+  // AI attribution handler (links AI recommendations to domain outcomes)
+  await import('./events/handlers/ai-attribution-handler.js');
+
   logger.info('Event handlers registered');
 }
 
@@ -47,6 +50,8 @@ export async function initializeJobWorkers(): Promise<void> {
   await import('./jobs/workers/campaign-lifecycle.worker.js');
   await import('./jobs/workers/event-lifecycle.worker.js');
   await import('./ontology/jobs/compute-signals.worker.js');
+  await import('./jobs/workers/outbox-poller.worker.js');
+  await import('./jobs/workers/insight-generator.worker.js');
 
   // Initialize scheduled/repeatable jobs
   const { initializeScheduledJobs } = await import('./jobs/scheduled-jobs.js');

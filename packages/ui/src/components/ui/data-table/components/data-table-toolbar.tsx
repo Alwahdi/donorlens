@@ -16,7 +16,7 @@ export function DataTableToolbar({ left, right, children }: DataTableToolbarProp
   if (!left && !right && !children) return null;
 
   return (
-    <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-border">
+    <div className="flex items-center justify-between gap-3 mb-4">
       <div className="flex items-center gap-2 flex-1">
         {left}
         {children}

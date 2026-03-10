@@ -96,7 +96,7 @@ describe('DonationService', () => {
       expect(mockCache.getOrSet).toHaveBeenCalledWith(
         expect.stringContaining(`donations:list:${ORG_ID}`),
         expect.any(Function),
-        300
+        30
       );
     });
 

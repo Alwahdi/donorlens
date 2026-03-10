@@ -46,7 +46,7 @@ export class WorkflowRepository {
       .select((eb: any) => eb.fn.countAll().as('count'))
       .executeTakeFirst();
 
-    const total = Number(countResult?.count || 0);
+    const total = Number((countResult as any)?.count || 0);
     const totalPages = Math.ceil(total / limit);
 
     const data = await dataQuery

@@ -12,8 +12,8 @@ queues.emails.process('check-event-reminders', async (_job: Job) => {
 
   const events = await db
     .selectFrom('events')
-    .where('start_date', '>=', in24h.toISOString())
-    .where('start_date', '<', in25h.toISOString())
+    .where('start_date', '>=', in24h.toISOString() as any)
+    .where('start_date', '<', in25h.toISOString() as any)
     .where('reminder_sent_at' as any, 'is', null)
     .select(['id', 'name', 'start_date', 'venue_name', 'is_virtual', 'virtual_url'])
     .execute();
@@ -31,10 +31,18 @@ queues.emails.process('check-event-reminders', async (_job: Job) => {
       .execute();
 
     const startDate = event.start_date
-      ? new Date(event.start_date).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
+      ? new Date(event.start_date).toLocaleDateString('en-US', {
+          weekday: 'long',
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+        })
       : 'TBD';
     const startTime = event.start_date
-      ? new Date(event.start_date).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
+      ? new Date(event.start_date).toLocaleTimeString('en-US', {
+          hour: '2-digit',
+          minute: '2-digit',
+        })
       : '';
     const venue = ((event as any).isVirtual ? 'Virtual Event' : (event as any).venueName) ?? 'TBD';
 
@@ -61,7 +69,10 @@ queues.emails.process('check-event-reminders', async (_job: Job) => {
       .where('id', '=', event.id)
       .execute();
 
-    logger.info({ eventId: event.id, attendeeCount: attendees.length }, 'Event reminder emails queued');
+    logger.info(
+      { eventId: event.id, attendeeCount: attendees.length },
+      'Event reminder emails queued'
+    );
   }
 });
 
@@ -100,6 +111,9 @@ queues.emails.process('check-post-event-followups', async (_job: Job) => {
       });
     }
 
-    logger.info({ eventId: e.id, attendeeCount: attendees.length }, 'Post-event followup emails queued');
+    logger.info(
+      { eventId: e.id, attendeeCount: attendees.length },
+      'Post-event followup emails queued'
+    );
   }
 });

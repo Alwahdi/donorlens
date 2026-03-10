@@ -7,29 +7,27 @@ import { CreatePledgeSheet } from '@/components/pledges/create-pledge-sheet';
 import {
   DataTable,
   Button,
+  AvatarNameCell,
+  CurrencyCell,
+  DateCell,
+  ProgressCell,
   type ColumnDef,
 } from '@dl/ui/components/ui';
 import { Plus, HandCoins } from 'lucide-react';
 import { StatCard } from '@/components/ui/stat-card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { cn } from '@dl/ui/lib/utils';
-import { formatCurrency, formatDate } from '@/lib/format';
+import { formatCurrency } from '@/lib/format';
 import { containerVariants, itemVariants } from '@/lib/motion';
 import { usePermissions } from '@/hooks/usePermissions';
 import { Permission } from '@/lib/permissions';
-import {
-  usePledgeListQuery,
-  usePledgeStatsQuery,
-  type Pledge,
-} from '@dl/api';
+import { usePledgeListQuery, usePledgeStatsQuery, type Pledge } from '@dl/api';
+import { useSavedViews } from '@/hooks/useSavedViews';
 
 type PledgeStatus = 'active' | 'fulfilled' | 'overdue' | 'cancelled' | 'written_off';
 type PledgeSchedule = 'one_time' | 'monthly' | 'quarterly' | 'annual';
 
-const STATUS_CONFIG: Record<
-  PledgeStatus,
-  { label: string; dot: string; badge: string }
-> = {
+const STATUS_CONFIG: Record<PledgeStatus, { label: string; dot: string; badge: string }> = {
   active: {
     label: 'Active',
     dot: 'bg-blue-500',
@@ -64,20 +62,6 @@ const SCHEDULE_LABELS: Record<PledgeSchedule, string> = {
   annual: 'Annual',
 };
 
-const AVATAR_COLORS = [
-  'bg-blue-500/10 text-blue-700 dark:text-blue-400',
-  'bg-violet-500/10 text-violet-700 dark:text-violet-400',
-  'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
-  'bg-amber-500/10 text-amber-700 dark:text-amber-400',
-  'bg-rose-500/10 text-rose-700 dark:text-rose-400',
-];
-
-function getAvatarColor(name: string): string {
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
-  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length]!;
-}
-
 function getInitials(first?: string, last?: string, email?: string): string {
   if (first || last) return `${(first ?? '')[0] ?? ''}${(last ?? '')[0] ?? ''}`.toUpperCase();
   return (email ?? '?')[0]!.toUpperCase();
@@ -93,6 +77,15 @@ export default function PledgesPage() {
   const { data: pledges = [], isLoading } = usePledgeListQuery({});
   const { data: stats } = usePledgeStatsQuery();
 
+  const savedViews = useSavedViews('pledges', () => ({
+    sorting: [],
+    columnFilters: [],
+    globalFilter: globalFilter ?? '',
+    columnVisibility: {},
+    columnOrder: [],
+    pagination: { pageIndex: 0, pageSize: 10 },
+  }));
+
   const columns: ColumnDef<Pledge>[] = [
     {
       id: 'donor',
@@ -100,25 +93,15 @@ export default function PledgesPage() {
       header: 'Donor',
       cell: ({ row }) => {
         const d = row.original;
-        const fullName = `${d.firstName ?? ''} ${d.lastName ?? ''}`.trim() || (d.email ?? 'Unknown');
-        const initials = getInitials(d.firstName, d.lastName, d.email);
+        const fullName =
+          `${d.firstName ?? ''} ${d.lastName ?? ''}`.trim() || (d.email ?? 'Unknown');
         return (
-          <div className="flex items-center gap-3 py-0.5">
-            <div
-              className={cn(
-                'flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold',
-                getAvatarColor(fullName)
-              )}
-            >
-              {initials}
-            </div>
-            <div className="flex min-w-0 flex-col">
-              <span className="truncate text-[13px] font-semibold text-foreground">{fullName}</span>
-              {d.email && (
-                <span className="truncate text-[11px] text-muted-foreground">{d.email}</span>
-              )}
-            </div>
-          </div>
+          <AvatarNameCell
+            name={fullName}
+            subtitle={d.email ?? undefined}
+            fallbackInitials={getInitials(d.firstName, d.lastName, d.email)}
+            href={`/dashboard/pledges/${d.id}`}
+          />
         );
       },
     },
@@ -126,47 +109,25 @@ export default function PledgesPage() {
       accessorKey: 'totalAmount',
       header: 'Total Amount',
       meta: { type: 'currency' as const },
-      cell: ({ row }) => (
-        <span className="text-[13px] font-semibold tabular-nums text-foreground">
-          {formatCurrency(row.original.totalAmount)}
-        </span>
-      ),
+      cell: ({ row }) => <CurrencyCell amount={Number(row.original.totalAmount)} />,
     },
     {
       accessorKey: 'paidAmount',
       header: 'Paid Amount',
       meta: { type: 'currency' as const },
-      cell: ({ row }) => (
-        <span className="text-[13px] tabular-nums text-foreground">
-          {formatCurrency(row.original.paidAmount)}
-        </span>
-      ),
+      cell: ({ row }) => <CurrencyCell amount={Number(row.original.paidAmount)} />,
     },
     {
       id: 'progress',
       header: 'Progress',
       cell: ({ row }) => {
-        const pct = Number(row.original.fulfillmentPct ?? (
-          Number(row.original.totalAmount) > 0
-            ? (Number(row.original.paidAmount) / Number(row.original.totalAmount)) * 100
-            : 0
-        ));
-        return (
-          <div className="flex items-center gap-2.5 min-w-[120px]">
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-              <div
-                className={cn(
-                  'h-full rounded-full transition-all',
-                  pct >= 100 ? 'bg-emerald-500' : pct > 0 ? 'bg-blue-500' : 'bg-muted-foreground/20'
-                )}
-                style={{ width: `${Math.min(pct, 100)}%` }}
-              />
-            </div>
-            <span className="text-[11px] tabular-nums text-muted-foreground w-10 text-right">
-              {pct.toFixed(0)}%
-            </span>
-          </div>
+        const pct = Number(
+          row.original.fulfillmentPct ??
+            (Number(row.original.totalAmount) > 0
+              ? (Number(row.original.paidAmount) / Number(row.original.totalAmount)) * 100
+              : 0)
         );
+        return <ProgressCell value={pct} className="min-w-[120px]" />;
       },
     },
     {
@@ -214,11 +175,7 @@ export default function PledgesPage() {
       accessorKey: 'startDate',
       header: 'Start Date',
       meta: { type: 'date' as const },
-      cell: ({ row }) => (
-        <span className="text-[12px] tabular-nums text-foreground">
-          {formatDate(row.original.startDate)}
-        </span>
-      ),
+      cell: ({ row }) => <DateCell date={row.original.startDate} />,
     },
   ];
 
@@ -234,7 +191,8 @@ export default function PledgesPage() {
         <div>
           <h1 className="text-[18px] font-semibold tracking-tight text-foreground">Pledges</h1>
           <p className="mt-0.5 text-[13px] text-muted-foreground">
-            {stats?.countByStatus?.active ?? 0} active pledges · {formatCurrency(stats?.totalPledgedActive ?? 0)} pledged
+            {stats?.countByStatus?.active ?? 0} active pledges ·{' '}
+            {formatCurrency(stats?.totalPledgedActive ?? 0)} pledged
           </p>
         </div>
         {canCreate && (
@@ -278,12 +236,7 @@ export default function PledgesPage() {
             accent="cyan"
             delay={0.2}
           />
-          <StatCard
-            title="Overdue"
-            value={stats?.overdueCount ?? 0}
-            accent="red"
-            delay={0.25}
-          />
+          <StatCard title="Overdue" value={stats?.overdueCount ?? 0} accent="red" delay={0.25} />
         </div>
       </motion.div>
 
@@ -294,9 +247,19 @@ export default function PledgesPage() {
           data={pledges}
           globalFilter={globalFilter}
           onGlobalFilterChange={setGlobalFilter}
+          enableUrlState
+          enableExport
+          exportFilename="pledges"
           onRowClick={(p) => router.push(`/dashboard/pledges/${p.id}`)}
           pagination={{ pageIndex: 0, pageSize: 10, pageSizeOptions: [10, 20, 50] }}
           loading={isLoading}
+          savedViews={savedViews.views}
+          activeViewId={savedViews.activeViewId}
+          onSelectView={savedViews.onSelectView}
+          onSaveView={savedViews.onSaveView}
+          onDeleteView={savedViews.onDeleteView}
+          onRenameView={savedViews.onRenameView}
+          enableColumnManager
           emptyState={
             <EmptyState
               icon={HandCoins}

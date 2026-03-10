@@ -30,7 +30,6 @@ const DEFAULT_EXCLUDE = [
   '/metrics',
   '/docs',
   '/swagger',
-  '/api/ai/chat/stream',
 ];
 
 export function generateCsrfToken(): string {

@@ -38,6 +38,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@dl/ui/components/ui/button';
 import { Input } from '@dl/ui/components/ui/input';
+import { DatePicker } from '@dl/ui/components/ui/date-picker';
 import { Textarea } from '@dl/ui/components/ui/textarea';
 import {
   Form,
@@ -438,7 +439,12 @@ function StepGoal({ form, onNext, onBack }: { form: any; onNext: () => void; onB
                 Start date <span className="text-red-500">*</span>
               </FormLabel>
               <FormControl>
-                <Input type="date" className="h-11" {...field} />
+                <DatePicker
+                  date={field.value ? new Date(field.value) : undefined}
+                  onSelect={(d) => field.onChange(d ? d.toISOString().slice(0, 10) : '')}
+                  placeholder="Pick a date"
+                  className="h-11"
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -451,7 +457,12 @@ function StepGoal({ form, onNext, onBack }: { form: any; onNext: () => void; onB
             <FormItem>
               <FormLabel>End date</FormLabel>
               <FormControl>
-                <Input type="date" className="h-11" {...field} />
+                <DatePicker
+                  date={field.value ? new Date(field.value) : undefined}
+                  onSelect={(d) => field.onChange(d ? d.toISOString().slice(0, 10) : '')}
+                  placeholder="Pick a date"
+                  className="h-11"
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -866,7 +877,12 @@ export function CreateCampaignWizard() {
                   <StepGoal form={form} onNext={() => setStep(3)} onBack={() => setStep(1)} />
                 )}
                 {step === 3 && (
-                  <StepSettings form={form} onNext={() => setStep(4)} onBack={() => setStep(2)} stripeReady={stripeReady} />
+                  <StepSettings
+                    form={form}
+                    onNext={() => setStep(4)}
+                    onBack={() => setStep(2)}
+                    stripeReady={stripeReady}
+                  />
                 )}
                 {step === 4 && (
                   <StepReview

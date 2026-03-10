@@ -1,62 +1,15 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useEditor, EditorContent } from '@tiptap/react';
-import StarterKit from '@tiptap/starter-kit';
-import Link from '@tiptap/extension-link';
-import Image from '@tiptap/extension-image';
-import Placeholder from '@tiptap/extension-placeholder';
-import {
-  Bold,
-  Italic,
-  Strikethrough,
-  Link as LinkIcon,
-  Unlink,
-  List,
-  ListOrdered,
-  Heading1,
-  Heading2,
-  Heading3,
-  ImageIcon,
-  Eye,
-  Code,
-} from 'lucide-react';
-import { Button } from '@dl/ui/components/ui';
-import { Separator } from '@dl/ui/components/ui/separator';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@dl/ui/components/ui/tooltip';
 import { cn } from '@dl/ui/lib/utils';
-import { MergeFieldDropdown } from './MergeFieldDropdown';
+import { createEditorExtensions } from './editor/extensions';
+import { EditorToolbar } from './editor/EditorToolbar';
+import { EditorBubbleMenu } from './editor/EditorBubbleMenu';
+import { EditorStatusBar } from './editor/EditorStatusBar';
 import { EmailPreview } from './EmailPreview';
-
-interface ToolbarButtonProps {
-  onClick: () => void;
-  isActive?: boolean;
-  disabled?: boolean;
-  tooltip: string;
-  children: React.ReactNode;
-}
-
-function ToolbarButton({ onClick, isActive, disabled, tooltip, children }: ToolbarButtonProps) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          type="button"
-          variant={isActive ? 'secondary' : 'ghost'}
-          size="icon"
-          onClick={onClick}
-          disabled={disabled}
-          className={cn('h-7 w-7', isActive && 'bg-muted')}
-        >
-          {children}
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent side="bottom" sideOffset={5}>
-        {tooltip}
-      </TooltipContent>
-    </Tooltip>
-  );
-}
+import { ErrorBoundary } from '@/components/ui/error-boundary';
+import { reportError } from '@/lib/error-reporting';
 
 export interface EmailEditorProps {
   value: string;
@@ -64,6 +17,10 @@ export interface EmailEditorProps {
   placeholder?: string;
   disabled?: boolean;
   className?: string;
+  showStatusBar?: boolean;
+  showBubbleMenu?: boolean;
+  showPreviewToggle?: boolean;
+  minHeight?: string;
 }
 
 export function EmailEditor({
@@ -72,6 +29,10 @@ export function EmailEditor({
   placeholder = 'Write your email content...',
   disabled = false,
   className,
+  showStatusBar = true,
+  showBubbleMenu = true,
+  showPreviewToggle = true,
+  minHeight = '240px',
 }: EmailEditorProps) {
   const [isFocused, setIsFocused] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
@@ -79,66 +40,71 @@ export function EmailEditor({
 
   const editor = useEditor({
     immediatelyRender: false,
-    extensions: [
-      StarterKit.configure({
-        heading: { levels: [1, 2, 3] },
-        codeBlock: false,
-      }),
-      Link.configure({
-        openOnClick: false,
-        HTMLAttributes: {
-          class: 'text-primary underline cursor-pointer',
-        },
-      }),
-      Image.configure({
-        HTMLAttributes: {
-          class: 'max-w-full h-auto rounded',
-        },
-        allowBase64: true,
-      }),
-      Placeholder.configure({
-        placeholder,
-        emptyEditorClass:
-          'before:content-[attr(data-placeholder)] before:text-muted-foreground before:pointer-events-none before:absolute before:top-0 before:left-0',
-      }),
-    ],
+    extensions: createEditorExtensions({ placeholder }),
     content: value || '',
     editable: !disabled,
     onUpdate: ({ editor }) => {
+      isInternalUpdate.current = true;
       onChange(editor.getHTML());
+      queueMicrotask(() => {
+        isInternalUpdate.current = false;
+      });
     },
     onFocus: () => setIsFocused(true),
     onBlur: () => setIsFocused(false),
     editorProps: {
       attributes: {
         class: cn(
-          'prose prose-sm dark:prose-invert max-w-none',
+          'prose prose-sm max-w-none',
+          'text-[13px] leading-[1.7] text-foreground/85',
+          'prose-headings:text-foreground/90 prose-headings:font-semibold',
+          'prose-p:text-foreground/80',
+          'prose-strong:text-foreground/90',
+          'prose-a:text-primary',
+          'prose-blockquote:text-muted-foreground prose-blockquote:border-border/50',
+          'prose-code:text-foreground/75',
           'focus:outline-none',
-          'min-h-[240px]',
           'px-4 py-3'
         ),
+        style: `min-height: ${minHeight}`,
+      },
+      handleDrop: (view, event) => {
+        const file = event.dataTransfer?.files?.[0];
+        if (file?.type.startsWith('image/')) {
+          event.preventDefault();
+          if (file.size > 2 * 1024 * 1024) return true;
+          const reader = new FileReader();
+          reader.onload = () => {
+            if (typeof reader.result === 'string') {
+              const { schema } = view.state;
+              const coordinates = view.posAtCoords({
+                left: event.clientX,
+                top: event.clientY,
+              });
+              if (coordinates) {
+                const node = schema.nodes.image.create({ src: reader.result });
+                const transaction = view.state.tr.insert(coordinates.pos, node);
+                view.dispatch(transaction);
+              }
+            }
+          };
+          reader.readAsDataURL(file);
+          return true;
+        }
+        return false;
       },
     },
   });
 
-  const handleLinkClick = useCallback(() => {
-    if (!editor) return;
-    const previousUrl = editor.getAttributes('link').href;
-    const url = window.prompt('Enter URL:', previousUrl || 'https://');
-    if (url === null) return;
-    if (url === '') {
-      editor.chain().focus().extendMarkRange('link').unsetLink().run();
-      return;
+  // Sync external value changes (e.g. template selection) into the editor
+  const isInternalUpdate = useRef(false);
+  useEffect(() => {
+    if (!editor || isInternalUpdate.current) return;
+    const currentHtml = editor.getHTML();
+    if (value !== currentHtml) {
+      editor.commands.setContent(value || '', { emitUpdate: false });
     }
-    editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
-  }, [editor]);
-
-  const handleImageClick = useCallback(() => {
-    if (!editor) return;
-    const url = window.prompt('Enter image URL:', 'https://');
-    if (!url) return;
-    editor.chain().focus().setImage({ src: url }).run();
-  }, [editor]);
+  }, [value, editor]);
 
   const handleInsertMergeField = useCallback(
     (field: string) => {
@@ -150,179 +116,74 @@ export function EmailEditor({
 
   if (showPreview) {
     return (
-      <div className={cn('space-y-2', className)}>
-        <div className="flex items-center justify-between">
-          <span className="text-[12px] font-medium text-muted-foreground">Preview</span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => setShowPreview(false)}
-            className="h-7 text-[12px]"
-          >
-            Back to Editor
-          </Button>
+      <ErrorBoundary compact onError={reportError}>
+        <div className={cn('space-y-2', className)}>
+          <div className="flex items-center justify-between">
+            <span className="text-[12px] font-medium text-muted-foreground">Preview</span>
+            <button
+              type="button"
+              className="text-[12px] font-medium text-primary hover:underline"
+              onClick={() => setShowPreview(false)}
+            >
+              Back to Editor
+            </button>
+          </div>
+          <EmailPreview html={value} />
         </div>
-        <EmailPreview html={value} />
-      </div>
+      </ErrorBoundary>
     );
   }
 
   return (
-    <div
-      className={cn(
-        'rounded-md border border-input bg-background',
-        'transition-colors duration-150',
-        isFocused && 'ring-1 ring-ring',
-        disabled && 'opacity-50 cursor-not-allowed',
-        className
-      )}
-    >
-      <TooltipProvider delayDuration={300}>
-        <div className="flex items-center justify-between border-b bg-muted/30 px-1.5 py-1">
-          <div className="flex items-center gap-0.5">
-            <ToolbarButton
-              onClick={() => editor?.chain().focus().toggleBold().run()}
-              isActive={editor?.isActive('bold')}
-              disabled={!editor?.can().chain().focus().toggleBold().run()}
-              tooltip="Bold (Ctrl+B)"
-            >
-              <Bold className="h-3.5 w-3.5" />
-            </ToolbarButton>
-
-            <ToolbarButton
-              onClick={() => editor?.chain().focus().toggleItalic().run()}
-              isActive={editor?.isActive('italic')}
-              disabled={!editor?.can().chain().focus().toggleItalic().run()}
-              tooltip="Italic (Ctrl+I)"
-            >
-              <Italic className="h-3.5 w-3.5" />
-            </ToolbarButton>
-
-            <ToolbarButton
-              onClick={() => editor?.chain().focus().toggleStrike().run()}
-              isActive={editor?.isActive('strike')}
-              disabled={!editor?.can().chain().focus().toggleStrike().run()}
-              tooltip="Strikethrough"
-            >
-              <Strikethrough className="h-3.5 w-3.5" />
-            </ToolbarButton>
-
-            <Separator orientation="vertical" className="mx-1 h-5" />
-
-            <ToolbarButton
-              onClick={handleLinkClick}
-              isActive={editor?.isActive('link')}
-              tooltip={editor?.isActive('link') ? 'Edit Link' : 'Add Link'}
-            >
-              <LinkIcon className="h-3.5 w-3.5" />
-            </ToolbarButton>
-
-            {editor?.isActive('link') && (
-              <ToolbarButton
-                onClick={() => editor.chain().focus().unsetLink().run()}
-                tooltip="Remove Link"
-              >
-                <Unlink className="h-3.5 w-3.5" />
-              </ToolbarButton>
-            )}
-
-            <ToolbarButton onClick={handleImageClick} tooltip="Insert Image">
-              <ImageIcon className="h-3.5 w-3.5" />
-            </ToolbarButton>
-
-            <Separator orientation="vertical" className="mx-1 h-5" />
-
-            <ToolbarButton
-              onClick={() => editor?.chain().focus().toggleBulletList().run()}
-              isActive={editor?.isActive('bulletList')}
-              tooltip="Bullet List"
-            >
-              <List className="h-3.5 w-3.5" />
-            </ToolbarButton>
-
-            <ToolbarButton
-              onClick={() => editor?.chain().focus().toggleOrderedList().run()}
-              isActive={editor?.isActive('orderedList')}
-              tooltip="Numbered List"
-            >
-              <ListOrdered className="h-3.5 w-3.5" />
-            </ToolbarButton>
-
-            <Separator orientation="vertical" className="mx-1 h-5" />
-
-            <ToolbarButton
-              onClick={() => editor?.chain().focus().toggleHeading({ level: 1 }).run()}
-              isActive={editor?.isActive('heading', { level: 1 })}
-              tooltip="Heading 1"
-            >
-              <Heading1 className="h-3.5 w-3.5" />
-            </ToolbarButton>
-
-            <ToolbarButton
-              onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()}
-              isActive={editor?.isActive('heading', { level: 2 })}
-              tooltip="Heading 2"
-            >
-              <Heading2 className="h-3.5 w-3.5" />
-            </ToolbarButton>
-
-            <ToolbarButton
-              onClick={() => editor?.chain().focus().toggleHeading({ level: 3 }).run()}
-              isActive={editor?.isActive('heading', { level: 3 })}
-              tooltip="Heading 3"
-            >
-              <Heading3 className="h-3.5 w-3.5" />
-            </ToolbarButton>
-
-            <Separator orientation="vertical" className="mx-1 h-5" />
-
-            <MergeFieldDropdown onSelect={handleInsertMergeField} />
-          </div>
-
-          <div className="flex items-center gap-0.5">
-            <ToolbarButton
-              onClick={() => setShowSource(!showSource)}
-              isActive={showSource}
-              tooltip="View Source"
-            >
-              <Code className="h-3.5 w-3.5" />
-            </ToolbarButton>
-            <ToolbarButton
-              onClick={() => setShowPreview(true)}
-              tooltip="Preview Email"
-            >
-              <Eye className="h-3.5 w-3.5" />
-            </ToolbarButton>
-          </div>
-        </div>
-      </TooltipProvider>
-
-      {showSource ? (
-        <textarea
-          className="w-full min-h-[240px] px-4 py-3 font-mono text-[12px] bg-background text-foreground focus:outline-none resize-y"
-          value={value}
-          onChange={(e) => {
-            onChange(e.target.value);
-            editor?.commands.setContent(e.target.value, { emitUpdate: false });
-          }}
-          disabled={disabled}
+    <ErrorBoundary compact onError={reportError}>
+      <div
+        className={cn(
+          'flex flex-col rounded-lg border border-input bg-card overflow-hidden',
+          'transition-colors duration-150',
+          isFocused && 'ring-1 ring-ring border-ring',
+          disabled && 'opacity-50 cursor-not-allowed',
+          className
+        )}
+      >
+        <EditorToolbar
+          editor={editor}
+          showSource={showSource}
+          onToggleSource={() => setShowSource(!showSource)}
+          showPreview={showPreview}
+          onTogglePreview={showPreviewToggle ? () => setShowPreview(true) : undefined}
+          onInsertMergeField={handleInsertMergeField}
         />
-      ) : (
-        <div
-          className={cn(
-            '[&_.ProseMirror]:min-h-[240px]',
-            '[&_.ProseMirror]:h-full',
-            '[&_.ProseMirror.is-editor-empty]:before:content-[attr(data-placeholder)]',
-            '[&_.ProseMirror.is-editor-empty]:before:text-muted-foreground',
-            '[&_.ProseMirror.is-editor-empty]:before:pointer-events-none',
-            '[&_.ProseMirror.is-editor-empty]:before:float-left',
-            '[&_.ProseMirror.is-editor-empty]:before:h-0'
-          )}
-        >
-          <EditorContent editor={editor} />
-        </div>
-      )}
-    </div>
+
+        {showSource ? (
+          <textarea
+            className="w-full px-4 py-3 font-mono text-[12px] bg-card text-foreground focus:outline-none resize-y"
+            style={{ minHeight }}
+            value={value}
+            onChange={(e) => {
+              onChange(e.target.value);
+              editor?.commands.setContent(e.target.value, { emitUpdate: false });
+            }}
+            disabled={disabled}
+          />
+        ) : (
+          <div
+            className={cn(
+              'flex-1 min-h-0 overflow-y-auto',
+              '[&_.ProseMirror]:min-h-full',
+              '[&_.ProseMirror.is-editor-empty]:before:content-[attr(data-placeholder)]',
+              '[&_.ProseMirror.is-editor-empty]:before:text-muted-foreground/60',
+              '[&_.ProseMirror.is-editor-empty]:before:pointer-events-none',
+              '[&_.ProseMirror.is-editor-empty]:before:float-left',
+              '[&_.ProseMirror.is-editor-empty]:before:h-0'
+            )}
+          >
+            {editor && showBubbleMenu && <EditorBubbleMenu editor={editor} />}
+            <EditorContent editor={editor} />
+          </div>
+        )}
+
+        {showStatusBar && <EditorStatusBar editor={editor} />}
+      </div>
+    </ErrorBoundary>
   );
 }

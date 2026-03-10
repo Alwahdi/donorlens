@@ -14,6 +14,11 @@ export interface ActionDef<TData> {
   isAvailable?: (row: TData) => boolean;
   /** Whether this action is disabled (visible but greyed out) */
   isDisabled?: (row: TData) => boolean;
+  /** Confirmation dialog before executing */
+  confirm?: {
+    title: string;
+    description: string | ((row: TData) => string);
+  };
   onAction: (row: TData) => void | Promise<void>;
 }
 

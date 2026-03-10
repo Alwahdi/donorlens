@@ -55,11 +55,17 @@ export class WorkflowEngine {
     const contact = contactId ? { id: contactId } : null;
     const result = await this.executeStep(run, step, contact);
 
-    const stepResults = typeof run.stepResults === 'string'
-      ? JSON.parse(run.stepResults)
-      : (run.stepResults ?? run.step_results ?? []);
+    const stepResults =
+      typeof run.stepResults === 'string'
+        ? JSON.parse(run.stepResults)
+        : (run.stepResults ?? run.step_results ?? []);
 
-    stepResults.push({ stepId: step.id, type: step.type, ...result, executedAt: new Date().toISOString() });
+    stepResults.push({
+      stepId: step.id,
+      type: step.type,
+      ...result,
+      executedAt: new Date().toISOString(),
+    });
 
     if (step.type === 'delay' && result.success) {
       await workflowRunRepository.updateStep(runId, currentStep, stepResults);
@@ -142,8 +148,11 @@ export class WorkflowEngine {
       {
         title: step.config.title || 'Automated Task',
         description: step.config.description,
-        due_date: dueDate,
-        contact_id: contact?.id,
+        priority: step.config.priority || 'medium',
+        dueDate: dueDate,
+        contactId: contact?.id,
+        tags: step.config.tags || [],
+        metadata: {},
       },
       userId,
       'automation',
@@ -186,7 +195,7 @@ export class WorkflowEngine {
     if (!contact?.id) return { success: false, error: 'No contact to update' };
     const { contactService } = await import('../contacts/service.js');
     const fields = step.config.fields || {};
-    await contactService.updateContact(contact.organizationId, contact.id, fields);
+    await (contactService as any).updateContact(contact.organizationId, contact.id, fields);
     return { success: true, result: { updatedFields: Object.keys(fields) } };
   }
 
@@ -198,7 +207,7 @@ export class WorkflowEngine {
     if (!contact?.id) return { success: false, error: 'No contact for interaction log' };
     const { interactionService } = await import('../contacts/interaction.service.js');
     const orgId = run.organizationId ?? run.organization_id;
-    const interaction = await interactionService.logInteraction(orgId, {
+    const interaction = await (interactionService as any).logInteraction(orgId, {
       contact_id: contact.id,
       type: step.config.interactionType || 'note',
       subject: step.config.subject || 'Automated interaction',

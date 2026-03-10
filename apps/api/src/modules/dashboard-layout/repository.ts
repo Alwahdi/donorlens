@@ -23,14 +23,14 @@ export async function upsertLayout(
       user_id: userId,
       organization_id: organizationId,
       name: 'default',
-      widgets: JSON.stringify(widgets),
-      global_filters: JSON.stringify(globalFilters),
+      widgets: JSON.stringify(widgets) as any,
+      global_filters: JSON.stringify(globalFilters) as any,
       is_default: false,
     })
     .onConflict((oc) =>
       oc.columns(['user_id', 'organization_id', 'name']).doUpdateSet({
-        widgets: JSON.stringify(widgets),
-        global_filters: JSON.stringify(globalFilters),
+        widgets: JSON.stringify(widgets) as any,
+        global_filters: JSON.stringify(globalFilters) as any,
         is_default: false,
         updated_at: new Date(),
       })
@@ -75,14 +75,14 @@ export async function saveTemplate(
       user_id: userId,
       organization_id: organizationId,
       name: templateName,
-      widgets: JSON.stringify(widgets),
-      global_filters: JSON.stringify({ description }),
+      widgets: JSON.stringify(widgets) as any,
+      global_filters: JSON.stringify({ description }) as any,
       is_default: false,
     })
     .onConflict((oc) =>
       oc.columns(['user_id', 'organization_id', 'name']).doUpdateSet({
-        widgets: JSON.stringify(widgets),
-        global_filters: JSON.stringify({ description }),
+        widgets: JSON.stringify(widgets) as any,
+        global_filters: JSON.stringify({ description }) as any,
         is_default: false,
         updated_at: new Date(),
       })
@@ -91,11 +91,7 @@ export async function saveTemplate(
     .executeTakeFirstOrThrow();
 }
 
-export async function deleteTemplate(
-  userId: string,
-  organizationId: string,
-  templateName: string
-) {
+export async function deleteTemplate(userId: string, organizationId: string, templateName: string) {
   return db
     .deleteFrom('dashboard_layouts')
     .where('user_id', '=', userId)

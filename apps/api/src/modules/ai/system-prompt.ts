@@ -1,3 +1,5 @@
+import { getPromptPersonalization } from '../ai-intelligence/prompt-personalizer.js';
+
 export const TOOL_LABELS: Record<string, string> = {
   search_contacts: 'Search Contacts',
   get_contact_details: 'Get Contact Details',
@@ -96,13 +98,28 @@ At the end of every response, append a hidden suggestions block on its own line:
 \`<!--SUGGESTIONS:["suggestion 1","suggestion 2","suggestion 3"]-->\`
 Include 2-3 specific, actionable next steps relevant to the current context. Be concrete (e.g., "View their donation history" not "Learn more").`;
 
-export function buildSystemPrompt(context?: {
+export async function buildSystemPrompt(context?: {
   pagePath?: string;
   entityType?: string;
   entityId?: string;
-}): string {
+  organizationId?: string;
+}): Promise<string> {
+  let prompt = SYSTEM_PROMPT;
+
+  // Inject org-specific personalization from feedback
+  if (context?.organizationId) {
+    try {
+      const personalization = await getPromptPersonalization(context.organizationId);
+      if (personalization) {
+        prompt += personalization;
+      }
+    } catch {
+      // Non-fatal: use base prompt if personalization fails
+    }
+  }
+
   if (!context?.pagePath && !context?.entityType) {
-    return SYSTEM_PROMPT;
+    return prompt;
   }
 
   const contextLines: string[] = ['', '## [Context]'];
@@ -120,8 +137,8 @@ export function buildSystemPrompt(context?: {
     'Use this context to scope your tool calls appropriately.',
     'If the user asks about "this donor", "this campaign", "stats", or any data without specifying an entity, default to using the entity ID and type from context.',
     'For example: on a campaign page, "show me stats" means stats for THIS campaign — call get_donation_stats with entityType="campaign" and the entityId from context.',
-    'Similarly: on an event page, "how is this going" means THIS event — call analyze_event with the entityId from context.',
+    'Similarly: on an event page, "how is this going" means THIS event — call analyze_event with the entityId from context.'
   );
 
-  return SYSTEM_PROMPT + contextLines.join('\n');
+  return prompt + contextLines.join('\n');
 }

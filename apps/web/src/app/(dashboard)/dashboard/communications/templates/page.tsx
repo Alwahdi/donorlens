@@ -31,6 +31,8 @@ import {
   AlertTriangle,
   RefreshCw,
   Hash,
+  Sparkles,
+  Download,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -47,6 +49,10 @@ import type {
   EmailTemplateListFilters,
 } from '@dl/api';
 import { formatDate } from '@/lib/format';
+import {
+  STARTER_TEMPLATES,
+  type StarterTemplate,
+} from '@/components/communications/compose/email-templates';
 
 const CATEGORIES: { value: EmailTemplateCategory | 'all'; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -90,8 +96,7 @@ function useEmailTemplateListQuery(filters: EmailTemplateListFilters = {}) {
 function useTemplateMutations() {
   const queryClient = useQueryClient();
 
-  const invalidate = () =>
-    queryClient.invalidateQueries({ queryKey: ['email-templates'] });
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ['email-templates'] });
 
   const createTemplate = useMutation({
     mutationFn: async (data: CreateEmailTemplateInput) => {
@@ -121,7 +126,10 @@ function useTemplateMutations() {
 }
 
 function stripHtml(html: string): string {
-  return html.replace(/<[^>]*>/g, '').trim().slice(0, 120);
+  return html
+    .replace(/<[^>]*>/g, '')
+    .trim()
+    .slice(0, 120);
 }
 
 interface TemplateFormState {
@@ -157,9 +165,7 @@ function TemplateCard({
     <div className="group rounded-lg border border-border/60 bg-card p-4 transition-colors hover:bg-muted/30">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <h3 className="text-[14px] font-semibold text-foreground truncate">
-            {template.name}
-          </h3>
+          <h3 className="text-[14px] font-semibold text-foreground truncate">{template.name}</h3>
           {template.description && (
             <p className="mt-0.5 text-[12px] text-muted-foreground truncate">
               {template.description}
@@ -213,7 +219,8 @@ function TemplateCard({
 export default function TemplatesPage() {
   const router = useRouter();
   const [categoryFilter, setCategoryFilter] = useState<EmailTemplateCategory | 'all'>('all');
-  const filters: EmailTemplateListFilters = categoryFilter === 'all' ? {} : { category: categoryFilter };
+  const filters: EmailTemplateListFilters =
+    categoryFilter === 'all' ? {} : { category: categoryFilter };
   const { data: templates = [], isLoading, isError, refetch } = useEmailTemplateListQuery(filters);
   const { createTemplate, updateTemplate, deleteTemplate } = useTemplateMutations();
 
@@ -284,9 +291,33 @@ export default function TemplatesPage() {
     setDeleteTarget(null);
   };
 
-  const handleUse = (t: EmailTemplate) => {
-    router.push(`/dashboard/communications/new?templateId=${t.id}`);
+  const handleUse = (t: EmailTemplate | StarterTemplate) => {
+    if ('id' in t && !t.id.startsWith('starter-')) {
+      router.push(`/dashboard/communications/new?templateId=${t.id}`);
+    } else {
+      router.push(`/dashboard/communications/new?starter=${t.id}`);
+    }
   };
+
+  const handleSaveStarter = async (starter: StarterTemplate) => {
+    try {
+      await createTemplate.mutateAsync({
+        name: starter.name,
+        description: starter.description,
+        category: starter.category,
+        subject: starter.subject || undefined,
+        html_content: starter.htmlContent,
+      });
+      toast.success(`"${starter.name}" saved to your templates`);
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to save template');
+    }
+  };
+
+  const filteredStarters = useMemo(() => {
+    if (categoryFilter === 'all') return STARTER_TEMPLATES;
+    return STARTER_TEMPLATES.filter((s) => s.category === categoryFilter);
+  }, [categoryFilter]);
 
   return (
     <motion.div
@@ -335,10 +366,7 @@ export default function TemplatesPage() {
         {isLoading ? (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {Array.from({ length: 6 }).map((_, i) => (
-              <div
-                key={i}
-                className="h-44 agent-shimmer rounded-lg border border-border/60"
-              />
+              <div key={i} className="h-44 agent-shimmer rounded-lg border border-border/60" />
             ))}
           </div>
         ) : isError ? (
@@ -377,12 +405,79 @@ export default function TemplatesPage() {
         )}
       </motion.div>
 
+      {/* Starter Templates */}
+      {filteredStarters.length > 0 && (
+        <motion.div variants={itemVariants} className="space-y-3">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-4 w-4 text-amber-500" />
+            <h2 className="text-[15px] font-semibold text-foreground">Starter Templates</h2>
+            <span className="text-[12px] text-muted-foreground">
+              Built-in templates to get you started quickly
+            </span>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {filteredStarters.map((starter) => {
+              const badgeCls = CATEGORY_BADGE[starter.category] ?? CATEGORY_BADGE.general;
+              return (
+                <div
+                  key={starter.id}
+                  className="group rounded-lg border border-border/60 bg-card p-4 transition-colors hover:bg-muted/30"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-[14px] font-semibold text-foreground truncate">
+                        {starter.name}
+                      </h3>
+                      <p className="mt-0.5 text-[12px] text-muted-foreground">
+                        {starter.description}
+                      </p>
+                    </div>
+                    <span
+                      className={cn(
+                        'inline-flex shrink-0 items-center rounded-md border px-2 py-0.5 text-[11px] font-medium capitalize',
+                        badgeCls
+                      )}
+                    >
+                      {starter.category.replace(/-/g, ' ')}
+                    </span>
+                  </div>
+                  {starter.subject && (
+                    <p className="mt-2 text-[11px] text-muted-foreground truncate">
+                      <span className="font-medium">Subject:</span> {starter.subject}
+                    </p>
+                  )}
+                  <div className="mt-3 flex items-center gap-1.5 border-t border-border/40 pt-3">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-7 text-[12px]"
+                      onClick={() => handleUse(starter)}
+                    >
+                      <ArrowRight className="mr-1 h-3 w-3" />
+                      Use
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 text-[12px]"
+                      onClick={() => handleSaveStarter(starter)}
+                      disabled={createTemplate.isPending}
+                    >
+                      <Download className="mr-1 h-3 w-3" />
+                      Save to My Templates
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </motion.div>
+      )}
+
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>
-              {editingTemplate ? 'Edit Template' : 'Create Template'}
-            </DialogTitle>
+            <DialogTitle>{editingTemplate ? 'Edit Template' : 'Create Template'}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="grid gap-4 sm:grid-cols-2">

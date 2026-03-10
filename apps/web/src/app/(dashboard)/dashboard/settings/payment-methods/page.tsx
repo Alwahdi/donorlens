@@ -3,14 +3,7 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { toast } from 'sonner';
-import {
-  CreditCard,
-  Landmark,
-  Banknote,
-  FileCheck,
-  Save,
-  ArrowLeft,
-} from 'lucide-react';
+import { CreditCard, Landmark, Banknote, FileCheck, Save, ArrowLeft } from 'lucide-react';
 import { Button } from '@dl/ui/components/ui/button';
 import { Input } from '@dl/ui/components/ui/input';
 import { Textarea } from '@dl/ui/components/ui/textarea';
@@ -21,6 +14,7 @@ import { useOrgPaymentMethodsQuery, useOfflinePaymentMutations } from '@dl/api';
 import type { OrgPaymentMethodConfig, PaymentMethodType } from '@dl/api';
 import Link from 'next/link';
 import { AgentDots } from '@/components/ui/agent-loader';
+import { ContentAssistButton } from '@/components/content-assist';
 import { containerVariants, itemVariants } from '@/lib/motion';
 
 interface MethodMeta {
@@ -31,30 +25,63 @@ interface MethodMeta {
 }
 
 const METHODS: MethodMeta[] = [
-  { key: 'stripe_card', label: 'Credit/Debit Card', icon: <CreditCard className="h-4 w-4" />, fields: [] },
-  { key: 'stripe_ach', label: 'ACH Bank Transfer', icon: <Landmark className="h-4 w-4" />, fields: [] },
-  { key: 'zelle', label: 'Zelle', icon: <Banknote className="h-4 w-4" />, fields: ['accountIdentifier', 'instructions'] },
-  { key: 'venmo', label: 'Venmo', icon: <Banknote className="h-4 w-4" />, fields: ['accountIdentifier', 'instructions'] },
-  { key: 'paypal', label: 'PayPal', icon: <Banknote className="h-4 w-4" />, fields: ['accountIdentifier', 'instructions'] },
+  {
+    key: 'stripe_card',
+    label: 'Credit/Debit Card',
+    icon: <CreditCard className="h-4 w-4" />,
+    fields: [],
+  },
+  {
+    key: 'stripe_ach',
+    label: 'ACH Bank Transfer',
+    icon: <Landmark className="h-4 w-4" />,
+    fields: [],
+  },
+  {
+    key: 'zelle',
+    label: 'Zelle',
+    icon: <Banknote className="h-4 w-4" />,
+    fields: ['accountIdentifier', 'instructions'],
+  },
+  {
+    key: 'venmo',
+    label: 'Venmo',
+    icon: <Banknote className="h-4 w-4" />,
+    fields: ['accountIdentifier', 'instructions'],
+  },
+  {
+    key: 'paypal',
+    label: 'PayPal',
+    icon: <Banknote className="h-4 w-4" />,
+    fields: ['accountIdentifier', 'instructions'],
+  },
   { key: 'cash', label: 'Cash', icon: <Banknote className="h-4 w-4" />, fields: ['instructions'] },
-  { key: 'check', label: 'Check', icon: <FileCheck className="h-4 w-4" />, fields: ['checkPayableTo', 'checkMailAddress', 'instructions'] },
+  {
+    key: 'check',
+    label: 'Check',
+    icon: <FileCheck className="h-4 w-4" />,
+    fields: ['checkPayableTo', 'checkMailAddress', 'instructions'],
+  },
 ];
 
-type ConfigState = Record<PaymentMethodType, {
-  enabled: boolean;
-  displayName: string;
-  instructions: string;
-  accountIdentifier: string;
-  checkPayableTo: string;
-  checkMailAddress: string;
-}>;
+type ConfigState = Record<
+  PaymentMethodType,
+  {
+    enabled: boolean;
+    displayName: string;
+    instructions: string;
+    accountIdentifier: string;
+    checkPayableTo: string;
+    checkMailAddress: string;
+  }
+>;
 
 function buildInitialState(existing: OrgPaymentMethodConfig[]): ConfigState {
   const state: any = {};
   for (const m of METHODS) {
     const ex = existing.find((e) => e.method === m.key);
     state[m.key] = {
-      enabled: ex?.enabled ?? (m.key === 'stripe_card'),
+      enabled: ex?.enabled ?? m.key === 'stripe_card',
       displayName: ex?.displayName ?? '',
       instructions: ex?.instructions ?? '',
       accountIdentifier: ex?.accountIdentifier ?? '',
@@ -85,10 +112,14 @@ export default function PaymentMethodsSettingsPage() {
   }
 
   const updateField = (method: PaymentMethodType, field: string, value: any) => {
-    setConfigs((prev) => prev ? {
-      ...prev,
-      [method]: { ...prev[method], [field]: value },
-    } : prev);
+    setConfigs((prev) =>
+      prev
+        ? {
+            ...prev,
+            [method]: { ...prev[method], [field]: value },
+          }
+        : prev
+    );
   };
 
   const handleSave = async () => {
@@ -135,10 +166,7 @@ export default function PaymentMethodsSettingsPage() {
         {METHODS.map((m) => {
           const c = configs[m.key];
           return (
-            <div
-              key={m.key}
-              className="rounded-xl border bg-card overflow-hidden"
-            >
+            <div key={m.key} className="rounded-xl border bg-card overflow-hidden">
               <div className="flex items-center justify-between px-4 py-3">
                 <div className="flex items-center gap-3">
                   <div className="text-muted-foreground">{m.icon}</div>
@@ -160,16 +188,24 @@ export default function PaymentMethodsSettingsPage() {
                   {m.fields.includes('accountIdentifier') && (
                     <div className="space-y-1">
                       <Label className="text-[12px]">
-                        {m.key === 'zelle' ? 'Zelle Email or Phone' :
-                         m.key === 'venmo' ? 'Venmo @Username' :
-                         m.key === 'paypal' ? 'PayPal Email' : 'Account'}
+                        {m.key === 'zelle'
+                          ? 'Zelle Email or Phone'
+                          : m.key === 'venmo'
+                            ? 'Venmo @Username'
+                            : m.key === 'paypal'
+                              ? 'PayPal Email'
+                              : 'Account'}
                       </Label>
                       <Input
                         className="h-8 text-[13px]"
                         placeholder={
-                          m.key === 'zelle' ? 'donations@org.com or (555) 123-4567' :
-                          m.key === 'venmo' ? '@OrgName' :
-                          m.key === 'paypal' ? 'donations@org.com' : ''
+                          m.key === 'zelle'
+                            ? 'donations@org.com or (555) 123-4567'
+                            : m.key === 'venmo'
+                              ? '@OrgName'
+                              : m.key === 'paypal'
+                                ? 'donations@org.com'
+                                : ''
                         }
                         value={c.accountIdentifier}
                         onChange={(e) => updateField(m.key, 'accountIdentifier', e.target.value)}
@@ -200,7 +236,14 @@ export default function PaymentMethodsSettingsPage() {
                   )}
                   {m.fields.includes('instructions') && (
                     <div className="space-y-1">
-                      <Label className="text-[12px]">Instructions for donors</Label>
+                      <div className="flex items-center justify-between">
+                        <Label className="text-[12px]">Instructions for donors</Label>
+                        <ContentAssistButton
+                          recipeId="payment-instructions"
+                          context={{ methodName: m.label }}
+                          onAccept={(text) => updateField(m.key, 'instructions', text)}
+                        />
+                      </div>
                       <Textarea
                         className="text-[13px] min-h-[60px] resize-none"
                         placeholder="Additional instructions..."

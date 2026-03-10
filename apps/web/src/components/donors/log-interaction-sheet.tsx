@@ -27,6 +27,7 @@ import { DatePicker } from '@dl/ui/components/ui/date-picker';
 import { toast } from 'sonner';
 import { EntityFormSheet } from '@/components/ui/entity-form-sheet';
 import { useInteractionMutations, type InteractionType } from '@dl/api';
+import { ContentAssistButton } from '@/components/content-assist';
 
 const interactionFormSchema = z.object({
   type: z.enum(['call', 'email', 'meeting', 'note', 'task']),
@@ -171,7 +172,19 @@ export function LogInteractionSheet({
           name="description"
           render={({ field }) => (
             <FormItem>
-              <FormLabel className="text-[12px]">Description</FormLabel>
+              <div className="flex items-center justify-between">
+                <FormLabel className="text-[12px]">Description</FormLabel>
+                <ContentAssistButton
+                  recipeId="interaction-notes"
+                  context={{
+                    type: form.getValues('type'),
+                    subject: form.getValues('subject'),
+                    donorName: '',
+                  }}
+                  onAccept={(text) => form.setValue('description', text)}
+                  disabled={!form.getValues('subject')}
+                />
+              </div>
               <FormControl>
                 <Textarea
                   placeholder="Details about this interaction…"

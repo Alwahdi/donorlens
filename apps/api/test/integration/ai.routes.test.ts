@@ -40,7 +40,7 @@ vi.mock('../../src/infrastructure/ai/providers/anthropic.js', () => ({
   anthropic: mockAnthropic,
 }));
 
-vi.mock('../../src/infrastructure/ai/agent-tools.js', () => ({
+vi.mock('../../src/infrastructure/ai/tools/index.js', () => ({
   executeToolCall: vi.fn().mockResolvedValue({ result: 'tool-result' }),
   CRM_TOOLS: [
     {

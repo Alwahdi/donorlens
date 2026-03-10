@@ -19,9 +19,9 @@ import { InfoTooltip } from '../../info-tooltip';
 
 function SortIndicator<TData, TValue>({ column }: { column: Column<TData, TValue> }) {
   const sorted = column.getIsSorted();
-  if (sorted === 'asc') return <ArrowUp className="h-3.5 w-3.5 text-foreground" />;
-  if (sorted === 'desc') return <ArrowDown className="h-3.5 w-3.5 text-foreground" />;
-  return <ArrowUpDown className="h-3.5 w-3.5 opacity-40" />;
+  if (sorted === 'asc') return <ArrowUp className="h-3 w-3 text-foreground/70" />;
+  if (sorted === 'desc') return <ArrowDown className="h-3 w-3 text-foreground/70" />;
+  return <ArrowUpDown className="h-3 w-3 opacity-0 group-hover/th:opacity-30 transition-opacity" />;
 }
 
 // ---------------------------------------------------------------------------
@@ -63,12 +63,14 @@ function ColumnFilter<TData, TValue>({ column }: { column: Column<TData, TValue>
       <PopoverTrigger asChild>
         <button
           className={cn(
-            'ml-1 p-2 rounded-md hover:bg-muted/80 transition-colors min-h-8 min-w-8 flex items-center justify-center',
-            hasFilter && 'text-primary bg-primary/10'
+            'ml-0.5 p-1 rounded transition-all min-h-6 min-w-6 flex items-center justify-center',
+            hasFilter
+              ? 'text-primary bg-primary/10'
+              : 'opacity-0 group-hover/th:opacity-40 hover:!opacity-100 hover:bg-muted/50'
           )}
           title="Filter"
         >
-          <SlidersHorizontal className="h-4 w-4" />
+          <SlidersHorizontal className="h-3 w-3" />
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-48 p-2" align="start">

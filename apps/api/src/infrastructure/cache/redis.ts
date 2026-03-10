@@ -21,6 +21,7 @@ export interface CacheService {
   get<T>(key: string): Promise<T | null>;
   set(key: string, value: unknown, ttl?: number): Promise<void>;
   del(key: string): Promise<void>;
+  delete(key: string): Promise<void>;
   has(key: string): Promise<boolean>;
   clear(pattern?: string): Promise<void>;
   deletePattern(pattern: string): Promise<void>;
@@ -129,6 +130,10 @@ class RedisCacheService implements CacheService {
     } catch (error) {
       logger.error({ err: error, key }, 'Cache delete failed');
     }
+  }
+
+  async delete(key: string): Promise<void> {
+    return this.del(key);
   }
 
   async has(key: string): Promise<boolean> {
@@ -266,6 +271,10 @@ class InMemoryCacheService implements CacheService {
 
   async del(key: string): Promise<void> {
     this.cache.delete(this.buildKey(key));
+  }
+
+  async delete(key: string): Promise<void> {
+    return this.del(key);
   }
 
   async has(key: string): Promise<boolean> {

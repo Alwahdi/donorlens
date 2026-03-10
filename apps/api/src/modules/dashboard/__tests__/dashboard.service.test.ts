@@ -72,8 +72,8 @@ const defaultResults: Record<string, any> = {
     { name: 'Spring Drive', raisedAmount: '10000' },
   ],
   donorSegments: [
-    { segment: 'active', donors: '20', amount: '40000' },
-    { segment: 'lapsed', donors: '5', amount: '10000' },
+    { donor_status: 'active', donors: '20', amount: '40000' },
+    { donor_status: 'lapsed', donors: '5', amount: '10000' },
   ],
   activeCampaigns: { count: '3' },
   upcomingEvents: { count: '2' },
@@ -254,7 +254,7 @@ describe('dashboard stats route', () => {
     expect(mockGetOrSet).toHaveBeenCalledWith(
       `dashboard:stats:${ORG_ID}`,
       expect.any(Function),
-      300
+      30
     );
   });
 
@@ -295,7 +295,7 @@ describe('dashboard stats route', () => {
   it('maps null donor segment to "unknown"', async () => {
     dbMock = createDbMock({
       ...defaultResults,
-      donorSegments: [{ segment: null, donors: '2', amount: '100' }],
+      donorSegments: [{ donor_status: null, donors: '2', amount: '100' }],
     });
 
     const app = await buildApp();

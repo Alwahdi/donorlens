@@ -130,6 +130,7 @@ const getDonorInsightsSchema = contactIdSchema;
 
 const searchCampaignsSchema = z.object({
   query: z.string().optional(),
+  status: z.enum(['active', 'completed', 'draft', 'all']).optional(),
 });
 
 const searchEventsSchema = z.object({
@@ -163,7 +164,10 @@ const TOOL_INPUT_SCHEMAS: Record<string, z.ZodSchema> = {
   get_event_details: eventIdSchema,
 };
 
-function validateToolInput(toolName: string, parameters: Record<string, unknown>): Record<string, unknown> {
+function validateToolInput(
+  toolName: string,
+  parameters: Record<string, unknown>
+): Record<string, unknown> {
   const schema = TOOL_INPUT_SCHEMAS[toolName];
   if (!schema) {
     logger.warn({ toolName }, 'No validation schema found for tool');
@@ -220,7 +224,8 @@ export const CRM_TOOLS: AITool[] = [
   },
   {
     name: 'create_contact',
-    description: 'Create a new contact record. IMPORTANT: Confirm the name, email, and any other details with the user before calling this tool. This is a write operation that cannot be undone.',
+    description:
+      'Create a new contact record. IMPORTANT: Confirm the name, email, and any other details with the user before calling this tool. This is a write operation that cannot be undone.',
     input_schema: {
       type: 'object',
       properties: {
@@ -238,7 +243,8 @@ export const CRM_TOOLS: AITool[] = [
   },
   {
     name: 'get_donation_stats',
-    description: 'Get aggregate donation statistics. Set entityType to \'organization\' for org-wide stats, \'campaign\' for a specific campaign, or \'contact\' for a specific donor. entityId is required for campaign and contact types.',
+    description:
+      "Get aggregate donation statistics. Set entityType to 'organization' for org-wide stats, 'campaign' for a specific campaign, or 'contact' for a specific donor. entityId is required for campaign and contact types.",
     input_schema: {
       type: 'object',
       properties: {
@@ -263,7 +269,8 @@ export const CRM_TOOLS: AITool[] = [
   },
   {
     name: 'search_campaigns',
-    description: 'Search fundraising campaigns by name. Use status filter to narrow results. Returns campaign name, status, goal amount, and raised amount.',
+    description:
+      'Search fundraising campaigns by name. Use status filter to narrow results. Returns campaign name, status, goal amount, and raised amount.',
     input_schema: {
       type: 'object',
       properties: {
@@ -282,7 +289,7 @@ export const CRM_TOOLS: AITool[] = [
   {
     name: 'get_donor_insights',
     description:
-      'Analyze a donor\'s giving patterns, engagement level, and predicted next donation using AI. Requires the contact UUID — use search_contacts first if you only have a name.',
+      "Analyze a donor's giving patterns, engagement level, and predicted next donation using AI. Requires the contact UUID — use search_contacts first if you only have a name.",
     input_schema: {
       type: 'object',
       properties: {
@@ -356,7 +363,7 @@ export const CRM_TOOLS: AITool[] = [
   {
     name: 'confirm_send_email',
     description:
-      'Send a previously drafted email via SendGrid. CRITICAL: ONLY call this after the user has explicitly confirmed with words like \'send it\', \'yes\', \'go ahead\', \'looks good\', or \'approve\'. NEVER call this without user confirmation. If unsure, ask first.',
+      "Send a previously drafted email via SendGrid. CRITICAL: ONLY call this after the user has explicitly confirmed with words like 'send it', 'yes', 'go ahead', 'looks good', or 'approve'. NEVER call this without user confirmation. If unsure, ask first.",
     input_schema: {
       type: 'object',
       properties: {
@@ -432,7 +439,7 @@ export const CRM_TOOLS: AITool[] = [
   {
     name: 'update_contact',
     description:
-      'Update a contact\'s donor status, tags, notes, or phone. IMPORTANT: Confirm the specific changes with the user before calling. This modifies existing data.',
+      "Update a contact's donor status, tags, notes, or phone. IMPORTANT: Confirm the specific changes with the user before calling. This modifies existing data.",
     input_schema: {
       type: 'object',
       properties: {
@@ -474,7 +481,8 @@ export const CRM_TOOLS: AITool[] = [
   },
   {
     name: 'search_events',
-    description: 'Search events by name. Use status filter to narrow results. Returns event name, status, type, date, venue, and attendee count.',
+    description:
+      'Search events by name. Use status filter to narrow results. Returns event name, status, type, date, venue, and attendee count.',
     input_schema: {
       type: 'object',
       properties: {
@@ -485,7 +493,8 @@ export const CRM_TOOLS: AITool[] = [
   },
   {
     name: 'analyze_event',
-    description: 'Get a comprehensive analysis of an event including registration pace, invitation funnel, attendee metrics, revenue, risks, opportunities, and projections. Returns a detailed natural-language summary computed from real data. Use this for "how is the event going", "event performance", "analyze this event".',
+    description:
+      'Get a comprehensive analysis of an event including registration pace, invitation funnel, attendee metrics, revenue, risks, opportunities, and projections. Returns a detailed natural-language summary computed from real data. Use this for "how is the event going", "event performance", "analyze this event".',
     input_schema: {
       type: 'object',
       properties: {
@@ -496,7 +505,8 @@ export const CRM_TOOLS: AITool[] = [
   },
   {
     name: 'get_event_details',
-    description: 'Get full details for a specific event including stats, tickets, and attendee breakdown. Use search_events first to find the event ID.',
+    description:
+      'Get full details for a specific event including stats, tickets, and attendee breakdown. Use search_events first to find the event ID.',
     input_schema: {
       type: 'object',
       properties: {
@@ -533,599 +543,640 @@ export async function executeToolCall(
 
   try {
     switch (toolName) {
-    case 'search_contacts': {
-      const { query, limit = 10 } = validatedParams as { query: string; limit?: number };
-      const { data } = await contactRepository.findPaginated(context.organizationId, {
-        search: query,
-        limit: Math.min(limit, 20),
-        page: 1,
-      });
-      return data;
-    }
-
-    case 'get_contact_details': {
-      const { contactId } = validatedParams as { contactId: string };
-      const contact = await contactRepository.findById(contactId);
-      if (!contact || contact.organizationId !== context.organizationId) {
-        throw new Error('Contact not found');
-      }
-      return contact;
-    }
-
-    case 'create_contact': {
-      const data = validatedParams as { firstName: string; lastName: string; email: string; phone?: string; tags?: string[] };
-      const contact = await contactRepository.create(
-        {
-          organization_id: context.organizationId,
-          email: data.email,
-          first_name: data.firstName,
-          last_name: data.lastName,
-          phone: data.phone,
-          tags: data.tags || [],
-        } as any,
-        context.userId
-      );
-      return contact;
-    }
-
-    case 'get_donation_stats': {
-      const { entityType, entityId, dateRange } = validatedParams as {
-        entityType: 'organization' | 'campaign' | 'contact';
-        entityId?: string;
-        dateRange?: { start?: string; end?: string };
-      };
-
-      const filters: Record<string, unknown> = { page: 1, limit: 100 };
-      if (dateRange?.start) filters.startDate = dateRange.start;
-      if (dateRange?.end) filters.endDate = dateRange.end;
-
-      if (entityType === 'campaign' && entityId) {
-        filters.campaignId = entityId;
-      } else if (entityType === 'contact' && entityId) {
-        filters.contactId = entityId;
+      case 'search_contacts': {
+        const { query, limit = 10 } = validatedParams as { query: string; limit?: number };
+        const { data } = await contactRepository.findPaginated(context.organizationId, {
+          search: query,
+          limit: Math.min(limit, 20),
+          page: 1,
+        });
+        return data;
       }
 
-      const { data: donations } = await donationRepository.findPaginated(
-        context.organizationId,
-        filters as any
-      );
-
-      const totalDonations = donations.reduce((sum: number, d: any) => sum + Number(d.amount ?? 0), 0);
-      const donationCount = donations.length;
-      const donorIds = new Set(donations.map((d: any) => d.contactId ?? d.contact_id).filter(Boolean));
-      const donorCount = donorIds.size;
-      const averageDonation = donationCount > 0 ? Math.round(totalDonations / donationCount) : 0;
-
-      return {
-        entityType,
-        entityId,
-        totalDonations,
-        donationCount,
-        donorCount,
-        averageDonation,
-        recentDonations: donations.slice(0, 5).map((d: any) => ({
-          amount: d.amount,
-          date: d.date,
-          donor: [d.firstName ?? d.first_name, d.lastName ?? d.last_name].filter(Boolean).join(' '),
-          campaign: d.campaignName ?? d.campaign_name ?? null,
-        })),
-      };
-    }
-
-    case 'analyze_campaign': {
-      const { campaignId } = validatedParams as { campaignId: string };
-      const campaign = await campaignRepository.findById(campaignId);
-      if (!campaign || campaign.organizationId !== context.organizationId) {
-        throw new Error('Campaign not found');
+      case 'get_contact_details': {
+        const { contactId } = validatedParams as { contactId: string };
+        const contact = await contactRepository.findById(contactId);
+        if (!contact || contact.organizationId !== context.organizationId) {
+          throw new Error('Contact not found');
+        }
+        return contact;
       }
 
-      const { data: campaignDonations } = await donationRepository.findPaginated(
-        context.organizationId,
-        { campaignId, page: 1, limit: 500 } as any
-      );
+      case 'create_contact': {
+        const data = validatedParams as {
+          firstName: string;
+          lastName: string;
+          email: string;
+          phone?: string;
+          tags?: string[];
+        };
+        const contact = await contactRepository.create(
+          {
+            organization_id: context.organizationId,
+            email: data.email,
+            first_name: data.firstName,
+            last_name: data.lastName,
+            phone: data.phone,
+            tags: data.tags || [],
+          } as any,
+          context.userId
+        );
+        return contact;
+      }
 
-      const { analyzeCampaign } = await import('../../modules/ai/campaign-nlp.js');
-      const analysis = analyzeCampaign(
-        {
-          name: campaign.name,
-          status: campaign.status,
-          goalAmount: Number(campaign.goalAmount ?? 0),
-          raisedAmount: Number(campaign.raisedAmount ?? campaign.currentAmount ?? 0),
-          donorCount: Number(campaign.donorCount ?? 0),
-          startDate: campaign.startDate,
-          endDate: campaign.endDate,
-          type: campaign.type,
-        },
-        campaignDonations.map((d: any) => ({
-          id: d.id,
-          amount: Number(d.amount ?? 0),
-          donorName: [d.firstName ?? d.first_name, d.lastName ?? d.last_name].filter(Boolean).join(' ') || d.donorName || 'Anonymous',
-          date: d.date ?? d.createdAt ?? d.created_at,
-        }))
-      );
+      case 'get_donation_stats': {
+        const { entityType, entityId, dateRange } = validatedParams as {
+          entityType: 'organization' | 'campaign' | 'contact';
+          entityId?: string;
+          dateRange?: { start?: string; end?: string };
+        };
 
-      return {
-        campaignId,
-        campaignName: campaign.name,
-        ...analysis,
-      };
-    }
+        const filters: Record<string, unknown> = { page: 1, limit: 100 };
+        if (dateRange?.start) filters.startDate = dateRange.start;
+        if (dateRange?.end) filters.endDate = dateRange.end;
 
-    case 'search_campaigns': {
-      const { query } = parameters as { query?: string };
-      let campaigns = await campaignRepository.findByOrganization(context.organizationId);
-      if (query) {
-        const q = query.toLowerCase();
-        // Try exact substring match first
-        let filtered = campaigns.filter((c) => c.name.toLowerCase().includes(q));
-        // If no match, try matching any word from the query
-        if (filtered.length === 0) {
-          const words = q.split(/\s+/).filter((w) => w.length >= 2);
-          filtered = campaigns.filter((c) => {
-            const name = c.name.toLowerCase();
-            return words.some((w) => name.includes(w));
+        if (entityType === 'campaign' && entityId) {
+          filters.campaignId = entityId;
+        } else if (entityType === 'contact' && entityId) {
+          filters.contactId = entityId;
+        }
+
+        const { data: donations } = await donationRepository.findPaginated(
+          context.organizationId,
+          filters as any
+        );
+
+        const totalDonations = donations.reduce(
+          (sum: number, d: any) => sum + Number(d.amount ?? 0),
+          0
+        );
+        const donationCount = donations.length;
+        const donorIds = new Set(
+          donations.map((d: any) => d.contactId ?? d.contact_id).filter(Boolean)
+        );
+        const donorCount = donorIds.size;
+        const averageDonation = donationCount > 0 ? Math.round(totalDonations / donationCount) : 0;
+
+        return {
+          entityType,
+          entityId,
+          totalDonations,
+          donationCount,
+          donorCount,
+          averageDonation,
+          recentDonations: donations.slice(0, 5).map((d: any) => ({
+            amount: d.amount,
+            date: d.date,
+            donor: [d.firstName ?? d.first_name, d.lastName ?? d.last_name]
+              .filter(Boolean)
+              .join(' '),
+            campaign: d.campaignName ?? d.campaign_name ?? null,
+          })),
+        };
+      }
+
+      case 'analyze_campaign': {
+        const { campaignId } = validatedParams as { campaignId: string };
+        const campaign = await campaignRepository.findById(campaignId);
+        if (!campaign || campaign.organizationId !== context.organizationId) {
+          throw new Error('Campaign not found');
+        }
+
+        const { data: campaignDonations } = await donationRepository.findPaginated(
+          context.organizationId,
+          { campaignId, page: 1, limit: 500 } as any
+        );
+
+        const { analyzeCampaign } = await import('../../modules/ai/campaign-nlp.js');
+        const analysis = analyzeCampaign(
+          {
+            name: campaign.name,
+            status: campaign.status,
+            goalAmount: Number(campaign.goalAmount ?? 0),
+            raisedAmount: Number(campaign.raisedAmount ?? campaign.currentAmount ?? 0),
+            donorCount: Number(campaign.donorCount ?? 0),
+            startDate: campaign.startDate,
+            endDate: campaign.endDate,
+            type: campaign.type,
+          },
+          campaignDonations.map((d: any) => ({
+            id: d.id,
+            amount: Number(d.amount ?? 0),
+            donorName:
+              [d.firstName ?? d.first_name, d.lastName ?? d.last_name].filter(Boolean).join(' ') ||
+              d.donorName ||
+              'Anonymous',
+            date: d.date ?? d.createdAt ?? d.created_at,
+          }))
+        );
+
+        return {
+          campaignId,
+          campaignName: campaign.name,
+          ...analysis,
+        };
+      }
+
+      case 'search_campaigns': {
+        const { query, status } = validatedParams as { query?: string; status?: string };
+        let campaigns = await campaignRepository.findByOrganization(context.organizationId);
+        if (status && status !== 'all') {
+          campaigns = campaigns.filter((c) => c.status === status);
+        }
+        if (query) {
+          const q = query.toLowerCase();
+          let filtered = campaigns.filter((c) => c.name.toLowerCase().includes(q));
+          if (filtered.length === 0) {
+            const words = q.split(/\s+/).filter((w) => w.length >= 2);
+            filtered = campaigns.filter((c) => {
+              const name = c.name.toLowerCase();
+              return words.some((w) => name.includes(w));
+            });
+          }
+          campaigns = filtered;
+        }
+        return campaigns.slice(0, 10);
+      }
+
+      case 'get_donor_insights': {
+        const { contactId } = parameters as { contactId: string };
+        const contact = await contactRepository.findById(contactId);
+        if (!contact || contact.organizationId !== context.organizationId) {
+          throw new Error('Contact not found');
+        }
+
+        if (!hasAnthropicKey()) {
+          return {
+            contact,
+            insights: {
+              giving_pattern: `${contact.donorStatus ?? 'Unknown'} donor`,
+              engagement_level: Number(contact.totalGiven ?? 0) > 100000 ? 'high' : 'medium',
+              predicted_next_donation: null,
+              recommendations: [
+                'Configure ANTHROPIC_API_KEY in .env to enable AI-powered insights',
+              ],
+            },
+          };
+        }
+
+        const contactSummary = JSON.stringify({
+          name: `${contact.firstName} ${contact.lastName}`,
+          email: contact.email,
+          totalGiven: contact.totalGiven,
+          totalGifts: contact.totalGifts,
+          lastGiftDate: contact.lastGiftDate,
+          donorStatus: contact.donorStatus,
+          tags: contact.tags,
+        });
+
+        const insightsText = await anthropic.complete({
+          messages: [
+            {
+              role: 'user',
+              content: `Analyze this donor and provide structured insights as JSON with keys: giving_pattern (string description), engagement_level (high/medium/low), predicted_next_donation (ISO date or null), recommendations (array of 2-3 action strings).\n\nDonor data: ${contactSummary}`,
+            },
+          ],
+          maxTokens: 512,
+          temperature: 0.7,
+        });
+
+        let insights: Record<string, unknown>;
+        try {
+          const jsonMatch = insightsText.match(/\{[\s\S]*\}/);
+          insights = jsonMatch ? JSON.parse(jsonMatch[0]) : { raw: insightsText };
+        } catch {
+          logger.warn(
+            { textLength: insightsText.length },
+            'Failed to parse insights JSON, using raw text'
+          );
+          insights = { raw: insightsText };
+        }
+
+        return { contact, insights };
+      }
+
+      case 'segment_contacts': {
+        const { criteria } = parameters as { criteria: Record<string, unknown> };
+        let contacts = await contactRepository.findByOrganization(context.organizationId);
+
+        if (criteria.minDonationAmount !== undefined) {
+          const min = Number(criteria.minDonationAmount);
+          contacts = contacts.filter((c) => Number(c.totalGiven ?? 0) >= min);
+        }
+        if (criteria.maxDonationAmount !== undefined) {
+          const max = Number(criteria.maxDonationAmount);
+          contacts = contacts.filter((c) => Number(c.totalGiven ?? 0) <= max);
+        }
+        if (criteria.lastDonationDays !== undefined) {
+          const cutoff = new Date();
+          cutoff.setDate(cutoff.getDate() - Number(criteria.lastDonationDays));
+          contacts = contacts.filter((c) => {
+            return c.lastGiftDate && new Date(c.lastGiftDate) >= cutoff;
           });
         }
-        campaigns = filtered;
-      }
-      return campaigns.slice(0, 10);
-    }
+        if (criteria.tags && Array.isArray(criteria.tags) && criteria.tags.length > 0) {
+          const filterTags = criteria.tags as string[];
+          contacts = contacts.filter((c) => {
+            const contactTags: string[] = c.tags ?? [];
+            return filterTags.some((t) => contactTags.includes(t));
+          });
+        }
+        if (criteria.donationFrequency && criteria.donationFrequency !== 'any') {
+          const freq = criteria.donationFrequency as string;
+          const statusMap: Record<string, string[]> = {
+            'one-time': ['one_time', 'one-time'],
+            recurring: ['recurring', 'sustainer'],
+          };
+          const allowed = statusMap[freq] ?? [freq];
+          contacts = contacts.filter((c) => {
+            const status = c.donorStatus ?? '';
+            return allowed.includes(status);
+          });
+        }
 
-    case 'get_donor_insights': {
-      const { contactId } = parameters as { contactId: string };
-      const contact = await contactRepository.findById(contactId);
-      if (!contact || contact.organizationId !== context.organizationId) {
-        throw new Error('Contact not found');
+        return { criteria, count: contacts.length, contacts: contacts.slice(0, 20) };
       }
 
-      if (!hasAnthropicKey()) {
-        return {
-          contact,
-          insights: {
-            giving_pattern: `${contact.donorStatus ?? 'Unknown'} donor`,
-            engagement_level: Number(contact.totalGiven ?? 0) > 100000 ? 'high' : 'medium',
-            predicted_next_donation: null,
-            recommendations: ['Configure ANTHROPIC_API_KEY in .env to enable AI-powered insights'],
-          },
+      case 'draft_personalized_email': {
+        const { contactId, purpose, campaignId } = parameters as {
+          contactId: string;
+          purpose: string;
+          campaignId?: string;
         };
-      }
+        const contact = await contactRepository.findById(contactId);
+        if (!contact || contact.organizationId !== context.organizationId) {
+          throw new Error('Contact not found');
+        }
 
-      const contactSummary = JSON.stringify({
-        name: `${contact.firstName} ${contact.lastName}`,
-        email: contact.email,
-        totalGiven: contact.totalGiven,
-        totalGifts: contact.totalGifts,
-        lastGiftDate: contact.lastGiftDate,
-        donorStatus: contact.donorStatus,
-        tags: contact.tags,
-      });
+        const firstName = contact.firstName ?? 'Friend';
+        const totalGiven = contact.totalGiven ?? 0;
+        const totalGifts = contact.totalGifts ?? 0;
 
-      const insightsText = await anthropic.complete({
-        messages: [
-          {
-            role: 'user',
-            content: `Analyze this donor and provide structured insights as JSON with keys: giving_pattern (string description), engagement_level (high/medium/low), predicted_next_donation (ISO date or null), recommendations (array of 2-3 action strings).\n\nDonor data: ${contactSummary}`,
-          },
-        ],
-        maxTokens: 512,
-        temperature: 0.7,
-      });
+        if (!hasAnthropicKey()) {
+          const purposeMap: Record<string, string> = {
+            thank_you: `Thank you for your generous support!`,
+            follow_up: `We wanted to follow up on your recent engagement.`,
+            campaign_invite: `We have an exciting campaign we'd love you to be part of.`,
+            re_engagement: `We miss you and would love to reconnect!`,
+          };
+          return {
+            to: contact.email,
+            subject: purpose.replace(/_/g, ' '),
+            body: `Dear ${firstName},\n\n${purposeMap[purpose] ?? 'Thank you for your support.'}\n\nNote: Configure ANTHROPIC_API_KEY in .env to enable AI-personalized emails.\n\nBest regards`,
+          };
+        }
 
-      let insights: Record<string, unknown>;
-      try {
-        const jsonMatch = insightsText.match(/\{[\s\S]*\}/);
-        insights = jsonMatch ? JSON.parse(jsonMatch[0]) : { raw: insightsText };
-      } catch {
-        logger.warn({ textLength: insightsText.length }, 'Failed to parse insights JSON, using raw text');
-        insights = { raw: insightsText };
-      }
-
-      return { contact, insights };
-    }
-
-    case 'segment_contacts': {
-      const { criteria } = parameters as { criteria: Record<string, unknown> };
-      let contacts = await contactRepository.findByOrganization(context.organizationId);
-
-      if (criteria.minDonationAmount !== undefined) {
-        const min = Number(criteria.minDonationAmount);
-        contacts = contacts.filter((c) => Number(c.totalGiven ?? 0) >= min);
-      }
-      if (criteria.maxDonationAmount !== undefined) {
-        const max = Number(criteria.maxDonationAmount);
-        contacts = contacts.filter((c) => Number(c.totalGiven ?? 0) <= max);
-      }
-      if (criteria.lastDonationDays !== undefined) {
-        const cutoff = new Date();
-        cutoff.setDate(cutoff.getDate() - Number(criteria.lastDonationDays));
-        contacts = contacts.filter((c) => {
-          return c.lastGiftDate && new Date(c.lastGiftDate) >= cutoff;
-        });
-      }
-      if (criteria.tags && Array.isArray(criteria.tags) && criteria.tags.length > 0) {
-        const filterTags = criteria.tags as string[];
-        contacts = contacts.filter((c) => {
-          const contactTags: string[] = c.tags ?? [];
-          return filterTags.some((t) => contactTags.includes(t));
-        });
-      }
-      if (criteria.donationFrequency && criteria.donationFrequency !== 'any') {
-        const freq = criteria.donationFrequency as string;
-        const statusMap: Record<string, string[]> = {
-          'one-time': ['one_time', 'one-time'],
-          recurring: ['recurring', 'sustainer'],
-        };
-        const allowed = statusMap[freq] ?? [freq];
-        contacts = contacts.filter((c) => {
-          const status = c.donorStatus ?? '';
-          return allowed.includes(status);
-        });
-      }
-
-      return { criteria, count: contacts.length, contacts: contacts.slice(0, 20) };
-    }
-
-    case 'draft_personalized_email': {
-      const { contactId, purpose, campaignId } = parameters as {
-        contactId: string;
-        purpose: string;
-        campaignId?: string;
-      };
-      const contact = await contactRepository.findById(contactId);
-      if (!contact || contact.organizationId !== context.organizationId) {
-        throw new Error('Contact not found');
-      }
-
-      const firstName = contact.firstName ?? 'Friend';
-      const totalGiven = contact.totalGiven ?? 0;
-      const totalGifts = contact.totalGifts ?? 0;
-
-      if (!hasAnthropicKey()) {
-        const purposeMap: Record<string, string> = {
-          thank_you: `Thank you for your generous support!`,
-          follow_up: `We wanted to follow up on your recent engagement.`,
-          campaign_invite: `We have an exciting campaign we'd love you to be part of.`,
-          re_engagement: `We miss you and would love to reconnect!`,
-        };
-        return {
-          to: contact.email,
-          subject: purpose.replace(/_/g, ' '),
-          body: `Dear ${firstName},\n\n${purposeMap[purpose] ?? 'Thank you for your support.'}\n\nNote: Configure ANTHROPIC_API_KEY in .env to enable AI-personalized emails.\n\nBest regards`,
-        };
-      }
-
-      const prompt = `Write a personalized fundraising email for purpose: "${purpose}".
+        const prompt = `Write a personalized fundraising email for purpose: "${purpose}".
 Donor: ${firstName} ${contact.lastName ?? ''}
 Total given: $${(Number(totalGiven) / 100).toFixed(2)} across ${totalGifts} gift(s)
 ${campaignId ? `Campaign ID: ${campaignId}` : ''}
 
 Return JSON with keys: subject (string), body (string with proper paragraphs).`;
 
-      const emailText = await anthropic.complete({
-        messages: [{ role: 'user', content: prompt }],
-        maxTokens: 1024,
-        temperature: 0.8,
-      });
-
-      let subject = purpose.replace(/_/g, ' ');
-      let body = emailText;
-      try {
-        const jsonMatch = emailText.match(/\{[\s\S]*\}/);
-        if (jsonMatch) {
-          const parsed = JSON.parse(jsonMatch[0]);
-          subject = parsed.subject ?? subject;
-          body = parsed.body ?? body;
-        }
-      } catch (err) {
-        logger.warn({ err, textLength: emailText.length }, 'Failed to parse email JSON, using raw text');
-      }
-
-      return { to: contact.email, subject, body };
-    }
-
-    case 'draft_email': {
-      const { contactId, subject, body } = parameters as {
-        contactId: string;
-        subject: string;
-        body: string;
-      };
-      const contact = await contactRepository.findById(contactId);
-      if (!contact || contact.organizationId !== context.organizationId) {
-        throw new Error('Contact not found');
-      }
-      if (!contact.email) {
-        throw new Error('Contact has no email address');
-      }
-
-      return {
-        draft: true,
-        to: contact.email,
-        subject,
-        body,
-        message: 'Email drafted for review. Call confirm_send_email to send.',
-      };
-    }
-
-    case 'confirm_send_email': {
-      const { contactId, subject, body } = parameters as {
-        contactId: string;
-        subject: string;
-        body: string;
-      };
-      const contact = await contactRepository.findById(contactId);
-      if (!contact || contact.organizationId !== context.organizationId) {
-        throw new Error('Contact not found');
-      }
-      if (!contact.email) {
-        throw new Error('Contact has no email address');
-      }
-
-      const { emailService } = await import('../email/sendgrid.js');
-      await emailService.send({
-        to: contact.email,
-        subject,
-        html: body,
-      });
-
-      const { interactionService } = await import('../../modules/contacts/interaction.service.js');
-      await interactionService.createInteraction(
-        context.organizationId,
-        contactId,
-        {
-          type: 'email' as const,
-          subject: `AI sent: ${subject}`,
-          description: body.substring(0, 500),
-          occurredAt: new Date().toISOString(),
-          metadata: {},
-        },
-        context.userId
-      );
-
-      const { eventBus } = await import('../events/bus.js');
-      await eventBus.publish('ai.action_executed', {
-        action: 'send_email',
-        organizationId: context.organizationId,
-        userId: context.userId,
-        entityId: contactId,
-      });
-
-      return { sent: true, to: contact.email, subject };
-    }
-
-    case 'create_task': {
-      const params = parameters as {
-        title: string;
-        description?: string;
-        contactId?: string;
-        priority?: string;
-        dueDate?: string;
-      };
-
-      const { taskService } = await import('../../modules/tasks/service.js');
-      const task = await taskService.createTask(
-        context.organizationId,
-        {
-          title: params.title,
-          description: params.description,
-          contactId: params.contactId,
-          priority: (params.priority ?? 'medium') as 'low' | 'medium' | 'high' | 'urgent',
-          dueDate: params.dueDate,
-          metadata: {},
-          tags: [],
-        },
-        context.userId,
-        'ai',
-        `ai:${context.userId}`
-      );
-
-      return { created: true, taskId: task.id, title: task.title };
-    }
-
-    case 'create_segment': {
-      const params = parameters as {
-        name: string;
-        description?: string;
-        rules: { combinator: string; rules: any[] };
-      };
-
-      const { segmentService } = await import('../../modules/segments/service.js');
-      const segment = await segmentService.createSegment(
-        context.organizationId,
-        {
-          name: params.name,
-          description: params.description,
-          rules: params.rules as any,
-          isDynamic: true,
-        },
-        context.userId,
-        'ai'
-      );
-
-      return { created: true, segmentId: segment.id, name: segment.name, contactCount: segment.contactCount };
-    }
-
-    case 'log_interaction': {
-      const params = parameters as {
-        contactId: string;
-        type: string;
-        subject: string;
-        description?: string;
-      };
-
-      const contact = await contactRepository.findById(params.contactId);
-      if (!contact || contact.organizationId !== context.organizationId) {
-        throw new Error('Contact not found');
-      }
-
-      const { interactionService } = await import('../../modules/contacts/interaction.service.js');
-      const interaction = await interactionService.createInteraction(
-        context.organizationId,
-        params.contactId,
-        {
-          type: params.type as 'email' | 'call' | 'meeting' | 'note' | 'task',
-          subject: params.subject,
-          description: params.description ?? undefined,
-          occurredAt: new Date().toISOString(),
-          metadata: {},
-        },
-        context.userId
-      );
-
-      return { logged: true, interactionId: interaction.id, type: params.type, subject: params.subject };
-    }
-
-    case 'update_contact': {
-      const params = parameters as {
-        contactId: string;
-        donorStatus?: string;
-        tags?: string[];
-        notes?: string;
-        phone?: string;
-      };
-
-      const { contactService } = await import('../../modules/contacts/service.js');
-      const updateData: Record<string, any> = {};
-      if (params.donorStatus) updateData.donorStatus = params.donorStatus;
-      if (params.tags) updateData.tags = params.tags;
-      if (params.notes !== undefined) updateData.notes = params.notes;
-      if (params.phone !== undefined) updateData.phone = params.phone;
-
-      const updated = await contactService.updateContact(
-        context.organizationId,
-        params.contactId,
-        updateData,
-        context.userId
-      );
-
-      return { updated: true, contactId: updated.id, changes: Object.keys(updateData) };
-    }
-
-    case 'create_donation': {
-      const params = parameters as {
-        contactId: string;
-        amount: number;
-        campaignId?: string;
-        notes?: string;
-      };
-
-      const contact = await contactRepository.findById(params.contactId);
-      if (!contact || contact.organizationId !== context.organizationId) {
-        throw new Error('Contact not found');
-      }
-
-      const donorName = [contact.firstName, contact.lastName].filter(Boolean).join(' ') || 'Unknown';
-
-      const { donationService } = await import('../../modules/donations/service.js');
-      const donation = await donationService.createDonation(
-        context.organizationId,
-        {
-          donorName,
-          amount: params.amount,
-          date: new Date().toISOString(),
-          paymentMethod: 'cash',
-          campaign: params.campaignId,
-          notes: params.notes,
-        } as any,
-        context.userId
-      );
-
-      return { created: true, donationId: donation.id, amount: params.amount, donorName };
-    }
-
-    case 'search_events': {
-      const { query, status } = validatedParams as { query?: string; status?: string };
-      const { eventRepository } = await import('../../modules/events/repositories/event.repository.js');
-      let events: any[];
-      if (query) {
-        events = await eventRepository.search(context.organizationId, query);
-      } else {
-        events = await eventRepository.findWithAttendeeCount(context.organizationId, {
-          status: status && status !== 'all' ? status : undefined,
+        const emailText = await anthropic.complete({
+          messages: [{ role: 'user', content: prompt }],
+          maxTokens: 1024,
+          temperature: 0.8,
         });
+
+        let subject = purpose.replace(/_/g, ' ');
+        let body = emailText;
+        try {
+          const jsonMatch = emailText.match(/\{[\s\S]*\}/);
+          if (jsonMatch) {
+            const parsed = JSON.parse(jsonMatch[0]);
+            subject = parsed.subject ?? subject;
+            body = parsed.body ?? body;
+          }
+        } catch (err) {
+          logger.warn(
+            { err, textLength: emailText.length },
+            'Failed to parse email JSON, using raw text'
+          );
+        }
+
+        return { to: contact.email, subject, body };
       }
-      if (status && status !== 'all' && query) {
-        events = events.filter((e: any) => e.status === status);
+
+      case 'draft_email': {
+        const { contactId, subject, body } = parameters as {
+          contactId: string;
+          subject: string;
+          body: string;
+        };
+        const contact = await contactRepository.findById(contactId);
+        if (!contact || contact.organizationId !== context.organizationId) {
+          throw new Error('Contact not found');
+        }
+        if (!contact.email) {
+          throw new Error('Contact has no email address');
+        }
+
+        return {
+          draft: true,
+          to: contact.email,
+          subject,
+          body,
+          message: 'Email drafted for review. Call confirm_send_email to send.',
+        };
       }
-      return events.slice(0, 10).map((e: any) => ({
-        id: e.id,
-        name: e.name,
-        status: e.status,
-        type: e.type,
-        startDate: e.startDate ?? e.start_date,
-        venueName: e.venueName ?? e.venue_name,
-        isVirtual: e.isVirtual ?? e.is_virtual,
-        attendeeCount: e.attendeeCount ?? e.attendee_count ?? 0,
-        capacity: e.capacity,
-      }));
+
+      case 'confirm_send_email': {
+        const { contactId, subject, body } = parameters as {
+          contactId: string;
+          subject: string;
+          body: string;
+        };
+        const contact = await contactRepository.findById(contactId);
+        if (!contact || contact.organizationId !== context.organizationId) {
+          throw new Error('Contact not found');
+        }
+        if (!contact.email) {
+          throw new Error('Contact has no email address');
+        }
+
+        const { emailService } = await import('../email/sendgrid.js');
+        await emailService.send({
+          to: contact.email,
+          subject,
+          html: body,
+        });
+
+        const { interactionService } =
+          await import('../../modules/contacts/interaction.service.js');
+        await interactionService.createInteraction(
+          context.organizationId,
+          contactId,
+          {
+            type: 'email' as const,
+            subject: `AI sent: ${subject}`,
+            description: body.substring(0, 500),
+            occurredAt: new Date().toISOString(),
+            metadata: {},
+          },
+          context.userId
+        );
+
+        const { eventBus } = await import('../events/bus.js');
+        await eventBus.publish('ai.action_executed', {
+          action: 'send_email',
+          organizationId: context.organizationId,
+          userId: context.userId,
+          entityId: contactId,
+        });
+
+        return { sent: true, to: contact.email, subject };
+      }
+
+      case 'create_task': {
+        const params = parameters as {
+          title: string;
+          description?: string;
+          contactId?: string;
+          priority?: string;
+          dueDate?: string;
+        };
+
+        const { taskService } = await import('../../modules/tasks/service.js');
+        const task = await taskService.createTask(
+          context.organizationId,
+          {
+            title: params.title,
+            description: params.description,
+            contactId: params.contactId,
+            priority: (params.priority ?? 'medium') as 'low' | 'medium' | 'high' | 'urgent',
+            dueDate: params.dueDate,
+            metadata: {},
+            tags: [],
+          },
+          context.userId,
+          'ai',
+          `ai:${context.userId}`
+        );
+
+        return { created: true, taskId: task.id, title: task.title };
+      }
+
+      case 'create_segment': {
+        const params = parameters as {
+          name: string;
+          description?: string;
+          rules: { combinator: string; rules: any[] };
+        };
+
+        const { segmentService } = await import('../../modules/segments/service.js');
+        const segment = await segmentService.createSegment(
+          context.organizationId,
+          {
+            name: params.name,
+            description: params.description,
+            rules: params.rules as any,
+            isDynamic: true,
+          },
+          context.userId,
+          'ai'
+        );
+
+        return {
+          created: true,
+          segmentId: segment.id,
+          name: segment.name,
+          contactCount: segment.contactCount,
+        };
+      }
+
+      case 'log_interaction': {
+        const params = parameters as {
+          contactId: string;
+          type: string;
+          subject: string;
+          description?: string;
+        };
+
+        const contact = await contactRepository.findById(params.contactId);
+        if (!contact || contact.organizationId !== context.organizationId) {
+          throw new Error('Contact not found');
+        }
+
+        const { interactionService } =
+          await import('../../modules/contacts/interaction.service.js');
+        const interaction = await interactionService.createInteraction(
+          context.organizationId,
+          params.contactId,
+          {
+            type: params.type as 'email' | 'call' | 'meeting' | 'note' | 'task',
+            subject: params.subject,
+            description: params.description ?? undefined,
+            occurredAt: new Date().toISOString(),
+            metadata: {},
+          },
+          context.userId
+        );
+
+        return {
+          logged: true,
+          interactionId: interaction.id,
+          type: params.type,
+          subject: params.subject,
+        };
+      }
+
+      case 'update_contact': {
+        const params = parameters as {
+          contactId: string;
+          donorStatus?: string;
+          tags?: string[];
+          notes?: string;
+          phone?: string;
+        };
+
+        const { contactService } = await import('../../modules/contacts/service.js');
+        const updateData: Record<string, any> = {};
+        if (params.donorStatus) updateData.donorStatus = params.donorStatus;
+        if (params.tags) updateData.tags = params.tags;
+        if (params.notes !== undefined) updateData.notes = params.notes;
+        if (params.phone !== undefined) updateData.phone = params.phone;
+
+        const updated = await contactService.updateContact(
+          context.organizationId,
+          params.contactId,
+          updateData,
+          context.userId
+        );
+
+        return { updated: true, contactId: updated.id, changes: Object.keys(updateData) };
+      }
+
+      case 'create_donation': {
+        const params = parameters as {
+          contactId: string;
+          amount: number;
+          campaignId?: string;
+          notes?: string;
+        };
+
+        const contact = await contactRepository.findById(params.contactId);
+        if (!contact || contact.organizationId !== context.organizationId) {
+          throw new Error('Contact not found');
+        }
+
+        const donorName =
+          [contact.firstName, contact.lastName].filter(Boolean).join(' ') || 'Unknown';
+
+        const { donationService } = await import('../../modules/donations/service.js');
+        const donation = await donationService.createDonation(
+          context.organizationId,
+          {
+            donorName,
+            amount: params.amount,
+            date: new Date().toISOString(),
+            paymentMethod: 'cash',
+            campaign: params.campaignId,
+            notes: params.notes,
+          } as any,
+          context.userId
+        );
+
+        return { created: true, donationId: donation.id, amount: params.amount, donorName };
+      }
+
+      case 'search_events': {
+        const { query, status } = validatedParams as { query?: string; status?: string };
+        const { eventRepository } =
+          await import('../../modules/events/repositories/event.repository.js');
+        let events: any[];
+        if (query) {
+          events = await eventRepository.search(context.organizationId, query);
+        } else {
+          events = await eventRepository.findWithAttendeeCount(context.organizationId, {
+            status: status && status !== 'all' ? status : undefined,
+          });
+        }
+        if (status && status !== 'all' && query) {
+          events = events.filter((e: any) => e.status === status);
+        }
+        return events.slice(0, 10).map((e: any) => ({
+          id: e.id,
+          name: e.name,
+          status: e.status,
+          type: e.type,
+          startDate: e.startDate ?? e.start_date,
+          venueName: e.venueName ?? e.venue_name,
+          isVirtual: e.isVirtual ?? e.is_virtual,
+          attendeeCount: e.attendeeCount ?? e.attendee_count ?? 0,
+          capacity: e.capacity,
+        }));
+      }
+
+      case 'get_event_details': {
+        const { eventId } = validatedParams as { eventId: string };
+        const { eventService } = await import('../../modules/events/service.js');
+        return eventService.getEventWithStats(context.organizationId, eventId);
+      }
+
+      case 'analyze_event': {
+        const { eventId } = validatedParams as { eventId: string };
+        const { eventService } = await import('../../modules/events/service.js');
+        const event = await eventService.getEventWithStats(context.organizationId, eventId);
+
+        const { eventAttendeeRepository } =
+          await import('../../modules/events/repositories/event-attendee.repository.js');
+        const { eventInvitationRepository } =
+          await import('../../modules/events/repositories/event-invitation.repository.js');
+
+        const [attendeesResult, invitationsResult] = await Promise.all([
+          eventAttendeeRepository.findByEvent(eventId, { page: 1, limit: 500 }),
+          eventInvitationRepository.findByEvent(eventId, { page: 1, limit: 500 }),
+        ]);
+
+        const attendees = (attendeesResult.data ?? attendeesResult).map((a: any) => ({
+          id: a.id,
+          firstName: a.firstName ?? a.first_name ?? '',
+          lastName: a.lastName ?? a.last_name ?? '',
+          email: a.email ?? '',
+          status: a.status,
+          registrationDate:
+            a.registrationDate ?? a.registration_date ?? a.createdAt ?? a.created_at,
+          checkInDate: a.checkInDate ?? a.check_in_date ?? null,
+          ticketPrice: Number(a.ticketPrice ?? a.ticket_price ?? 0),
+          contactId: a.contactId ?? a.contact_id ?? null,
+        }));
+
+        const invitations = (invitationsResult.data ?? invitationsResult).map((inv: any) => ({
+          id: inv.id,
+          email: inv.email ?? '',
+          status: inv.status,
+          sentAt: inv.sentAt ?? inv.sent_at ?? null,
+          respondedAt: inv.respondedAt ?? inv.responded_at ?? null,
+        }));
+
+        const { analyzeEvent } = await import('../../modules/ai/event-nlp.js');
+
+        const stats = event.stats ?? {};
+        const analysis = analyzeEvent(
+          {
+            name: event.name,
+            status: event.status,
+            type: event.type ?? 'other',
+            capacity: event.capacity ?? null,
+            startDate: event.startDate ?? event.start_date ?? null,
+            endDate: event.endDate ?? event.end_date ?? null,
+            createdAt: event.createdAt ?? event.created_at,
+            ticketRevenue: Number(stats.ticketRevenue ?? 0),
+            ticketsSold: Number(stats.soldCount ?? 0),
+            totalTicketCapacity: Number(stats.capacity ?? 0),
+          },
+          attendees,
+          invitations
+        );
+
+        return { eventId, eventName: event.name, ...analysis };
+      }
+
+      default:
+        throw new Error(`Unknown tool: ${toolName}`);
     }
-
-    case 'get_event_details': {
-      const { eventId } = validatedParams as { eventId: string };
-      const { eventService } = await import('../../modules/events/service.js');
-      return eventService.getEventWithStats(context.organizationId, eventId);
-    }
-
-    case 'analyze_event': {
-      const { eventId } = validatedParams as { eventId: string };
-      const { eventService } = await import('../../modules/events/service.js');
-      const event = await eventService.getEventWithStats(context.organizationId, eventId);
-
-      const { eventAttendeeRepository } = await import('../../modules/events/repositories/event-attendee.repository.js');
-      const { eventInvitationRepository } = await import('../../modules/events/repositories/event-invitation.repository.js');
-
-      const [attendeesResult, invitationsResult] = await Promise.all([
-        eventAttendeeRepository.findByEvent(eventId, { page: 1, limit: 500 }),
-        eventInvitationRepository.findByEvent(eventId, { page: 1, limit: 500 }),
-      ]);
-
-      const attendees = (attendeesResult.data ?? attendeesResult).map((a: any) => ({
-        id: a.id,
-        firstName: a.firstName ?? a.first_name ?? '',
-        lastName: a.lastName ?? a.last_name ?? '',
-        email: a.email ?? '',
-        status: a.status,
-        registrationDate: a.registrationDate ?? a.registration_date ?? a.createdAt ?? a.created_at,
-        checkInDate: a.checkInDate ?? a.check_in_date ?? null,
-        ticketPrice: Number(a.ticketPrice ?? a.ticket_price ?? 0),
-        contactId: a.contactId ?? a.contact_id ?? null,
-      }));
-
-      const invitations = (invitationsResult.data ?? invitationsResult).map((inv: any) => ({
-        id: inv.id,
-        email: inv.email ?? '',
-        status: inv.status,
-        sentAt: inv.sentAt ?? inv.sent_at ?? null,
-        respondedAt: inv.respondedAt ?? inv.responded_at ?? null,
-      }));
-
-      const { analyzeEvent } = await import('../../modules/ai/event-nlp.js');
-
-      const stats = event.stats ?? {};
-      const analysis = analyzeEvent(
-        {
-          name: event.name,
-          status: event.status,
-          type: event.type ?? 'other',
-          capacity: event.capacity ?? null,
-          startDate: event.startDate ?? event.start_date ?? null,
-          endDate: event.endDate ?? event.end_date ?? null,
-          createdAt: event.createdAt ?? event.created_at,
-          ticketRevenue: Number(stats.ticketRevenue ?? 0),
-          ticketsSold: Number(stats.soldCount ?? 0),
-          totalTicketCapacity: Number(stats.capacity ?? 0),
-        },
-        attendees,
-        invitations
-      );
-
-      return { eventId, eventName: event.name, ...analysis };
-    }
-
-    default:
-      throw new Error(`Unknown tool: ${toolName}`);
-  }
-  }
-  catch (err) {
+  } catch (err) {
     const duration = Date.now() - startTime;
     logger.error(
       { err, toolName, duration, organizationId: context.organizationId },
@@ -1133,10 +1184,4 @@ Return JSON with keys: subject (string), body (string with proper paragraphs).`;
     );
     throw err;
   }
-
-  const duration = Date.now() - startTime;
-  logger.info(
-    { toolName, duration, organizationId: context.organizationId },
-    'Tool executed successfully'
-  );
 }

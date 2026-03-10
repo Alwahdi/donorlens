@@ -2,43 +2,108 @@ import { logger } from '../observability/logger.js';
 
 type EventHandler<T = any> = (payload: T) => Promise<void> | void;
 
-class EventBus {
-  private handlers = new Map<string, EventHandler[]>();
+interface HandlerRegistration<T = any> {
+  handler: EventHandler<T>;
+  retries: number;
+}
 
-  subscribe<T = any>(event: string, handler: EventHandler<T>): void {
+interface DeadLetterEntry {
+  event: string;
+  payload: unknown;
+  error: string;
+  failedAt: string;
+  attempts: number;
+}
+
+const DEFAULT_RETRIES = 2;
+const RETRY_DELAY_MS = 500;
+const DLQ_MAX_SIZE = 1000;
+
+class EventBus {
+  private handlers = new Map<string, HandlerRegistration[]>();
+  private deadLetterQueue: DeadLetterEntry[] = [];
+
+  subscribe<T = any>(event: string, handler: EventHandler<T>, retries = DEFAULT_RETRIES): void {
     if (!this.handlers.has(event)) {
       this.handlers.set(event, []);
     }
-    this.handlers.get(event)!.push(handler);
+    this.handlers.get(event)!.push({ handler, retries });
     logger.debug({ event }, 'Event handler registered');
   }
 
   async publish<T = any>(event: string, payload: T): Promise<void> {
-    const handlers = this.handlers.get(event) || [];
+    const registrations = this.handlers.get(event) || [];
 
-    if (handlers.length === 0) {
+    if (registrations.length === 0) {
       logger.debug({ event }, 'No handlers for event');
       return;
     }
 
-    logger.debug({ event, handlerCount: handlers.length }, 'Publishing event');
+    logger.debug({ event, handlerCount: registrations.length }, 'Publishing event');
 
     await Promise.allSettled(
-      handlers.map(async (handler) => {
-        try {
-          await handler(payload);
-        } catch (error) {
-          logger.error({ error, event, payload }, 'Event handler failed');
-        }
+      registrations.map(async (reg) => {
+        await this.executeWithRetry(event, payload, reg);
       })
     );
   }
 
+  private async executeWithRetry<T>(
+    event: string,
+    payload: T,
+    reg: HandlerRegistration<T>
+  ): Promise<void> {
+    let lastError: unknown;
+
+    for (let attempt = 0; attempt <= reg.retries; attempt++) {
+      try {
+        await reg.handler(payload);
+        return;
+      } catch (error) {
+        lastError = error;
+        if (attempt < reg.retries) {
+          const delay = RETRY_DELAY_MS * Math.pow(2, attempt);
+          logger.warn(
+            { event, attempt: attempt + 1, maxRetries: reg.retries },
+            'Event handler failed, retrying'
+          );
+          await new Promise((r) => setTimeout(r, delay));
+        }
+      }
+    }
+
+    logger.error({ err: lastError, event }, 'Event handler exhausted retries, sending to DLQ');
+    this.addToDeadLetterQueue(event, payload, lastError);
+  }
+
+  private addToDeadLetterQueue(event: string, payload: unknown, error: unknown): void {
+    if (this.deadLetterQueue.length >= DLQ_MAX_SIZE) {
+      this.deadLetterQueue.shift();
+    }
+    this.deadLetterQueue.push({
+      event,
+      payload,
+      error: error instanceof Error ? error.message : String(error),
+      failedAt: new Date().toISOString(),
+      attempts: DEFAULT_RETRIES + 1,
+    });
+  }
+
+  get dlq(): readonly DeadLetterEntry[] {
+    return this.deadLetterQueue;
+  }
+
+  drainDlq(): DeadLetterEntry[] {
+    const entries = [...this.deadLetterQueue];
+    this.deadLetterQueue = [];
+    return entries;
+  }
+
   unsubscribe(event: string, handler: EventHandler): void {
-    const handlers = this.handlers.get(event) || [];
-    const index = handlers.indexOf(handler);
+    const registrations = this.handlers.get(event) || [];
+    const index = registrations.findIndex((r) => r.handler === handler);
     if (index > -1) {
-      handlers.splice(index, 1);
+      registrations.splice(index, 1);
     }
   }
 

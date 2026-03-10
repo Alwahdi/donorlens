@@ -28,13 +28,61 @@ import { EntityFormSheet } from '@/components/ui/entity-form-sheet';
 import { SmartInput } from '@/components/ui/smart-input';
 import { useDonorMutations, type Donor } from '@dl/api';
 import { cn } from '@dl/ui/lib/utils';
+import { ContentAssistButton } from '@/components/content-assist';
 import { recordFieldValues } from '@/hooks/useFieldHistory';
 
 const US_STATES = [
-  'AL','AK','AZ','AR','CA','CO','CT','DE','FL','GA','HI','ID','IL','IN','IA',
-  'KS','KY','LA','ME','MD','MA','MI','MN','MS','MO','MT','NE','NV','NH','NJ',
-  'NM','NY','NC','ND','OH','OK','OR','PA','RI','SC','SD','TN','TX','UT','VT',
-  'VA','WA','WV','WI','WY','DC',
+  'AL',
+  'AK',
+  'AZ',
+  'AR',
+  'CA',
+  'CO',
+  'CT',
+  'DE',
+  'FL',
+  'GA',
+  'HI',
+  'ID',
+  'IL',
+  'IN',
+  'IA',
+  'KS',
+  'KY',
+  'LA',
+  'ME',
+  'MD',
+  'MA',
+  'MI',
+  'MN',
+  'MS',
+  'MO',
+  'MT',
+  'NE',
+  'NV',
+  'NH',
+  'NJ',
+  'NM',
+  'NY',
+  'NC',
+  'ND',
+  'OH',
+  'OK',
+  'OR',
+  'PA',
+  'RI',
+  'SC',
+  'SD',
+  'TN',
+  'TX',
+  'UT',
+  'VT',
+  'VA',
+  'WA',
+  'WV',
+  'WI',
+  'WY',
+  'DC',
 ];
 
 // ─── Schema ───────────────────────────────────────────────────────────────────
@@ -105,7 +153,7 @@ export function AddDonorSheet({ open, onClose, onSuccess, donor }: AddDonorSheet
         state: donor.state ?? '',
         postalCode: donor.postalCode ?? '',
         country: donor.country ?? '',
-        tags: (donor.tags ?? []).join(', '),
+        tags: Array.isArray(donor.tags) ? donor.tags.join(', ') : (donor.tags ?? ''),
       });
       const hasAddress = donor.addressLine1 || donor.city || donor.state || donor.postalCode;
       if (hasAddress) setShowAddress(true);
@@ -132,7 +180,10 @@ export function AddDonorSheet({ open, onClose, onSuccess, donor }: AddDonorSheet
       postalCode: values.postalCode || undefined,
       country: values.country || undefined,
       tags: values.tags
-        ? values.tags.split(',').map((t) => t.trim()).filter(Boolean)
+        ? values.tags
+            .split(',')
+            .map((t) => t.trim())
+            .filter(Boolean)
         : undefined,
     };
 
@@ -188,7 +239,9 @@ export function AddDonorSheet({ open, onClose, onSuccess, donor }: AddDonorSheet
         onClose();
       }}
       title={isEditing ? 'Edit Donor' : 'Add Donor'}
-      subtitle={isEditing ? 'Update donor information' : 'Register a new donor to your organization'}
+      subtitle={
+        isEditing ? 'Update donor information' : 'Register a new donor to your organization'
+      }
       onSubmit={handleSubmit}
       isSubmitting={isSubmitting || create.isPending || update.isPending}
       submitLabel={isEditing ? 'Save Changes' : 'Add Donor'}
@@ -289,10 +342,7 @@ export function AddDonorSheet({ open, onClose, onSuccess, donor }: AddDonorSheet
           >
             Address
             <ChevronDown
-              className={cn(
-                'h-3.5 w-3.5 transition-transform',
-                showAddress && 'rotate-180'
-              )}
+              className={cn('h-3.5 w-3.5 transition-transform', showAddress && 'rotate-180')}
             />
           </button>
           {showAddress && (
@@ -384,7 +434,18 @@ export function AddDonorSheet({ open, onClose, onSuccess, donor }: AddDonorSheet
                           fieldKey="donor:country"
                           placeholder="US"
                           className="h-8 text-[13px]"
-                          extraSuggestions={['US', 'CA', 'UK', 'AU', 'DE', 'FR', 'JP', 'IN', 'BR', 'MX']}
+                          extraSuggestions={[
+                            'US',
+                            'CA',
+                            'UK',
+                            'AU',
+                            'DE',
+                            'FR',
+                            'JP',
+                            'IN',
+                            'BR',
+                            'MX',
+                          ]}
                           onSuggestionSelect={(v) => field.onChange(v)}
                           {...field}
                         />
@@ -422,7 +483,20 @@ export function AddDonorSheet({ open, onClose, onSuccess, donor }: AddDonorSheet
           name="notes"
           render={({ field }) => (
             <FormItem>
-              <FormLabel className="text-[12px]">Notes</FormLabel>
+              <div className="flex items-center justify-between">
+                <FormLabel className="text-[12px]">Notes</FormLabel>
+                <ContentAssistButton
+                  recipeId="donor-notes"
+                  context={{
+                    donorName:
+                      `${form.getValues('firstName')} ${form.getValues('lastName')}`.trim(),
+                    status: form.getValues('donorStatus'),
+                    tags: form.getValues('tags'),
+                  }}
+                  onAccept={(text) => form.setValue('notes', text)}
+                  disabled={!form.getValues('firstName')}
+                />
+              </div>
               <FormControl>
                 <Textarea
                   placeholder="Any additional notes about this donor…"

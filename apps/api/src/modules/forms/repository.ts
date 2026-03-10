@@ -8,7 +8,8 @@ export class FormRepository {
     const limit = Math.min(100, Math.max(1, filters.limit || 20));
     const offset = (page - 1) * limit;
 
-    let query = db.selectFrom('forms')
+    let query = db
+      .selectFrom('forms')
       .where('organization_id', '=', organizationId)
       .where('deleted_at', 'is', null);
 
@@ -16,7 +17,7 @@ export class FormRepository {
       query = query.where('name', 'ilike', `%${filters.search}%`);
     }
     if (filters.type) {
-      query = query.where('type', '=', filters.type);
+      query = query.where('type' as any, '=', filters.type);
     }
     if (filters.status) {
       query = query.where('status', '=', filters.status);
@@ -41,13 +42,19 @@ export class FormRepository {
   }
 
   async findById(id: string, organizationId?: string) {
-    let query = db.selectFrom('forms').selectAll().where('id', '=', id).where('deleted_at', 'is', null);
+    let query = db
+      .selectFrom('forms')
+      .selectAll()
+      .where('id', '=', id)
+      .where('deleted_at', 'is', null);
     if (organizationId) query = query.where('organization_id', '=', organizationId);
     return query.executeTakeFirst();
   }
 
   async findBySlug(slug: string) {
-    return db.selectFrom('forms').selectAll()
+    return db
+      .selectFrom('forms')
+      .selectAll()
       .where('slug', '=', slug)
       .where('status', '=', 'active')
       .where('deleted_at', 'is', null)
@@ -55,12 +62,17 @@ export class FormRepository {
   }
 
   async create(data: Record<string, any>) {
-    return db.insertInto('forms').values(data).returningAll().executeTakeFirstOrThrow();
+    return db
+      .insertInto('forms')
+      .values(data as any)
+      .returningAll()
+      .executeTakeFirstOrThrow();
   }
 
   async update(id: string, organizationId: string, data: Record<string, any>) {
-    return db.updateTable('forms')
-      .set({ ...data, updated_at: new Date() })
+    return db
+      .updateTable('forms')
+      .set({ ...data, updated_at: new Date() } as any)
       .where('id', '=', id)
       .where('organization_id', '=', organizationId)
       .where('deleted_at', 'is', null)
@@ -69,8 +81,9 @@ export class FormRepository {
   }
 
   async softDelete(id: string, organizationId: string, userId?: string) {
-    return db.updateTable('forms')
-      .set({ deleted_at: new Date(), updated_by: userId })
+    return db
+      .updateTable('forms')
+      .set({ deleted_at: new Date(), updated_by: userId } as any)
       .where('id', '=', id)
       .where('organization_id', '=', organizationId)
       .where('deleted_at', 'is', null)
@@ -78,33 +91,41 @@ export class FormRepository {
   }
 
   async incrementViewCount(id: string) {
-    await db.updateTable('forms')
+    await db
+      .updateTable('forms')
       .set({ view_count: sql`view_count + 1` as any })
       .where('id', '=', id)
       .execute();
   }
 
   async incrementSubmissionCount(id: string) {
-    await db.updateTable('forms')
+    await db
+      .updateTable('forms')
       .set({ submission_count: sql`submission_count + 1` as any })
       .where('id', '=', id)
       .execute();
   }
 
   async createSubmission(data: Record<string, any>) {
-    return db.insertInto('form_submissions').values(data).returningAll().executeTakeFirstOrThrow();
+    return db
+      .insertInto('form_submissions')
+      .values(data as any)
+      .returningAll()
+      .executeTakeFirstOrThrow();
   }
 
   async findSubmissions(formId: string, organizationId: string, page: number, limit: number) {
     const offset = (page - 1) * limit;
-    const countResult = await db.selectFrom('form_submissions')
+    const countResult = await db
+      .selectFrom('form_submissions')
       .select(sql<number>`count(*)::int`.as('count'))
       .where('form_id', '=', formId)
       .where('organization_id', '=', organizationId)
       .executeTakeFirst();
     const total = countResult?.count ?? 0;
 
-    const data = await db.selectFrom('form_submissions')
+    const data = await db
+      .selectFrom('form_submissions')
       .selectAll()
       .where('form_id', '=', formId)
       .where('organization_id', '=', organizationId)
@@ -117,19 +138,21 @@ export class FormRepository {
   }
 
   async getAnalytics(formId: string, organizationId: string) {
-    const form = await db.selectFrom('forms')
+    const form = await db
+      .selectFrom('forms')
       .select(['view_count', 'submission_count'])
       .where('id', '=', formId)
       .where('organization_id', '=', organizationId)
       .executeTakeFirst();
 
-    const revenueResult = await db.selectFrom('form_submissions')
+    const revenueResult = await db
+      .selectFrom('form_submissions')
       .select([
         sql<number>`coalesce(sum(amount_cents), 0)::int`.as('total_raised'),
         sql<number>`coalesce(avg(amount_cents), 0)::int`.as('avg_donation'),
       ])
       .where('form_id', '=', formId)
-      .where('payment_status', '=', 'succeeded')
+      .where('payment_status' as any, '=', 'succeeded')
       .executeTakeFirst();
 
     const viewCount = (form as any)?.viewCount ?? 0;

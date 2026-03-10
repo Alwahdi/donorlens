@@ -1,13 +1,13 @@
 'use client';
 
-import { DonixProvider } from '@/providers/DonixProvider';
+import { StreamPanelProvider } from '@/providers/StreamPanelProvider';
 import { OnboardingGuard } from '@/components/onboarding/OnboardingGuard';
 import { DashboardHeader } from '@/components/dashboard/DashboardHeader';
 
-export default function DonixLayout({ children }: { children: React.ReactNode }) {
+export default function StreamLayout({ children }: { children: React.ReactNode }) {
   return (
     <OnboardingGuard>
-      <DonixProvider>
+      <StreamPanelProvider>
         <div className="relative flex h-screen flex-col overflow-hidden bg-background">
           <div className="dot-grid-bg" aria-hidden="true" />
           <div className="relative z-30">
@@ -17,7 +17,7 @@ export default function DonixLayout({ children }: { children: React.ReactNode })
             {children}
           </div>
         </div>
-      </DonixProvider>
+      </StreamPanelProvider>
     </OnboardingGuard>
   );
 }

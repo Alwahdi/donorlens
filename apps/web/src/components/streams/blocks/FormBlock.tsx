@@ -60,54 +60,66 @@ export function FormBlock({
         <p className="mb-3 text-[12px] italic text-muted-foreground">{description}</p>
       )}
       <div className="space-y-3">
-        {fields.map((field) => (
-          <div key={field.name} className="space-y-1">
-            <Label className="text-[12px]">
-              {field.label}
-              {field.required && <span className="text-destructive"> *</span>}
-            </Label>
-            {field.type === 'textarea' ? (
-              <Textarea
-                value={formValues[field.name] ?? ''}
-                onChange={(e) => handleChange(field.name, e.target.value)}
-                placeholder={field.placeholder}
-                required={field.required}
-                rows={3}
-                className="text-[13px]"
-              />
-            ) : field.type === 'select' ? (
-              <Select
-                value={formValues[field.name] ?? ''}
-                onValueChange={(v) => handleChange(field.name, v)}
-              >
-                <SelectTrigger className="text-[13px]">
-                  <SelectValue placeholder={field.placeholder ?? 'Select...'} />
-                </SelectTrigger>
-                <SelectContent>
-                  {field.options?.map((opt) => (
-                    <SelectItem key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            ) : (
-              <Input
-                type={field.type}
-                value={formValues[field.name] ?? ''}
-                onChange={(e) =>
-                  handleChange(
-                    field.name,
-                    field.type === 'number' ? Number(e.target.value) : e.target.value
-                  )
-                }
-                placeholder={field.placeholder}
-                required={field.required}
-                className="text-[13px]"
-              />
-            )}
-          </div>
-        ))}
+        {fields.map((field) => {
+          const fieldId = `stream-form-${field.name}`;
+          return (
+            <div key={field.name} className="space-y-1">
+              <Label htmlFor={fieldId} className="text-[12px]">
+                {field.label}
+                {field.required && (
+                  <span className="text-destructive" aria-hidden="true">
+                    {' '}
+                    *
+                  </span>
+                )}
+              </Label>
+              {field.type === 'textarea' ? (
+                <Textarea
+                  id={fieldId}
+                  value={formValues[field.name] ?? ''}
+                  onChange={(e) => handleChange(field.name, e.target.value)}
+                  placeholder={field.placeholder}
+                  required={field.required}
+                  aria-required={field.required}
+                  rows={3}
+                  className="text-[13px]"
+                />
+              ) : field.type === 'select' ? (
+                <Select
+                  value={formValues[field.name] ?? ''}
+                  onValueChange={(v) => handleChange(field.name, v)}
+                >
+                  <SelectTrigger id={fieldId} className="text-[13px]" aria-label={field.label}>
+                    <SelectValue placeholder={field.placeholder ?? 'Select...'} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {field.options?.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <Input
+                  id={fieldId}
+                  type={field.type}
+                  value={formValues[field.name] ?? ''}
+                  onChange={(e) =>
+                    handleChange(
+                      field.name,
+                      field.type === 'number' ? Number(e.target.value) : e.target.value
+                    )
+                  }
+                  placeholder={field.placeholder}
+                  required={field.required}
+                  aria-required={field.required}
+                  className="text-[13px]"
+                />
+              )}
+            </div>
+          );
+        })}
       </div>
       <div className="mt-4 flex items-center justify-end gap-2">
         <Button type="button" variant="ghost" size="sm" onClick={onCancel}>

@@ -1,5 +1,5 @@
 /**
- * Donix Streaming Handler
+ * Stream Streaming Handler
  *
  * Agentic streaming loop with template routing, model selection,
  * provider failover, structured block emission, and tool retry/timeout.
@@ -9,12 +9,20 @@ import { anthropic } from '../../infrastructure/ai/providers/anthropic.js';
 import { groq } from '../../infrastructure/ai/providers/groq.js';
 import type { AIMessage, StreamEvent } from '../../infrastructure/ai/providers/anthropic.js';
 import { conversationService } from '../../infrastructure/ai/conversations.js';
-import { executeToolCall, CRM_TOOLS } from '../../infrastructure/ai/agent-tools.js';
+import { executeToolCall, CRM_TOOLS } from '../../infrastructure/ai/tools/index.js';
 import { logger } from '../../infrastructure/observability/logger.js';
 import { buildSystemPrompt, TOOL_LABELS } from './system-prompt.js';
 import { routeMessage, type RouteContext } from './template-router.js';
 import { selectModel, MODEL_CONFIG, type ModelTier } from './model-router.js';
 import { countTokens, countTokensSync } from '../../infrastructure/ai/tokens.js';
+import {
+  scrub,
+  rehydrate,
+  createStreamRehydrator,
+  type PlaceholderMap,
+} from '../../infrastructure/ai/pii-scrubber.js';
+import { recordToolCall } from '../ai-analytics/service.js';
+import { resolveExperiment } from '../ai-analytics/service.js';
 
 const TOOL_TIMEOUT_MS = 15_000;
 const TOOL_RETRY_NON_RETRYABLE = /not found|no email/i;
@@ -66,11 +74,7 @@ async function retryToolCall(
   }
 }
 
-function emitStructuredBlocks(
-  toolName: string,
-  result: unknown,
-  send: SendFn
-): void {
+function emitStructuredBlocks(toolName: string, result: unknown, send: SendFn): void {
   if (!result || typeof result !== 'object') return;
 
   switch (toolName) {
@@ -79,8 +83,10 @@ function emitStructuredBlocks(
         send('structured_block', {
           type: 'data-table',
           data: {
+            entityType: 'donor',
             columns: ['Name', 'Email', 'Status', 'Total Given'],
             rows: (result as any[]).map((c) => ({
+              _id: c.id,
               Name: [c.firstName, c.lastName].filter(Boolean).join(' '),
               Email: c.email ?? '',
               Status: c.donorStatus ?? '',
@@ -100,7 +106,9 @@ function emitStructuredBlocks(
           subtitle: c.email ?? c.donorStatus ?? '',
           href: c.id ? `/dashboard/donors/${c.id}` : undefined,
           stats: [
-            ...(c.totalGiven != null ? [{ label: 'Total Given', value: `$${Number(c.totalGiven).toLocaleString()}` }] : []),
+            ...(c.totalGiven != null
+              ? [{ label: 'Total Given', value: `$${Number(c.totalGiven).toLocaleString()}` }]
+              : []),
             ...(c.totalGifts != null ? [{ label: 'Gifts', value: String(c.totalGifts) }] : []),
             ...(c.donorStatus ? [{ label: 'Status', value: c.donorStatus }] : []),
           ],
@@ -111,13 +119,23 @@ function emitStructuredBlocks(
     case 'get_donation_stats': {
       const s = result as any;
       const metrics: Array<Record<string, unknown>> = [];
-      if (s.totalDonations != null) metrics.push({ label: 'Total Donations', value: `$${Number(s.totalDonations).toLocaleString()}` });
-      if (s.donorCount != null) metrics.push({ label: 'Donors', value: String(s.donorCount), icon: 'donors' });
-      if (s.averageDonation != null) metrics.push({ label: 'Avg Donation', value: `$${Number(s.averageDonation).toLocaleString()}` });
+      if (s.totalDonations != null)
+        metrics.push({
+          label: 'Total Donations',
+          value: `$${Number(s.totalDonations).toLocaleString()}`,
+        });
+      if (s.donorCount != null)
+        metrics.push({ label: 'Donors', value: String(s.donorCount), icon: 'donors' });
+      if (s.averageDonation != null)
+        metrics.push({
+          label: 'Avg Donation',
+          value: `$${Number(s.averageDonation).toLocaleString()}`,
+        });
       if (s.donationCount != null) metrics.push({ label: 'Gifts', value: String(s.donationCount) });
       if (metrics.length === 0) {
         for (const [k, v] of Object.entries(s)) {
-          if (typeof v === 'number') metrics.push({ label: k.replace(/([A-Z])/g, ' $1').trim(), value: String(v) });
+          if (typeof v === 'number')
+            metrics.push({ label: k.replace(/([A-Z])/g, ' $1').trim(), value: String(v) });
         }
       }
       send('structured_block', { type: 'metric-grid', data: { metrics } });
@@ -142,8 +160,10 @@ function emitStructuredBlocks(
         send('structured_block', {
           type: 'data-table',
           data: {
+            entityType: 'donor',
             columns: ['Name', 'Email', 'Status', 'Total Given'],
             rows: seg.contacts.map((c: any) => ({
+              _id: c.id,
               Name: [c.firstName, c.lastName].filter(Boolean).join(' '),
               Email: c.email ?? '',
               Status: c.donorStatus ?? '',
@@ -168,10 +188,23 @@ function emitStructuredBlocks(
       // Emit key metrics as a grid
       const metrics: Array<Record<string, unknown>> = [];
       if (a.pct != null) metrics.push({ label: 'Progress', value: `${Number(a.pct).toFixed(1)}%` });
-      if (a.donors?.unique != null) metrics.push({ label: 'Donors', value: String(a.donors.unique) });
-      if (a.donors?.avgGift != null) metrics.push({ label: 'Avg Gift', value: `$${Math.round(Number(a.donors.avgGift)).toLocaleString()}` });
-      if (a.pace?.weeklyVelocity != null) metrics.push({ label: 'Weekly Pace', value: `$${Math.round(Number(a.pace.weeklyVelocity)).toLocaleString()}` });
-      if (a.sentiment) metrics.push({ label: 'Health', value: a.sentiment.charAt(0).toUpperCase() + a.sentiment.slice(1) });
+      if (a.donors?.unique != null)
+        metrics.push({ label: 'Donors', value: String(a.donors.unique) });
+      if (a.donors?.avgGift != null)
+        metrics.push({
+          label: 'Avg Gift',
+          value: `$${Math.round(Number(a.donors.avgGift)).toLocaleString()}`,
+        });
+      if (a.pace?.weeklyVelocity != null)
+        metrics.push({
+          label: 'Weekly Pace',
+          value: `$${Math.round(Number(a.pace.weeklyVelocity)).toLocaleString()}`,
+        });
+      if (a.sentiment)
+        metrics.push({
+          label: 'Health',
+          value: a.sentiment.charAt(0).toUpperCase() + a.sentiment.slice(1),
+        });
       if (metrics.length > 0) {
         send('structured_block', { type: 'metric-grid', data: { metrics } });
       }
@@ -197,8 +230,10 @@ function emitStructuredBlocks(
         send('structured_block', {
           type: 'data-table',
           data: {
+            entityType: 'campaign',
             columns: ['Name', 'Status', 'Goal', 'Raised'],
             rows: (result as any[]).map((c) => ({
+              _id: c.id,
               Name: c.name ?? '',
               Status: c.status ?? '',
               Goal: c.goalAmount ?? 0,
@@ -214,8 +249,10 @@ function emitStructuredBlocks(
         send('structured_block', {
           type: 'data-table',
           data: {
+            entityType: 'event',
             columns: ['Name', 'Status', 'Type', 'Date', 'Attendees', 'Capacity'],
             rows: (result as any[]).map((e) => ({
+              _id: e.id,
               Name: e.name ?? '',
               Status: e.status ?? '',
               Type: e.type ?? '',
@@ -231,12 +268,27 @@ function emitStructuredBlocks(
     case 'analyze_event': {
       const a = result as any;
       const metrics: Array<Record<string, unknown>> = [];
-      if (a.fillRate != null) metrics.push({ label: 'Fill Rate', value: `${Number(a.fillRate).toFixed(1)}%` });
-      if (a.attendees?.total != null) metrics.push({ label: 'Registered', value: String(a.attendees.total) });
-      if (a.attendees?.checkedIn != null) metrics.push({ label: 'Checked In', value: String(a.attendees.checkedIn) });
-      if (a.revenue?.totalRevenue != null) metrics.push({ label: 'Revenue', value: `$${Math.round(Number(a.revenue.totalRevenue)).toLocaleString()}` });
-      if (a.registration?.weeklyVelocity != null) metrics.push({ label: 'Weekly Registrations', value: String(Math.round(a.registration.weeklyVelocity)) });
-      if (a.sentiment) metrics.push({ label: 'Health', value: a.sentiment.charAt(0).toUpperCase() + a.sentiment.slice(1) });
+      if (a.fillRate != null)
+        metrics.push({ label: 'Fill Rate', value: `${Number(a.fillRate).toFixed(1)}%` });
+      if (a.attendees?.total != null)
+        metrics.push({ label: 'Registered', value: String(a.attendees.total) });
+      if (a.attendees?.checkedIn != null)
+        metrics.push({ label: 'Checked In', value: String(a.attendees.checkedIn) });
+      if (a.revenue?.totalRevenue != null)
+        metrics.push({
+          label: 'Revenue',
+          value: `$${Math.round(Number(a.revenue.totalRevenue)).toLocaleString()}`,
+        });
+      if (a.registration?.weeklyVelocity != null)
+        metrics.push({
+          label: 'Weekly Registrations',
+          value: String(Math.round(a.registration.weeklyVelocity)),
+        });
+      if (a.sentiment)
+        metrics.push({
+          label: 'Health',
+          value: a.sentiment.charAt(0).toUpperCase() + a.sentiment.slice(1),
+        });
       if (metrics.length > 0) {
         send('structured_block', { type: 'metric-grid', data: { metrics } });
       }
@@ -266,9 +318,15 @@ function emitStructuredBlocks(
           subtitle: `${e.type ?? ''} · ${e.status ?? ''}`,
           href: e.id ? `/dashboard/events/${e.id}` : undefined,
           stats: [
-            ...(e.stats?.totalAttendees != null ? [{ label: 'Attendees', value: String(e.stats.totalAttendees) }] : []),
-            ...(e.stats?.checkedIn != null ? [{ label: 'Checked In', value: String(e.stats.checkedIn) }] : []),
-            ...(e.stats?.ticketRevenue != null ? [{ label: 'Revenue', value: `$${Number(e.stats.ticketRevenue).toLocaleString()}` }] : []),
+            ...(e.stats?.totalAttendees != null
+              ? [{ label: 'Attendees', value: String(e.stats.totalAttendees) }]
+              : []),
+            ...(e.stats?.checkedIn != null
+              ? [{ label: 'Checked In', value: String(e.stats.checkedIn) }]
+              : []),
+            ...(e.stats?.ticketRevenue != null
+              ? [{ label: 'Revenue', value: `$${Number(e.stats.ticketRevenue).toLocaleString()}` }]
+              : []),
             ...(e.capacity != null ? [{ label: 'Capacity', value: String(e.capacity) }] : []),
           ],
         },
@@ -362,499 +420,632 @@ export async function streamHandler(params: StreamParams, send: SendFn): Promise
     const toolCtx = { organizationId, userId };
 
     // ── Create or resume conversation ──────────────────────────────────────
-  let conversation;
-  if (incomingConvId) {
-    conversation = await conversationService.getConversation(incomingConvId);
-  }
-  if (!conversation) {
-    conversation = await conversationService.createConversation({
-      organizationId,
-      userId,
-      title: message.substring(0, 100),
-      context: (context ?? {}) as Record<string, unknown>,
-    });
-  }
-
-  send('chat_start', { conversationId: conversation.id });
-
-  const messageTokens = await countTokens(message);
-  await conversationService.addMessage({
-    conversationId: conversation.id,
-    role: 'user',
-    content: message,
-    tokensUsed: messageTokens,
-  });
-
-  // ── Template router ────────────────────────────────────────────────────
-  const route = routeMessage(message, context);
-
-  if (route.type === 'scope_reject') {
-    send('text_delta', { text: route.message });
-    send('chat_done', { conversationId: conversation.id });
-    const rejectTokens = await countTokens(route.message);
-    await conversationService.addMessage({
-      conversationId: conversation.id,
-      role: 'assistant',
-      content: route.message,
-      tokensUsed: rejectTokens,
-    });
-    return;
-  }
-
-  if (route.type === 'clarification') {
-    send('text_delta', { text: route.question });
-    send('suggestions', { options: route.options });
-    send('chat_done', { conversationId: conversation.id, suggestions: route.options });
-    const clarifyTokens = await countTokens(route.question);
-    await conversationService.addMessage({
-      conversationId: conversation.id,
-      role: 'assistant',
-      content: route.question,
-      tokensUsed: clarifyTokens,
-      metadata: { suggestions: route.options },
-    });
-    return;
-  }
-
-  if (route.type === 'template') {
-    const templateToolCalls: Array<{ name: string; input: Record<string, unknown>; result: unknown }> = [];
-
-    for (const tool of route.tools) {
-      const label = TOOL_LABELS[tool.name] ?? tool.name;
-      const callId = `tpl_${tool.name}_${Date.now()}`;
-      send('tool_start', { id: callId, name: tool.name, label });
-
-      let result: unknown;
-      try {
-        result = await retryToolCall(tool.name, tool.input, toolCtx);
-      } catch (err) {
-        logger.error({ err, toolName: tool.name }, 'Template tool execution failed');
-        result = { error: 'Tool execution failed.' };
-      }
-
-      send('tool_end', { id: callId, result });
-      emitStructuredBlocks(tool.name, result, send);
-      templateToolCalls.push({ name: tool.name, input: tool.input, result });
+    let conversation;
+    if (incomingConvId) {
+      conversation = await conversationService.getConversation(incomingConvId);
     }
-
-    // Dynamic response resolution based on template sentinel values
-    let responseText = route.responseTemplate;
-    let responseSuggestions: string[] = [];
-
-    if (responseText === '__USE_TOOL_SUMMARY__') {
-      const toolWithSummary = templateToolCalls.find((tc) => {
-        const r = tc.result as any;
-        return r && typeof r === 'object' && typeof r.summary === 'string';
+    if (!conversation) {
+      conversation = await conversationService.createConversation({
+        organizationId,
+        userId,
+        title: message.substring(0, 100),
+        context: (context ?? {}) as Record<string, unknown>,
       });
-      if (toolWithSummary) {
-        const r = toolWithSummary.result as any;
-        responseText = r.summary;
-        if (Array.isArray(r.suggestions)) responseSuggestions = r.suggestions;
-      } else {
-        responseText = 'Here are the results:';
-      }
-    } else if (responseText === '__CAMPAIGN_PICKER_ANALYZE__' || responseText === '__CAMPAIGN_PICKER_SELECT__') {
-      const campaigns = templateToolCalls[0]?.result;
-      if (Array.isArray(campaigns) && campaigns.length > 0) {
-        const isAnalyze = responseText === '__CAMPAIGN_PICKER_ANALYZE__';
-        responseText = isAnalyze
-          ? 'Which campaign would you like to analyze? Select one below:'
-          : 'Here are your campaigns. Select one to learn more:';
-        send('structured_block', {
-          type: 'entity-picker',
-          data: {
-            title: 'Select a Campaign',
-            entityType: 'campaign',
-            items: campaigns.map((c: any) => ({
-              id: c.id,
-              name: c.name ?? 'Untitled',
-              status: c.status,
-              subtitle: `${formatAmount(c.raisedAmount ?? c.currentAmount ?? 0)} raised of ${formatAmount(c.goalAmount ?? 0)} goal`,
-              stats: [
-                { label: 'raised', value: formatAmount(c.raisedAmount ?? c.currentAmount ?? 0) },
-                { label: 'goal', value: formatAmount(c.goalAmount ?? 0) },
-              ],
-              action: `Analyze ${c.name} campaign`,
-            })),
-          },
-        });
-      } else {
-        responseText = 'No campaigns found. Would you like to create one?';
-        responseSuggestions = ['Create a new campaign'];
-      }
-    } else if (responseText.startsWith('__CAMPAIGN_DONORS__:')) {
-      const searchName = responseText.split(':').slice(1).join(':');
-      const campaigns = templateToolCalls[0]?.result;
-      if (Array.isArray(campaigns) && campaigns.length >= 1) {
-        const campaign = campaigns[0] as any;
-        // Fetch campaign analysis to get topDonors
-        const callId = `tpl_analyze_campaign_${Date.now()}`;
-        send('tool_start', { id: callId, name: 'analyze_campaign', label: 'Analyzing Campaign Donors' });
-        try {
-          const analysisResult = await retryToolCall('analyze_campaign', { campaignId: campaign.id }, toolCtx);
-          send('tool_end', { id: callId, result: analysisResult });
-          templateToolCalls.push({ name: 'analyze_campaign', input: { campaignId: campaign.id }, result: analysisResult });
-          const r = analysisResult as any;
-          const topDonors = Array.isArray(r?.topDonors) ? r.topDonors : [];
-          if (topDonors.length > 0) {
-            responseText = `Here are the top donors for **"${campaign.name}"**:\n\n` +
-              topDonors.map((d: any, i: number) =>
-                `${i + 1}. **${d.name}** — ${formatAmount(d.totalGiven)} (${d.giftCount} gift${d.giftCount !== 1 ? 's' : ''})`
-              ).join('\n');
-            // Emit as a data table too
-            send('structured_block', {
-              type: 'data-table',
-              data: {
-                title: `Top Donors — ${campaign.name}`,
-                columns: ['Donor', 'Total Given', 'Gifts'],
-                rows: topDonors.map((d: any) => ({
-                  Donor: d.name,
-                  'Total Given': formatAmount(d.totalGiven),
-                  Gifts: d.giftCount,
-                })),
-              },
-            });
-            responseSuggestions = [`Analyze ${campaign.name} campaign`, 'View active campaigns'];
-          } else {
-            responseText = `No donations found for **"${campaign.name}"** yet.`;
-            responseSuggestions = [`Analyze ${campaign.name} campaign`];
-          }
-        } catch (err) {
-          logger.error({ err }, 'Campaign donors lookup failed');
-          responseText = `Found "${campaign.name}" but couldn't load donor data. Please try again.`;
-        }
-      } else {
-        responseText = `No campaigns found matching "${searchName}". Would you like to search for something else?`;
-        responseSuggestions = ['View active campaigns', 'Search for campaigns'];
-      }
-    } else if (responseText.startsWith('__CAMPAIGN_SEARCH_ANALYZE__:')) {
-      const searchName = responseText.split(':').slice(1).join(':');
-      const campaigns = templateToolCalls[0]?.result;
-      if (Array.isArray(campaigns) && campaigns.length === 1) {
-        // Exact match — auto-analyze
-        const campaign = campaigns[0] as any;
-        const callId = `tpl_analyze_campaign_${Date.now()}`;
-        send('tool_start', { id: callId, name: 'analyze_campaign', label: 'Analyze Campaign' });
-        try {
-          const analysisResult = await retryToolCall('analyze_campaign', { campaignId: campaign.id }, toolCtx);
-          send('tool_end', { id: callId, result: analysisResult });
-          emitStructuredBlocks('analyze_campaign', analysisResult, send);
-          templateToolCalls.push({ name: 'analyze_campaign', input: { campaignId: campaign.id }, result: analysisResult });
-          const r = analysisResult as any;
-          responseText = r?.summary ?? 'Here is the analysis:';
-          if (Array.isArray(r?.suggestions)) responseSuggestions = r.suggestions;
-        } catch (err) {
-          logger.error({ err }, 'Auto-analyze failed');
-          responseText = `Found "${campaign.name}" but couldn't analyze it. Please try again.`;
-        }
-      } else if (Array.isArray(campaigns) && campaigns.length > 1) {
-        responseText = `Found ${campaigns.length} campaigns matching "${searchName}". Which one would you like to analyze?`;
-        send('structured_block', {
-          type: 'entity-picker',
-          data: {
-            title: `Campaigns matching "${searchName}"`,
-            entityType: 'campaign',
-            items: campaigns.map((c: any) => ({
-              id: c.id,
-              name: c.name ?? 'Untitled',
-              status: c.status,
-              subtitle: `${formatAmount(c.raisedAmount ?? c.currentAmount ?? 0)} raised of ${formatAmount(c.goalAmount ?? 0)} goal`,
-              stats: [
-                { label: 'raised', value: formatAmount(c.raisedAmount ?? c.currentAmount ?? 0) },
-                { label: 'goal', value: formatAmount(c.goalAmount ?? 0) },
-              ],
-              action: `Analyze ${c.name} campaign`,
-            })),
-          },
-        });
-      } else {
-        responseText = `No campaigns found matching "${searchName}". Would you like to search for something else?`;
-        responseSuggestions = ['View active campaigns', 'Search for campaigns'];
-      }
-    } else if (responseText === '__EVENT_PICKER_ANALYZE__' || responseText === '__EVENT_PICKER_SELECT__') {
-      const events = templateToolCalls[0]?.result;
-      if (Array.isArray(events) && events.length > 0) {
-        const isAnalyze = responseText === '__EVENT_PICKER_ANALYZE__';
-        responseText = isAnalyze
-          ? 'Which event would you like to analyze? Select one below:'
-          : 'Here are your events. Select one to learn more:';
-        send('structured_block', {
-          type: 'entity-picker',
-          data: {
-            title: 'Select an Event',
-            entityType: 'event',
-            items: events.map((e: any) => ({
-              id: e.id,
-              name: e.name ?? 'Untitled',
-              status: e.status,
-              subtitle: `${e.type ?? ''} · ${e.startDate ? new Date(e.startDate).toLocaleDateString() : 'No date'} · ${e.attendeeCount ?? 0} attendees`,
-              stats: [
-                { label: 'attendees', value: String(e.attendeeCount ?? 0) },
-                { label: 'capacity', value: String(e.capacity ?? '—') },
-              ],
-              action: `Analyze ${e.name} event`,
-            })),
-          },
-        });
-      } else {
-        responseText = 'No events found. Would you like to create one?';
-        responseSuggestions = ['Create a new event'];
-      }
-    } else if (responseText.startsWith('__EVENT_SEARCH_ANALYZE__:')) {
-      const searchName = responseText.split(':').slice(1).join(':');
-      const events = templateToolCalls[0]?.result;
-      if (Array.isArray(events) && events.length === 1) {
-        const event = events[0] as any;
-        const callId = `tpl_analyze_event_${Date.now()}`;
-        send('tool_start', { id: callId, name: 'analyze_event', label: 'Analyze Event' });
-        try {
-          const analysisResult = await retryToolCall('analyze_event', { eventId: event.id }, toolCtx);
-          send('tool_end', { id: callId, result: analysisResult });
-          emitStructuredBlocks('analyze_event', analysisResult, send);
-          templateToolCalls.push({ name: 'analyze_event', input: { eventId: event.id }, result: analysisResult });
-          const r = analysisResult as any;
-          responseText = r?.summary ?? 'Here is the analysis:';
-          if (Array.isArray(r?.suggestions)) responseSuggestions = r.suggestions;
-        } catch (err) {
-          logger.error({ err }, 'Auto-analyze event failed');
-          responseText = `Found "${event.name}" but couldn't analyze it. Please try again.`;
-        }
-      } else if (Array.isArray(events) && events.length > 1) {
-        responseText = `Found ${events.length} events matching "${searchName}". Which one would you like to analyze?`;
-        send('structured_block', {
-          type: 'entity-picker',
-          data: {
-            title: `Events matching "${searchName}"`,
-            entityType: 'event',
-            items: events.map((e: any) => ({
-              id: e.id,
-              name: e.name ?? 'Untitled',
-              status: e.status,
-              subtitle: `${e.type ?? ''} · ${e.startDate ? new Date(e.startDate).toLocaleDateString() : 'No date'}`,
-              action: `Analyze ${e.name} event`,
-            })),
-          },
-        });
-      } else {
-        responseText = `No events found matching "${searchName}". Would you like to search for something else?`;
-        responseSuggestions = ['View upcoming events', 'Search for events'];
-      }
-    } else if (responseText.startsWith('__EVENT_ATTENDEES__:')) {
-      const searchName = responseText.split(':').slice(1).join(':');
-      const events = templateToolCalls[0]?.result;
-      if (Array.isArray(events) && events.length >= 1) {
-        const event = events[0] as any;
-        const callId = `tpl_get_event_details_${Date.now()}`;
-        send('tool_start', { id: callId, name: 'get_event_details', label: 'Get Event Details' });
-        try {
-          const detailResult = await retryToolCall('get_event_details', { eventId: event.id }, toolCtx);
-          send('tool_end', { id: callId, result: detailResult });
-          emitStructuredBlocks('get_event_details', detailResult, send);
-          templateToolCalls.push({ name: 'get_event_details', input: { eventId: event.id }, result: detailResult });
-          responseText = `Here are the details for **"${event.name}"**:`;
-          responseSuggestions = [`Analyze ${event.name} event`, 'View all events'];
-        } catch (err) {
-          logger.error({ err }, 'Event attendees lookup failed');
-          responseText = `Found "${event.name}" but couldn't load attendee data. Please try again.`;
-        }
-      } else {
-        responseText = `No events found matching "${searchName}".`;
-        responseSuggestions = ['View upcoming events'];
-      }
     }
 
-    send('text_delta', { text: responseText });
-    if (responseSuggestions.length > 0) {
-      send('suggestions', { options: responseSuggestions });
-    }
-    send('chat_done', { conversationId: conversation.id, suggestions: responseSuggestions });
+    send('chat_start', { conversationId: conversation.id });
 
-    const templateTokens = await countTokens(responseText);
+    const messageTokens = await countTokens(message);
     await conversationService.addMessage({
       conversationId: conversation.id,
-      role: 'assistant',
-      content: responseText,
-      tokensUsed: templateTokens,
-      metadata: { toolCalls: templateToolCalls, suggestions: responseSuggestions },
+      role: 'user',
+      content: message,
+      tokensUsed: messageTokens,
     });
-    return;
-  }
 
-  // ── Passthrough: LLM agentic loop ─────────────────────────────────────
-  const systemPrompt = buildSystemPrompt(context);
-  const history = await conversationService.getMessages(conversation.id, 20);
-  const formattedMessages: AIMessage[] = history.map((m) => ({
-    role: m.role as 'user' | 'assistant',
-    content: m.content,
-  }));
+    // ── Template router ────────────────────────────────────────────────────
+    const route = routeMessage(message, context);
 
-  let currentMessages: AIMessage[] = formattedMessages;
-  let finalText = '';
-  let finalOutputTokens = 0;
-  let round = 0;
-  const maxRounds = 5;
-  const allToolCalls: Array<{ name: string; input: Record<string, unknown>; result: unknown }> = [];
+    if (route.type === 'scope_reject') {
+      send('text_delta', { text: route.message });
+      send('chat_done', { conversationId: conversation.id });
+      const rejectTokens = await countTokens(route.message);
+      await conversationService.addMessage({
+        conversationId: conversation.id,
+        role: 'assistant',
+        content: route.message,
+        tokensUsed: rejectTokens,
+      });
+      return;
+    }
 
-  while (round < maxRounds) {
-    round++;
-    let roundText = '';
-    const roundToolCalls: Array<{ id: string; name: string; input: Record<string, unknown> }> = [];
-    const toolResults: Array<{ toolCallId: string; toolName: string; result: unknown }> = [];
-    let roundOutputTokens = 0;
+    if (route.type === 'clarification') {
+      send('text_delta', { text: route.question });
+      send('suggestions', { options: route.options });
+      send('chat_done', { conversationId: conversation.id, suggestions: route.options });
+      const clarifyTokens = await countTokens(route.question);
+      await conversationService.addMessage({
+        conversationId: conversation.id,
+        role: 'assistant',
+        content: route.question,
+        tokensUsed: clarifyTokens,
+        metadata: { suggestions: route.options },
+      });
+      return;
+    }
 
-    // Select model tier
-    const tier = selectModel(message, round > 1);
-    const config = MODEL_CONFIG[tier];
-    const provider = getProvider(tier);
+    if (route.type === 'template') {
+      const templateToolCalls: Array<{
+        name: string;
+        input: Record<string, unknown>;
+        result: unknown;
+      }> = [];
 
-    const streamOpts = {
-      messages: currentMessages,
-      system: systemPrompt,
-      tools: CRM_TOOLS,
-      maxTokens: config.maxTokens,
-      temperature: config.temperature,
+      for (const tool of route.tools) {
+        const label = TOOL_LABELS[tool.name] ?? tool.name;
+        const callId = `tpl_${tool.name}_${Date.now()}`;
+        send('tool_start', { id: callId, name: tool.name, label });
+
+        const callStart = Date.now();
+        let result: unknown;
+        let callSuccess = true;
+        let callError: string | undefined;
+        try {
+          result = await retryToolCall(tool.name, tool.input, toolCtx);
+        } catch (err) {
+          logger.error({ err, toolName: tool.name }, 'Template tool execution failed');
+          result = { error: 'Tool execution failed.' };
+          callSuccess = false;
+          callError = (err as Error).message;
+        }
+
+        // Fire-and-forget telemetry
+        recordToolCall({
+          organizationId,
+          conversationId: conversation.id,
+          userId,
+          toolName: tool.name,
+          toolInput: tool.input,
+          toolResultSummary:
+            typeof result === 'string'
+              ? result.slice(0, 500)
+              : JSON.stringify(result).slice(0, 500),
+          success: callSuccess,
+          errorMessage: callError,
+          durationMs: Date.now() - callStart,
+        }).catch(() => {});
+
+        send('tool_end', { id: callId, result });
+        emitStructuredBlocks(tool.name, result, send);
+        templateToolCalls.push({ name: tool.name, input: tool.input, result });
+      }
+
+      // Dynamic response resolution based on template sentinel values
+      let responseText = route.responseTemplate;
+      let responseSuggestions: string[] = route.suggestions ? [...route.suggestions] : [];
+
+      if (responseText === '__USE_TOOL_SUMMARY__') {
+        const toolWithSummary = templateToolCalls.find((tc) => {
+          const r = tc.result as any;
+          return r && typeof r === 'object' && typeof r.summary === 'string';
+        });
+        if (toolWithSummary) {
+          const r = toolWithSummary.result as any;
+          responseText = r.summary;
+          if (Array.isArray(r.suggestions)) responseSuggestions = r.suggestions;
+        } else {
+          responseText = 'Here are the results:';
+        }
+      } else if (
+        responseText === '__CAMPAIGN_PICKER_ANALYZE__' ||
+        responseText === '__CAMPAIGN_PICKER_SELECT__'
+      ) {
+        const campaigns = templateToolCalls[0]?.result;
+        if (Array.isArray(campaigns) && campaigns.length > 0) {
+          const isAnalyze = responseText === '__CAMPAIGN_PICKER_ANALYZE__';
+          responseText = isAnalyze
+            ? 'Which campaign would you like to analyze? Select one below:'
+            : 'Here are your campaigns. Select one to learn more:';
+          send('structured_block', {
+            type: 'entity-picker',
+            data: {
+              title: 'Select a Campaign',
+              entityType: 'campaign',
+              items: campaigns.map((c: any) => ({
+                id: c.id,
+                name: c.name ?? 'Untitled',
+                status: c.status,
+                subtitle: `${formatAmount(c.raisedAmount ?? c.currentAmount ?? 0)} raised of ${formatAmount(c.goalAmount ?? 0)} goal`,
+                stats: [
+                  { label: 'raised', value: formatAmount(c.raisedAmount ?? c.currentAmount ?? 0) },
+                  { label: 'goal', value: formatAmount(c.goalAmount ?? 0) },
+                ],
+                action: `Analyze ${c.name} campaign`,
+              })),
+            },
+          });
+        } else {
+          responseText = 'No campaigns found. Would you like to create one?';
+          responseSuggestions = ['Create a new campaign'];
+        }
+      } else if (responseText.startsWith('__CAMPAIGN_DONORS__:')) {
+        const searchName = responseText.split(':').slice(1).join(':');
+        const campaigns = templateToolCalls[0]?.result;
+        if (Array.isArray(campaigns) && campaigns.length >= 1) {
+          const campaign = campaigns[0] as any;
+          // Fetch campaign analysis to get topDonors
+          const callId = `tpl_analyze_campaign_${Date.now()}`;
+          send('tool_start', {
+            id: callId,
+            name: 'analyze_campaign',
+            label: 'Analyzing Campaign Donors',
+          });
+          try {
+            const analysisResult = await retryToolCall(
+              'analyze_campaign',
+              { campaignId: campaign.id },
+              toolCtx
+            );
+            send('tool_end', { id: callId, result: analysisResult });
+            templateToolCalls.push({
+              name: 'analyze_campaign',
+              input: { campaignId: campaign.id },
+              result: analysisResult,
+            });
+            const r = analysisResult as any;
+            const topDonors = Array.isArray(r?.topDonors) ? r.topDonors : [];
+            if (topDonors.length > 0) {
+              responseText =
+                `Here are the top donors for **"${campaign.name}"**:\n\n` +
+                topDonors
+                  .map(
+                    (d: any, i: number) =>
+                      `${i + 1}. **${d.name}** — ${formatAmount(d.totalGiven)} (${d.giftCount} gift${d.giftCount !== 1 ? 's' : ''})`
+                  )
+                  .join('\n');
+              // Emit as a data table too
+              send('structured_block', {
+                type: 'data-table',
+                data: {
+                  title: `Top Donors — ${campaign.name}`,
+                  columns: ['Donor', 'Total Given', 'Gifts'],
+                  rows: topDonors.map((d: any) => ({
+                    Donor: d.name,
+                    'Total Given': formatAmount(d.totalGiven),
+                    Gifts: d.giftCount,
+                  })),
+                },
+              });
+              responseSuggestions = [`Analyze ${campaign.name} campaign`, 'View active campaigns'];
+            } else {
+              responseText = `No donations found for **"${campaign.name}"** yet.`;
+              responseSuggestions = [`Analyze ${campaign.name} campaign`];
+            }
+          } catch (err) {
+            logger.error({ err }, 'Campaign donors lookup failed');
+            responseText = `Found "${campaign.name}" but couldn't load donor data. Please try again.`;
+          }
+        } else {
+          responseText = `No campaigns found matching "${searchName}". Would you like to search for something else?`;
+          responseSuggestions = ['View active campaigns', 'Search for campaigns'];
+        }
+      } else if (responseText.startsWith('__CAMPAIGN_SEARCH_ANALYZE__:')) {
+        const searchName = responseText.split(':').slice(1).join(':');
+        const campaigns = templateToolCalls[0]?.result;
+        if (Array.isArray(campaigns) && campaigns.length === 1) {
+          // Exact match — auto-analyze
+          const campaign = campaigns[0] as any;
+          const callId = `tpl_analyze_campaign_${Date.now()}`;
+          send('tool_start', { id: callId, name: 'analyze_campaign', label: 'Analyze Campaign' });
+          try {
+            const analysisResult = await retryToolCall(
+              'analyze_campaign',
+              { campaignId: campaign.id },
+              toolCtx
+            );
+            send('tool_end', { id: callId, result: analysisResult });
+            emitStructuredBlocks('analyze_campaign', analysisResult, send);
+            templateToolCalls.push({
+              name: 'analyze_campaign',
+              input: { campaignId: campaign.id },
+              result: analysisResult,
+            });
+            const r = analysisResult as any;
+            responseText = r?.summary ?? 'Here is the analysis:';
+            if (Array.isArray(r?.suggestions)) responseSuggestions = r.suggestions;
+          } catch (err) {
+            logger.error({ err }, 'Auto-analyze failed');
+            responseText = `Found "${campaign.name}" but couldn't analyze it. Please try again.`;
+          }
+        } else if (Array.isArray(campaigns) && campaigns.length > 1) {
+          responseText = `Found ${campaigns.length} campaigns matching "${searchName}". Which one would you like to analyze?`;
+          send('structured_block', {
+            type: 'entity-picker',
+            data: {
+              title: `Campaigns matching "${searchName}"`,
+              entityType: 'campaign',
+              items: campaigns.map((c: any) => ({
+                id: c.id,
+                name: c.name ?? 'Untitled',
+                status: c.status,
+                subtitle: `${formatAmount(c.raisedAmount ?? c.currentAmount ?? 0)} raised of ${formatAmount(c.goalAmount ?? 0)} goal`,
+                stats: [
+                  { label: 'raised', value: formatAmount(c.raisedAmount ?? c.currentAmount ?? 0) },
+                  { label: 'goal', value: formatAmount(c.goalAmount ?? 0) },
+                ],
+                action: `Analyze ${c.name} campaign`,
+              })),
+            },
+          });
+        } else {
+          responseText = `No campaigns found matching "${searchName}". Would you like to search for something else?`;
+          responseSuggestions = ['View active campaigns', 'Search for campaigns'];
+        }
+      } else if (
+        responseText === '__EVENT_PICKER_ANALYZE__' ||
+        responseText === '__EVENT_PICKER_SELECT__'
+      ) {
+        const events = templateToolCalls[0]?.result;
+        if (Array.isArray(events) && events.length > 0) {
+          const isAnalyze = responseText === '__EVENT_PICKER_ANALYZE__';
+          responseText = isAnalyze
+            ? 'Which event would you like to analyze? Select one below:'
+            : 'Here are your events. Select one to learn more:';
+          send('structured_block', {
+            type: 'entity-picker',
+            data: {
+              title: 'Select an Event',
+              entityType: 'event',
+              items: events.map((e: any) => ({
+                id: e.id,
+                name: e.name ?? 'Untitled',
+                status: e.status,
+                subtitle: `${e.type ?? ''} · ${e.startDate ? new Date(e.startDate).toLocaleDateString() : 'No date'} · ${e.attendeeCount ?? 0} attendees`,
+                stats: [
+                  { label: 'attendees', value: String(e.attendeeCount ?? 0) },
+                  { label: 'capacity', value: String(e.capacity ?? '—') },
+                ],
+                action: `Analyze ${e.name} event`,
+              })),
+            },
+          });
+        } else {
+          responseText = 'No events found. Would you like to create one?';
+          responseSuggestions = ['Create a new event'];
+        }
+      } else if (responseText.startsWith('__EVENT_SEARCH_ANALYZE__:')) {
+        const searchName = responseText.split(':').slice(1).join(':');
+        const events = templateToolCalls[0]?.result;
+        if (Array.isArray(events) && events.length === 1) {
+          const event = events[0] as any;
+          const callId = `tpl_analyze_event_${Date.now()}`;
+          send('tool_start', { id: callId, name: 'analyze_event', label: 'Analyze Event' });
+          try {
+            const analysisResult = await retryToolCall(
+              'analyze_event',
+              { eventId: event.id },
+              toolCtx
+            );
+            send('tool_end', { id: callId, result: analysisResult });
+            emitStructuredBlocks('analyze_event', analysisResult, send);
+            templateToolCalls.push({
+              name: 'analyze_event',
+              input: { eventId: event.id },
+              result: analysisResult,
+            });
+            const r = analysisResult as any;
+            responseText = r?.summary ?? 'Here is the analysis:';
+            if (Array.isArray(r?.suggestions)) responseSuggestions = r.suggestions;
+          } catch (err) {
+            logger.error({ err }, 'Auto-analyze event failed');
+            responseText = `Found "${event.name}" but couldn't analyze it. Please try again.`;
+          }
+        } else if (Array.isArray(events) && events.length > 1) {
+          responseText = `Found ${events.length} events matching "${searchName}". Which one would you like to analyze?`;
+          send('structured_block', {
+            type: 'entity-picker',
+            data: {
+              title: `Events matching "${searchName}"`,
+              entityType: 'event',
+              items: events.map((e: any) => ({
+                id: e.id,
+                name: e.name ?? 'Untitled',
+                status: e.status,
+                subtitle: `${e.type ?? ''} · ${e.startDate ? new Date(e.startDate).toLocaleDateString() : 'No date'}`,
+                action: `Analyze ${e.name} event`,
+              })),
+            },
+          });
+        } else {
+          responseText = `No events found matching "${searchName}". Would you like to search for something else?`;
+          responseSuggestions = ['View upcoming events', 'Search for events'];
+        }
+      } else if (responseText.startsWith('__EVENT_ATTENDEES__:')) {
+        const searchName = responseText.split(':').slice(1).join(':');
+        const events = templateToolCalls[0]?.result;
+        if (Array.isArray(events) && events.length >= 1) {
+          const event = events[0] as any;
+          const callId = `tpl_get_event_details_${Date.now()}`;
+          send('tool_start', { id: callId, name: 'get_event_details', label: 'Get Event Details' });
+          try {
+            const detailResult = await retryToolCall(
+              'get_event_details',
+              { eventId: event.id },
+              toolCtx
+            );
+            send('tool_end', { id: callId, result: detailResult });
+            emitStructuredBlocks('get_event_details', detailResult, send);
+            templateToolCalls.push({
+              name: 'get_event_details',
+              input: { eventId: event.id },
+              result: detailResult,
+            });
+            responseText = `Here are the details for **"${event.name}"**:`;
+            responseSuggestions = [`Analyze ${event.name} event`, 'View all events'];
+          } catch (err) {
+            logger.error({ err }, 'Event attendees lookup failed');
+            responseText = `Found "${event.name}" but couldn't load attendee data. Please try again.`;
+          }
+        } else {
+          responseText = `No events found matching "${searchName}".`;
+          responseSuggestions = ['View upcoming events'];
+        }
+      }
+
+      send('text_delta', { text: responseText });
+      if (responseSuggestions.length > 0) {
+        send('suggestions', { options: responseSuggestions });
+      }
+
+      const templateTokens = await countTokens(responseText);
+      const templateMsg = await conversationService.addMessage({
+        conversationId: conversation.id,
+        role: 'assistant',
+        content: responseText,
+        tokensUsed: templateTokens,
+        metadata: { toolCalls: templateToolCalls, suggestions: responseSuggestions },
+      });
+      send('chat_done', {
+        conversationId: conversation.id,
+        messageId: templateMsg.id,
+        suggestions: responseSuggestions,
+      });
+      return;
+    }
+
+    // ── Passthrough: LLM agentic loop ─────────────────────────────────────
+    const systemPrompt = await buildSystemPrompt({ ...context, organizationId });
+    const history = await conversationService.getMessages(conversation.id, 20);
+
+    // Scrub PII from user messages before sending to LLM
+    const piiMap: PlaceholderMap = new Map();
+    const formattedMessages: AIMessage[] = history.map((m) => {
+      if (m.role === 'user' && typeof m.content === 'string') {
+        const { scrubbed, map } = scrub(m.content);
+        for (const [k, v] of map) piiMap.set(k, v);
+        return { role: m.role as 'user' | 'assistant', content: scrubbed };
+      }
+      return { role: m.role as 'user' | 'assistant', content: m.content };
+    });
+
+    // Wrap send to rehydrate PII placeholders in LLM text deltas
+    const rehydrator = createStreamRehydrator(piiMap);
+    const safeSend: SendFn = (event, data) => {
+      if (event === 'text_delta' && typeof (data as any).text === 'string') {
+        const rehydrated = rehydrator.push((data as any).text);
+        if (rehydrated) send(event, { text: rehydrated });
+        return;
+      }
+      send(event, data);
     };
 
-    try {
-      // Primary provider call
-      let stream: AsyncGenerator<StreamEvent>;
+    let currentMessages: AIMessage[] = formattedMessages;
+    let finalText = '';
+    let finalOutputTokens = 0;
+    let round = 0;
+    const maxRounds = 5;
+    const allToolCalls: Array<{ name: string; input: Record<string, unknown>; result: unknown }> =
+      [];
+
+    while (round < maxRounds) {
+      round++;
+      let roundText = '';
+      const roundToolCalls: Array<{ id: string; name: string; input: Record<string, unknown> }> =
+        [];
+      const toolResults: Array<{ toolCallId: string; toolName: string; result: unknown }> = [];
+      let roundOutputTokens = 0;
+
+      // Select model tier
+      const tier = selectModel(message, round > 1);
+      const config = MODEL_CONFIG[tier];
+      const provider = getProvider(tier);
+
+      const streamOpts = {
+        messages: currentMessages,
+        system: systemPrompt,
+        tools: CRM_TOOLS,
+        maxTokens: config.maxTokens,
+        temperature: config.temperature,
+      };
+
       try {
-        stream = provider.streamWithTools(streamOpts);
-      } catch (primaryErr) {
-        logger.warn({ err: primaryErr, tier }, 'Primary provider init failed, attempting failover');
-        if (tier !== 'groq' && groqAvailable()) {
-          stream = groq.streamWithTools(streamOpts);
-        } else {
-          stream = anthropic.streamWithTools(streamOpts);
-        }
-      }
-
-      for await (const event of stream) {
-        if (event.type === 'text_delta') {
-          roundText += event.text;
-          send('text_delta', { text: event.text });
-        } else if (event.type === 'tools_ready') {
-          roundToolCalls.push(...event.calls);
-
-          for (const call of event.calls) {
-            const augmentedInput = augmentToolInputWithContext(call.name, call.input, context);
-            const label = TOOL_LABELS[call.name] ?? call.name;
-            send('tool_start', { id: call.id, name: call.name, label });
-
-            let result: unknown;
-            try {
-              result = await retryToolCall(call.name, augmentedInput, toolCtx);
-            } catch (err) {
-              logger.error({ err, toolName: call.name }, 'Tool execution failed');
-              result = { error: 'Tool execution failed. Please try again.' };
-            }
-
-            send('tool_end', { id: call.id, result });
-            emitStructuredBlocks(call.name, result, send);
-            toolResults.push({ toolCallId: call.id, toolName: call.name, result });
-            allToolCalls.push({ name: call.name, input: call.input, result });
-          }
-        } else if (event.type === 'done') {
-          if (event.usage) {
-            roundOutputTokens = event.usage.outputTokens;
+        // Primary provider call
+        let stream: AsyncGenerator<StreamEvent>;
+        try {
+          stream = provider.streamWithTools(streamOpts);
+        } catch (primaryErr) {
+          logger.warn(
+            { err: primaryErr, tier },
+            'Primary provider init failed, attempting failover'
+          );
+          if (tier !== 'groq' && groqAvailable()) {
+            stream = groq.streamWithTools(streamOpts);
+          } else {
+            stream = anthropic.streamWithTools(streamOpts);
           }
         }
-      }
-    } catch (err) {
-      logger.error({ err, tier, round }, 'Stream round failed — attempting failover');
 
-      // Failover: if Anthropic failed, try Groq with tools; if Groq failed, try Anthropic
-      const fallbackProvider = tier !== 'groq' && groqAvailable() ? groq : anthropic;
-      try {
-        for await (const event of fallbackProvider.streamWithTools({
-          messages: currentMessages,
-          system: systemPrompt,
-          tools: CRM_TOOLS,
-          maxTokens: streamOpts.maxTokens,
-          temperature: streamOpts.temperature,
-        })) {
+        for await (const event of stream) {
           if (event.type === 'text_delta') {
             roundText += event.text;
-            send('text_delta', { text: event.text });
+            safeSend('text_delta', { text: event.text });
           } else if (event.type === 'tools_ready') {
+            roundToolCalls.push(...event.calls);
+
             for (const call of event.calls) {
               const augmentedInput = augmentToolInputWithContext(call.name, call.input, context);
               const label = TOOL_LABELS[call.name] ?? call.name;
               send('tool_start', { id: call.id, name: call.name, label });
+
+              const callStart = Date.now();
               let result: unknown;
+              let callSuccess = true;
+              let callError: string | undefined;
               try {
                 result = await retryToolCall(call.name, augmentedInput, toolCtx);
-              } catch (toolErr) {
-                result = { error: 'Tool execution failed.' };
+              } catch (err) {
+                logger.error({ err, toolName: call.name }, 'Tool execution failed');
+                result = { error: 'Tool execution failed. Please try again.' };
+                callSuccess = false;
+                callError = (err as Error).message;
               }
+
+              // Fire-and-forget telemetry
+              recordToolCall({
+                organizationId,
+                conversationId: conversation.id,
+                userId,
+                toolName: call.name,
+                toolInput: call.input,
+                toolResultSummary:
+                  typeof result === 'string'
+                    ? result.slice(0, 500)
+                    : JSON.stringify(result).slice(0, 500),
+                success: callSuccess,
+                errorMessage: callError,
+                durationMs: Date.now() - callStart,
+                modelTier: tier,
+                round,
+              }).catch(() => {});
+
               send('tool_end', { id: call.id, result });
               emitStructuredBlocks(call.name, result, send);
+              toolResults.push({ toolCallId: call.id, toolName: call.name, result });
               allToolCalls.push({ name: call.name, input: call.input, result });
+            }
+          } else if (event.type === 'done') {
+            if (event.usage) {
+              roundOutputTokens = event.usage.outputTokens;
             }
           }
         }
-      } catch (fallbackErr) {
-        logger.error({ err: fallbackErr }, 'Failover provider also failed');
-        if (!finalText && !roundText) {
-          send('text_delta', {
-            text: 'I encountered an issue processing your request. Please try again.',
-          });
+      } catch (err) {
+        logger.error({ err, tier, round }, 'Stream round failed — attempting failover');
+
+        // Failover: if Anthropic failed, try Groq with tools; if Groq failed, try Anthropic
+        const fallbackProvider = tier !== 'groq' && groqAvailable() ? groq : anthropic;
+        try {
+          for await (const event of fallbackProvider.streamWithTools({
+            messages: currentMessages,
+            system: systemPrompt,
+            tools: CRM_TOOLS,
+            maxTokens: streamOpts.maxTokens,
+            temperature: streamOpts.temperature,
+          })) {
+            if (event.type === 'text_delta') {
+              roundText += event.text;
+              safeSend('text_delta', { text: event.text });
+            } else if (event.type === 'tools_ready') {
+              for (const call of event.calls) {
+                const augmentedInput = augmentToolInputWithContext(call.name, call.input, context);
+                const label = TOOL_LABELS[call.name] ?? call.name;
+                send('tool_start', { id: call.id, name: call.name, label });
+                let result: unknown;
+                try {
+                  result = await retryToolCall(call.name, augmentedInput, toolCtx);
+                } catch (toolErr) {
+                  result = { error: 'Tool execution failed.' };
+                }
+                send('tool_end', { id: call.id, result });
+                emitStructuredBlocks(call.name, result, send);
+                allToolCalls.push({ name: call.name, input: call.input, result });
+              }
+            }
+          }
+        } catch (fallbackErr) {
+          logger.error({ err: fallbackErr }, 'Failover provider also failed');
+          if (!finalText && !roundText) {
+            send('text_delta', {
+              text: 'I encountered an issue processing your request. Please try again.',
+            });
+          }
         }
+
+        if (roundText) finalText += roundText;
+        break;
       }
 
       if (roundText) finalText += roundText;
-      break;
+      finalOutputTokens += roundOutputTokens;
+
+      if (toolResults.length === 0) break;
+
+      // Build next round messages (Groq/OpenAI format)
+      currentMessages = [
+        ...currentMessages,
+        {
+          role: 'assistant',
+          content: roundText || '',
+          tool_calls: roundToolCalls.map((c) => ({
+            id: c.id,
+            type: 'function' as const,
+            function: { name: c.name, arguments: JSON.stringify(c.input) },
+          })),
+        },
+        ...toolResults.map((tr) => ({
+          role: 'tool' as const,
+          tool_call_id: tr.toolCallId,
+          content: JSON.stringify(tr.result),
+        })),
+      ];
     }
 
-    if (roundText) finalText += roundText;
-    finalOutputTokens += roundOutputTokens;
+    // ── Parse suggestions from final text ──────────────────────────────────
+    const { cleaned, suggestions } = parseSuggestions(finalText);
+    finalText = cleaned;
 
-    if (toolResults.length === 0) break;
-
-    // Build next round messages (Groq/OpenAI format)
-    currentMessages = [
-      ...currentMessages,
-      {
+    // ── Persist assistant message ──────────────────────────────────────────
+    let assistantMessageId: string | undefined;
+    if (finalText) {
+      const finalTokens = finalOutputTokens || (await countTokens(finalText));
+      const assistantMsg = await conversationService.addMessage({
+        conversationId: conversation.id,
         role: 'assistant',
-        content: roundText || '',
-        tool_calls: roundToolCalls.map((c) => ({
-          id: c.id,
-          type: 'function' as const,
-          function: { name: c.name, arguments: JSON.stringify(c.input) },
-        })),
-      },
-      ...toolResults.map((tr) => ({
-        role: 'tool' as const,
-        tool_call_id: tr.toolCallId,
-        content: JSON.stringify(tr.result),
-      })),
-    ];
-  }
+        content: finalText,
+        tokensUsed: finalTokens,
+        metadata: {
+          toolCalls: allToolCalls.map((tc) => ({
+            name: tc.name,
+            input: tc.input,
+            result: tc.result,
+          })),
+          suggestions,
+        },
+      });
+      assistantMessageId = assistantMsg.id;
+    }
 
-  // ── Parse suggestions from final text ──────────────────────────────────
-  const { cleaned, suggestions } = parseSuggestions(finalText);
-  finalText = cleaned;
+    // Flush any remaining buffered text from PII rehydrator
+    const remainingText = rehydrator.flush();
+    if (remainingText) {
+      send('text_delta', { text: remainingText });
+    }
 
-  // ── Persist assistant message ──────────────────────────────────────────
-  if (finalText) {
-    const finalTokens = finalOutputTokens || await countTokens(finalText);
-    await conversationService.addMessage({
+    send('chat_done', {
       conversationId: conversation.id,
-      role: 'assistant',
-      content: finalText,
-      tokensUsed: finalTokens,
-      metadata: {
-        toolCalls: allToolCalls.map((tc) => ({
-          name: tc.name,
-          input: tc.input,
-          result: tc.result,
-        })),
-        suggestions,
-      },
+      messageId: assistantMessageId,
+      suggestions,
     });
-  }
-
-  send('chat_done', { conversationId: conversation.id, suggestions });
   };
 
   try {
@@ -863,9 +1054,10 @@ export async function streamHandler(params: StreamParams, send: SendFn): Promise
     const duration = Date.now() - startTime;
     logger.error({ err, duration, message: params.message.slice(0, 100) }, 'Stream handler error');
 
-    const errorMessage = err instanceof Error && err.message.includes('timeout')
-      ? 'Request took too long. Please try a simpler query.'
-      : 'An error occurred while processing your request. Please try again.';
+    const errorMessage =
+      err instanceof Error && err.message.includes('timeout')
+        ? 'Request took too long. Please try a simpler query.'
+        : 'An error occurred while processing your request. Please try again.';
 
     try {
       send('error', { message: errorMessage });

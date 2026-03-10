@@ -26,9 +26,11 @@ import {
 } from 'lucide-react';
 import { Button } from '@dl/ui/components/ui/button';
 import { Input } from '@dl/ui/components/ui/input';
+import { DatePicker } from '@dl/ui/components/ui/date-picker';
 import { Textarea } from '@dl/ui/components/ui/textarea';
 import { SmartInput } from '@/components/ui/smart-input';
 import { recordFieldValues } from '@/hooks/useFieldHistory';
+import { ContentAssistButton } from '@/components/content-assist';
 import {
   Form,
   FormControl,
@@ -289,7 +291,18 @@ function StepBasics({ form, onNext }: { form: any; onNext: () => void }) {
         name="description"
         render={({ field }) => (
           <FormItem>
-            <FormLabel>Description</FormLabel>
+            <div className="flex items-center justify-between">
+              <FormLabel>Description</FormLabel>
+              <ContentAssistButton
+                recipeId="event-description"
+                context={{
+                  name: form.getValues('name'),
+                  type: form.getValues('type'),
+                }}
+                onAccept={(text) => form.setValue('description', text)}
+                disabled={!form.getValues('name')}
+              />
+            </div>
             <FormControl>
               <Textarea
                 placeholder="Describe your event…"
@@ -321,12 +334,7 @@ function StepBasics({ form, onNext }: { form: any; onNext: () => void }) {
                 animate={{ opacity: 1, height: 'auto' }}
                 className="mt-2 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 aspect-video bg-slate-100 dark:bg-slate-800 relative"
               >
-                <Image
-                  src={coverImageUrl}
-                  alt="Event cover"
-                  fill
-                  className="object-cover"
-                />
+                <Image src={coverImageUrl} alt="Event cover" fill className="object-cover" />
               </motion.div>
             )}
           </FormItem>
@@ -383,7 +391,12 @@ function StepDateVenue({
                 Start date <span className="text-red-500">*</span>
               </FormLabel>
               <FormControl>
-                <Input type="date" className="h-11" {...field} />
+                <DatePicker
+                  date={field.value ? new Date(field.value) : undefined}
+                  onSelect={(d) => field.onChange(d ? d.toISOString().slice(0, 10) : '')}
+                  placeholder="Pick a date"
+                  className="h-11"
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -411,7 +424,12 @@ function StepDateVenue({
             <FormItem>
               <FormLabel>End date</FormLabel>
               <FormControl>
-                <Input type="date" className="h-11" {...field} />
+                <DatePicker
+                  date={field.value ? new Date(field.value) : undefined}
+                  onSelect={(d) => field.onChange(d ? d.toISOString().slice(0, 10) : '')}
+                  placeholder="Pick a date"
+                  className="h-11"
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -800,11 +818,7 @@ function StepReview({
           <ArrowLeft className="mr-2 h-4 w-4" /> Back
         </Button>
         <Button type="submit" className="flex-1 h-11" disabled={isSubmitting}>
-          {isSubmitting ? (
-            <AgentDots size="sm" />
-          ) : (
-            <CheckCircle2 className="mr-2 h-4 w-4" />
-          )}
+          {isSubmitting ? <AgentDots size="sm" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
           Create Event
         </Button>
       </div>

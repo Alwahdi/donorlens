@@ -4,9 +4,13 @@ import { requireTenantContext } from '../../infrastructure/tenant/context.js';
 import { sendSuccess } from '../../infrastructure/http/response.js';
 import { anthropic } from '../../infrastructure/ai/providers/anthropic.js';
 import { conversationService } from '../../infrastructure/ai/conversations.js';
-import { executeToolCall, CRM_TOOLS } from '../../infrastructure/ai/agent-tools.js';
+import { executeToolCall, CRM_TOOLS } from '../../infrastructure/ai/tools/index.js';
 import { streamHandler } from './stream-handler.js';
-import { aiRateLimit } from '../../infrastructure/http/rate-limit-enhanced.js';
+import {
+  aiRateLimit,
+  aiUserRateLimit,
+  aiStreamRateLimit,
+} from '../../infrastructure/http/rate-limit-enhanced.js';
 import { z } from 'zod';
 
 const chatSchema = z.object({
@@ -18,11 +22,15 @@ const chatSchema = z.object({
 const streamChatSchema = z.object({
   message: z.string().min(1),
   conversationId: z.string().uuid().nullish(),
-  context: z.object({
-    pagePath: z.string().optional(),
-    entityType: z.string().optional(),
-    entityId: z.string().optional(),
-  }).optional(),
+  context: z
+    .object({
+      pagePath: z.string().optional(),
+      entityType: z.string().optional(),
+      entityId: z.string().optional(),
+      module: z.string().optional(),
+      action: z.string().optional(),
+    })
+    .optional(),
 });
 
 export async function aiRoutes(app: FastifyInstance) {
@@ -31,7 +39,7 @@ export async function aiRoutes(app: FastifyInstance) {
     '/api/ai/chat',
     {
       preHandler: [requireAuth, requireTenantContext()],
-      config: { rateLimit: aiRateLimit },
+      config: { rateLimit: aiUserRateLimit },
     },
     async (request, reply) => {
       const { organizationId, userId } = request.tenant!;
@@ -141,7 +149,7 @@ export async function aiRoutes(app: FastifyInstance) {
     '/api/ai/chat/stream',
     {
       preHandler: [requireAuth, requireTenantContext()],
-      config: { rateLimit: aiRateLimit },
+      config: { rateLimit: aiStreamRateLimit },
     },
     async (request, reply) => {
       let body;
@@ -152,16 +160,32 @@ export async function aiRoutes(app: FastifyInstance) {
         reply.hijack();
 
         // Set headers directly on raw response since we hijacked
+        // Validate origin against the same allowlist used by the CORS plugin
         const origin = request.headers.origin;
+        const allowedOrigins = new Set(
+          [
+            'http://localhost:3000',
+            'http://localhost:3002',
+            'http://localhost:3003',
+            process.env.FRONTEND_URL,
+            process.env.ORG_WEB_URL,
+            ...(process.env.CORS_ORIGINS?.split(',').map((s) => s.trim()) ?? []),
+            ...(process.env.ALLOWED_ORIGINS?.split(',').map((s) => s.trim()) ?? []),
+          ].filter(Boolean)
+        );
+        const validOrigin = origin && allowedOrigins.has(origin) ? origin : undefined;
+
         reply.raw.writeHead(200, {
           'Content-Type': 'text/event-stream',
           'Cache-Control': 'no-cache, no-transform',
-          'Connection': 'keep-alive',
+          Connection: 'keep-alive',
           'X-Accel-Buffering': 'no',
-          ...(origin ? {
-            'Access-Control-Allow-Origin': origin,
-            'Access-Control-Allow-Credentials': 'true',
-          } : {}),
+          ...(validOrigin
+            ? {
+                'Access-Control-Allow-Origin': validOrigin,
+                'Access-Control-Allow-Credentials': 'true',
+              }
+            : {}),
         });
 
         const send = (event: string, data: object) => {
@@ -182,7 +206,9 @@ export async function aiRoutes(app: FastifyInstance) {
         } catch (err: any) {
           request.log.error({ err, message: body.message }, 'Stream handler error');
           try {
-            send('error', { message: 'An error occurred while processing your request. Please try again.' });
+            send('error', {
+              message: 'An error occurred while processing your request. Please try again.',
+            });
           } catch {
             /* stream may already be closed */
           }

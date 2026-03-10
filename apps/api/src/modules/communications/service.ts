@@ -1,9 +1,27 @@
-import { EmailCampaignRepository, emailCampaignRepository } from './repositories/email-campaign.repository.js';
-import { CampaignSendRepository, campaignSendRepository } from './repositories/campaign-send.repository.js';
-import { CommunicationPrefsRepository, communicationPrefsRepository } from './repositories/communication-prefs.repository.js';
-import { SuppressionRepository, suppressionRepository } from './repositories/suppression.repository.js';
-import { CampaignVariantRepository, campaignVariantRepository } from './repositories/campaign-variant.repository.js';
-import { EmailTemplateRepository, emailTemplateRepository } from './repositories/email-template.repository.js';
+import {
+  EmailCampaignRepository,
+  emailCampaignRepository,
+} from './repositories/email-campaign.repository.js';
+import {
+  CampaignSendRepository,
+  campaignSendRepository,
+} from './repositories/campaign-send.repository.js';
+import {
+  CommunicationPrefsRepository,
+  communicationPrefsRepository,
+} from './repositories/communication-prefs.repository.js';
+import {
+  SuppressionRepository,
+  suppressionRepository,
+} from './repositories/suppression.repository.js';
+import {
+  CampaignVariantRepository,
+  campaignVariantRepository,
+} from './repositories/campaign-variant.repository.js';
+import {
+  EmailTemplateRepository,
+  emailTemplateRepository,
+} from './repositories/email-template.repository.js';
 import { cache } from '../../infrastructure/cache/redis.js';
 import { eventBus } from '../../infrastructure/events/bus.js';
 import { NotFoundError, BadRequestError } from '../../infrastructure/errors/index.js';
@@ -13,7 +31,14 @@ import { db } from '../../infrastructure/database/kysely.js';
 import { sql } from 'kysely';
 import { validateEmailContent } from './email-validator.js';
 import type { EmailValidationResult } from './email-validator.js';
-import type { CreateCampaignDto, UpdateCampaignDto, CampaignFiltersDto, CreateVariantDto, RecipientFiltersDto, SaveAsTemplateDto } from './validation.js';
+import type {
+  CreateCampaignDto,
+  UpdateCampaignDto,
+  CampaignFiltersDto,
+  CreateVariantDto,
+  RecipientFiltersDto,
+  SaveAsTemplateDto,
+} from './validation.js';
 import type { PaginationResult } from '../../infrastructure/database/base-repository.js';
 import type { CampaignStats, CommunicationAnalytics } from './types.js';
 import { logger } from '../../infrastructure/observability/logger.js';
@@ -109,7 +134,10 @@ export class CommunicationService {
   async deleteCampaign(organizationId: string, campaignId: string, userId: string): Promise<void> {
     const existing = await this.getCampaign(organizationId, campaignId);
     if (existing.status === 'sending') {
-      throw new BadRequestError('Cannot delete a campaign that is currently sending', 'CAMPAIGN_SENDING');
+      throw new BadRequestError(
+        'Cannot delete a campaign that is currently sending',
+        'CAMPAIGN_SENDING'
+      );
     }
 
     const deleted = await this.campaignRepo.delete(campaignId);
@@ -126,7 +154,10 @@ export class CommunicationService {
   async sendCampaign(organizationId: string, campaignId: string, userId: string): Promise<any> {
     const campaign = await this.getCampaign(organizationId, campaignId);
     if (campaign.status !== 'draft' && campaign.status !== 'scheduled') {
-      throw new BadRequestError('Campaign must be in draft or scheduled status to send', 'CAMPAIGN_NOT_SENDABLE');
+      throw new BadRequestError(
+        'Campaign must be in draft or scheduled status to send',
+        'CAMPAIGN_NOT_SENDABLE'
+      );
     }
 
     // Validate email content before sending
@@ -150,12 +181,14 @@ export class CommunicationService {
     }
 
     // Load segment contacts
-    const members = await db
-      .selectFrom('segment_members' as any)
-      .innerJoin('contacts' as any, 'contacts.id', 'segment_members.contact_id')
-      .where('segment_members.segment_id' as any, '=', segmentId)
-      .where('contacts.deleted_at' as any, 'is', null)
-      .select(['contacts.id' as any, 'contacts.email' as any])
+    const members = await (
+      db
+        .selectFrom('segment_members' as any)
+        .innerJoin('contacts' as any, 'contacts.id', 'segment_members.contact_id') as any
+    )
+      .where('segment_members.segment_id', '=', segmentId)
+      .where('contacts.deleted_at', 'is', null)
+      .select(['contacts.id', 'contacts.email'])
       .execute();
 
     // Filter opted-out contacts and suppressed emails
@@ -167,9 +200,7 @@ export class CommunicationService {
     const suppressedSet = new Set(suppressedEmails.map((e: string) => e.toLowerCase()));
     const eligible = (members as any[]).filter(
       (m: any) =>
-        m.email &&
-        !optedOutSet.has(m.id) &&
-        !suppressedSet.has(String(m.email).toLowerCase())
+        m.email && !optedOutSet.has(m.id) && !suppressedSet.has(String(m.email).toLowerCase())
     );
 
     if (eligible.length === 0) {
@@ -348,10 +379,7 @@ export class CommunicationService {
       } as any)
       .execute();
 
-    logger.info(
-      { campaignId, toEmail, userId },
-      'Test email sent'
-    );
+    logger.info({ campaignId, toEmail, userId }, 'Test email sent');
 
     return { message: `Test email sent to ${toEmail}` };
   }
@@ -380,7 +408,10 @@ export class CommunicationService {
   ): Promise<any> {
     const campaign = await this.getCampaign(organizationId, campaignId);
     if (campaign.status !== 'draft') {
-      throw new BadRequestError('Variants can only be added to draft campaigns', 'CAMPAIGN_NOT_EDITABLE');
+      throw new BadRequestError(
+        'Variants can only be added to draft campaigns',
+        'CAMPAIGN_NOT_EDITABLE'
+      );
     }
 
     const currentTotal = await this.variantRepo.getSplitPercentSum(campaignId);
@@ -400,7 +431,12 @@ export class CommunicationService {
       await this.campaignRepo.update(campaignId, { is_ab_test: true } as any);
     }
 
-    await eventBus.publish('communication.variant_created', { campaignId, variantId: variant.id, organizationId, userId });
+    await eventBus.publish('communication.variant_created', {
+      campaignId,
+      variantId: variant.id,
+      organizationId,
+      userId,
+    });
     return variant;
   }
 
@@ -417,7 +453,10 @@ export class CommunicationService {
   ): Promise<void> {
     const campaign = await this.getCampaign(organizationId, campaignId);
     if (campaign.status !== 'draft') {
-      throw new BadRequestError('Variants can only be deleted from draft campaigns', 'CAMPAIGN_NOT_EDITABLE');
+      throw new BadRequestError(
+        'Variants can only be deleted from draft campaigns',
+        'CAMPAIGN_NOT_EDITABLE'
+      );
     }
 
     const variant = await this.variantRepo.findById(variantId);
@@ -433,7 +472,12 @@ export class CommunicationService {
       await this.campaignRepo.update(campaignId, { is_ab_test: false } as any);
     }
 
-    await eventBus.publish('communication.variant_deleted', { campaignId, variantId, organizationId, userId });
+    await eventBus.publish('communication.variant_deleted', {
+      campaignId,
+      variantId,
+      organizationId,
+      userId,
+    });
   }
 
   async selectWinner(
@@ -459,18 +503,31 @@ export class CommunicationService {
       ab_winner_selected_at: new Date(),
     } as any);
 
-    await eventBus.publish('communication.variant_winner_selected', { campaignId, variantId, organizationId, userId });
+    await eventBus.publish('communication.variant_winner_selected', {
+      campaignId,
+      variantId,
+      organizationId,
+      userId,
+    });
     return winner;
   }
 
   // ── Analytics ─────────────────────────────────────────────────────────────
 
-  async getAnalytics(organizationId: string, from?: string, to?: string): Promise<CommunicationAnalytics> {
+  async getAnalytics(
+    organizationId: string,
+    from?: string,
+    to?: string
+  ): Promise<CommunicationAnalytics> {
     const cacheKey = `campaigns:analytics:${organizationId}:${from ?? ''}:${to ?? ''}`;
     return cache.getOrSet(cacheKey, () => this.buildAnalytics(organizationId, from, to), 300);
   }
 
-  private async buildAnalytics(organizationId: string, from?: string, to?: string): Promise<CommunicationAnalytics> {
+  private async buildAnalytics(
+    organizationId: string,
+    from?: string,
+    to?: string
+  ): Promise<CommunicationAnalytics> {
     const applyDateFilter = (qb: any) => {
       let q = qb
         .where('organization_id', '=', organizationId)
@@ -534,9 +591,9 @@ export class CommunicationService {
       totalClicked,
       totalBounced,
       totalUnsubscribed,
-      avgOpenRate: totalSent > 0 ? Math.round(((totalOpened / totalSent) * 100) * 100) / 100 : 0,
-      avgClickRate: totalSent > 0 ? Math.round(((totalClicked / totalSent) * 100) * 100) / 100 : 0,
-      avgBounceRate: totalSent > 0 ? Math.round(((totalBounced / totalSent) * 100) * 100) / 100 : 0,
+      avgOpenRate: totalSent > 0 ? Math.round((totalOpened / totalSent) * 100 * 100) / 100 : 0,
+      avgClickRate: totalSent > 0 ? Math.round((totalClicked / totalSent) * 100 * 100) / 100 : 0,
+      avgBounceRate: totalSent > 0 ? Math.round((totalBounced / totalSent) * 100 * 100) / 100 : 0,
       campaignsByMonth: (campaignsByMonth as any[]).map((r: any) => ({
         month: r.month,
         count: Number(r.count),

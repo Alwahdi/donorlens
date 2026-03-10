@@ -21,6 +21,7 @@ import {
   FormMessage,
 } from '@dl/ui/components/ui/form';
 import { Input } from '@dl/ui/components/ui/input';
+import { DatePicker } from '@dl/ui/components/ui/date-picker';
 import { Textarea } from '@dl/ui/components/ui/textarea';
 import { Button } from '@dl/ui/components/ui/button';
 import {
@@ -88,12 +89,16 @@ interface RecordDonationSheetProps {
   defaultCampaignId?: string;
 }
 
-
 function getDonorDisplayName(d: Donor) {
   return [d.firstName, d.lastName].filter(Boolean).join(' ') || 'Unnamed';
 }
 
-export function RecordDonationSheet({ open, onClose, onSuccess, defaultCampaignId }: RecordDonationSheetProps) {
+export function RecordDonationSheet({
+  open,
+  onClose,
+  onSuccess,
+  defaultCampaignId,
+}: RecordDonationSheetProps) {
   const { createDonation } = useDonations();
   const today = new Date().toISOString().split('T')[0]!;
 
@@ -188,7 +193,8 @@ export function RecordDonationSheet({ open, onClose, onSuccess, defaultCampaignI
     try {
       // Append payment details to notes (no dedicated DB columns)
       let notes = values.notes || '';
-      if (values.transactionRef) notes = `${notes}\nTransaction Ref: ${values.transactionRef}`.trim();
+      if (values.transactionRef)
+        notes = `${notes}\nTransaction Ref: ${values.transactionRef}`.trim();
       if (values.checkNumber) notes = `${notes}\nCheck #: ${values.checkNumber}`.trim();
       if (values.cardLast4) notes = `${notes}\nCard: ****${values.cardLast4}`.trim();
       if (values.cardBrand) notes = `${notes}\nBrand: ${values.cardBrand}`.trim();
@@ -214,7 +220,12 @@ export function RecordDonationSheet({ open, onClose, onSuccess, defaultCampaignI
   });
 
   return (
-    <Dialog open={open} onOpenChange={(v) => { if (!v) handleClose(); }}>
+    <Dialog
+      open={open}
+      onOpenChange={(v) => {
+        if (!v) handleClose();
+      }}
+    >
       <DialogContent className="sm:max-w-[520px] max-h-[85vh] flex flex-col">
         <DialogHeader>
           <DialogTitle>Record Donation</DialogTitle>
@@ -246,16 +257,23 @@ export function RecordDonationSheet({ open, onClose, onSuccess, defaultCampaignI
                             className="h-8 w-full justify-between text-[13px] font-normal"
                           >
                             {field.value || (
-                              <span className="text-muted-foreground">Search or create donor...</span>
+                              <span className="text-muted-foreground">
+                                Search or create donor...
+                              </span>
                             )}
                             <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
                           </Button>
                         </FormControl>
                       </PopoverTrigger>
-                      <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+                      <PopoverContent
+                        className="w-[--radix-popover-trigger-width] p-0"
+                        align="start"
+                      >
                         {creatingNewDonor ? (
                           <div className="p-3 space-y-2">
-                            <p className="text-xs font-medium text-muted-foreground mb-2">New Donor</p>
+                            <p className="text-xs font-medium text-muted-foreground mb-2">
+                              New Donor
+                            </p>
                             <div className="grid grid-cols-2 gap-2">
                               <Input
                                 placeholder="First name"
@@ -295,9 +313,7 @@ export function RecordDonationSheet({ open, onClose, onSuccess, defaultCampaignI
                                 onClick={handleCreateNewDonor}
                                 disabled={createDonorMutation.isPending}
                               >
-                                {createDonorMutation.isPending ? (
-                                  <AgentDots size="sm" />
-                                ) : null}
+                                {createDonorMutation.isPending ? <AgentDots size="sm" /> : null}
                                 Create
                               </Button>
                             </div>
@@ -400,7 +416,12 @@ export function RecordDonationSheet({ open, onClose, onSuccess, defaultCampaignI
                     <FormItem>
                       <FormLabel className="text-[12px]">Date *</FormLabel>
                       <FormControl>
-                        <Input type="date" className="h-8 text-[13px]" {...field} />
+                        <DatePicker
+                          date={field.value ? new Date(field.value) : undefined}
+                          onSelect={(d) => field.onChange(d ? d.toISOString().slice(0, 10) : '')}
+                          placeholder="Pick a date"
+                          className="h-8 text-[13px]"
+                        />
                       </FormControl>
                       <FormMessage className="text-[11px]" />
                     </FormItem>
@@ -463,11 +484,7 @@ export function RecordDonationSheet({ open, onClose, onSuccess, defaultCampaignI
                     <FormItem>
                       <FormLabel className="text-[12px]">Check Number</FormLabel>
                       <FormControl>
-                        <Input
-                          placeholder="e.g. 1234"
-                          className="h-8 text-[13px]"
-                          {...field}
-                        />
+                        <Input placeholder="e.g. 1234" className="h-8 text-[13px]" {...field} />
                       </FormControl>
                       <FormMessage className="text-[11px]" />
                     </FormItem>
@@ -484,7 +501,11 @@ export function RecordDonationSheet({ open, onClose, onSuccess, defaultCampaignI
                       <FormItem>
                         <FormLabel className="text-[12px]">Cardholder Name</FormLabel>
                         <FormControl>
-                          <Input placeholder="Name on card" className="h-8 text-[13px]" {...field} />
+                          <Input
+                            placeholder="Name on card"
+                            className="h-8 text-[13px]"
+                            {...field}
+                          />
                         </FormControl>
                         <FormMessage className="text-[11px]" />
                       </FormItem>
@@ -542,7 +563,10 @@ export function RecordDonationSheet({ open, onClose, onSuccess, defaultCampaignI
                 <div className="flex items-center justify-between rounded-lg border border-border/60 px-3 py-2.5">
                   <div className="flex items-center gap-2">
                     <RefreshCw className="h-3.5 w-3.5 text-muted-foreground" />
-                    <Label htmlFor="recurring-toggle" className="text-[12px] font-medium cursor-pointer">
+                    <Label
+                      htmlFor="recurring-toggle"
+                      className="text-[12px] font-medium cursor-pointer"
+                    >
                       Recurring donation
                     </Label>
                   </div>
@@ -638,12 +662,7 @@ export function RecordDonationSheet({ open, onClose, onSuccess, defaultCampaignI
           <Button type="button" variant="outline" size="sm" onClick={handleClose}>
             Cancel
           </Button>
-          <Button
-            type="button"
-            size="sm"
-            onClick={handleSubmit}
-            disabled={isSubmitting}
-          >
+          <Button type="button" size="sm" onClick={handleSubmit} disabled={isSubmitting}>
             {isSubmitting ? <AgentDots size="sm" /> : null}
             Record Donation
           </Button>

@@ -50,10 +50,27 @@ log "Saving current image tags for rollback..."
 log "Pulling latest images..."
 docker compose -f "$COMPOSE_FILE" pull api web
 
+# ---- Pre-migration database backup -------------------------------------------
+log "Creating pre-migration database backup..."
+BACKUP_DIR="$APP_DIR/backups"
+BACKUP_FILE="$BACKUP_DIR/pre-deploy-$(date +%Y%m%d_%H%M%S).sql.gz"
+mkdir -p "$BACKUP_DIR"
+
+if docker compose -f "$COMPOSE_FILE" exec -T postgres \
+  pg_dump -U "${DB_USER:-donorlens}" "${DB_NAME:-donorlens}" 2>/dev/null | gzip > "$BACKUP_FILE"; then
+  log "Backup saved to $BACKUP_FILE ($(du -h "$BACKUP_FILE" | cut -f1))"
+else
+  log "WARNING: Database backup failed. Proceeding with caution..."
+fi
+
+# Rotate backups — keep last 10
+ls -1t "$BACKUP_DIR"/pre-deploy-*.sql.gz 2>/dev/null | tail -n +11 | xargs -r rm -f
+
 # ---- Run migrations ----------------------------------------------------------
 log "Running database migrations..."
 if ! docker compose -f "$COMPOSE_FILE" run --rm migrate; then
   log "ERROR: Migration failed! Aborting deployment."
+  log "To restore: gunzip -c $BACKUP_FILE | docker compose -f $COMPOSE_FILE exec -T postgres psql -U ${DB_USER:-donorlens} ${DB_NAME:-donorlens}"
   exit 1
 fi
 

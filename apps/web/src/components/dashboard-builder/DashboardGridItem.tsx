@@ -19,14 +19,7 @@ export function DashboardGridItem({ widget }: DashboardGridItemProps) {
   const { editMode, removeWidget, resizeWidget } = useDashboardBuilder();
   const [isResizing, setIsResizing] = useState(false);
 
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: widget.id,
     disabled: !editMode,
   });
@@ -58,7 +51,10 @@ export function DashboardGridItem({ widget }: DashboardGridItemProps) {
       const onMove = (ev: PointerEvent) => {
         const dx = ev.clientX - startX;
         const dy = ev.clientY - startY;
-        const newW = Math.max(1, Math.min(GRID_COLS - widget.x, startW + Math.round(dx / cellWidth)));
+        const newW = Math.max(
+          1,
+          Math.min(GRID_COLS - widget.x, startW + Math.round(dx / cellWidth))
+        );
         const newH = Math.max(1, Math.min(8, startH + Math.round(dy / cellHeight)));
         if (newW !== widget.w || newH !== widget.h) {
           resizeWidget(widget.id, newW, newH);
@@ -95,6 +91,7 @@ export function DashboardGridItem({ widget }: DashboardGridItemProps) {
             size="icon-xs"
             className="h-5 w-5 rounded-full bg-background/90 shadow-sm border border-border/50 hover:bg-destructive hover:text-destructive-foreground"
             onClick={() => removeWidget(widget.id)}
+            aria-label={`Remove ${widget.type} widget`}
           >
             <X className="h-3 w-3" />
           </Button>
@@ -104,6 +101,7 @@ export function DashboardGridItem({ widget }: DashboardGridItemProps) {
       {editMode && (
         <div
           className="absolute top-1/2 left-1 z-10 -translate-y-1/2 cursor-grab active:cursor-grabbing rounded-sm bg-background/80 p-0.5 opacity-0 group-hover:opacity-100 hover:opacity-100 transition-opacity"
+          aria-label="Drag to reorder widget"
           {...attributes}
           {...listeners}
         >
@@ -120,11 +118,15 @@ export function DashboardGridItem({ widget }: DashboardGridItemProps) {
           ref={resizeRef}
           className="absolute bottom-0 right-0 z-10 h-4 w-4 cursor-se-resize"
           onPointerDown={handleResizeStart}
+          aria-label="Resize widget"
+          role="separator"
+          aria-orientation="horizontal"
         >
           <svg
             className="h-4 w-4 text-muted-foreground/50"
             viewBox="0 0 16 16"
             fill="currentColor"
+            aria-hidden="true"
           >
             <circle cx="12" cy="12" r="1.5" />
             <circle cx="8" cy="12" r="1.5" />

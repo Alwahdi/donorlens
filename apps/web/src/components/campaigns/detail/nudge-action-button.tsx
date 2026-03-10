@@ -18,7 +18,7 @@ export function NudgeActionButton({
 }) {
   const handleClick = () => {
     switch (action.type) {
-      case 'donix':
+      case 'stream':
         sendAndOpen(action.prompt);
         break;
       case 'navigate':

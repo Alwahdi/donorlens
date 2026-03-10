@@ -17,8 +17,20 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../../dropdown-menu';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '../../alert-dialog';
 
 // ---------------------------------------------------------------------------
 // Semantic type → TanStack filterFn key mapping
@@ -171,6 +183,9 @@ export function buildColumns<TData extends RowWithId>(
         );
         if (availableActions.length === 0) return null;
 
+        const normalActions = availableActions.filter((a) => a.variant !== 'destructive');
+        const destructiveActions = availableActions.filter((a) => a.variant === 'destructive');
+
         return (
           <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
             <DropdownMenu>
@@ -181,17 +196,67 @@ export function buildColumns<TData extends RowWithId>(
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                {availableActions.map((action) => (
+                {normalActions.map((action) => (
                   <DropdownMenuItem
                     key={action.id}
                     disabled={action.isDisabled?.(data)}
                     onClick={() => action.onAction(data)}
-                    className={action.variant === 'destructive' ? 'text-destructive' : undefined}
                   >
                     {action.icon && <action.icon className="mr-2 h-4 w-4" />}
                     {action.label}
                   </DropdownMenuItem>
                 ))}
+                {destructiveActions.length > 0 && normalActions.length > 0 && (
+                  <DropdownMenuSeparator />
+                )}
+                {destructiveActions.map((action) => {
+                  const disabled = action.isDisabled?.(data);
+                  if (action.confirm && !disabled) {
+                    const desc =
+                      typeof action.confirm.description === 'function'
+                        ? action.confirm.description(data)
+                        : action.confirm.description;
+                    return (
+                      <AlertDialog key={action.id}>
+                        <AlertDialogTrigger asChild>
+                          <DropdownMenuItem
+                            className="text-destructive focus:text-destructive"
+                            onSelect={(e) => e.preventDefault()}
+                          >
+                            {action.icon && <action.icon className="mr-2 h-4 w-4" />}
+                            {action.label}
+                          </DropdownMenuItem>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>{action.confirm.title}</AlertDialogTitle>
+                            <AlertDialogDescription>{desc}</AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction
+                              onClick={() => action.onAction(data)}
+                              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                            >
+                              {action.label}
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    );
+                  }
+                  return (
+                    <DropdownMenuItem
+                      key={action.id}
+                      disabled={disabled}
+                      onClick={() => action.onAction(data)}
+                      className="text-destructive focus:text-destructive"
+                    >
+                      {action.icon && <action.icon className="mr-2 h-4 w-4" />}
+                      {action.label}
+                    </DropdownMenuItem>
+                  );
+                })}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>

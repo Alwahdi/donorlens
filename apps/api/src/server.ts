@@ -1,3 +1,4 @@
+import { shutdownTracing } from './infrastructure/observability/tracing.js';
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import compress from '@fastify/compress';
@@ -9,7 +10,10 @@ import { checkDatabaseHealth, getDatabaseStats } from './infrastructure/database
 import { pool, closeDatabase, getPoolStats } from './infrastructure/database/client.js';
 import { createAuthMiddleware, initOrgValidation } from './infrastructure/auth/middleware.js';
 import { initBlocklist } from './infrastructure/auth/blocklist.js';
-import { initPlatformAdminCache, seedPlatformAdmins } from './infrastructure/auth/platform-admin.js';
+import {
+  initPlatformAdminCache,
+  seedPlatformAdmins,
+} from './infrastructure/auth/platform-admin.js';
 import { authRoutes } from './modules/auth/routes.js';
 import { mfaRoutes } from './modules/auth/mfa/routes.js';
 import { sessionRoutes } from './modules/auth/sessions/routes.js';
@@ -26,6 +30,7 @@ import {
 import { env } from './infrastructure/env.js';
 import { initializeEventHandlers, initializeJobWorkers } from './infrastructure/startup.js';
 import { aiRoutes } from './modules/ai/routes.js';
+import { contentAssistRoutes } from './modules/ai/content-assist/index.js';
 import { semanticSearchRoutes } from './modules/search/semantic.js';
 import { contactRoutes } from './modules/contacts/routes.js';
 import { donationRoutes } from './modules/donations/routes.js';
@@ -65,6 +70,9 @@ import { taxReceiptRoutes } from './modules/tax-receipts/routes.js';
 import { pledgeRoutes } from './modules/pledges/routes.js';
 import { matchingGiftRoutes } from './modules/matching-gifts/routes.js';
 import { publicMatchingGiftRoutes } from './modules/matching-gifts/public-routes.js';
+import { savedViewRoutes } from './modules/saved-views/routes.js';
+import { aiAnalyticsRoutes } from './modules/ai-analytics/routes.js';
+import { aiIntelligenceRoutes } from './modules/ai-intelligence/routes.js';
 
 await initSentry();
 
@@ -86,8 +94,8 @@ const ALLOWED_ORIGINS = new Set(
     'http://localhost:3003',
     env.FRONTEND_URL,
     env.ORG_WEB_URL,
-    ...(process.env.CORS_ORIGINS?.split(',').map(s => s.trim()) ?? []),
-    ...(process.env.ALLOWED_ORIGINS?.split(',').map(s => s.trim()) ?? []),
+    ...(process.env.CORS_ORIGINS?.split(',').map((s) => s.trim()) ?? []),
+    ...(process.env.ALLOWED_ORIGINS?.split(',').map((s) => s.trim()) ?? []),
   ].filter(Boolean) as string[]
 );
 
@@ -132,11 +140,13 @@ await server.register(helmet, {
       frameSrc: ['https://js.stripe.com', 'https://hooks.stripe.com'],
     },
   },
-  hsts: frontendIsHttps ? {
-    maxAge: 31536000,
-    includeSubDomains: true,
-    preload: true,
-  } : false,
+  hsts: frontendIsHttps
+    ? {
+        maxAge: 31536000,
+        includeSubDomains: true,
+        preload: true,
+      }
+    : false,
 });
 
 // HTTP to HTTPS redirect in production — only when frontend is on HTTPS
@@ -289,6 +299,7 @@ await server.register(sessionRoutes);
 
 // AI & Search routes
 await server.register(aiRoutes);
+await server.register(contentAssistRoutes);
 await server.register(semanticSearchRoutes);
 
 // Core domain routes
@@ -328,9 +339,14 @@ await server.register(taxReceiptRoutes);
 await server.register(pledgeRoutes);
 await server.register(matchingGiftRoutes);
 await server.register(publicMatchingGiftRoutes);
+await server.register(savedViewRoutes);
+await server.register(aiAnalyticsRoutes);
+await server.register(aiIntelligenceRoutes);
 
 // Global error handler for DomainError
 server.setErrorHandler((error, request, reply) => {
+  const requestId = (request as any).context?.requestId as string | undefined;
+
   if (DomainError.isDomainError(error)) {
     const domainError = error as DomainError;
     logger.warn(
@@ -338,10 +354,13 @@ server.setErrorHandler((error, request, reply) => {
         error: domainError.message,
         code: domainError.code,
         statusCode: domainError.statusCode,
+        requestId,
       },
       'Domain error'
     );
-    return reply.status(domainError.statusCode).send(domainError.toResponse());
+    const response = domainError.toResponse();
+    response.error.requestId = requestId;
+    return reply.status(domainError.statusCode).send(response);
   }
 
   if (error instanceof ZodError) {
@@ -352,15 +371,18 @@ server.setErrorHandler((error, request, reply) => {
         code: domainError.code,
         statusCode: domainError.statusCode,
         details: domainError.details,
+        requestId,
       },
       'Validation error'
     );
-    return reply.status(domainError.statusCode).send(domainError.toResponse());
+    const response = domainError.toResponse();
+    response.error.requestId = requestId;
+    return reply.status(domainError.statusCode).send(response);
   }
 
   // Log unexpected errors
   Sentry.captureException(error);
-  logger.error({ err: error }, 'Unhandled error');
+  logger.error({ err: error, requestId }, 'Unhandled error');
 
   // Don't expose internal errors in production
   if (env.NODE_ENV === 'production') {
@@ -368,6 +390,7 @@ server.setErrorHandler((error, request, reply) => {
       error: {
         message: 'Internal server error',
         code: 'INTERNAL_ERROR',
+        requestId,
       },
     });
   }
@@ -376,6 +399,7 @@ server.setErrorHandler((error, request, reply) => {
     error: {
       message: (error as Error).message,
       code: 'INTERNAL_ERROR',
+      requestId,
     },
   });
 });
@@ -456,6 +480,7 @@ const shutdown = async (signal: string) => {
     if (redis) {
       await redis.quit().catch(() => redis.disconnect());
     }
+    await shutdownTracing();
     logger.info('Server shutdown complete');
     clearTimeout(forceExitTimer);
     process.exit(0);

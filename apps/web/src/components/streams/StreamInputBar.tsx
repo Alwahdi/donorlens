@@ -13,7 +13,8 @@ export function StreamInputBar() {
   const [hasText, setHasText] = useState(false);
 
   const lastAssistantMsg = activeStream?.messages.filter((m) => m.role === 'assistant').at(-1);
-  const suggestions = (!isStreaming && lastAssistantMsg?.suggestions) || [];
+  const suggestions =
+    !isStreaming && lastAssistantMsg?.suggestions ? [...new Set(lastAssistantMsg.suggestions)] : [];
 
   const handleSend = useCallback(() => {
     const text = textareaRef.current?.value.trim();
@@ -37,24 +38,25 @@ export function StreamInputBar() {
   );
 
   const handleSendText = useCallback(
-    (text: string) => {
+    (text: string, moduleHint?: { module: string; action: string }) => {
       if (isStreaming) return;
-      sendMessage(text);
+      sendMessage(text, moduleHint as any);
     },
     [isStreaming, sendMessage]
   );
 
   const handleActionSelect = useCallback(
-    (_module: Module, action: ModuleAction) => {
-      handleSendText(action.prompt);
+    (mod: Module, action: ModuleAction) => {
+      handleSendText(action.prompt, { module: mod.id, action: action.id });
     },
     [handleSendText]
   );
 
   return (
-    <div className="shrink-0 border-t border-border/60 bg-background p-3">
+    <div className="shrink-0 border-t border-border/60 bg-background">
+      {/* Suggestion chips */}
       {suggestions.length > 0 && (
-        <div className="mb-2 flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-1.5 px-3 pt-2.5 pb-1">
           {suggestions.map((s) => (
             <button
               key={s}
@@ -72,62 +74,69 @@ export function StreamInputBar() {
         </div>
       )}
 
-      <div className="mb-2">
-        <ModuleSelector onActionSelect={handleActionSelect} />
+      {/* Input + send button */}
+      <div className="px-3 pt-2 pb-1.5">
+        <div
+          className={cn(
+            'flex items-end gap-2 rounded-xl border border-border/60 bg-background px-3 py-2',
+            'transition-all duration-150 focus-within:border-primary/40 focus-within:ring-1 focus-within:ring-primary/10'
+          )}
+        >
+          <textarea
+            ref={textareaRef}
+            rows={1}
+            placeholder="Type a message or pick an action..."
+            disabled={isStreaming}
+            onKeyDown={handleKeyDown}
+            className={cn(
+              'flex-1 resize-none bg-transparent text-[13px] leading-relaxed outline-none',
+              'placeholder:text-muted-foreground/50',
+              'max-h-[96px] overflow-y-auto scrollbar-thin',
+              'disabled:cursor-not-allowed disabled:opacity-50'
+            )}
+            style={{ minHeight: '24px' }}
+            onInput={(e) => {
+              const el = e.currentTarget;
+              el.style.height = 'auto';
+              el.style.height = `${Math.min(el.scrollHeight, 96)}px`;
+              setHasText(el.value.trim().length > 0);
+            }}
+          />
+          {isStreaming ? (
+            <button
+              aria-label="Stop generating"
+              className={cn(
+                'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg',
+                'bg-destructive/10 text-destructive',
+                'transition-all duration-150 hover:bg-destructive/20 active:scale-95'
+              )}
+            >
+              <Square className="h-3 w-3" fill="currentColor" />
+            </button>
+          ) : (
+            <button
+              onClick={handleSend}
+              aria-label="Send message"
+              className={cn(
+                'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg',
+                'bg-primary text-primary-foreground',
+                'transition-all duration-150',
+                'hover:bg-primary/90 active:scale-95',
+                !hasText && 'opacity-0 pointer-events-none'
+              )}
+            >
+              <ArrowUp className="h-3.5 w-3.5" strokeWidth={2.5} />
+            </button>
+          )}
+        </div>
       </div>
 
-      <div
-        className={cn(
-          'flex items-end gap-2 rounded-xl border border-border/60 bg-background px-3 py-2',
-          'transition-all duration-150 focus-within:border-primary/40 focus-within:ring-1 focus-within:ring-primary/10'
-        )}
-      >
-        <textarea
-          ref={textareaRef}
-          rows={1}
-          placeholder="Type a message or pick an action..."
-          disabled={isStreaming}
-          onKeyDown={handleKeyDown}
-          className={cn(
-            'flex-1 resize-none bg-transparent text-[13px] leading-relaxed outline-none',
-            'placeholder:text-muted-foreground/50',
-            'max-h-[96px] overflow-y-auto scrollbar-thin',
-            'disabled:cursor-not-allowed disabled:opacity-50'
-          )}
-          style={{ minHeight: '24px' }}
-          onInput={(e) => {
-            const el = e.currentTarget;
-            el.style.height = 'auto';
-            el.style.height = `${Math.min(el.scrollHeight, 96)}px`;
-            setHasText(el.value.trim().length > 0);
-          }}
+      {/* Module selector — pinned at the very bottom */}
+      <div className="px-3 pb-2.5 pt-1">
+        <ModuleSelector
+          onActionSelect={handleActionSelect}
+          activeModuleId={activeStream?.moduleContext?.module}
         />
-        {isStreaming ? (
-          <button
-            aria-label="Stop generating"
-            className={cn(
-              'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg',
-              'bg-destructive/10 text-destructive',
-              'transition-all duration-150 hover:bg-destructive/20 active:scale-95'
-            )}
-          >
-            <Square className="h-3 w-3" fill="currentColor" />
-          </button>
-        ) : (
-          <button
-            onClick={handleSend}
-            aria-label="Send message"
-            className={cn(
-              'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg',
-              'bg-primary text-primary-foreground',
-              'transition-all duration-150',
-              'hover:bg-primary/90 active:scale-95',
-              !hasText && 'opacity-0 pointer-events-none'
-            )}
-          >
-            <ArrowUp className="h-3.5 w-3.5" strokeWidth={2.5} />
-          </button>
-        )}
       </div>
     </div>
   );

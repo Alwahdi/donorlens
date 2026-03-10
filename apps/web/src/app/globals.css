@@ -2,6 +2,20 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Tippy.js — transparent wrapper so our React component handles all styling */
+.tippy-box {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+.tippy-box .tippy-content {
+  padding: 0 !important;
+}
+.tippy-arrow {
+  display: none !important;
+}
+
 /* =============================================================================
    DESIGN SYSTEM TOKENS - CRM-Grade Premium SaaS
    
@@ -67,8 +81,8 @@
 }
 
 /* =============================================================================
-   LIGHT THEME — Clean Neutral (Linear / Vercel style)
-   Near-white canvas · white cards · neutral gray sidebar · crisp shadows
+   LIGHT THEME — Glassy Green: frosted mint canvas, emerald accents
+   Translucent surfaces · green-tinted glass · crisp green shadows
    ============================================================================= */
 :root {
   /* Font variables */
@@ -76,48 +90,49 @@
   --font-heading: "Inter";
   --font-mono: "JetBrains Mono";
 
-  /* Near-white canvas — barely perceptible cool-neutral, not pure white */
-  --background: 210 17% 98%;           /* #f8f9fb */
-  --foreground: 215 28% 9%;            /* #111820 — near-black, clean */
+  /* Soft mint canvas — warm green-tinted off-white */
+  --background: 150 20% 96%;           /* #f2f7f4 */
+  --foreground: 160 30% 8%;            /* #0f1a14 */
 
-  --card: 0 0% 100%;                   /* Pure white cards lift off the canvas */
-  --card-foreground: 215 28% 9%;
+  /* Frosted glass cards */
+  --card: 150 18% 99%;                 /* #fafcfb — barely green-white */
+  --card-foreground: 160 30% 8%;
 
-  --popover: 0 0% 100%;
-  --popover-foreground: 215 28% 9%;
+  --popover: 150 18% 99%;
+  --popover-foreground: 160 30% 8%;
 
-  /* Primary — Deep navy */
-  --primary: 213 73% 28%;              /* #133F71 */
+  /* Primary — Deep emerald */
+  --primary: 158 64% 28%;              /* #1a6b4a */
   --primary-foreground: 0 0% 100%;
 
-  --secondary: 210 16% 93%;            /* #e8ecf0 */
-  --secondary-foreground: 215 22% 22%;
+  --secondary: 152 18% 91%;            /* #e2ede7 */
+  --secondary-foreground: 160 24% 20%;
 
-  /* Muted — clean neutral */
-  --muted: 210 14% 95%;                /* #eff1f3 */
-  --muted-foreground: 215 14% 48%;     /* #6b7a8a */
+  /* Muted — soft sage */
+  --muted: 150 16% 93%;                /* #eaf0ec */
+  --muted-foreground: 155 12% 46%;     /* #677e72 */
 
-  /* Accent — neutral hover */
-  --accent: 210 16% 92%;               /* #e5e9ed */
-  --accent-foreground: 215 28% 14%;
+  /* Accent — mint hover */
+  --accent: 152 20% 90%;               /* #dfe9e3 */
+  --accent-foreground: 160 30% 12%;
 
   /* Semantic */
   --destructive: 4 72% 51%;
   --destructive-foreground: 0 0% 100%;
 
-  --success: 160 52% 38%;
+  --success: 152 56% 36%;
   --success-foreground: 0 0% 100%;
 
   --warning: 38 88% 46%;
   --warning-foreground: 0 0% 100%;
 
-  --info: 205 78% 44%;
+  --info: 180 50% 38%;
   --info-foreground: 0 0% 100%;
 
-  /* Borders — visible without being heavy */
-  --border: 214 14% 88%;               /* #dde2e8 */
-  --input: 214 14% 90%;
-  --ring: 213 73% 28%;
+  /* Borders — green-tinted, subtle */
+  --border: 152 14% 86%;               /* #d6dfd9 */
+  --input: 152 14% 88%;
+  --ring: 158 64% 28%;
 
   /* Radius */
   --radius: 0.375rem;
@@ -127,46 +142,46 @@
   --radius-xl: 0.75rem;
   --radius-2xl: 1rem;
 
-  /* Sidebar — clean neutral gray, clearly distinct from near-white canvas */
-  --sidebar-background: 210 14% 93%;   /* #e8ecf0 — neutral gray panel */
-  --sidebar-foreground: 215 22% 15%;
-  --sidebar-primary: 213 73% 28%;
+  /* Sidebar — frosted sage panel */
+  --sidebar-background: 150 16% 92%;   /* #e5ece8 */
+  --sidebar-foreground: 160 24% 14%;
+  --sidebar-primary: 158 64% 28%;
   --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 210 14% 87%;       /* #dce0e5 — hover */
-  --sidebar-accent-foreground: 215 28% 12%;
-  --sidebar-border: 210 12% 83%;       /* #d1d6db */
-  --sidebar-ring: 213 73% 28%;
+  --sidebar-accent: 150 16% 85%;       /* #d3ddd7 */
+  --sidebar-accent-foreground: 160 30% 10%;
+  --sidebar-border: 150 14% 81%;       /* #c8d4cc */
+  --sidebar-ring: 158 64% 28%;
 
   /* Active glow */
-  --sidebar-glow-active: 0 0 0 1px hsl(213 73% 28% / 0.12), 0 2px 4px hsl(213 73% 28% / 0.08);
+  --sidebar-glow-active: 0 0 0 1px hsl(158 64% 28% / 0.14), 0 2px 4px hsl(158 64% 28% / 0.10);
 
   /* ==========================================================================
      EXTENDED TOKENS
      ========================================================================== */
 
-  /* Gradient tokens */
-  --gradient-navy: linear-gradient(135deg, hsl(213 73% 28%) 0%, hsl(220 65% 20%) 100%);
-  --gradient-navy-soft: linear-gradient(135deg, hsl(213 55% 40%) 0%, hsl(213 73% 28%) 100%);
-  --gradient-navy-to-sky: linear-gradient(135deg, hsl(213 73% 28%) 0%, hsl(200 80% 46%) 100%);
-  --gradient-sky: linear-gradient(135deg, hsl(213 60% 55%) 0%, hsl(200 75% 52%) 100%);
+  /* Gradient tokens — emerald to teal */
+  --gradient-navy: linear-gradient(135deg, hsl(158 64% 28%) 0%, hsl(165 55% 22%) 100%);
+  --gradient-navy-soft: linear-gradient(135deg, hsl(155 48% 38%) 0%, hsl(158 64% 28%) 100%);
+  --gradient-navy-to-sky: linear-gradient(135deg, hsl(158 64% 28%) 0%, hsl(172 60% 40%) 100%);
+  --gradient-sky: linear-gradient(135deg, hsl(155 50% 45%) 0%, hsl(172 55% 42%) 100%);
 
-  /* Shadows — real depth, neutral-tinted */
-  --shadow-xs: 0 1px 2px 0 hsl(215 20% 10% / 0.07);
-  --shadow-sm: 0 1px 3px 0 hsl(215 20% 10% / 0.09), 0 1px 2px hsl(215 20% 10% / 0.05);
-  --shadow-md: 0 4px 12px -2px hsl(215 20% 10% / 0.12), 0 2px 4px hsl(215 20% 10% / 0.07);
-  --shadow-lg: 0 8px 24px -4px hsl(215 20% 10% / 0.14), 0 3px 8px hsl(215 20% 10% / 0.08);
-  --shadow-xl: 0 16px 40px -6px hsl(215 20% 10% / 0.18), 0 4px 12px hsl(215 20% 10% / 0.09);
-  --shadow-2xl: 0 24px 64px -8px hsl(215 20% 10% / 0.22), 0 8px 20px hsl(215 20% 10% / 0.10);
+  /* Shadows — green-tinted depth */
+  --shadow-xs: 0 1px 2px 0 hsl(155 20% 10% / 0.06);
+  --shadow-sm: 0 1px 3px 0 hsl(155 20% 10% / 0.08), 0 1px 2px hsl(155 20% 10% / 0.04);
+  --shadow-md: 0 4px 12px -2px hsl(155 20% 10% / 0.10), 0 2px 4px hsl(155 20% 10% / 0.06);
+  --shadow-lg: 0 8px 24px -4px hsl(155 20% 10% / 0.12), 0 3px 8px hsl(155 20% 10% / 0.07);
+  --shadow-xl: 0 16px 40px -6px hsl(155 20% 10% / 0.15), 0 4px 12px hsl(155 20% 10% / 0.08);
+  --shadow-2xl: 0 24px 64px -8px hsl(155 20% 10% / 0.18), 0 8px 20px hsl(155 20% 10% / 0.09);
 
-  --shadow-primary: 0 2px 8px -2px hsl(213 73% 28% / 0.30), 0 1px 3px hsl(213 73% 28% / 0.14);
-  --shadow-accent: 0 2px 8px -2px hsl(205 78% 44% / 0.18);
-  --shadow-success: 0 2px 8px -2px hsl(160 52% 38% / 0.18);
-  --shadow-glow: 0 0 0 1px hsl(213 73% 28% / 0.14), 0 4px 16px -2px hsl(215 20% 10% / 0.12);
+  --shadow-primary: 0 2px 8px -2px hsl(158 64% 28% / 0.28), 0 1px 3px hsl(158 64% 28% / 0.12);
+  --shadow-accent: 0 2px 8px -2px hsl(172 60% 40% / 0.16);
+  --shadow-success: 0 2px 8px -2px hsl(152 56% 36% / 0.18);
+  --shadow-glow: 0 0 0 1px hsl(158 64% 28% / 0.12), 0 4px 16px -2px hsl(155 20% 10% / 0.10);
 
-  /* Glass */
-  --glass-bg: rgba(248, 249, 251, 0.85);
-  --glass-border: rgba(19, 63, 113, 0.08);
-  --glass-blur: 12px;
+  /* Glass — frosted green tint */
+  --glass-bg: rgba(242, 247, 244, 0.82);
+  --glass-border: rgba(26, 107, 74, 0.08);
+  --glass-blur: 14px;
 
   /* Motion tokens */
   --duration-fast: 100ms;
@@ -315,171 +330,6 @@ body {
     inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
-/* =============================================================================
-   DATA TABLE - MODERN CLEAN STYLING
-   ============================================================================= */
-
-/* Container */
-[data-datatable] {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
-  font-size: 0.875rem;
-  line-height: 1.5;
-  letter-spacing: -0.01em;
-  font-variant-numeric: tabular-nums;
-  background: hsl(var(--card));
-}
-
-[data-datatable] table {
-  font-feature-settings: "tnum" 1, "cv02" 1, "cv03" 1, "cv04" 1;
-  border-spacing: 0;
-  border-collapse: separate;
-}
-
-/* Table headers — Linear-style: no uppercase, lowercase semibold */
-[data-datatable] thead {
-  font-size: 0.75rem;
-  font-weight: 500;
-  letter-spacing: -0.003em;
-  color: hsl(var(--muted-foreground));
-  background: transparent;
-}
-
-[data-datatable] thead th {
-  padding: 0.5rem 0.875rem;
-  border-bottom: 1px solid hsl(var(--border));
-  text-align: left;
-  white-space: nowrap;
-  font-weight: 500;
-}
-
-[data-datatable] thead th:first-child {
-  padding-left: 1rem;
-}
-
-[data-datatable] thead th:last-child {
-  padding-right: 1rem;
-}
-
-/* Table body — dense Linear rows */
-[data-datatable] tbody tr {
-  border-bottom: 1px solid hsl(var(--border) / 0.6);
-  transition: background-color 100ms ease;
-  position: relative;
-}
-
-[data-datatable] tbody tr:hover {
-  background: hsl(var(--muted) / 0.4);
-}
-
-[data-datatable] tbody tr:last-child {
-  border-bottom: none;
-}
-
-[data-datatable] tbody td {
-  padding: 0.625rem 0.875rem;
-  font-size: 0.8125rem;
-  font-weight: 400;
-  line-height: 1.4;
-  vertical-align: middle;
-  letter-spacing: -0.003em;
-}
-
-[data-datatable] tbody td:first-child {
-  padding-left: 1rem;
-}
-
-[data-datatable] tbody td:last-child {
-  padding-right: 1rem;
-}
-
-/* Remove alternating row colors for cleaner look */
-[data-datatable] tbody tr:nth-child(even) {
-  background: transparent;
-}
-
-/* Checkbox column */
-[data-datatable] [data-column-id="select"] {
-  width: 40px;
-  padding-right: 0.5rem;
-}
-
-/* Actions column */
-[data-datatable] [data-column-id="actions"] {
-  width: 60px;
-  text-align: right;
-}
-
-/* Tabular numbers for better alignment */
-[data-datatable] .tabular-nums {
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: "tnum" 1;
-}
-
-/* Search bar styling */
-[data-datatable] input[type="search"],
-[data-datatable] input[placeholder*="Search"] {
-  height: 2.25rem;
-  padding: 0 0.875rem;
-  border-radius: 0.5rem;
-  font-size: 0.875rem;
-  background: hsl(var(--background));
-  border: 1px solid hsl(var(--border));
-  transition: all 0.15s ease;
-}
-
-[data-datatable] input[type="search"]:focus,
-[data-datatable] input[placeholder*="Search"]:focus {
-  background: hsl(var(--card));
-  border-color: hsl(var(--ring));
-  box-shadow: 0 0 0 3px hsl(var(--ring) / 0.1);
-}
-
-/* Toolbar styling */
-[data-datatable] > div:first-child {
-  padding: 1rem 1.5rem;
-  border-bottom: 1px solid hsl(var(--border));
-  background: hsl(var(--muted) / 0.2);
-}
-
-/* Pagination styling */
-[data-datatable] > div:last-child {
-  padding: 0.875rem 1.5rem;
-  border-top: 1px solid hsl(var(--border));
-  background: hsl(var(--muted) / 0.2);
-}
-
-/* Action menu dots */
-[data-datatable] button[aria-label*="menu"],
-[data-datatable] button[aria-label*="actions"] {
-  opacity: 0;
-  transition: opacity 0.15s ease;
-}
-
-[data-datatable] tbody tr:hover button[aria-label*="menu"],
-[data-datatable] tbody tr:hover button[aria-label*="actions"] {
-  opacity: 1;
-}
-
-/* Selected row — Linear's purple tint selection */
-[data-datatable] tbody tr[data-selected="true"] {
-  background: hsl(var(--primary) / 0.06);
-}
-
-[data-datatable] tbody tr[data-selected="true"]:hover {
-  background: hsl(var(--primary) / 0.09);
-}
-
-/* Left accent bar on selected row */
-[data-datatable] tbody tr[data-selected="true"]::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  background: hsl(var(--primary));
-  border-radius: 0 1px 1px 0;
-}
 
 /* =============================================================================
    UTILITY CLASSES
@@ -606,11 +456,16 @@ body {
 /* Remove default outline for elements that have custom focus styles */
 button:focus-visible,
 [role="button"]:focus-visible,
+[role="option"]:focus-visible,
+[role="menuitem"]:focus-visible,
+[role="menuitemradio"]:focus-visible,
+[role="menuitemcheckbox"]:focus-visible,
+[data-radix-collection-item]:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px hsl(var(--background)), 0 0 0 3px hsl(var(--ring) / 0.4);
+  box-shadow: none;
 }
 
 /* =============================================================================
@@ -1891,7 +1746,7 @@ button:hover:not(:disabled) svg:not(.animate-spin) {
 }
 
 /* =============================================================================
-   DONIX AI ORB — Command Center animations
+   STREAM AI ORB — Command Center animations
    ============================================================================= */
 
 /* Orb breathing - slower, organic feel */
@@ -2247,4 +2102,431 @@ button:hover:not(:disabled) svg:not(.animate-spin) {
   aside, nav, header, [data-sidebar], .sidebar-glass { display: none !important; }
   main { margin: 0 !important; padding: 0 !important; max-width: 100% !important; }
   @page { margin: 1cm 1.5cm; size: A4; }
+}
+
+/* =============================================================================
+   FULLCALENDAR — DonorLens theme overrides
+   ============================================================================= */
+
+.fc-dl-wrapper {
+  --fc-border-color: hsl(var(--border) / 0.4);
+  --fc-page-bg-color: transparent;
+  --fc-neutral-bg-color: transparent;
+  --fc-today-bg-color: hsl(var(--primary) / 0.06);
+  --fc-now-indicator-color: hsl(var(--primary));
+  --fc-event-border-color: transparent;
+  --fc-list-event-hover-bg-color: hsl(var(--muted) / 0.3);
+}
+
+/* Force all internal FullCalendar backgrounds transparent */
+.fc-dl-wrapper .fc-scrollgrid,
+.fc-dl-wrapper .fc-scrollgrid-section,
+.fc-dl-wrapper .fc-scrollgrid td,
+.fc-dl-wrapper .fc-scrollgrid th,
+.fc-dl-wrapper .fc-daygrid-body,
+.fc-dl-wrapper .fc-daygrid-day-frame,
+.fc-dl-wrapper .fc-view-harness,
+.fc-dl-wrapper table,
+.fc-dl-wrapper thead,
+.fc-dl-wrapper tbody,
+.fc-dl-wrapper tr {
+  background: transparent !important;
+}
+
+/* Day grid cells */
+.fc-dl-wrapper .fc-daygrid-day {
+  background: transparent;
+  transition: background-color 0.15s;
+}
+.fc-dl-wrapper .fc-daygrid-day:hover {
+  background-color: hsl(var(--muted) / 0.2);
+}
+
+/* Day number */
+.fc-dl-wrapper .fc-daygrid-day-number {
+  font-size: 12px;
+  font-weight: 500;
+  color: hsl(var(--muted-foreground));
+  padding: 6px 8px;
+}
+.fc-dl-wrapper .fc-day-today .fc-daygrid-day-number {
+  color: hsl(var(--primary-foreground));
+  background-color: hsl(var(--primary));
+  border-radius: 9999px;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 4px 4px 0 auto;
+  padding: 0;
+}
+
+/* Column headers */
+.fc-dl-wrapper .fc-col-header-cell {
+  border-bottom: 1px solid hsl(var(--border));
+  background: transparent;
+}
+.fc-dl-wrapper .fc-col-header-cell-cushion {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: hsl(var(--muted-foreground));
+  padding: 8px 0;
+}
+
+/* Event pills */
+.fc-dl-wrapper .fc-daygrid-event {
+  border-radius: 4px;
+  border: none;
+  margin: 1px 3px;
+  cursor: pointer;
+  transition: opacity 0.15s, transform 0.1s;
+}
+.fc-dl-wrapper .fc-daygrid-event:hover {
+  opacity: 0.85;
+  transform: translateY(-0.5px);
+}
+
+/* Remove default FullCalendar dot */
+.fc-dl-wrapper .fc-daygrid-event-dot {
+  display: none;
+}
+
+/* Time grid events */
+.fc-dl-wrapper .fc-timegrid-event {
+  border-radius: 4px;
+  border-width: 1px;
+  border-left-width: 3px;
+  font-size: 11px;
+}
+
+/* Time grid slots */
+.fc-dl-wrapper .fc-timegrid-slot {
+  height: 48px;
+  border-color: hsl(var(--border) / 0.5);
+}
+.fc-dl-wrapper .fc-timegrid-slot-label-cushion {
+  font-size: 10px;
+  font-weight: 500;
+  color: hsl(var(--muted-foreground));
+}
+
+/* Now indicator */
+.fc-dl-wrapper .fc-timegrid-now-indicator-line {
+  border-color: hsl(var(--primary));
+  border-width: 2px;
+}
+.fc-dl-wrapper .fc-timegrid-now-indicator-arrow {
+  border-color: hsl(var(--primary));
+}
+
+/* "More" link */
+.fc-dl-wrapper .fc-more-link {
+  font-size: 10px;
+  font-weight: 600;
+  margin: 1px 4px;
+}
+
+/* List view */
+.fc-dl-wrapper .fc-list {
+  border: none;
+}
+.fc-dl-wrapper .fc-list-day-cushion {
+  background: hsl(var(--muted) / 0.4);
+  padding: 8px 12px;
+}
+.fc-dl-wrapper .fc-list-day-text,
+.fc-dl-wrapper .fc-list-day-side-text {
+  font-size: 12px;
+  font-weight: 600;
+  color: hsl(var(--foreground));
+}
+.fc-dl-wrapper .fc-list-event td {
+  border-color: hsl(var(--border) / 0.4);
+  padding: 6px 12px;
+}
+.fc-dl-wrapper .fc-list-event-time {
+  font-size: 11px;
+  font-weight: 500;
+  color: hsl(var(--muted-foreground));
+  min-width: 90px;
+}
+.fc-dl-wrapper .fc-list-event-graphic {
+  padding: 6px 4px;
+}
+.fc-dl-wrapper .fc-list-event-dot {
+  border-width: 6px;
+}
+
+/* Scrollbar */
+.fc-dl-wrapper .fc-scroller::-webkit-scrollbar {
+  width: 6px;
+}
+.fc-dl-wrapper .fc-scroller::-webkit-scrollbar-track {
+  background: transparent;
+}
+.fc-dl-wrapper .fc-scroller::-webkit-scrollbar-thumb {
+  background: hsl(var(--muted-foreground) / 0.2);
+  border-radius: 3px;
+}
+
+/* Dark mode adjustments */
+.dark .fc-dl-wrapper .fc-daygrid-event:hover {
+  opacity: 0.9;
+}
+.dark .fc-dl-wrapper .fc-list-day-cushion {
+  background: hsl(var(--muted) / 0.25);
+}
+
+/* =============================================================================
+   TipTap / ProseMirror Editor Styles
+   ============================================================================= */
+
+.ProseMirror:focus {
+  outline: none;
+}
+
+.ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: hsl(var(--muted-foreground));
+  pointer-events: none;
+  height: 0;
+}
+
+.ProseMirror img.ProseMirror-selectednode {
+  outline: 2px solid hsl(var(--primary));
+  border-radius: 4px;
+}
+
+.ProseMirror hr {
+  border: none;
+  border-top: 1px solid hsl(var(--border));
+  margin: 1rem 0;
+}
+
+.ProseMirror .dropcursor {
+  color: hsl(var(--primary));
+}
+
+.ProseMirror blockquote {
+  border-left: 3px solid hsl(var(--border));
+  padding-left: 1rem;
+  margin: 0.75rem 0;
+  color: hsl(var(--muted-foreground));
+}
+
+.ProseMirror img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 4px;
+  margin: 0.5rem 0;
+}
+
+.ProseMirror mark {
+  border-radius: 2px;
+  padding: 0 2px;
+}
+
+/* =============================================================================
+   MAILY.TO EMAIL EDITOR OVERRIDES
+   Dark-theme styling to match DonorLens design system
+   ============================================================================= */
+
+.maily-editor-wrapper {
+  --maily-bg: hsl(var(--card));
+  --maily-border: hsl(var(--border));
+  --maily-text: hsl(var(--foreground));
+  --maily-muted: hsl(var(--muted-foreground));
+  --maily-accent: hsl(var(--primary));
+}
+
+/* Editor wrapper fills parent */
+.maily-editor-wrapper > div {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Toolbar styling — use #mly-editor for specificity over library CSS */
+#mly-editor .maily-editor-wrapper .maily-toolbar,
+.maily-editor-wrapper [class*="toolbar"],
+#mly-editor [class*="toolbar"] {
+  background: hsl(var(--card)) !important;
+  border-bottom: 1px solid hsl(var(--border) / 0.6) !important;
+  padding: 2px 8px;
+  flex-shrink: 0;
+  color: hsl(var(--foreground));
+}
+
+/* Content area — boosted specificity */
+.maily-editor-wrapper .maily-content,
+.maily-editor-wrapper .ProseMirror,
+#mly-editor .ProseMirror {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 24px 32px;
+  background: hsl(var(--background)) !important;
+  color: hsl(var(--foreground)) !important;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.maily-editor-wrapper .ProseMirror:focus {
+  outline: none;
+}
+
+/* Slash command menu */
+.maily-editor-wrapper [data-tippy-root],
+.maily-editor-wrapper [role="listbox"] {
+  background: hsl(var(--card)) !important;
+  border: 1px solid hsl(var(--border)) !important;
+  border-radius: 8px !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3) !important;
+}
+
+/* Variable pills */
+.maily-editor-wrapper [data-type="variable"] {
+  background: hsl(var(--primary) / 0.12);
+  color: hsl(var(--primary));
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* Button blocks */
+.maily-editor-wrapper [data-type="button"] {
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  border-radius: 6px;
+  padding: 8px 20px;
+  font-weight: 500;
+}
+
+/* Section blocks */
+.maily-editor-wrapper [data-type="section"] {
+  border: 1px dashed hsl(var(--border) / 0.5);
+  border-radius: 8px;
+  padding: 16px;
+  margin: 8px 0;
+}
+
+/* Spacer / divider blocks */
+.maily-editor-wrapper [data-type="spacer"] {
+  border-color: hsl(var(--border) / 0.3);
+}
+
+.maily-editor-wrapper hr {
+  border-color: hsl(var(--border) / 0.4);
+}
+
+/* Image blocks */
+.maily-editor-wrapper [data-type="image"] img,
+.maily-editor-wrapper [data-type="logo"] img {
+  border-radius: 6px;
+}
+
+/* Scrollbar in editor */
+.maily-editor-wrapper ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.maily-editor-wrapper ::-webkit-scrollbar-track {
+  background: transparent;
+}
+.maily-editor-wrapper ::-webkit-scrollbar-thumb {
+  background: hsl(var(--primary) / 0.15);
+  border-radius: 3px;
+}
+.maily-editor-wrapper ::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--primary) / 0.3);
+}
+
+/* Dark mode overrides for Maily editor — must use high-specificity selectors
+   to beat the #mly-editor ID and :root vars from maily-editor.css */
+html.dark {
+  --bg-color: hsl(var(--background));
+  --placeholder-color: hsl(var(--muted-foreground));
+  --mly-body-background-color: hsl(var(--background));
+  --mly-container-background-color: hsl(var(--card));
+  --mly-button-background-color: hsl(var(--primary));
+  --mly-button-text-color: hsl(var(--primary-foreground));
+  --mly-link-color: hsl(var(--primary));
+  --color-tag: hsl(var(--foreground));
+  --color-meta: hsl(var(--foreground) / 0.84);
+}
+
+.dark #mly-editor {
+  --mly-color-soft-gray: hsl(var(--muted) / 0.3);
+  --mly-color-midnight-gray: hsl(var(--foreground));
+  --mly-color-white: hsl(var(--card));
+  --mly-color-gray-50: hsl(220 50% 10%);
+  --mly-color-gray-100: hsl(220 50% 12%);
+  --mly-color-gray-200: hsl(215 45% 18%);
+  --mly-color-gray-300: hsl(215 40% 24%);
+  --mly-color-gray-400: hsl(215 30% 40%);
+  --mly-color-gray-500: hsl(213 22% 55%);
+  --mly-color-gray-600: hsl(213 22% 65%);
+  --mly-color-gray-700: hsl(210 20% 80%);
+  --mly-color-gray-900: hsl(210 20% 93%);
+  --mly-color-gray-950: hsl(210 20% 98%);
+  --mly-color-slate-200: hsl(215 45% 18%);
+  --mly-color-slate-400: hsl(213 22% 55%);
+  --mly-color-slate-500: hsl(213 22% 65%);
+  --mly-color-slate-600: hsl(210 20% 80%);
+  --mly-color-slate-700: hsl(210 20% 88%);
+  --mly-color-black: hsl(var(--foreground));
+}
+
+/* Dark mode: editor content area */
+.dark .maily-editor-wrapper .ProseMirror {
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+}
+
+/* Dark mode: toolbar */
+.dark .maily-editor-wrapper .maily-toolbar,
+.dark .maily-editor-wrapper [class*="toolbar"] {
+  background: hsl(var(--card));
+  border-color: hsl(var(--border) / 0.6);
+}
+
+/* Dark mode: column/section outlines */
+.dark #mly-editor .ProseMirror [data-type=columns].has-focus [data-type=column],
+.dark #mly-editor .ProseMirror [data-type=columns]:hover [data-type=column] {
+  outline-color: hsl(var(--border));
+}
+
+/* Dark mode: slash-command / dropdown menus */
+.dark .maily-editor-wrapper [data-tippy-root],
+.dark .maily-editor-wrapper [role="listbox"] {
+  background: hsl(var(--card)) !important;
+  border-color: hsl(var(--border)) !important;
+}
+
+/* Dark mode: selected node highlight */
+.dark .mly-editable .ProseMirror-selectednode::after {
+  background: hsl(var(--primary) / 0.14);
+}
+
+/* ============================================================================
+ * Reduced Motion — respect user OS preference
+ * Disables decorative animations; preserves opacity transitions for UX clarity
+ * ============================================================================ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

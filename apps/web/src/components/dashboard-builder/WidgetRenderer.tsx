@@ -4,12 +4,15 @@ import { Suspense, lazy, type ComponentType } from 'react';
 import type { WidgetType } from '@dl/api';
 import { WidgetSkeleton } from './widgets/WidgetSkeleton';
 import { KpiWidget } from './widgets/KpiWidget';
+import { ErrorBoundary } from '../ui/error-boundary';
 
 const RevenueTrendWidget = lazy(() =>
   import('./widgets/RevenueTrendWidget').then((m) => ({ default: m.RevenueTrendWidget }))
 );
 const CampaignPerformanceWidget = lazy(() =>
-  import('./widgets/CampaignPerformanceWidget').then((m) => ({ default: m.CampaignPerformanceWidget }))
+  import('./widgets/CampaignPerformanceWidget').then((m) => ({
+    default: m.CampaignPerformanceWidget,
+  }))
 );
 const DonorSegmentsWidget = lazy(() =>
   import('./widgets/DonorSegmentsWidget').then((m) => ({ default: m.DonorSegmentsWidget }))
@@ -23,8 +26,8 @@ const RecentDonorsWidget = lazy(() =>
 const InsightFeedWidget = lazy(() =>
   import('./widgets/InsightFeedWidget').then((m) => ({ default: m.InsightFeedWidget }))
 );
-const DonixBriefingWidget = lazy(() =>
-  import('./widgets/DonixBriefingWidget').then((m) => ({ default: m.DonixBriefingWidget }))
+const StreamBriefingWidget = lazy(() =>
+  import('./widgets/StreamBriefingWidget').then((m) => ({ default: m.StreamBriefingWidget }))
 );
 const ImpactCardWidget = lazy(() =>
   import('./widgets/ImpactCardWidget').then((m) => ({ default: m.ImpactCardWidget }))
@@ -34,6 +37,22 @@ const CampaignProgressWidget = lazy(() =>
 );
 const EventCalendarWidget = lazy(() =>
   import('./widgets/EventCalendarWidget').then((m) => ({ default: m.EventCalendarWidget }))
+);
+const AIToolPerformanceWidget = lazy(() =>
+  import('./widgets/AIToolPerformanceWidget').then((m) => ({ default: m.AIToolPerformanceWidget }))
+);
+const AIAttributionRevenueWidget = lazy(() =>
+  import('./widgets/AIAttributionRevenueWidget').then((m) => ({
+    default: m.AIAttributionRevenueWidget,
+  }))
+);
+const AIFeedbackSummaryWidget = lazy(() =>
+  import('./widgets/AIFeedbackSummaryWidget').then((m) => ({ default: m.AIFeedbackSummaryWidget }))
+);
+const AIExperimentStatusWidget = lazy(() =>
+  import('./widgets/AIExperimentStatusWidget').then((m) => ({
+    default: m.AIExperimentStatusWidget,
+  }))
 );
 
 const WIDGET_MAP: Record<WidgetType, ComponentType<any>> = {
@@ -47,10 +66,14 @@ const WIDGET_MAP: Record<WidgetType, ComponentType<any>> = {
   'list-recent-donations': RecentDonationsWidget,
   'list-recent-donors': RecentDonorsWidget,
   'insight-feed': InsightFeedWidget,
-  'donix-briefing': DonixBriefingWidget,
+  'stream-briefing': StreamBriefingWidget,
   'impact-card': ImpactCardWidget,
   'campaign-progress': CampaignProgressWidget,
   'event-calendar': EventCalendarWidget,
+  'ai-tool-performance': AIToolPerformanceWidget,
+  'ai-attribution-revenue': AIAttributionRevenueWidget,
+  'ai-feedback-summary': AIFeedbackSummaryWidget,
+  'ai-experiment-status': AIExperimentStatusWidget,
 };
 
 export function WidgetRenderer({ type }: { type: WidgetType }) {
@@ -58,8 +81,10 @@ export function WidgetRenderer({ type }: { type: WidgetType }) {
   if (!Component) return <WidgetSkeleton />;
 
   return (
-    <Suspense fallback={<WidgetSkeleton />}>
-      <Component />
-    </Suspense>
+    <ErrorBoundary compact>
+      <Suspense fallback={<WidgetSkeleton />}>
+        <Component />
+      </Suspense>
+    </ErrorBoundary>
   );
 }

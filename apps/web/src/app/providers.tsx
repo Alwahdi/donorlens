@@ -1,7 +1,7 @@
 'use client';
 
 import { ReactNode, Suspense } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, QueryCache, MutationCache } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
 import { AuthProvider } from '../providers/AuthProvider';
 import { SocketProvider } from '../providers/SocketProvider';
@@ -11,13 +11,42 @@ import { CommandPaletteProvider } from '../components/command-palette/command-pa
 import { CommandPalette } from '../components/command-palette/command-palette';
 import { KeyboardShortcutsInitializer } from '../components/help/keyboard-shortcuts-initializer';
 
+function isUnrecoverable401(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'status' in error &&
+    (error as { status: number }).status === 401
+  );
+}
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 60 * 1000, // 1 minute
       refetchOnWindowFocus: false,
+      retry: (failureCount, error) => {
+        // Don't retry 401s — the apiClient interceptor already attempted refresh
+        if (isUnrecoverable401(error)) return false;
+        return failureCount < 3;
+      },
+    },
+    mutations: {
+      retry: false,
     },
   },
+  queryCache: new QueryCache({
+    onError: (error) => {
+      // The apiClient 401 interceptor handles refresh + redirect.
+      // If a 401 still reaches here, the refresh already failed and
+      // redirectToLogin() was called — no additional action needed.
+    },
+  }),
+  mutationCache: new MutationCache({
+    onError: (error) => {
+      // Same as above — 401 recovery is handled at the fetch layer.
+    },
+  }),
 });
 
 interface ProvidersProps {

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import { Button, Input, Label } from '@dl/ui/components/ui';
+import { DatePicker } from '@dl/ui/components/ui/date-picker';
 import {
   Send,
   CheckCircle2,
@@ -79,12 +80,38 @@ export default function AnalyticsPage() {
   const kpis: KpiCardProps[] = data
     ? [
         { label: 'Total Sent', value: data.totalSent, icon: Send, color: 'text-blue-500' },
-        { label: 'Delivered', value: data.totalDelivered, icon: CheckCircle2, color: 'text-emerald-500' },
+        {
+          label: 'Delivered',
+          value: data.totalDelivered,
+          icon: CheckCircle2,
+          color: 'text-emerald-500',
+        },
         { label: 'Opened', value: data.totalOpened, icon: Eye, color: 'text-indigo-500' },
-        { label: 'Clicked', value: data.totalClicked, icon: MousePointerClick, color: 'text-purple-500' },
-        { label: 'Bounced', value: data.totalBounced, icon: AlertTriangle, color: 'text-amber-500' },
-        { label: 'Unsubscribed', value: data.totalUnsubscribed, icon: UserMinus, color: 'text-red-500' },
-        { label: 'Avg Open Rate', value: data.avgOpenRate, isRate: true, icon: BarChart3, color: 'text-teal-500' },
+        {
+          label: 'Clicked',
+          value: data.totalClicked,
+          icon: MousePointerClick,
+          color: 'text-purple-500',
+        },
+        {
+          label: 'Bounced',
+          value: data.totalBounced,
+          icon: AlertTriangle,
+          color: 'text-amber-500',
+        },
+        {
+          label: 'Unsubscribed',
+          value: data.totalUnsubscribed,
+          icon: UserMinus,
+          color: 'text-red-500',
+        },
+        {
+          label: 'Avg Open Rate',
+          value: data.avgOpenRate,
+          isRate: true,
+          icon: BarChart3,
+          color: 'text-teal-500',
+        },
       ]
     : [];
 
@@ -104,9 +131,7 @@ export default function AnalyticsPage() {
           <h1 className="text-[18px] font-semibold tracking-tight text-foreground">
             Email Analytics
           </h1>
-          <p className="mt-0.5 text-[13px] text-muted-foreground">
-            Track your email performance
-          </p>
+          <p className="mt-0.5 text-[13px] text-muted-foreground">Track your email performance</p>
         </div>
       </motion.div>
 
@@ -115,24 +140,22 @@ export default function AnalyticsPage() {
           <Label htmlFor="from" className="text-[12px] font-medium">
             From
           </Label>
-          <Input
-            id="from"
-            type="date"
+          <DatePicker
+            date={from ? new Date(from) : undefined}
+            onSelect={(d) => setFrom(d ? d.toISOString().slice(0, 10) : '')}
+            placeholder="Start date"
             className="w-40"
-            value={from}
-            onChange={(e) => setFrom(e.target.value)}
           />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="to" className="text-[12px] font-medium">
             To
           </Label>
-          <Input
-            id="to"
-            type="date"
+          <DatePicker
+            date={to ? new Date(to) : undefined}
+            onSelect={(d) => setTo(d ? d.toISOString().slice(0, 10) : '')}
+            placeholder="End date"
             className="w-40"
-            value={to}
-            onChange={(e) => setTo(e.target.value)}
           />
         </div>
         {(from || to) && (
@@ -154,10 +177,7 @@ export default function AnalyticsPage() {
         <motion.div variants={itemVariants} className="space-y-5">
           <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
             {Array.from({ length: 7 }).map((_, i) => (
-              <div
-                key={i}
-                className="h-20 agent-shimmer rounded-lg border border-border/60"
-              />
+              <div key={i} className="h-20 agent-shimmer rounded-lg border border-border/60" />
             ))}
           </div>
           <div className="h-64 agent-shimmer rounded-lg border border-border/60" />

@@ -132,7 +132,7 @@ describe('Dashboard Routes', () => {
       expect(mockCache.getOrSet).toHaveBeenCalledWith(
         expect.stringContaining('dashboard:stats:'),
         expect.any(Function),
-        300
+        30
       );
     });
 

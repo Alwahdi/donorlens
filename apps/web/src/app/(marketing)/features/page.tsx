@@ -584,7 +584,7 @@ const supportingFeatures = [
   },
   {
     icon: Zap,
-    title: 'AI-powered DONIX',
+    title: 'AI-powered Stream',
     desc: 'Ask questions in plain English — get answers about your donors, campaigns, and performance instantly.',
     color: 'text-amber-400',
     bg: 'bg-amber-500/10',

@@ -31,7 +31,7 @@ function filterActions<T>(
   actions: CapabilityAction<T>[],
   can: (p: any) => boolean,
   scope?: ActionScope,
-  context?: T,
+  context?: T
 ): CapabilityAction<T>[] {
   return actions.filter((a) => {
     if (a.permission && !can(a.permission)) return false;
@@ -43,7 +43,7 @@ function filterActions<T>(
 
 export function useActions<T>(
   capabilities: ModuleCapabilities<T>,
-  options?: UseActionsOptions<T>,
+  options?: UseActionsOptions<T>
 ): UseActionsResult<T> {
   const { can } = usePermissions();
   const scope = options?.scope;
@@ -67,7 +67,7 @@ export function useActions<T>(
     const forRow = (deps: ActionDeps): ActionDef<T>[] =>
       capabilities.groups
         .flatMap((g) => g.actions)
-        .filter((a) => a.scope === 'single' || a.scope === 'global')
+        .filter((a) => a.scope === 'single')
         .filter((a) => !a.permission || can(a.permission))
         .map((a) => ({
           id: a.id,
@@ -77,6 +77,15 @@ export function useActions<T>(
           variant: a.variant,
           isAvailable: a.isAvailable,
           isDisabled: a.isDisabled,
+          confirm: a.confirm
+            ? {
+                title: a.confirm.title,
+                description:
+                  typeof a.confirm.description === 'function'
+                    ? (a.confirm.description as (row: T) => string)
+                    : a.confirm.description,
+              }
+            : undefined,
           onAction: (row: T) => a.execute(row, deps),
         }));
 

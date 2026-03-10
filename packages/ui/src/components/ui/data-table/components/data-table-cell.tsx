@@ -19,7 +19,7 @@ export function DataTableCell<TData, TValue>({
   density = 'compact',
 }: DataTableCellProps<TData, TValue>) {
   return (
-    <td className={cn(DENSITY_CLASSES[density].cell, 'align-middle')}>
+    <td role="gridcell" className={cn(DENSITY_CLASSES[density].cell, 'align-middle')}>
       {flexRender(cell.column.columnDef.cell, cell.getContext())}
     </td>
   );

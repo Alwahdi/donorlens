@@ -29,23 +29,36 @@ export function DataTableFilterPopover<TData, TValue>({
   const filterOptions = meta?.filterOptions ?? [];
   const [open, setOpen] = useState(false);
 
-  const hasFilter = filterValue !== undefined && filterValue !== '' && filterValue !== null;
+  const hasFilter =
+    filterValue !== undefined &&
+    filterValue !== '' &&
+    filterValue !== null &&
+    !(Array.isArray(filterValue) && filterValue.length === 0);
+  const filterCount = Array.isArray(filterValue) ? filterValue.length : 0;
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
           className={cn(
-            'ml-1 p-2 rounded-md hover:bg-muted/80 transition-colors min-h-8 min-w-8 flex items-center justify-center',
+            'relative ml-1 p-2 rounded-md hover:bg-muted/80 transition-colors min-h-8 min-w-8 flex items-center justify-center',
             hasFilter && 'text-primary bg-primary/10'
           )}
           aria-label="Filter"
           title="Filter"
         >
           <SlidersHorizontal className="h-4 w-4" />
+          {filterCount > 0 && (
+            <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary text-[9px] font-medium text-primary-foreground px-0.5">
+              {filterCount}
+            </span>
+          )}
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-48 p-2" align="start">
+      <PopoverContent
+        className={cn('p-2', filterType === 'enum' || filterType === 'badge' ? 'w-56' : 'w-48')}
+        align="start"
+      >
         {filterType === 'boolean' ? (
           <BooleanFilter column={column} onClose={() => setOpen(false)} />
         ) : filterType === 'enum' || filterType === 'badge' ? (

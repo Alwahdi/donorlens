@@ -37,6 +37,7 @@ import {
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@dl/ui/components/ui/dialog';
 import { Button } from '@dl/ui/components/ui/button';
 import { Input } from '@dl/ui/components/ui/input';
+import { DatePicker } from '@dl/ui/components/ui/date-picker';
 import { Textarea } from '@dl/ui/components/ui/textarea';
 import {
   Form,
@@ -436,7 +437,12 @@ function Step2({ form, onNext, onBack }: { form: any; onNext: () => void; onBack
                 Start date <span className="text-red-500">*</span>
               </FormLabel>
               <FormControl>
-                <Input type="date" className="h-10 text-sm" {...field} />
+                <DatePicker
+                  date={field.value ? new Date(field.value) : undefined}
+                  onSelect={(d) => field.onChange(d ? d.toISOString().slice(0, 10) : '')}
+                  placeholder="Pick a date"
+                  className="h-10 text-sm"
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -449,7 +455,12 @@ function Step2({ form, onNext, onBack }: { form: any; onNext: () => void; onBack
             <FormItem>
               <FormLabel>End date</FormLabel>
               <FormControl>
-                <Input type="date" className="h-10 text-sm" {...field} />
+                <DatePicker
+                  date={field.value ? new Date(field.value) : undefined}
+                  onSelect={(d) => field.onChange(d ? d.toISOString().slice(0, 10) : '')}
+                  placeholder="Pick a date"
+                  className="h-10 text-sm"
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -473,7 +484,17 @@ function Step2({ form, onNext, onBack }: { form: any; onNext: () => void; onBack
 // Step 3: Settings
 // ---------------------------------------------------------------------------
 
-function Step3({ form, onNext, onBack, stripeReady }: { form: any; onNext: () => void; onBack: () => void; stripeReady: boolean }) {
+function Step3({
+  form,
+  onNext,
+  onBack,
+  stripeReady,
+}: {
+  form: any;
+  onNext: () => void;
+  onBack: () => void;
+  stripeReady: boolean;
+}) {
   const validate = async () => {
     const ok = await form.trigger(['slug', 'imageUrl', 'status']);
     if (ok) onNext();
@@ -542,12 +563,7 @@ function Step3({ form, onNext, onBack, stripeReady }: { form: any; onNext: () =>
                 animate={{ opacity: 1, height: 'auto' }}
                 className="mt-2 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-800 aspect-video bg-slate-100 dark:bg-slate-800 relative"
               >
-                <Image
-                  src={field.value}
-                  alt="Campaign cover"
-                  fill
-                  className="object-cover"
-                />
+                <Image src={field.value} alt="Campaign cover" fill className="object-cover" />
               </motion.div>
             )}
           </FormItem>
@@ -909,7 +925,12 @@ export function AddCampaignSheet({ open, onClose, onSuccess, campaign }: AddCamp
                     <Step2 form={form} onNext={() => setStep(3)} onBack={() => setStep(1)} />
                   )}
                   {step === 3 && (
-                    <Step3 form={form} onNext={() => setStep(4)} onBack={() => setStep(2)} stripeReady={stripeReady} />
+                    <Step3
+                      form={form}
+                      onNext={() => setStep(4)}
+                      onBack={() => setStep(2)}
+                      stripeReady={stripeReady}
+                    />
                   )}
                   {step === 4 && (
                     <Step4

@@ -9,10 +9,14 @@ export const WIDGET_TYPES = [
   'list-recent-donations',
   'list-recent-donors',
   'insight-feed',
-  'donix-briefing',
+  'stream-briefing',
   'impact-card',
   'campaign-progress',
   'event-calendar',
+  'ai-tool-performance',
+  'ai-attribution-revenue',
+  'ai-feedback-summary',
+  'ai-experiment-status',
 ] as const;
 
 export type WidgetType = (typeof WIDGET_TYPES)[number];

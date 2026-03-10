@@ -63,7 +63,15 @@ import {
   Tooltip as RechartsTooltip,
   ResponsiveContainer,
 } from 'recharts';
-import { format, subMonths, startOfMonth, isBefore, isToday, parseISO, formatDistanceToNow } from 'date-fns';
+import {
+  format,
+  subMonths,
+  startOfMonth,
+  isBefore,
+  isToday,
+  parseISO,
+  formatDistanceToNow,
+} from 'date-fns';
 import { formatCurrency, formatDate, formatRelativeDate } from '@/lib/format';
 import { cn } from '@dl/ui/lib/utils';
 import { getInitials, getAvatarColor } from '@/lib/avatar';
@@ -82,21 +90,19 @@ import {
   type InteractionType,
   type Task,
 } from '@dl/api';
+import { useDonorInsightsQuery } from '@dl/api';
+import { ContextualInsightBar } from '@/components/ai/ContextualInsightBar';
 import { useDonationsByContact, type Donation } from '@/hooks/use-donations';
 import { useActionDeps } from '@/lib/actions';
 import { donorCapabilities } from '@/lib/actions/modules/donors';
-import { DonixContextBar } from '@/components/donix/DonixContextBar';
+import { StreamContextBar } from '@/components/streams/StreamContextBar';
 import {
   analyzeDonor,
   TIER_CONFIG,
   type DonorAnalysis,
   type DonorDonationInput,
 } from '@/lib/donor-nlp';
-import {
-  EngagementGauge,
-  DonorNarrative,
-  ReportSections,
-} from '@/components/donors/detail';
+import { EngagementGauge, DonorNarrative, ReportSections } from '@/components/donors/detail';
 
 // ─── Status config ─────────────────────────────────────────────────────────────
 
@@ -104,12 +110,31 @@ const STATUS_CFG: Record<
   string,
   { label: string; variant: 'success' | 'warning' | 'info' | 'secondary'; dot: string; bg: string }
 > = {
-  active: { label: 'Active', variant: 'success', dot: 'bg-emerald-500', bg: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20' },
-  lapsed: { label: 'Lapsed', variant: 'warning', dot: 'bg-amber-500', bg: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20' },
-  prospect: { label: 'Prospect', variant: 'info', dot: 'bg-sky-500', bg: 'bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-500/20' },
-  inactive: { label: 'Inactive', variant: 'secondary', dot: 'bg-slate-400', bg: 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/20' },
+  active: {
+    label: 'Active',
+    variant: 'success',
+    dot: 'bg-emerald-500',
+    bg: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20',
+  },
+  lapsed: {
+    label: 'Lapsed',
+    variant: 'warning',
+    dot: 'bg-amber-500',
+    bg: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20',
+  },
+  prospect: {
+    label: 'Prospect',
+    variant: 'info',
+    dot: 'bg-sky-500',
+    bg: 'bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-500/20',
+  },
+  inactive: {
+    label: 'Inactive',
+    variant: 'secondary',
+    dot: 'bg-slate-400',
+    bg: 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/20',
+  },
 };
-
 
 // ─── Giving History Chart Data ─────────────────────────────────────────────────
 
@@ -125,7 +150,9 @@ function useGivingChartData(donations: Donation[]) {
     const completedDonations = donations.filter((d: Donation) => d.status === 'completed');
 
     return months.map(({ label, month }) => {
-      const nextMonth = startOfMonth(subMonths(now, months.findIndex((m) => m.label === label) - 1));
+      const nextMonth = startOfMonth(
+        subMonths(now, months.findIndex((m) => m.label === label) - 1)
+      );
       const total = completedDonations
         .filter((d: Donation) => {
           const date = new Date(d.date);
@@ -139,13 +166,43 @@ function useGivingChartData(donations: Donation[]) {
 
 // ─── Interaction type config ───────────────────────────────────────────────────
 
-const INTERACTION_TYPE_CONFIG: Record<string, { icon: typeof Phone; label: string; color: string }> = {
-  call: { icon: Phone, label: 'Call', color: 'text-blue-600 bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800' },
-  email: { icon: Mail, label: 'Email', color: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800' },
-  meeting: { icon: CalendarPlus, label: 'Meeting', color: 'text-violet-600 bg-violet-50 dark:bg-violet-950/40 border-violet-200 dark:border-violet-800' },
-  note: { icon: Receipt, label: 'Note', color: 'text-slate-600 bg-slate-50 dark:bg-slate-950/40 border-slate-200 dark:border-slate-800' },
-  task: { icon: CheckSquare, label: 'Task', color: 'text-amber-600 bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800' },
-  donation: { icon: DollarSign, label: 'Donation', color: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800' },
+const INTERACTION_TYPE_CONFIG: Record<
+  string,
+  { icon: typeof Phone; label: string; color: string }
+> = {
+  call: {
+    icon: Phone,
+    label: 'Call',
+    color: 'text-blue-600 bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800',
+  },
+  email: {
+    icon: Mail,
+    label: 'Email',
+    color:
+      'text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800',
+  },
+  meeting: {
+    icon: CalendarPlus,
+    label: 'Meeting',
+    color:
+      'text-violet-600 bg-violet-50 dark:bg-violet-950/40 border-violet-200 dark:border-violet-800',
+  },
+  note: {
+    icon: Receipt,
+    label: 'Note',
+    color: 'text-slate-600 bg-slate-50 dark:bg-slate-950/40 border-slate-200 dark:border-slate-800',
+  },
+  task: {
+    icon: CheckSquare,
+    label: 'Task',
+    color: 'text-amber-600 bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800',
+  },
+  donation: {
+    icon: DollarSign,
+    label: 'Donation',
+    color:
+      'text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800',
+  },
 };
 
 // ─── Copy button ───────────────────────────────────────────────────────────────
@@ -170,10 +227,22 @@ function CopyText({ text }: { text: string }) {
 // ─── Donation status badge ─────────────────────────────────────────────────────
 
 const DONATION_STATUS: Record<string, { label: string; cls: string }> = {
-  completed: { label: 'Completed', cls: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20' },
-  pending: { label: 'Pending', cls: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20' },
-  failed: { label: 'Failed', cls: 'bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/20' },
-  refunded: { label: 'Refunded', cls: 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/20' },
+  completed: {
+    label: 'Completed',
+    cls: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20',
+  },
+  pending: {
+    label: 'Pending',
+    cls: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20',
+  },
+  failed: {
+    label: 'Failed',
+    cls: 'bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/20',
+  },
+  refunded: {
+    label: 'Refunded',
+    cls: 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/20',
+  },
 };
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
@@ -186,6 +255,7 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
   const [activityFilter, setActivityFilter] = useState<string>('all');
 
   const { data: donor, isLoading, error } = useDonorQuery(id);
+  const { data: aiInsights = [] } = useDonorInsightsQuery(id);
   const { remove } = useDonorMutations();
   const { data: donations = [], isLoading: donationsLoading } = useDonationsByContact(id);
   const { data: interactions = [], isLoading: interactionsLoading } = useInteractionListQuery(id, {
@@ -299,7 +369,8 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
       type: i.type as InteractionType,
       date: i.followUpDate!,
       note: i.followUpNote,
-      isOverdue: isBefore(parseISO(i.followUpDate!), new Date()) && !isToday(parseISO(i.followUpDate!)),
+      isOverdue:
+        isBefore(parseISO(i.followUpDate!), new Date()) && !isToday(parseISO(i.followUpDate!)),
     }))
     .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
@@ -406,7 +477,11 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
       <div className="space-y-5">
         {/* Back nav */}
         <Link href="/dashboard/donors">
-          <Button variant="ghost" size="sm" className="-ml-2 gap-1.5 text-muted-foreground hover:text-foreground">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="-ml-2 gap-1.5 text-muted-foreground hover:text-foreground"
+          >
             <ArrowLeft className="h-3.5 w-3.5" />
             Donors
           </Button>
@@ -437,10 +512,7 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
                     {tierCfg.label}
                   </Badge>
                 )}
-                <Badge
-                  variant="outline"
-                  className={cn('text-[11px] font-medium border', cfg.bg)}
-                >
+                <Badge variant="outline" className={cn('text-[11px] font-medium border', cfg.bg)}>
                   <span className={cn('h-1.5 w-1.5 rounded-full mr-1.5', cfg.dot)} />
                   {cfg.label}
                 </Badge>
@@ -480,11 +552,7 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
             <TooltipProvider delayDuration={300}>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => openLogInteraction('email')}
-                  >
+                  <Button variant="outline" size="sm" onClick={() => openLogInteraction('email')}>
                     <Mail className="h-3.5 w-3.5" />
                   </Button>
                 </TooltipTrigger>
@@ -493,11 +561,7 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
 
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => openLogInteraction('call')}
-                  >
+                  <Button variant="outline" size="sm" onClick={() => openLogInteraction('call')}>
                     <Phone className="h-3.5 w-3.5" />
                   </Button>
                 </TooltipTrigger>
@@ -583,11 +647,10 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
         )}
 
         {/* ═══ AI CONTEXT BAR ═══ */}
-        <DonixContextBar
-          entityType="donor"
-          entityId={id}
-          entityName={fullName}
-        />
+        <StreamContextBar entityType="donor" entityId={id} entityName={fullName} />
+
+        {/* ═══ AI INSIGHTS ═══ */}
+        {aiInsights.length > 0 && <ContextualInsightBar insights={aiInsights} className="mt-4" />}
 
         {/* ═══ KEY METRICS ═══ */}
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
@@ -595,12 +658,16 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
             <CardContent className="p-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
-                  <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide mb-1">Lifetime Value</p>
+                  <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide mb-1">
+                    Lifetime Value
+                  </p>
                   <p className="text-xl font-bold tracking-tight tabular-nums text-emerald-600 dark:text-emerald-400">
                     {formatCurrency(totalGiven)}
                   </p>
                   <p className="text-[11px] text-muted-foreground mt-0.5">
-                    {totalGifts > 0 ? `${totalGifts} gift${totalGifts !== 1 ? 's' : ''} · avg ${formatCurrency(avgGift)}` : 'no gifts yet'}
+                    {totalGifts > 0
+                      ? `${totalGifts} gift${totalGifts !== 1 ? 's' : ''} · avg ${formatCurrency(avgGift)}`
+                      : 'no gifts yet'}
                   </p>
                 </div>
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl shrink-0 bg-emerald-500/10">
@@ -614,16 +681,20 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
             <CardContent className="p-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
-                  <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide mb-1">Suggested Ask</p>
+                  <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide mb-1">
+                    Suggested Ask
+                  </p>
                   <p className="text-xl font-bold tracking-tight tabular-nums text-primary">
                     {formatCurrency(askAmount)}
                   </p>
                   <p className="text-[11px] text-muted-foreground mt-0.5">
-                    {nlp ? (
-                      nlp.trajectory.trend === 'accelerating' ? 'trajectory supports growth'
-                      : nlp.trajectory.trend === 'decelerating' ? 'conservative — momentum slowing'
-                      : 'based on giving pattern'
-                    ) : 'no data'}
+                    {nlp
+                      ? nlp.trajectory.trend === 'accelerating'
+                        ? 'trajectory supports growth'
+                        : nlp.trajectory.trend === 'decelerating'
+                          ? 'conservative — momentum slowing'
+                          : 'based on giving pattern'
+                      : 'no data'}
                   </p>
                 </div>
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl shrink-0 bg-primary/10">
@@ -636,11 +707,19 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
           <Card className="border-border/60 shadow-none">
             <CardContent className="p-4">
               <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide mb-1">Engagement</p>
-                <p className={cn(
-                  'text-xl font-bold tracking-tight tabular-nums',
-                  score >= 70 ? 'text-emerald-600 dark:text-emerald-400' : score >= 40 ? 'text-amber-600 dark:text-amber-400' : 'text-red-600 dark:text-red-400'
-                )}>
+                <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide mb-1">
+                  Engagement
+                </p>
+                <p
+                  className={cn(
+                    'text-xl font-bold tracking-tight tabular-nums',
+                    score >= 70
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : score >= 40
+                        ? 'text-amber-600 dark:text-amber-400'
+                        : 'text-red-600 dark:text-red-400'
+                  )}
+                >
                   {score}/100
                 </p>
                 <p className="text-[11px] text-muted-foreground mt-0.5">{nlp?.subtitle ?? '—'}</p>
@@ -660,14 +739,21 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
           <Card className="border-border/60 shadow-none">
             <CardContent className="p-4">
               <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide mb-1">Trajectory</p>
-                <p className={cn(
-                  'text-xl font-bold tracking-tight capitalize',
-                  nlp?.trajectory.trend === 'accelerating' ? 'text-emerald-600 dark:text-emerald-400'
-                  : nlp?.trajectory.trend === 'decelerating' ? 'text-red-600 dark:text-red-400'
-                  : nlp?.trajectory.trend === 'irregular' ? 'text-amber-600 dark:text-amber-400'
-                  : 'text-blue-600 dark:text-blue-400'
-                )}>
+                <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide mb-1">
+                  Trajectory
+                </p>
+                <p
+                  className={cn(
+                    'text-xl font-bold tracking-tight capitalize',
+                    nlp?.trajectory.trend === 'accelerating'
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : nlp?.trajectory.trend === 'decelerating'
+                        ? 'text-red-600 dark:text-red-400'
+                        : nlp?.trajectory.trend === 'irregular'
+                          ? 'text-amber-600 dark:text-amber-400'
+                          : 'text-blue-600 dark:text-blue-400'
+                  )}
+                >
                   {nlp?.trajectory.trend ?? '—'}
                 </p>
                 <p className="text-[11px] text-muted-foreground mt-0.5">
@@ -837,7 +923,9 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
                   <div className="absolute left-[15px] top-4 bottom-4 w-px bg-border/60" />
                   <div className="space-y-0">
                     {unifiedTimeline.slice(0, 50).map((item) => {
-                      const typeCfg = INTERACTION_TYPE_CONFIG[item.interactionType] ?? INTERACTION_TYPE_CONFIG.note;
+                      const typeCfg =
+                        INTERACTION_TYPE_CONFIG[item.interactionType] ??
+                        INTERACTION_TYPE_CONFIG.note;
                       const Icon = typeCfg.icon;
                       return (
                         <div key={item.id} className="relative flex gap-3 py-2.5 first:pt-0">
@@ -861,7 +949,9 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
                             <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-muted-foreground">
                               <span className="capitalize">{typeCfg.label}</span>
                               <span className="text-border">·</span>
-                              <span>{formatDistanceToNow(new Date(item.timestamp), { addSuffix: true })}</span>
+                              <span>
+                                {formatDistanceToNow(new Date(item.timestamp), { addSuffix: true })}
+                              </span>
                             </div>
                           </div>
                         </div>
@@ -940,26 +1030,43 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
                           )}
                         </button>
                         <div className="min-w-0 flex-1">
-                          <p className={cn('text-[13px] font-medium', task.status === 'completed' && 'line-through text-muted-foreground')}>
+                          <p
+                            className={cn(
+                              'text-[13px] font-medium',
+                              task.status === 'completed' && 'line-through text-muted-foreground'
+                            )}
+                          >
                             {task.title}
                           </p>
                           {task.description && (
-                            <p className="mt-0.5 text-[12px] text-muted-foreground line-clamp-2">{task.description}</p>
+                            <p className="mt-0.5 text-[12px] text-muted-foreground line-clamp-2">
+                              {task.description}
+                            </p>
                           )}
                           <div className="mt-1.5 flex items-center gap-2 text-[11px] text-muted-foreground">
-                            <span className={cn('font-medium capitalize', priorityColor[task.priority])}>{task.priority}</span>
+                            <span
+                              className={cn('font-medium capitalize', priorityColor[task.priority])}
+                            >
+                              {task.priority}
+                            </span>
                             {task.dueDate && (
                               <>
                                 <span className="text-border">·</span>
-                                <span className={cn(
-                                  isBefore(parseISO(task.dueDate), new Date()) && task.status !== 'completed' && 'text-red-500 font-medium'
-                                )}>
+                                <span
+                                  className={cn(
+                                    isBefore(parseISO(task.dueDate), new Date()) &&
+                                      task.status !== 'completed' &&
+                                      'text-red-500 font-medium'
+                                  )}
+                                >
                                   Due {formatDate(task.dueDate)}
                                 </span>
                               </>
                             )}
                             {task.source !== 'manual' && (
-                              <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium capitalize">{task.source}</span>
+                              <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium capitalize">
+                                {task.source}
+                              </span>
                             )}
                           </div>
                         </div>
@@ -987,9 +1094,14 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
             <CardContent className="pt-0 space-y-0">
               {donor.email && (
                 <div className="group flex items-center justify-between py-2 border-b border-border/40 last:border-0">
-                  <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Email</span>
+                  <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                    Email
+                  </span>
                   <span className="flex items-center gap-1.5 text-[12px]">
-                    <a href={`mailto:${donor.email}`} className="text-primary hover:underline truncate max-w-[180px]">
+                    <a
+                      href={`mailto:${donor.email}`}
+                      className="text-primary hover:underline truncate max-w-[180px]"
+                    >
                       {donor.email}
                     </a>
                     <CopyText text={donor.email} />
@@ -998,9 +1110,14 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
               )}
               {donor.phone && (
                 <div className="group flex items-center justify-between py-2 border-b border-border/40 last:border-0">
-                  <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Phone</span>
+                  <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                    Phone
+                  </span>
                   <span className="flex items-center gap-1.5 text-[12px]">
-                    <a href={`tel:${donor.phone}`} className="font-mono hover:text-primary transition-colors">
+                    <a
+                      href={`tel:${donor.phone}`}
+                      className="font-mono hover:text-primary transition-colors"
+                    >
                       {donor.phone}
                     </a>
                     <CopyText text={donor.phone} />
@@ -1009,13 +1126,19 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
               )}
               {donor.lastGiftDate && (
                 <div className="flex items-center justify-between py-2 border-b border-border/40 last:border-0">
-                  <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Last Gift</span>
-                  <span className="text-[12px] text-foreground">{formatDate(donor.lastGiftDate)}</span>
+                  <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                    Last Gift
+                  </span>
+                  <span className="text-[12px] text-foreground">
+                    {formatDate(donor.lastGiftDate)}
+                  </span>
                 </div>
               )}
               {hasAddress && (
                 <div className="flex items-start justify-between py-2 border-b border-border/40 last:border-0">
-                  <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground pt-0.5">Address</span>
+                  <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground pt-0.5">
+                    Address
+                  </span>
                   <div className="text-[12px] text-foreground text-right leading-relaxed max-w-[180px]">
                     {donor.addressLine1 && <div>{donor.addressLine1}</div>}
                     {donor.addressLine2 && <div>{donor.addressLine2}</div>}
@@ -1031,7 +1154,9 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
               )}
               {donor.tags && donor.tags.length > 0 && (
                 <div className="flex items-start justify-between py-2 border-b border-border/40 last:border-0">
-                  <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground pt-0.5">Tags</span>
+                  <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground pt-0.5">
+                    Tags
+                  </span>
                   <div className="flex flex-wrap gap-1 justify-end max-w-[180px]">
                     {donor.tags.map((tag) => (
                       <span
@@ -1045,18 +1170,27 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
                   </div>
                 </div>
               )}
-              {donor.customFields && Object.keys(donor.customFields).length > 0 &&
+              {donor.customFields &&
+                Object.keys(donor.customFields).length > 0 &&
                 Object.entries(donor.customFields).map(([key, value]) => (
-                  <div key={key} className="flex items-center justify-between py-2 border-b border-border/40 last:border-0">
-                    <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{key}</span>
+                  <div
+                    key={key}
+                    className="flex items-center justify-between py-2 border-b border-border/40 last:border-0"
+                  >
+                    <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                      {key}
+                    </span>
                     <span className="text-[12px] text-foreground">{String(value)}</span>
                   </div>
-                ))
-              }
+                ))}
               {donor.notes && (
                 <div className="pt-2">
-                  <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Notes</span>
-                  <p className="text-[12px] text-muted-foreground leading-relaxed mt-1">{donor.notes}</p>
+                  <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                    Notes
+                  </span>
+                  <p className="text-[12px] text-muted-foreground leading-relaxed mt-1">
+                    {donor.notes}
+                  </p>
                 </div>
               )}
             </CardContent>
@@ -1091,7 +1225,12 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
                   >
                     <div className="flex items-center gap-1.5">
                       {fu.isOverdue && <AlertCircle className="h-3 w-3 shrink-0 text-red-500" />}
-                      <span className={cn('font-medium', fu.isOverdue && 'text-red-700 dark:text-red-400')}>
+                      <span
+                        className={cn(
+                          'font-medium',
+                          fu.isOverdue && 'text-red-700 dark:text-red-400'
+                        )}
+                      >
                         {formatDate(fu.date)}
                       </span>
                       <span className="text-muted-foreground capitalize">· {fu.type}</span>
@@ -1115,25 +1254,45 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
               <CardContent className="pt-0 space-y-2.5">
                 {nlp.nextActions.map((nba, i) => {
                   const actionTypeMap: Record<string, InteractionType> = {
-                    call: 'call', email: 'email', meeting: 'meeting',
-                    ask: 'meeting', thank: 'email', report: 'email',
+                    call: 'call',
+                    email: 'email',
+                    meeting: 'meeting',
+                    ask: 'meeting',
+                    thank: 'email',
+                    report: 'email',
                   };
                   const interactionType = actionTypeMap[nba.type] ?? 'note';
-                  const ActionIcon = nba.type === 'call' ? Phone
-                    : nba.type === 'email' || nba.type === 'thank' || nba.type === 'report' ? Mail
-                    : CalendarPlus;
+                  const ActionIcon =
+                    nba.type === 'call'
+                      ? Phone
+                      : nba.type === 'email' || nba.type === 'thank' || nba.type === 'report'
+                        ? Mail
+                        : CalendarPlus;
                   return (
-                    <div key={i} className={cn(
-                      'rounded-lg border p-3 space-y-2',
-                      nba.priority === 'high' ? 'border-primary/20 bg-primary/[0.02]' : 'border-border/50'
-                    )}>
+                    <div
+                      key={i}
+                      className={cn(
+                        'rounded-lg border p-3 space-y-2',
+                        nba.priority === 'high'
+                          ? 'border-primary/20 bg-primary/[0.02]'
+                          : 'border-border/50'
+                      )}
+                    >
                       <div className="flex items-start gap-2">
-                        <span className={cn(
-                          'mt-0.5 h-1.5 w-1.5 rounded-full shrink-0',
-                          nba.priority === 'high' ? 'bg-red-500' : nba.priority === 'medium' ? 'bg-amber-500' : 'bg-slate-400'
-                        )} />
+                        <span
+                          className={cn(
+                            'mt-0.5 h-1.5 w-1.5 rounded-full shrink-0',
+                            nba.priority === 'high'
+                              ? 'bg-red-500'
+                              : nba.priority === 'medium'
+                                ? 'bg-amber-500'
+                                : 'bg-slate-400'
+                          )}
+                        />
                         <div className="flex-1 min-w-0">
-                          <p className="text-[12px] font-medium text-foreground capitalize">{nba.action}</p>
+                          <p className="text-[12px] font-medium text-foreground capitalize">
+                            {nba.action}
+                          </p>
                           <p className="text-[11px] text-muted-foreground mt-0.5">{nba.reason}</p>
                         </div>
                       </div>
@@ -1144,7 +1303,12 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
                         onClick={() => openLogInteraction(interactionType)}
                       >
                         <ActionIcon className="mr-1.5 h-3.5 w-3.5" />
-                        Log {nba.type === 'call' ? 'Call' : nba.type === 'meeting' || nba.type === 'ask' ? 'Meeting' : 'Email'}
+                        Log{' '}
+                        {nba.type === 'call'
+                          ? 'Call'
+                          : nba.type === 'meeting' || nba.type === 'ask'
+                            ? 'Meeting'
+                            : 'Email'}
                       </Button>
                     </div>
                   );
@@ -1170,14 +1334,14 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
       <AddDonorSheet
         open={sheetState.isOpen('add-donor')}
         onClose={() => sheetState.closeSheet('add-donor')}
-        donor={sheetState.getData('add-donor') as any ?? undefined}
+        donor={(sheetState.getData('add-donor') as any) ?? undefined}
       />
 
       <LogInteractionSheet
         open={sheetState.isOpen('log-interaction')}
         onClose={() => sheetState.closeSheet('log-interaction')}
         contactId={id}
-        defaultType={(sheetState.getData<{ type?: InteractionType }>('log-interaction'))?.type}
+        defaultType={sheetState.getData<{ type?: InteractionType }>('log-interaction')?.type}
       />
 
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>

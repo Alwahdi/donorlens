@@ -45,7 +45,7 @@ export class CommunicationPrefsRepository {
       .where('email_opted_out', '=', true)
       .select((eb: any) => eb.fn.countAll().as('count'))
       .executeTakeFirst();
-    return Number(result?.count ?? 0);
+    return Number((result as any)?.count ?? 0);
   }
 
   async getOptedOutContactIds(organizationId: string): Promise<string[]> {
@@ -74,7 +74,7 @@ export class CommunicationPrefsRepository {
       .select((eb: any) => eb.fn.countAll().as('count'))
       .executeTakeFirst();
 
-    const total = Number(countResult?.count ?? 0);
+    const total = Number((countResult as any)?.count ?? 0);
 
     const data = await db
       .selectFrom('communication_preferences as cp')

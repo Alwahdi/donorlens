@@ -1,12 +1,11 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import { DailyBriefing } from '@/components/ai/DailyBriefing';
 
 const DashboardBuilder = dynamic(
   () =>
-    import('@/components/dashboard-builder/DashboardBuilder').then(
-      (mod) => mod.DashboardBuilder
-    ),
+    import('@/components/dashboard-builder/DashboardBuilder').then((mod) => mod.DashboardBuilder),
   {
     ssr: false,
     loading: () => (
@@ -27,5 +26,12 @@ const DashboardBuilder = dynamic(
 );
 
 export default function DashboardPage() {
-  return <DashboardBuilder />;
+  return (
+    <div className="flex-1 flex flex-col min-h-0">
+      <div className="px-6 pt-6 pb-0">
+        <DailyBriefing />
+      </div>
+      <DashboardBuilder />
+    </div>
+  );
 }

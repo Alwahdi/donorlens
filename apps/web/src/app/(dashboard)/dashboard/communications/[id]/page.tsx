@@ -4,6 +4,7 @@ import { useState, useMemo, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Button, Input, Label } from '@dl/ui/components/ui';
+import { DatePicker } from '@dl/ui/components/ui/date-picker';
 import { Badge } from '@dl/ui/components/ui/badge';
 import {
   Dialog,
@@ -167,7 +168,13 @@ type DetailTab = 'details' | 'preview' | 'stats' | 'recipients' | 'ab-variants';
 // Validation panel component
 // ---------------------------------------------------------------------------
 
-function ValidationPanel({ result, onClose }: { result: EmailValidationResult; onClose: () => void }) {
+function ValidationPanel({
+  result,
+  onClose,
+}: {
+  result: EmailValidationResult;
+  onClose: () => void;
+}) {
   const scoreColor =
     result.score > 80
       ? 'text-emerald-600 dark:text-emerald-400'
@@ -176,11 +183,7 @@ function ValidationPanel({ result, onClose }: { result: EmailValidationResult; o
         : 'text-red-600 dark:text-red-400';
 
   const scoreBg =
-    result.score > 80
-      ? 'bg-emerald-500'
-      : result.score > 50
-        ? 'bg-amber-500'
-        : 'bg-red-500';
+    result.score > 80 ? 'bg-emerald-500' : result.score > 50 ? 'bg-amber-500' : 'bg-red-500';
 
   const severityIcon = (severity: string) => {
     switch (severity) {
@@ -317,11 +320,11 @@ export default function CampaignDetailPage() {
       limit: 20,
       status: recipientStatusFilter === 'all' ? undefined : recipientStatusFilter,
     }),
-    [recipientPage, recipientStatusFilter],
+    [recipientPage, recipientStatusFilter]
   );
   const { data: recipientsData, isLoading: recipientsLoading } = useCampaignRecipientsQuery(
     id,
-    recipientFilters,
+    recipientFilters
   );
   const { data: variants, isLoading: variantsLoading } = useEmailCampaignVariantsQuery(id);
 
@@ -490,7 +493,7 @@ export default function CampaignDetailPage() {
         toast.error(err?.message || 'Failed to delete variant');
       }
     },
-    [id, deleteVariant],
+    [id, deleteVariant]
   );
 
   const handleSelectWinner = useCallback(
@@ -502,7 +505,7 @@ export default function CampaignDetailPage() {
         toast.error(err?.message || 'Failed to select winner');
       }
     },
-    [id, selectWinner],
+    [id, selectWinner]
   );
 
   // ---------------------------------------------------------------------------
@@ -524,9 +527,7 @@ export default function CampaignDetailPage() {
   }
 
   if (!campaign) {
-    return (
-      <div className="text-center py-16 text-muted-foreground">Campaign not found</div>
-    );
+    return <div className="text-center py-16 text-muted-foreground">Campaign not found</div>;
   }
 
   const cfg = STATUS_CONFIG[campaign.status] ?? STATUS_CONFIG.draft;
@@ -569,7 +570,7 @@ export default function CampaignDetailPage() {
               <span
                 className={cn(
                   'inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-medium',
-                  cfg.badge,
+                  cfg.badge
                 )}
               >
                 <span className={cn('h-1.5 w-1.5 rounded-full', cfg.dot)} />
@@ -592,11 +593,7 @@ export default function CampaignDetailPage() {
                 <X className="mr-1.5 h-3.5 w-3.5" />
                 Cancel
               </Button>
-              <Button
-                size="sm"
-                onClick={handleSaveEdit}
-                disabled={updateCampaign.isPending}
-              >
+              <Button size="sm" onClick={handleSaveEdit} disabled={updateCampaign.isPending}>
                 {updateCampaign.isPending ? (
                   <AgentDots size="sm" />
                 ) : (
@@ -700,10 +697,7 @@ export default function CampaignDetailPage() {
       {/* ------------------------------------------------------------------ */}
       <AnimatePresence>
         {validationResult && (
-          <ValidationPanel
-            result={validationResult}
-            onClose={() => setValidationResult(null)}
-          />
+          <ValidationPanel result={validationResult} onClose={() => setValidationResult(null)} />
         )}
       </AnimatePresence>
 
@@ -719,7 +713,7 @@ export default function CampaignDetailPage() {
                 'px-3 py-2 text-[13px] font-medium transition-colors border-b-2 -mb-px',
                 activeTab === tab.key
                   ? 'border-primary text-foreground'
-                  : 'border-transparent text-muted-foreground hover:text-foreground',
+                  : 'border-transparent text-muted-foreground hover:text-foreground'
               )}
               onClick={() => setActiveTab(tab.key)}
             >
@@ -792,9 +786,7 @@ export default function CampaignDetailPage() {
               <div className="grid gap-4 sm:grid-cols-4 text-[12px]">
                 <div>
                   <span className="text-muted-foreground">From</span>
-                  <p className="font-medium text-foreground">
-                    {campaign.fromName || '(default)'}
-                  </p>
+                  <p className="font-medium text-foreground">{campaign.fromName || '(default)'}</p>
                 </div>
                 <div>
                   <span className="text-muted-foreground">Created</span>
@@ -846,7 +838,12 @@ export default function CampaignDetailPage() {
       {/* ------------------------------------------------------------------ */}
       {activeTab === 'preview' && (
         <motion.div variants={itemVariants}>
-          <EmailPreview html={campaign.htmlContent} />
+          <EmailPreview
+            html={campaign.htmlContent}
+            subject={campaign.subject}
+            fromName={campaign.fromName}
+            previewText={campaign.previewText}
+          />
         </motion.div>
       )}
 
@@ -932,8 +929,7 @@ export default function CampaignDetailPage() {
                           <span
                             className={cn(
                               'inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium capitalize',
-                              RECIPIENT_STATUS_BADGE[r.status] ||
-                                'bg-slate-100 text-slate-700',
+                              RECIPIENT_STATUS_BADGE[r.status] || 'bg-slate-100 text-slate-700'
                             )}
                           >
                             {r.status}
@@ -956,7 +952,8 @@ export default function CampaignDetailPage() {
                 <div className="flex items-center justify-between text-[12px] text-muted-foreground">
                   <span>
                     Page {recipientsData.pagination.page ?? recipientPage} of{' '}
-                    {recipientsData.pagination.totalPages ?? 1} ({recipientsData.pagination.total ?? recipientsData.data.length} total)
+                    {recipientsData.pagination.totalPages ?? 1} (
+                    {recipientsData.pagination.total ?? recipientsData.data.length} total)
                   </span>
                   <div className="flex items-center gap-1">
                     <Button
@@ -972,9 +969,7 @@ export default function CampaignDetailPage() {
                       variant="outline"
                       size="sm"
                       className="h-7 w-7 p-0"
-                      disabled={
-                        recipientPage >= (recipientsData.pagination.totalPages ?? 1)
-                      }
+                      disabled={recipientPage >= (recipientsData.pagination.totalPages ?? 1)}
                       onClick={() => setRecipientPage((p) => p + 1)}
                     >
                       <ChevronRight className="h-3.5 w-3.5" />
@@ -1031,7 +1026,7 @@ export default function CampaignDetailPage() {
                     'rounded-lg border bg-card p-4 space-y-3',
                     v.isWinner
                       ? 'border-emerald-500/50 bg-emerald-50/30 dark:bg-emerald-950/20'
-                      : 'border-border/60',
+                      : 'border-border/60'
                   )}
                 >
                   <div className="flex items-center justify-between">
@@ -1092,10 +1087,7 @@ export default function CampaignDetailPage() {
                         {v.openCount.toLocaleString()}
                       </p>
                       <p className="text-[10px] text-muted-foreground tabular-nums">
-                        {v.sentCount > 0
-                          ? ((v.openCount / v.sentCount) * 100).toFixed(1)
-                          : '0.0'}
-                        %
+                        {v.sentCount > 0 ? ((v.openCount / v.sentCount) * 100).toFixed(1) : '0.0'}%
                       </p>
                     </div>
                     <div className="rounded-md bg-muted/50 p-2.5 text-center">
@@ -1104,10 +1096,7 @@ export default function CampaignDetailPage() {
                         {v.clickCount.toLocaleString()}
                       </p>
                       <p className="text-[10px] text-muted-foreground tabular-nums">
-                        {v.sentCount > 0
-                          ? ((v.clickCount / v.sentCount) * 100).toFixed(1)
-                          : '0.0'}
-                        %
+                        {v.sentCount > 0 ? ((v.clickCount / v.sentCount) * 100).toFixed(1) : '0.0'}%
                       </p>
                     </div>
                     <div className="rounded-md bg-muted/50 p-2.5 text-center">
@@ -1116,9 +1105,7 @@ export default function CampaignDetailPage() {
                         {v.bounceCount.toLocaleString()}
                       </p>
                       <p className="text-[10px] text-muted-foreground tabular-nums">
-                        {v.sentCount > 0
-                          ? ((v.bounceCount / v.sentCount) * 100).toFixed(1)
-                          : '0.0'}
+                        {v.sentCount > 0 ? ((v.bounceCount / v.sentCount) * 100).toFixed(1) : '0.0'}
                         %
                       </p>
                     </div>
@@ -1196,20 +1183,17 @@ export default function CampaignDetailPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Schedule Campaign</DialogTitle>
-            <DialogDescription>
-              Choose when to send this campaign.
-            </DialogDescription>
+            <DialogDescription>Choose when to send this campaign.</DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-2">
             <div className="space-y-1.5">
               <Label htmlFor="schedDate" className="text-[12px] font-medium">
                 Date
               </Label>
-              <Input
-                id="schedDate"
-                type="date"
-                value={scheduleDate}
-                onChange={(e) => setScheduleDate(e.target.value)}
+              <DatePicker
+                date={scheduleDate ? new Date(scheduleDate) : undefined}
+                onSelect={(d) => setScheduleDate(d ? d.toISOString().slice(0, 10) : '')}
+                placeholder="Pick a date"
               />
             </div>
             <div className="space-y-1.5">

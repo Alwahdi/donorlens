@@ -1,9 +1,47 @@
 import { z } from 'zod';
 
+const ALLOWED_FIELDS = [
+  'totalGiven',
+  'totalGifts',
+  'donorStatus',
+  'lastGiftDate',
+  'firstName',
+  'lastName',
+  'createdAt',
+  'addressLine1',
+  'postalCode',
+  'city',
+  'state',
+  'country',
+  'email',
+  'tags',
+] as const;
+
+const ALLOWED_OPERATORS = [
+  '=',
+  '!=',
+  '>',
+  '<',
+  '>=',
+  '<=',
+  'between',
+  'before',
+  'after',
+  'contains',
+  'containsAny',
+  'startsWith',
+  'endsWith',
+  'in',
+  'isNull',
+  'isNotNull',
+] as const;
+
 const ruleSchema = z.object({
-  field: z.string().min(1),
-  operator: z.string().min(1),
-  value: z.any(),
+  field: z.enum(ALLOWED_FIELDS),
+  operator: z.enum(ALLOWED_OPERATORS),
+  value: z
+    .union([z.string(), z.number(), z.boolean(), z.array(z.union([z.string(), z.number()]))])
+    .nullable(),
 });
 
 export const ruleGroupSchema: z.ZodType<any> = z.object({

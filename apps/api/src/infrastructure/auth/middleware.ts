@@ -16,6 +16,7 @@ import type { AuthConfig, AuthUser } from './types.js';
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import type { Pool } from 'pg';
 import type Redis from 'ioredis';
+import { logger } from '../observability/index.js';
 
 // Cookie name for access token
 const ACCESS_TOKEN_COOKIE = 'dl_access_token';
@@ -37,7 +38,7 @@ let _orgDbPool: Pool | null = null;
 export function initOrgValidation(redis: Redis | null, dbPool: Pool): void {
   _orgRedis = redis;
   _orgDbPool = dbPool;
-  console.log('✅ Organization membership validation initialized');
+  logger.info('Organization membership validation initialized');
 }
 
 /**
@@ -230,8 +231,9 @@ export function createAuthMiddleware(
           effectiveUser.organizationId
         );
         if (!membership.isMember) {
-          console.warn(
-            `Organization access denied for user ${effectiveUser.id} to org ${effectiveUser.organizationId}`
+          logger.warn(
+            { userId: effectiveUser.id, orgId: effectiveUser.organizationId },
+            'Organization access denied'
           );
 
           // Return the reply to properly short-circuit Fastify's request lifecycle
@@ -256,14 +258,10 @@ export function createAuthMiddleware(
       // CRITICAL: Set request.user for route handlers
       request.user = effectiveUser;
 
-      console.log(
-        `✅ User authenticated: ${effectiveUser.id} (${effectiveUser.role || 'no-role'})`
-      );
+      logger.debug({ userId: effectiveUser.id, role: effectiveUser.role }, 'User authenticated');
     } catch (error) {
       // Invalid token — reject the request
-      console.warn(
-        `❌ JWT verification failed: ${error instanceof Error ? error.message : 'Unknown error'}`
-      );
+      logger.warn({ err: error }, 'JWT verification failed');
 
       // Return the reply to properly short-circuit Fastify's request lifecycle
       return reply.status(401).send({

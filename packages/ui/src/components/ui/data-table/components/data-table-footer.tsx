@@ -28,7 +28,7 @@ export function DataTableFooter<TData extends RowWithId>({
   const displayCount = totalRows ?? filteredCount;
 
   return (
-    <div className="flex items-center justify-between px-3 py-1.5 border-t border-border bg-muted/30 text-[11px] text-muted-foreground">
+    <div className="flex items-center justify-between mt-3 text-[11px] text-muted-foreground">
       <div className="flex items-center gap-2">
         {loading ? (
           <div className="h-3 w-16 bg-muted rounded animate-pulse" />

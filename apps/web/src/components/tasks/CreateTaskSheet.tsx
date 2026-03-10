@@ -13,6 +13,7 @@ import {
   FormMessage,
 } from '@dl/ui/components/ui/form';
 import { Input } from '@dl/ui/components/ui/input';
+import { DatePicker } from '@dl/ui/components/ui/date-picker';
 import { Textarea } from '@dl/ui/components/ui/textarea';
 import {
   Select,
@@ -24,6 +25,7 @@ import {
 import { toast } from 'sonner';
 import { EntityFormSheet } from '@/components/ui/entity-form-sheet';
 import { useTaskMutations } from '@dl/api';
+import { ContentAssistButton } from '@/components/content-assist';
 
 const taskFormSchema = z.object({
   title: z.string().min(1, 'Title is required').max(500),
@@ -44,7 +46,12 @@ interface CreateTaskSheetProps {
   defaultContactId?: string;
 }
 
-export function CreateTaskSheet({ open, onClose, onSuccess, defaultContactId }: CreateTaskSheetProps) {
+export function CreateTaskSheet({
+  open,
+  onClose,
+  onSuccess,
+  defaultContactId,
+}: CreateTaskSheetProps) {
   const { create } = useTaskMutations();
 
   const form = useForm<TaskFormValues>({
@@ -85,7 +92,10 @@ export function CreateTaskSheet({ open, onClose, onSuccess, defaultContactId }: 
       assignedTo: values.assignedTo || undefined,
       contactId: values.contactId || undefined,
       tags: values.tags
-        ? values.tags.split(',').map((t) => t.trim()).filter(Boolean)
+        ? values.tags
+            .split(',')
+            .map((t) => t.trim())
+            .filter(Boolean)
         : undefined,
     };
 
@@ -123,11 +133,7 @@ export function CreateTaskSheet({ open, onClose, onSuccess, defaultContactId }: 
             <FormItem>
               <FormLabel className="text-[12px]">Title *</FormLabel>
               <FormControl>
-                <Input
-                  placeholder="Follow up with donor"
-                  className="h-8 text-[13px]"
-                  {...field}
-                />
+                <Input placeholder="Follow up with donor" className="h-8 text-[13px]" {...field} />
               </FormControl>
               <FormMessage className="text-[11px]" />
             </FormItem>
@@ -139,7 +145,15 @@ export function CreateTaskSheet({ open, onClose, onSuccess, defaultContactId }: 
           name="description"
           render={({ field }) => (
             <FormItem>
-              <FormLabel className="text-[12px]">Description</FormLabel>
+              <div className="flex items-center justify-between">
+                <FormLabel className="text-[12px]">Description</FormLabel>
+                <ContentAssistButton
+                  recipeId="task-description"
+                  context={{ title: form.getValues('title') }}
+                  onAccept={(text) => form.setValue('description', text)}
+                  disabled={!form.getValues('title')}
+                />
+              </div>
               <FormControl>
                 <Textarea
                   placeholder="Details about this task..."
@@ -184,7 +198,12 @@ export function CreateTaskSheet({ open, onClose, onSuccess, defaultContactId }: 
               <FormItem>
                 <FormLabel className="text-[12px]">Due Date</FormLabel>
                 <FormControl>
-                  <Input type="date" className="h-8 text-[13px]" {...field} />
+                  <DatePicker
+                    date={field.value ? new Date(field.value) : undefined}
+                    onSelect={(d) => field.onChange(d ? d.toISOString().slice(0, 10) : '')}
+                    placeholder="Pick a date"
+                    className="h-8 text-[13px]"
+                  />
                 </FormControl>
                 <FormMessage className="text-[11px]" />
               </FormItem>
@@ -199,11 +218,7 @@ export function CreateTaskSheet({ open, onClose, onSuccess, defaultContactId }: 
             <FormItem>
               <FormLabel className="text-[12px]">Tags</FormLabel>
               <FormControl>
-                <Input
-                  placeholder="follow-up, urgent"
-                  className="h-8 text-[13px]"
-                  {...field}
-                />
+                <Input placeholder="follow-up, urgent" className="h-8 text-[13px]" {...field} />
               </FormControl>
               <p className="text-[10px] text-muted-foreground">Comma-separated</p>
             </FormItem>

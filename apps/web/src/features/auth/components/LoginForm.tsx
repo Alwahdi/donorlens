@@ -193,7 +193,7 @@ export function LoginForm() {
         }
         setIsNavigating(true);
         const explicit = searchParams.get('redirect');
-        const defaultRedirect = response?.data?.user?.isPlatformAdmin ? '/admin' : '/dashboard/donix';
+        const defaultRedirect = response?.data?.user?.isPlatformAdmin ? '/admin' : '/streams';
         window.location.href = explicit || defaultRedirect;
       },
       onError: (error: any) => {

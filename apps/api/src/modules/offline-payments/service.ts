@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto';
 import { db, withTransaction } from '../../infrastructure/database/kysely.js';
 import { offlinePaymentRepository } from './repository.js';
 import { campaignRepository } from '../campaigns/repositories/campaign.repository.js';
+import { writeToOutbox } from '../../infrastructure/events/durable-bus.js';
 import { eventBus } from '../../infrastructure/events/bus.js';
 import { DomainEvents } from '../../infrastructure/events/domain-events.js';
 import { notFound, badRequest } from '../../infrastructure/errors/index.js';
@@ -156,6 +157,18 @@ export const offlinePaymentService = {
         .where('id', '=', contactId)
         .execute();
 
+      await writeToOutbox(
+        trx as never,
+        DomainEvents.DONATION_CREATED,
+        {
+          donationId: donationRow.id,
+          organizationId,
+          userId,
+          data: donationRow,
+        },
+        organizationId
+      );
+
       return donationRow;
     });
 
@@ -214,19 +227,11 @@ export const offlinePaymentService = {
 
   // ── Pending Review Queue ──────────────────────────────────────────────────
 
-  async listPendingReports(
-    organizationId: string,
-    page: number,
-    limit: number,
-    status?: string
-  ) {
+  async listPendingReports(organizationId: string, page: number, limit: number, status?: string) {
     return offlinePaymentRepository.listReports(organizationId, page, limit, status);
   },
 
-  async getReport(
-    organizationId: string,
-    reportId: string
-  ): Promise<OfflinePaymentReport> {
+  async getReport(organizationId: string, reportId: string): Promise<OfflinePaymentReport> {
     const report = await offlinePaymentRepository.getReportById(reportId, organizationId);
     if (!report) throw notFound('Report not found');
     return report;
@@ -353,16 +358,12 @@ export const offlinePaymentService = {
       return donationRow;
     });
 
-    const updated = await offlinePaymentRepository.updateReportReview(
-      report.id,
-      organizationId,
-      {
-        reviewStatus: 'confirmed',
-        reviewedBy: userId,
-        reviewNotes: notes,
-        donationId: donation.id,
-      }
-    );
+    const updated = await offlinePaymentRepository.updateReportReview(report.id, organizationId, {
+      reviewStatus: 'confirmed',
+      reviewedBy: userId,
+      reviewNotes: notes,
+      donationId: donation.id,
+    });
 
     await eventBus.publish(DomainEvents.OFFLINE_PAYMENT_CONFIRMED, {
       reportId: report.id,
@@ -382,15 +383,11 @@ export const offlinePaymentService = {
     notes: string | undefined,
     userId: string
   ): Promise<OfflinePaymentReport> {
-    const updated = await offlinePaymentRepository.updateReportReview(
-      report.id,
-      organizationId,
-      {
-        reviewStatus: 'rejected',
-        reviewedBy: userId,
-        reviewNotes: notes,
-      }
-    );
+    const updated = await offlinePaymentRepository.updateReportReview(report.id, organizationId, {
+      reviewStatus: 'rejected',
+      reviewedBy: userId,
+      reviewNotes: notes,
+    });
 
     await eventBus.publish(DomainEvents.OFFLINE_PAYMENT_REJECTED, {
       reportId: report.id,

@@ -6,7 +6,6 @@ import { cn } from '../../../../lib/utils';
 import { DataTableCell } from './data-table-cell';
 import type { DataTableDensity, RowWithId } from '../types';
 
-// Entrance animation: fast spring, capped stagger so page doesn't feel slow
 const ROW_STAGGER_MS = 25;
 const ROW_STAGGER_CAP_MS = 220;
 
@@ -37,7 +36,7 @@ export function DataTableRow<TData extends RowWithId>({
 
   return (
     <motion.tr
-      // Entrance animation — each row slides up from 6px with spring easing
+      role="row"
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{
@@ -46,11 +45,11 @@ export function DataTableRow<TData extends RowWithId>({
         ease: [0.16, 1, 0.3, 1],
       }}
       className={cn(
-        'border-b border-border/50 bg-card transition-colors duration-100',
-        'hover:bg-muted/50',
-        onClick && 'cursor-pointer hover:bg-primary/[0.06]',
+        'group/row border-b border-border/30 last:border-0 transition-colors duration-100',
+        'hover:bg-muted/20',
+        onClick && 'cursor-pointer hover:bg-muted/30',
         row.getIsSelected() && 'bg-primary/[0.05] hover:bg-primary/[0.08]',
-        isFocused && 'ring-2 ring-inset ring-primary/40',
+        isFocused && 'ring-1 ring-inset ring-primary/30',
         highlightClass
       )}
       data-state={row.getIsSelected() ? 'selected' : undefined}

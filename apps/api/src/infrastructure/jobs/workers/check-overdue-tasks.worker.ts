@@ -7,10 +7,7 @@ import { DomainEvents } from '../../events/domain-events.js';
 import { logger } from '../../observability/logger.js';
 
 queues.emails.process('check-overdue-tasks', async (_job: Job) => {
-  const orgs = await db
-    .selectFrom('organizations')
-    .select(['id'])
-    .execute();
+  const orgs = await db.selectFrom('organizations').select(['id']).execute();
 
   let totalOverdue = 0;
 
@@ -51,7 +48,7 @@ queues.emails.process('check-overdue-tasks', async (_job: Job) => {
       const user = await db
         .selectFrom('users')
         .where('id', '=', userId)
-        .select(['email', 'full_name'])
+        .select(['email', 'full_name'] as any)
         .executeTakeFirst();
 
       if (!user) continue;

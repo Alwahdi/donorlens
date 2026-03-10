@@ -9,23 +9,59 @@ import { formatDate } from '@/lib/format';
 // ─── Animated SVG Neural Mesh (background decoration) ────────────────────────
 
 const NODES = [
-  { cx: 80, cy: 40 }, { cx: 200, cy: 30 }, { cx: 340, cy: 55 },
-  { cx: 460, cy: 25 }, { cx: 580, cy: 50 }, { cx: 700, cy: 35 },
-  { cx: 140, cy: 90 }, { cx: 270, cy: 80 }, { cx: 400, cy: 95 },
-  { cx: 530, cy: 75 }, { cx: 650, cy: 100 }, { cx: 100, cy: 140 },
-  { cx: 230, cy: 130 }, { cx: 370, cy: 145 }, { cx: 500, cy: 125 },
-  { cx: 620, cy: 150 }, { cx: 160, cy: 180 }, { cx: 310, cy: 170 },
-  { cx: 450, cy: 190 }, { cx: 570, cy: 175 },
+  { cx: 80, cy: 40 },
+  { cx: 200, cy: 30 },
+  { cx: 340, cy: 55 },
+  { cx: 460, cy: 25 },
+  { cx: 580, cy: 50 },
+  { cx: 700, cy: 35 },
+  { cx: 140, cy: 90 },
+  { cx: 270, cy: 80 },
+  { cx: 400, cy: 95 },
+  { cx: 530, cy: 75 },
+  { cx: 650, cy: 100 },
+  { cx: 100, cy: 140 },
+  { cx: 230, cy: 130 },
+  { cx: 370, cy: 145 },
+  { cx: 500, cy: 125 },
+  { cx: 620, cy: 150 },
+  { cx: 160, cy: 180 },
+  { cx: 310, cy: 170 },
+  { cx: 450, cy: 190 },
+  { cx: 570, cy: 175 },
 ];
 
 const EDGES: [number, number][] = [
-  [0, 1], [1, 2], [2, 3], [3, 4], [4, 5],
-  [0, 6], [1, 7], [2, 8], [3, 9], [4, 10],
-  [6, 7], [7, 8], [8, 9], [9, 10],
-  [6, 11], [7, 12], [8, 13], [9, 14], [10, 15],
-  [11, 12], [12, 13], [13, 14], [14, 15],
-  [11, 16], [12, 17], [13, 18], [14, 19],
-  [16, 17], [17, 18], [18, 19],
+  [0, 1],
+  [1, 2],
+  [2, 3],
+  [3, 4],
+  [4, 5],
+  [0, 6],
+  [1, 7],
+  [2, 8],
+  [3, 9],
+  [4, 10],
+  [6, 7],
+  [7, 8],
+  [8, 9],
+  [9, 10],
+  [6, 11],
+  [7, 12],
+  [8, 13],
+  [9, 14],
+  [10, 15],
+  [11, 12],
+  [12, 13],
+  [13, 14],
+  [14, 15],
+  [11, 16],
+  [12, 17],
+  [13, 18],
+  [14, 19],
+  [16, 17],
+  [17, 18],
+  [18, 19],
 ];
 
 function NeuralMesh() {
@@ -45,8 +81,10 @@ function NeuralMesh() {
       {EDGES.map(([a, b], i) => (
         <motion.line
           key={`e${i}`}
-          x1={NODES[a].cx} y1={NODES[a].cy}
-          x2={NODES[b].cx} y2={NODES[b].cy}
+          x1={NODES[a].cx}
+          y1={NODES[a].cy}
+          x2={NODES[b].cx}
+          y2={NODES[b].cy}
           stroke="hsl(var(--primary))"
           strokeOpacity={0.08}
           strokeWidth={0.8}
@@ -58,7 +96,9 @@ function NeuralMesh() {
       {NODES.map((n, i) => (
         <motion.circle
           key={`n${i}`}
-          cx={n.cx} cy={n.cy} r={2}
+          cx={n.cx}
+          cy={n.cy}
+          r={2}
           fill="hsl(var(--primary))"
           initial={{ opacity: 0, scale: 0 }}
           animate={{ opacity: [0.15, 0.4, 0.15], scale: 1 }}
@@ -99,14 +139,27 @@ function AIAvatar() {
         transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
       >
         {/* Inner brain SVG */}
-        <svg viewBox="0 0 24 24" className="h-7 w-7 text-primary" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round">
+        <svg
+          viewBox="0 0 24 24"
+          className="h-7 w-7 text-primary"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={1.4}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
           {/* Stylized brain/AI circuit icon */}
           <circle cx="12" cy="12" r="3" className="fill-primary/20" />
           <path d="M12 2v4m0 12v4M2 12h4m12 0h4" />
-          <path d="M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83" strokeOpacity={0.5} />
+          <path
+            d="M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83"
+            strokeOpacity={0.5}
+          />
           {/* Orbital rings */}
           <motion.circle
-            cx="12" cy="12" r="8"
+            cx="12"
+            cy="12"
+            r="8"
             fill="none"
             strokeDasharray="4 6"
             strokeOpacity={0.3}
@@ -179,7 +232,15 @@ export function ReportHero({
             className="-ml-2 gap-1.5 text-muted-foreground hover:text-foreground text-[12px]"
             onClick={onBack}
           >
-            <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+            <svg
+              viewBox="0 0 16 16"
+              className="h-3.5 w-3.5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
               <path d="M10 12L6 8l4-4" />
             </svg>
             Back to campaign
@@ -203,7 +264,9 @@ export function ReportHero({
                 transition={{ delay: 0.3 }}
               >
                 <Sparkles className="h-3 w-3 text-primary" />
-                <span className="text-[11px] font-semibold text-primary tracking-wide">Intelligence Report</span>
+                <span className="text-[11px] font-semibold text-primary tracking-wide">
+                  Intelligence Report
+                </span>
               </motion.div>
               <motion.span
                 className={cn(
@@ -239,9 +302,7 @@ export function ReportHero({
               animate={{ opacity: 1 }}
               transition={{ delay: 0.25 }}
             >
-              {campaignType && (
-                <span className="font-medium">{campaignType}</span>
-              )}
+              {campaignType && <span className="font-medium">{campaignType}</span>}
               {startDate && (
                 <>
                   {campaignType && <span className="text-border">·</span>}
@@ -295,7 +356,8 @@ export function ReportShell({ children }: { children: React.ReactNode }) {
         <div
           className="absolute inset-0 opacity-[0.025] dark:opacity-[0.04]"
           style={{
-            backgroundImage: 'radial-gradient(circle, hsl(var(--primary)) 0.8px, transparent 0.8px)',
+            backgroundImage:
+              'radial-gradient(circle, hsl(var(--primary)) 0.8px, transparent 0.8px)',
             backgroundSize: '24px 24px',
           }}
         />
@@ -306,9 +368,7 @@ export function ReportShell({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* Content */}
-      <div className="relative z-10">
-        {children}
-      </div>
+      <div className="relative z-10">{children}</div>
     </div>
   );
 }
@@ -318,10 +378,10 @@ export function ReportShell({ children }: { children: React.ReactNode }) {
 interface ReportFooterProps {
   analyzedAt: Date | null;
   donationCount: number;
-  onAskDonix: () => void;
+  onAskStream: () => void;
 }
 
-export function ReportFooter({ analyzedAt, donationCount, onAskDonix }: ReportFooterProps) {
+export function ReportFooter({ analyzedAt, donationCount, onAskStream }: ReportFooterProps) {
   return (
     <motion.div
       className="relative overflow-hidden rounded-xl border border-primary/[0.06] bg-gradient-to-r from-primary/[0.02] via-background to-primary/[0.02] px-6 py-5"
@@ -343,18 +403,27 @@ export function ReportFooter({ analyzedAt, donationCount, onAskDonix }: ReportFo
         </div>
 
         <p className="text-[11px] text-muted-foreground text-center">
-          Generated by <span className="font-semibold text-foreground">DonorLens Intelligence Engine</span>
-          {analyzedAt && <> · {formatDate(analyzedAt.toISOString())}</>}
-          {' '}· {donationCount} donation{donationCount !== 1 ? 's' : ''} analyzed
+          Generated by{' '}
+          <span className="font-semibold text-foreground">DonorLens Intelligence Engine</span>
+          {analyzedAt && <> · {formatDate(analyzedAt.toISOString())}</>} · {donationCount} donation
+          {donationCount !== 1 ? 's' : ''} analyzed
         </p>
 
         <button
-          onClick={onAskDonix}
+          onClick={onAskStream}
           className="inline-flex items-center gap-2 rounded-full bg-primary/10 hover:bg-primary/15 border border-primary/15 px-4 py-1.5 text-[12px] font-semibold text-primary transition-colors print-hide"
         >
           <Sparkles className="h-3.5 w-3.5" />
           Ask Donix for an action plan
-          <svg viewBox="0 0 16 16" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+          <svg
+            viewBox="0 0 16 16"
+            className="h-3 w-3"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
             <path d="M6 4l4 4-4 4" />
           </svg>
         </button>

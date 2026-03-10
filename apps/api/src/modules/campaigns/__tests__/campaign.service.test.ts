@@ -69,7 +69,7 @@ describe('CampaignService', () => {
       expect(mockCache.getOrSet).toHaveBeenCalledWith(
         expect.stringContaining(`campaigns:list:${ORG_ID}`),
         expect.any(Function),
-        300
+        30
       );
     });
 

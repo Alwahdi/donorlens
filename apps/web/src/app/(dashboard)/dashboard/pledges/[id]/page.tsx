@@ -27,20 +27,13 @@ import { AgentDots } from '@/components/ui/agent-loader';
 import { containerVariants, itemVariants } from '@/lib/motion';
 import { DetailInfoList, DetailInfoRow } from '@/components/ui/detail-info-list';
 import { EntityMetadataPanel } from '@/components/ui/entity-metadata-panel';
-import {
-  usePledgeQuery,
-  usePledgeMutations,
-  type PledgeInstallment,
-} from '@dl/api';
-import { DonixContextBar } from '@/components/donix/DonixContextBar';
+import { usePledgeQuery, usePledgeMutations, type PledgeInstallment } from '@dl/api';
+import { StreamContextBar } from '@/components/streams/StreamContextBar';
 
 type PledgeStatus = 'active' | 'fulfilled' | 'overdue' | 'cancelled' | 'written_off';
 type InstallmentStatus = 'pending' | 'paid' | 'overdue' | 'waived';
 
-const STATUS_CONFIG: Record<
-  PledgeStatus,
-  { label: string; dot: string; badge: string }
-> = {
+const STATUS_CONFIG: Record<PledgeStatus, { label: string; dot: string; badge: string }> = {
   active: {
     label: 'Active',
     dot: 'bg-blue-500',
@@ -143,14 +136,17 @@ export default function PledgeDetailPage({ params }: { params: Promise<{ id: str
 
   const statusCfg = STATUS_CONFIG[pledge.status as PledgeStatus] ?? STATUS_CONFIG.active;
   const fullName = `${pledge.firstName ?? ''} ${pledge.lastName ?? ''}`.trim() || 'Unknown Donor';
-  const fulfillmentPct = pledge.fulfillmentPct ?? (
-    Number(pledge.totalAmount) > 0
+  const fulfillmentPct =
+    pledge.fulfillmentPct ??
+    (Number(pledge.totalAmount) > 0
       ? (Number(pledge.paidAmount) / Number(pledge.totalAmount)) * 100
-      : 0
-  );
+      : 0);
 
   const handleRecordPayment = (installment: PledgeInstallment) => {
-    recordPayment.mutate({ id, data: { installmentId: installment.id, amount: installment.amount } });
+    recordPayment.mutate({
+      id,
+      data: { installmentId: installment.id, amount: installment.amount },
+    });
   };
 
   const installmentColumns: ColumnDef<PledgeInstallment>[] = [
@@ -178,7 +174,9 @@ export default function PledgeDetailPage({ params }: { params: Promise<{ id: str
       accessorKey: 'status',
       header: 'Status',
       cell: ({ row }) => {
-        const cfg = INSTALLMENT_STATUS_CONFIG[row.original.status as InstallmentStatus] ?? INSTALLMENT_STATUS_CONFIG.pending;
+        const cfg =
+          INSTALLMENT_STATUS_CONFIG[row.original.status as InstallmentStatus] ??
+          INSTALLMENT_STATUS_CONFIG.pending;
         return (
           <span
             className={cn(
@@ -218,11 +216,7 @@ export default function PledgeDetailPage({ params }: { params: Promise<{ id: str
               handleRecordPayment(inst);
             }}
           >
-            {recordPayment.isPending ? (
-              <AgentDots size="sm" />
-            ) : (
-              <CreditCard className="h-3 w-3" />
-            )}
+            {recordPayment.isPending ? <AgentDots size="sm" /> : <CreditCard className="h-3 w-3" />}
             Record Payment
           </Button>
         );
@@ -241,7 +235,11 @@ export default function PledgeDetailPage({ params }: { params: Promise<{ id: str
         {/* Back nav */}
         <motion.div variants={itemVariants}>
           <Link href="/dashboard/pledges">
-            <Button variant="ghost" size="sm" className="-ml-2 gap-1.5 text-muted-foreground hover:text-foreground">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="-ml-2 gap-1.5 text-muted-foreground hover:text-foreground"
+            >
               <ArrowLeft className="h-3.5 w-3.5" />
               Pledges
             </Button>
@@ -249,7 +247,10 @@ export default function PledgeDetailPage({ params }: { params: Promise<{ id: str
         </motion.div>
 
         {/* Hero header */}
-        <motion.div variants={itemVariants} className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+        <motion.div
+          variants={itemVariants}
+          className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between"
+        >
           <div className="flex items-start gap-4 min-w-0 flex-1">
             <div className="flex h-14 w-14 items-center justify-center rounded-2xl shrink-0 bg-blue-500/10">
               <HandCoins className="h-6 w-6 text-blue-600 dark:text-blue-400" />
@@ -284,7 +285,9 @@ export default function PledgeDetailPage({ params }: { params: Promise<{ id: str
         <motion.div variants={itemVariants}>
           <div className="rounded-lg border border-border/60 bg-card px-5 py-4">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-[12px] font-medium text-muted-foreground">Fulfillment Progress</span>
+              <span className="text-[12px] font-medium text-muted-foreground">
+                Fulfillment Progress
+              </span>
               <span className="text-[13px] font-semibold tabular-nums text-foreground">
                 {formatCurrency(pledge.paidAmount)} / {formatCurrency(pledge.totalAmount)}
               </span>
@@ -293,20 +296,25 @@ export default function PledgeDetailPage({ params }: { params: Promise<{ id: str
               <div
                 className={cn(
                   'h-full rounded-full transition-all',
-                  fulfillmentPct >= 100 ? 'bg-emerald-500' : fulfillmentPct > 0 ? 'bg-blue-500' : 'bg-muted-foreground/20'
+                  fulfillmentPct >= 100
+                    ? 'bg-emerald-500'
+                    : fulfillmentPct > 0
+                      ? 'bg-blue-500'
+                      : 'bg-muted-foreground/20'
                 )}
                 style={{ width: `${Math.min(fulfillmentPct, 100)}%` }}
               />
             </div>
             <p className="mt-1.5 text-[11px] tabular-nums text-muted-foreground">
-              {fulfillmentPct.toFixed(1)}% fulfilled · {formatCurrency(Number(pledge.totalAmount) - Number(pledge.paidAmount))} remaining
+              {fulfillmentPct.toFixed(1)}% fulfilled ·{' '}
+              {formatCurrency(Number(pledge.totalAmount) - Number(pledge.paidAmount))} remaining
             </p>
           </div>
         </motion.div>
 
         {/* AI Context Bar */}
         <motion.div variants={itemVariants}>
-          <DonixContextBar
+          <StreamContextBar
             entityType="pledge"
             entityId={id}
             entityName={`${fullName} - ${formatCurrency(Number(pledge.totalAmount))}`}
@@ -328,7 +336,9 @@ export default function PledgeDetailPage({ params }: { params: Promise<{ id: str
               <CardContent className="pt-0">
                 <DetailInfoList>
                   <DetailInfoRow label="Total Amount" labelWidth="w-32">
-                    <span className="text-[13px] font-semibold tabular-nums">{formatCurrency(pledge.totalAmount)}</span>
+                    <span className="text-[13px] font-semibold tabular-nums">
+                      {formatCurrency(pledge.totalAmount)}
+                    </span>
                   </DetailInfoRow>
                   <DetailInfoRow label="Paid Amount" labelWidth="w-32">
                     <span className="tabular-nums">{formatCurrency(pledge.paidAmount)}</span>
@@ -410,7 +420,8 @@ export default function PledgeDetailPage({ params }: { params: Promise<{ id: str
               <CardContent className="pt-0 space-y-3">
                 <div className="flex items-center gap-3">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold bg-blue-500/10 text-blue-700 dark:text-blue-400">
-                    {`${(pledge.firstName ?? '')[0] ?? ''}${(pledge.lastName ?? '')[0] ?? ''}`.toUpperCase() || '?'}
+                    {`${(pledge.firstName ?? '')[0] ?? ''}${(pledge.lastName ?? '')[0] ?? ''}`.toUpperCase() ||
+                      '?'}
                   </div>
                   <div>
                     <p className="text-[14px] font-semibold text-foreground">{fullName}</p>
@@ -446,7 +457,8 @@ export default function PledgeDetailPage({ params }: { params: Promise<{ id: str
                 <div className="flex items-center justify-between rounded-md bg-muted/50 px-3 py-2.5">
                   <span className="text-[12px] text-muted-foreground">Installments paid</span>
                   <span className="text-[13px] font-semibold tabular-nums text-foreground">
-                    {pledge.installments?.filter((i) => i.status === 'paid').length ?? 0} / {pledge.installments?.length ?? 0}
+                    {pledge.installments?.filter((i) => i.status === 'paid').length ?? 0} /{' '}
+                    {pledge.installments?.length ?? 0}
                   </span>
                 </div>
               </CardContent>
