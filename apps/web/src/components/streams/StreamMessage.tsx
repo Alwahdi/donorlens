@@ -7,6 +7,7 @@ import type { ChatMessage } from '@/hooks/useStreamChat';
 import { StreamAgentTimeline } from './StreamAgentTimeline';
 import { StreamStructuredBlock } from './StreamStructuredBlock';
 import { StreamFeedback } from './StreamFeedback';
+import { AgentProgress } from './AgentProgress';
 
 interface StreamMessageProps {
   message: ChatMessage;
@@ -105,6 +106,9 @@ export function StreamMessage({ message, conversationId }: StreamMessageProps) {
           ))}
         </div>
       )}
+
+      {/* Agent progress indicator */}
+      {!isUser && message.agentStatus && <AgentProgress status={message.agentStatus} />}
 
       {/* Feedback (assistant messages only, when messageId is available) */}
       {!isUser && message.messageId && conversationId && (

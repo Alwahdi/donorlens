@@ -15,6 +15,7 @@ import type {
   StreamBlock,
   StreamModuleContext,
   StreamToolCall,
+  AgentStatus,
 } from '@/types/stream';
 import { consumeSSEStream } from '@/lib/sse-stream-parser';
 
@@ -75,7 +76,8 @@ type StreamsAction =
       suggestions?: string[];
     }
   | { type: 'TOOL_START'; streamId: string; tool: StreamToolCall }
-  | { type: 'TOOL_END'; streamId: string; toolId: string; result?: unknown };
+  | { type: 'TOOL_END'; streamId: string; toolId: string; result?: unknown }
+  | { type: 'AGENT_STATUS'; streamId: string; agentStatus: AgentStatus };
 
 function updateStreamInList(streams: Stream[], id: string, updates: Partial<Stream>): Stream[] {
   return streams.map((s) =>
@@ -173,6 +175,22 @@ function streamsReducer(state: StreamsState, action: StreamsAction): StreamsStat
                 ? { ...tc, status: 'done' as const, result: action.result }
                 : tc
             ),
+          };
+          return { ...s, messages: msgs };
+        }),
+      };
+    }
+
+    case 'AGENT_STATUS': {
+      return {
+        ...state,
+        streams: state.streams.map((s) => {
+          if (s.id !== action.streamId || s.messages.length === 0) return s;
+          const msgs = [...s.messages];
+          const last = msgs[msgs.length - 1];
+          msgs[msgs.length - 1] = {
+            ...last,
+            agentStatus: action.agentStatus,
           };
           return { ...s, messages: msgs };
         }),
@@ -411,8 +429,15 @@ export function StreamsProvider({ children }: { children: ReactNode }) {
           onToolEnd(toolId, result) {
             dispatch({ type: 'TOOL_END', streamId, toolId, result });
           },
-          onStructuredBlock(block) {
+          onStructuredBlock() {
             // block accumulated internally by consumeSSEStream
+          },
+          onAgentStatus(agentStatus) {
+            dispatch({
+              type: 'AGENT_STATUS',
+              streamId,
+              agentStatus: agentStatus as AgentStatus,
+            });
           },
           onChatDone(finalText, blocks, doneSuggestions) {
             dispatch({

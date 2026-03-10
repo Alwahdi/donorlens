@@ -6,6 +6,7 @@ import {
   type SSEToolCall,
   type SSEStructuredBlock,
   type SSEPendingAction,
+  type SSEAgentStatus,
 } from '@/lib/sse-stream-parser';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
@@ -33,6 +34,13 @@ export interface ChatMessage {
   blocks?: StructuredBlock[];
   suggestions?: string[];
   messageId?: string;
+  agentStatus?: {
+    status: 'executing' | 'paused' | 'completed';
+    step: number;
+    maxSteps: number;
+    reasoning: string;
+  };
+  agentRunId?: string;
 }
 
 export interface ToolCall {
@@ -148,10 +156,19 @@ export function useStreamChat(): UseStreamChatReturn {
           onConfirmationRequired(action) {
             setPendingAction(action);
           },
+          onAgentStatus(agentStatus) {
+            // Update the last message with agent status for progress display
+            setMessages((prev) => {
+              if (prev.length === 0) return prev;
+              const last = prev[prev.length - 1];
+              if (last.role !== 'assistant') return prev;
+              return [...prev.slice(0, -1), { ...last, agentStatus }];
+            });
+          },
           onSuggestions(opts) {
             setSuggestions(opts);
           },
-          onChatDone(finalText, blocks, doneSuggestions, messageId) {
+          onChatDone(finalText, blocks, doneSuggestions, messageId, agentRunId) {
             const assistantMsg: ChatMessage = {
               id: `assistant-${Date.now()}`,
               role: 'assistant',
@@ -160,6 +177,7 @@ export function useStreamChat(): UseStreamChatReturn {
               blocks: blocks.length > 0 ? (blocks as StructuredBlock[]) : undefined,
               suggestions: doneSuggestions.length > 0 ? doneSuggestions : undefined,
               messageId,
+              agentRunId,
             };
             setMessages((prev) => [...prev, assistantMsg]);
             setSuggestions(doneSuggestions);

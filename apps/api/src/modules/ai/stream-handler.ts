@@ -9,7 +9,13 @@ import { anthropic } from '../../infrastructure/ai/providers/anthropic.js';
 import { groq } from '../../infrastructure/ai/providers/groq.js';
 import type { AIMessage, StreamEvent } from '../../infrastructure/ai/providers/anthropic.js';
 import { conversationService } from '../../infrastructure/ai/conversations.js';
-import { executeToolCall, CRM_TOOLS } from '../../infrastructure/ai/tools/index.js';
+import {
+  executeToolCall,
+  CRM_TOOLS,
+  AGENT_TOOLS,
+  META_TOOL_NAMES,
+} from '../../infrastructure/ai/tools/index.js';
+import { executeAgentLoop } from '../../infrastructure/ai/agent-loop.js';
 import { logger } from '../../infrastructure/observability/logger.js';
 import { buildSystemPrompt, TOOL_LABELS } from './system-prompt.js';
 import { routeMessage, type RouteContext } from './template-router.js';
@@ -843,9 +849,10 @@ export async function streamHandler(params: StreamParams, send: SendFn): Promise
     let finalText = '';
     let finalOutputTokens = 0;
     let round = 0;
-    const maxRounds = 5;
+    const maxRounds = 10;
     const allToolCalls: Array<{ name: string; input: Record<string, unknown>; result: unknown }> =
       [];
+    let agentRunId: string | undefined;
 
     while (round < maxRounds) {
       round++;
@@ -863,7 +870,7 @@ export async function streamHandler(params: StreamParams, send: SendFn): Promise
       const streamOpts = {
         messages: currentMessages,
         system: systemPrompt,
-        tools: CRM_TOOLS,
+        tools: AGENT_TOOLS,
         maxTokens: config.maxTokens,
         temperature: config.temperature,
       };
@@ -892,46 +899,99 @@ export async function streamHandler(params: StreamParams, send: SendFn): Promise
           } else if (event.type === 'tools_ready') {
             roundToolCalls.push(...event.calls);
 
-            for (const call of event.calls) {
-              const augmentedInput = augmentToolInputWithContext(call.name, call.input, context);
-              const label = TOOL_LABELS[call.name] ?? call.name;
-              send('tool_start', { id: call.id, name: call.name, label });
+            // Check for meta-tools first
+            const metaCall = event.calls.find((c) => META_TOOL_NAMES.has(c.name));
+            if (metaCall) {
+              if (metaCall.name === 'ask_user') {
+                const question = (metaCall.input.question as string) || 'Could you clarify?';
+                const options = (metaCall.input.options as string[]) || [];
+                send('text_delta', { text: question });
+                if (options.length > 0) {
+                  send('suggestions', { options });
+                }
+                send('agent_status', {
+                  status: 'paused',
+                  step: round,
+                  maxSteps: maxRounds,
+                  reasoning: 'Waiting for user clarification',
+                });
+                // Exit the loop — the user's next message will resume
+                finalText += roundText + question;
+                round = maxRounds; // prevent further rounds
+                break;
+              }
+              if (metaCall.name === 'mark_complete') {
+                const summary = (metaCall.input.summary as string) || 'Task completed.';
+                if (!roundText.includes(summary)) {
+                  safeSend('text_delta', { text: summary });
+                  roundText += summary;
+                }
+                send('agent_status', {
+                  status: 'completed',
+                  step: round,
+                  maxSteps: maxRounds,
+                  reasoning: summary,
+                });
+                finalText += roundText;
+                round = maxRounds; // prevent further rounds
+                break;
+              }
+            }
 
-              const callStart = Date.now();
-              let result: unknown;
-              let callSuccess = true;
-              let callError: string | undefined;
-              try {
-                result = await retryToolCall(call.name, augmentedInput, toolCtx);
-              } catch (err) {
-                logger.error({ err, toolName: call.name }, 'Tool execution failed');
-                result = { error: 'Tool execution failed. Please try again.' };
-                callSuccess = false;
-                callError = (err as Error).message;
+            // Execute CRM tool calls via agent loop
+            const crmCalls = event.calls.filter((c) => !META_TOOL_NAMES.has(c.name));
+
+            if (crmCalls.length > 0) {
+              // Emit agent status for multi-step awareness
+              if (round === 1 && crmCalls.length > 0) {
+                send('agent_status', {
+                  status: 'executing',
+                  step: round,
+                  maxSteps: maxRounds,
+                  reasoning: `Running ${crmCalls.length} tool(s)`,
+                });
               }
 
-              // Fire-and-forget telemetry
-              recordToolCall({
-                organizationId,
-                conversationId: conversation.id,
-                userId,
-                toolName: call.name,
-                toolInput: call.input,
-                toolResultSummary:
-                  typeof result === 'string'
-                    ? result.slice(0, 500)
-                    : JSON.stringify(result).slice(0, 500),
-                success: callSuccess,
-                errorMessage: callError,
-                durationMs: Date.now() - callStart,
-                modelTier: tier,
-                round,
-              }).catch(() => {});
+              const { steps, runId } = await executeAgentLoop(
+                {
+                  organizationId,
+                  userId,
+                  conversationId: conversation.id,
+                  goal: message,
+                  tools: AGENT_TOOLS,
+                  maxSteps: maxRounds * 5,
+                },
+                crmCalls.map((c) => ({
+                  ...c,
+                  input: augmentToolInputWithContext(c.name, c.input, context),
+                })),
+                (agentEvent) => {
+                  if (agentEvent.type === 'tool_start') {
+                    const label = TOOL_LABELS[agentEvent.name] ?? agentEvent.name;
+                    send('tool_start', { id: agentEvent.id, name: agentEvent.name, label });
+                  } else if (agentEvent.type === 'tool_end') {
+                    send('tool_end', { id: agentEvent.id, result: agentEvent.result });
+                    emitStructuredBlocks(agentEvent.id, agentEvent.result, send);
+                  }
+                }
+              );
 
-              send('tool_end', { id: call.id, result });
-              emitStructuredBlocks(call.name, result, send);
-              toolResults.push({ toolCallId: call.id, toolName: call.name, result });
-              allToolCalls.push({ name: call.name, input: call.input, result });
+              agentRunId = runId;
+
+              // Emit structured blocks for each completed step
+              for (const step of steps) {
+                emitStructuredBlocks(step.toolName, step.toolResult, send);
+                toolResults.push({
+                  toolCallId: `agent_${step.stepIndex}`,
+                  toolName: step.toolName,
+                  result: step.toolResult,
+                });
+                allToolCalls.push({
+                  name: step.toolName,
+                  input: step.toolInput,
+                  result: step.toolResult,
+                });
+              }
             }
           } else if (event.type === 'done') {
             if (event.usage) {
@@ -942,13 +1002,12 @@ export async function streamHandler(params: StreamParams, send: SendFn): Promise
       } catch (err) {
         logger.error({ err, tier, round }, 'Stream round failed — attempting failover');
 
-        // Failover: if Anthropic failed, try Groq with tools; if Groq failed, try Anthropic
         const fallbackProvider = tier !== 'groq' && groqAvailable() ? groq : anthropic;
         try {
           for await (const event of fallbackProvider.streamWithTools({
             messages: currentMessages,
             system: systemPrompt,
-            tools: CRM_TOOLS,
+            tools: AGENT_TOOLS,
             maxTokens: streamOpts.maxTokens,
             temperature: streamOpts.temperature,
           })) {
@@ -956,7 +1015,7 @@ export async function streamHandler(params: StreamParams, send: SendFn): Promise
               roundText += event.text;
               safeSend('text_delta', { text: event.text });
             } else if (event.type === 'tools_ready') {
-              for (const call of event.calls) {
+              for (const call of event.calls.filter((c) => !META_TOOL_NAMES.has(c.name))) {
                 const augmentedInput = augmentToolInputWithContext(call.name, call.input, context);
                 const label = TOOL_LABELS[call.name] ?? call.name;
                 send('tool_start', { id: call.id, name: call.name, label });
@@ -990,7 +1049,7 @@ export async function streamHandler(params: StreamParams, send: SendFn): Promise
 
       if (toolResults.length === 0) break;
 
-      // Build next round messages (Groq/OpenAI format)
+      // Build next round messages
       currentMessages = [
         ...currentMessages,
         {
@@ -1044,6 +1103,7 @@ export async function streamHandler(params: StreamParams, send: SendFn): Promise
     send('chat_done', {
       conversationId: conversation.id,
       messageId: assistantMessageId,
+      agentRunId,
       suggestions,
     });
   };

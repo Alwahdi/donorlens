@@ -45,6 +45,13 @@ export interface StreamToolCall {
   result?: unknown;
 }
 
+export interface AgentStatus {
+  status: 'executing' | 'paused' | 'completed';
+  step: number;
+  maxSteps: number;
+  reasoning: string;
+}
+
 export interface StreamMessage {
   id: string;
   role: 'user' | 'assistant' | 'system';
@@ -52,5 +59,7 @@ export interface StreamMessage {
   blocks?: StreamBlock[];
   suggestions?: string[];
   toolCalls?: StreamToolCall[];
+  agentStatus?: AgentStatus;
+  agentRunId?: string;
   timestamp: string;
 }

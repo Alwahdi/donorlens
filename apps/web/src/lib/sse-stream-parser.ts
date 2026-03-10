@@ -29,6 +29,13 @@ export interface SSEPendingAction {
   toolInput: Record<string, unknown>;
 }
 
+export interface SSEAgentStatus {
+  status: 'executing' | 'paused' | 'completed';
+  step: number;
+  maxSteps: number;
+  reasoning: string;
+}
+
 export interface SSECallbacks {
   onChatStart?: (conversationId: string) => void;
   onTextDelta?: (fullText: string, displayText: string) => void;
@@ -36,12 +43,14 @@ export interface SSECallbacks {
   onToolEnd?: (toolId: string, result: unknown) => void;
   onStructuredBlock?: (block: SSEStructuredBlock) => void;
   onConfirmationRequired?: (action: SSEPendingAction) => void;
+  onAgentStatus?: (status: SSEAgentStatus) => void;
   onSuggestions?: (options: string[]) => void;
   onChatDone?: (
     finalText: string,
     blocks: SSEStructuredBlock[],
     suggestions: string[],
-    messageId?: string
+    messageId?: string,
+    agentRunId?: string
   ) => void;
   onError?: (message: string) => void;
 }
@@ -159,6 +168,15 @@ export function processSSEEvent(
       });
       break;
     }
+    case 'agent_status': {
+      callbacks.onAgentStatus?.({
+        status: data.status as SSEAgentStatus['status'],
+        step: data.step as number,
+        maxSteps: data.maxSteps as number,
+        reasoning: data.reasoning as string,
+      });
+      break;
+    }
     case 'suggestions': {
       const opts = data.options as string[] | undefined;
       if (Array.isArray(opts)) {
@@ -182,12 +200,14 @@ export function processSSEEvent(
       }
 
       const messageId = data.messageId as string | undefined;
+      const agentRunId = data.agentRunId as string | undefined;
 
       callbacks.onChatDone?.(
         state.assistantText,
         state.blocks.length > 0 ? [...state.blocks] : [],
         doneSuggestions,
-        messageId
+        messageId,
+        agentRunId
       );
       break;
     }

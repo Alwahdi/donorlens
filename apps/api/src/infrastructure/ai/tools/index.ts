@@ -5,10 +5,10 @@
  * Each module owns its tools, schemas, and execution logic.
  */
 
-import { z } from 'zod';
 import { logger } from '../../observability/logger.js';
 import type { AITool } from '../providers/anthropic.js';
 import type { ToolContext, ToolModule } from './types.js';
+import { getAgentMetaTools } from '../agent-loop.js';
 
 import { contactTools } from './contact-tools.js';
 import { donationTools } from './donation-tools.js';
@@ -26,7 +26,14 @@ const MODULES: ToolModule[] = [
   taskTools,
 ];
 
+/** CRM domain tools only */
 export const CRM_TOOLS: AITool[] = MODULES.flatMap((m) => m.tools);
+
+/** CRM tools + agent meta-tools (ask_user, mark_complete) for agentic loop */
+export const AGENT_TOOLS: AITool[] = [...CRM_TOOLS, ...getAgentMetaTools()];
+
+/** Meta-tool names that control the agent loop, not CRM actions */
+export const META_TOOL_NAMES = new Set(['ask_user', 'mark_complete']);
 
 export type { ToolContext } from './types.js';
 
