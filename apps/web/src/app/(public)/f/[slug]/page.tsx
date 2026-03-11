@@ -141,6 +141,8 @@ export default function PublicFormPage() {
     setSubmitting(true);
     try {
       const fieldData: Record<string, string> = {};
+      if (donorName) fieldData['Name'] = donorName;
+      if (donorEmail) fieldData['Email'] = donorEmail;
       for (const field of form.fields) {
         if (values[field.id]) fieldData[field.label] = values[field.id]!;
       }

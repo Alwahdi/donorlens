@@ -463,7 +463,13 @@ export default function FormDetailPage() {
                   <div>
                     <span className="text-xs text-muted-foreground">Type</span>
                     <p className="font-medium capitalize">
-                      {(form.type ?? 'donation').replace('_', ' ')}
+                      {form.type === 'contact'
+                        ? 'General'
+                        : form.type === 'event_registration'
+                          ? 'Event Registration'
+                          : form.type === 'donation'
+                            ? 'Donation'
+                            : (form.type ?? 'General')}
                     </p>
                   </div>
                   <div>
@@ -554,10 +560,10 @@ export default function FormDetailPage() {
                           Date
                         </th>
                         <th className="pb-2 text-left text-xs font-medium text-muted-foreground">
-                          Data
+                          Submitted By
                         </th>
                         <th className="pb-2 text-left text-xs font-medium text-muted-foreground">
-                          Contact
+                          Data
                         </th>
                         <th className="pb-2 text-left text-xs font-medium text-muted-foreground">
                           Payment
@@ -565,40 +571,68 @@ export default function FormDetailPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border/30">
-                      {submissions.map((sub: any) => (
-                        <tr key={sub.id}>
-                          <td className="py-2.5 text-xs tabular-nums">
-                            {formatDate(sub.createdAt)}
-                          </td>
-                          <td className="py-2.5 text-xs max-w-xs truncate">
-                            {Object.entries(sub.data || {})
-                              .slice(0, 3)
-                              .map(([k, v]) => `${k}: ${v}`)
-                              .join(', ')}
-                          </td>
-                          <td className="py-2.5 text-xs text-muted-foreground">
-                            {sub.contactId ? 'Linked' : 'Anonymous'}
-                          </td>
-                          <td className="py-2.5 text-xs">
-                            {sub.paymentStatus && sub.paymentStatus !== 'none' ? (
-                              <span
-                                className={cn(
-                                  'inline-flex rounded px-1.5 py-0.5 text-[10px] font-medium',
-                                  sub.paymentStatus === 'succeeded'
-                                    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'
-                                    : sub.paymentStatus === 'pending'
-                                      ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'
-                                      : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
-                                )}
-                              >
-                                {sub.paymentStatus}
-                              </span>
-                            ) : (
-                              <span className="text-muted-foreground/50">—</span>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
+                      {submissions.map((sub: any) => {
+                        const d = sub.data || {};
+                        const submitterName =
+                          d['Name'] || d['name'] || d['Full Name'] || d['full_name'] || '';
+                        const submitterEmail = d['Email'] || d['email'] || '';
+                        return (
+                          <tr key={sub.id}>
+                            <td className="py-2.5 text-xs tabular-nums">
+                              {formatDate(sub.createdAt)}
+                            </td>
+                            <td className="py-2.5 text-xs">
+                              {submitterName || submitterEmail ? (
+                                <div>
+                                  {submitterName && (
+                                    <p className="font-medium text-foreground">{submitterName}</p>
+                                  )}
+                                  {submitterEmail && (
+                                    <p className="text-muted-foreground">{submitterEmail}</p>
+                                  )}
+                                </div>
+                              ) : (
+                                <span className="text-muted-foreground/50">Anonymous</span>
+                              )}
+                            </td>
+                            <td className="py-2.5 text-xs max-w-xs truncate text-muted-foreground">
+                              {Object.entries(d)
+                                .filter(
+                                  ([k]) =>
+                                    ![
+                                      'Name',
+                                      'name',
+                                      'Full Name',
+                                      'full_name',
+                                      'Email',
+                                      'email',
+                                    ].includes(k)
+                                )
+                                .slice(0, 3)
+                                .map(([k, v]) => `${k}: ${v}`)
+                                .join(', ') || '—'}
+                            </td>
+                            <td className="py-2.5 text-xs">
+                              {sub.paymentStatus && sub.paymentStatus !== 'none' ? (
+                                <span
+                                  className={cn(
+                                    'inline-flex rounded px-1.5 py-0.5 text-[10px] font-medium',
+                                    sub.paymentStatus === 'succeeded'
+                                      ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'
+                                      : sub.paymentStatus === 'pending'
+                                        ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'
+                                        : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
+                                  )}
+                                >
+                                  {sub.paymentStatus}
+                                </span>
+                              ) : (
+                                <span className="text-muted-foreground/50">—</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>

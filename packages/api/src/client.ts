@@ -82,6 +82,11 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     if (csrf) (headers as Record<string, string>)['x-csrf-token'] = csrf;
   }
 
+  // Auto-generate idempotency key for POST requests
+  if (method === 'POST') {
+    (headers as Record<string, string>)['idempotency-key'] = crypto.randomUUID();
+  }
+
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
     ...options,
     headers,

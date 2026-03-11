@@ -25,7 +25,6 @@ import { toast } from 'sonner';
 import { cn } from '@dl/ui/lib/utils';
 import { containerVariants, itemVariants } from '@/lib/motion';
 import { EmptyState } from '@/components/ui/empty-state';
-import { StatCard } from '@/components/ui/stat-card';
 import { WorkflowTemplateCard } from '@/components/workflows/WorkflowTemplateCard';
 import {
   useWorkflowListQuery,
@@ -92,7 +91,6 @@ export default function AutomationsPage() {
   const { create, activate, pause, approveRun, rejectRun } = useWorkflowMutations();
 
   const activeCount = workflows.filter((w) => w.status === 'active').length;
-  const totalRuns = workflows.reduce((sum, w) => sum + (w.runCount ?? 0), 0);
 
   const totalPages = Math.max(1, Math.ceil(workflows.length / PAGE_SIZE));
   const paginatedWorkflows = useMemo(
@@ -165,17 +163,6 @@ export default function AutomationsPage() {
           <Plus className="mr-1.5 h-3.5 w-3.5" />
           New Automation
         </Button>
-      </motion.div>
-
-      <motion.div variants={itemVariants} className="grid gap-3 sm:grid-cols-3">
-        <StatCard title="Active Workflows" value={activeCount} icon={Zap} delay={0} />
-        <StatCard title="Total Workflows" value={workflows.length} icon={ListChecks} delay={0.05} />
-        <StatCard
-          title="Total Runs"
-          value={totalRuns.toLocaleString()}
-          icon={BarChart3}
-          delay={0.1}
-        />
       </motion.div>
 
       {pendingRuns.length > 0 && (

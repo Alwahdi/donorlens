@@ -84,7 +84,11 @@ export default function FormsPage() {
 
   const handleCreate = async () => {
     try {
-      const result = await create.mutateAsync({ name: 'Untitled Form', fields: [] });
+      const result = await create.mutateAsync({
+        name: 'Untitled Form',
+        type: 'contact',
+        fields: [],
+      });
       router.push(`/dashboard/forms/${result.id}`);
     } catch {
       // handled by hook
