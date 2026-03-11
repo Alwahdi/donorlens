@@ -26,6 +26,20 @@ export const portalCancelSchema = z.object({
   reason: z.string().max(500).optional(),
 });
 
+export const createRecurringDonationSchema = z.object({
+  contactId: z.string().uuid(),
+  campaignId: z.string().uuid().optional(),
+  amountCents: z.coerce.number().int().positive().max(9999999),
+  frequency: z.enum(['monthly', 'quarterly', 'annually']),
+  donorEmail: z.string().email().optional(),
+  donorName: z.string().max(255).optional(),
+});
+
+export const sendSetupEmailSchema = z.object({
+  donorEmail: z.string().email(),
+  donorName: z.string().max(255).optional(),
+});
+
 export type RecurringDonationFiltersDto = z.infer<typeof recurringDonationFiltersSchema>;
 export type PauseSubscriptionDto = z.infer<typeof pauseSubscriptionSchema>;
 export type CancelSubscriptionDto = z.infer<typeof cancelSubscriptionSchema>;

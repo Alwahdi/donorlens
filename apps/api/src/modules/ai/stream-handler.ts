@@ -820,7 +820,20 @@ export async function streamHandler(params: StreamParams, send: SendFn): Promise
     }
 
     // ── Passthrough: LLM agentic loop ─────────────────────────────────────
-    const systemPrompt = await buildSystemPrompt({ ...context, organizationId });
+    let memorySnippets: Array<{ source: string; content: string }> | undefined;
+    try {
+      const { memoryService } = await import('../../infrastructure/ai/memory-service.js');
+      const memoryResults = await memoryService.searchMemory(organizationId, message, {
+        limit: 5,
+        threshold: 0.65,
+      });
+      if (memoryResults.length > 0) {
+        memorySnippets = memoryResults.map((r) => ({ source: r.source, content: r.content }));
+      }
+    } catch {
+      // Non-fatal: proceed without memory context
+    }
+    const systemPrompt = await buildSystemPrompt({ ...context, organizationId, memorySnippets });
     const history = await conversationService.getMessages(conversation.id, 20);
 
     // Scrub PII from user messages before sending to LLM

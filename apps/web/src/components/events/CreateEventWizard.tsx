@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import Image from 'next/image';
+import { ImageUpload } from '@/components/ui/image-upload';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -20,7 +20,6 @@ import {
   X,
   Plus,
   Trash2,
-  ImageIcon,
   Link2,
   ChevronRight,
 } from 'lucide-react';
@@ -78,7 +77,7 @@ const eventSchema = z.object({
   name: z.string().min(1, 'Event name is required').max(255),
   type: z.enum(['gala', 'auction', 'walk_run', 'virtual', 'conference', 'other']),
   description: z.string().optional(),
-  coverImageUrl: z.string().url().optional().or(z.literal('')),
+  coverImageUrl: z.string().optional().or(z.literal('')),
   startDate: z.string().min(1, 'Start date is required'),
   startTime: z.string().min(1, 'Start time is required'),
   endDate: z.string().optional(),
@@ -320,23 +319,17 @@ function StepBasics({ form, onNext }: { form: any; onNext: () => void }) {
         name="coverImageUrl"
         render={({ field }) => (
           <FormItem>
-            <FormLabel>Cover image URL</FormLabel>
+            <FormLabel>Cover image</FormLabel>
             <FormControl>
-              <div className="relative">
-                <ImageIcon className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input type="url" placeholder="https://…" className="h-11 pl-10" {...field} />
-              </div>
+              <ImageUpload
+                value={field.value || null}
+                onChange={(url) => field.onChange(url ?? '')}
+                purpose="event_cover"
+                aspectRatio="16/9"
+                placeholder="Drop a cover image or click to browse"
+              />
             </FormControl>
             <FormMessage />
-            {coverImageUrl && (
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                className="mt-2 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 aspect-video bg-slate-100 dark:bg-slate-800 relative"
-              >
-                <Image src={coverImageUrl} alt="Event cover" fill className="object-cover" />
-              </motion.div>
-            )}
           </FormItem>
         )}
       />

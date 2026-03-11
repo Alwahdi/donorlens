@@ -93,3 +93,21 @@ export interface PledgeReport {
   totalPaid: number;
   fulfillmentRate: number;
 }
+
+export interface PortalPledge {
+  id: string;
+  totalAmount: number;
+  paidAmount: number;
+  currency: string;
+  status: PledgeStatus;
+  schedule: PledgeSchedule;
+  startDate: string;
+  endDate: string | null;
+  notes: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  email: string | null;
+  campaignName: string | null;
+  fulfillmentPct: number;
+  installments: PledgeInstallment[];
+}

@@ -13,6 +13,7 @@ export const WIDGET_TYPES = [
   'impact-card',
   'campaign-progress',
   'event-calendar',
+  'pledges',
 ] as const;
 
 export type WidgetType = (typeof WIDGET_TYPES)[number];

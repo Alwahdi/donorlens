@@ -86,7 +86,9 @@ function saveTabs(tabs: Tab[]) {
     label,
     pinnedAt,
   }));
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(toStore));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(toStore));
+  } catch {}
 }
 
 // ── ID generator ────────────────────────────────────────────────────────

@@ -17,6 +17,7 @@ export const WIDGET_TYPES = [
   'ai-attribution-revenue',
   'ai-feedback-summary',
   'ai-experiment-status',
+  'pledges',
 ] as const;
 
 export type WidgetType = (typeof WIDGET_TYPES)[number];

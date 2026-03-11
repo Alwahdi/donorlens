@@ -160,10 +160,116 @@ export async function generateBriefing(
         });
       }
 
+      // Predictive nudges from scoring tables
+      const highChurnDonors = await (db.selectFrom('donor_scores' as any) as any)
+        .innerJoin('contacts as c' as any, (join: any) =>
+          join.onRef('c.id', '=', 'donor_scores.contact_id')
+        )
+        .where('donor_scores.organization_id', '=', organizationId)
+        .where('donor_scores.churn_risk', '>', 0.7)
+        .select([
+          'donor_scores.contact_id',
+          'donor_scores.churn_risk',
+          'c.first_name',
+          'c.last_name',
+          'c.total_given',
+        ])
+        .orderBy('donor_scores.churn_risk', 'desc')
+        .limit(3)
+        .execute()
+        .catch(() => []);
+
+      for (const d of highChurnDonors) {
+        const donor = d as any;
+        nudges.push({
+          id: `churn-${donor.contactId ?? donor.contact_id}`,
+          type: 'high_churn_risk',
+          severity: 'warning',
+          title: `${donor.firstName ?? donor.first_name} ${donor.lastName ?? donor.last_name} at high churn risk`,
+          description: `Churn risk score: ${Math.round((donor.churnRisk ?? donor.churn_risk) * 100)}%. Consider reaching out soon.`,
+          entityType: 'donor',
+          entityId: donor.contactId ?? donor.contact_id,
+          suggestedAction: {
+            label: 'View donor',
+            action: 'navigate',
+            params: { href: `/dashboard/donors/${donor.contactId ?? donor.contact_id}` },
+          },
+        });
+      }
+
+      const atRiskCampaigns = await (db.selectFrom('campaign_predictions' as any) as any)
+        .innerJoin('campaigns as cam' as any, (join: any) =>
+          join.onRef('cam.id', '=', 'campaign_predictions.campaign_id')
+        )
+        .where('campaign_predictions.organization_id', '=', organizationId)
+        .where('campaign_predictions.success_probability', '<', 0.4)
+        .select([
+          'campaign_predictions.campaign_id',
+          'campaign_predictions.success_probability',
+          'campaign_predictions.pace_score',
+          'cam.name',
+        ])
+        .execute()
+        .catch(() => []);
+
+      for (const c of atRiskCampaigns) {
+        const campaign = c as any;
+        nudges.push({
+          id: `campaign-risk-${campaign.campaignId ?? campaign.campaign_id}`,
+          type: 'campaign_at_risk',
+          severity: 'warning',
+          title: `${campaign.name} may not reach its goal`,
+          description: `Success probability: ${Math.round((campaign.successProbability ?? campaign.success_probability) * 100)}%. Pace score: ${((campaign.paceScore ?? campaign.pace_score) * 100).toFixed(0)}%.`,
+          entityType: 'campaign',
+          entityId: campaign.campaignId ?? campaign.campaign_id,
+          suggestedAction: {
+            label: 'View campaign',
+            action: 'navigate',
+            params: { href: `/dashboard/campaigns/${campaign.campaignId ?? campaign.campaign_id}` },
+          },
+        });
+      }
+
+      const upgradeOpps = await (db.selectFrom('donor_scores' as any) as any)
+        .innerJoin('contacts as c' as any, (join: any) =>
+          join.onRef('c.id', '=', 'donor_scores.contact_id')
+        )
+        .where('donor_scores.organization_id', '=', organizationId)
+        .where('donor_scores.upgrade_likelihood', '>', 0.6)
+        .select([
+          'donor_scores.contact_id',
+          'donor_scores.upgrade_likelihood',
+          'donor_scores.giving_capacity',
+          'c.first_name',
+          'c.last_name',
+        ])
+        .orderBy('donor_scores.upgrade_likelihood', 'desc')
+        .limit(3)
+        .execute()
+        .catch(() => []);
+
+      for (const d of upgradeOpps) {
+        const donor = d as any;
+        nudges.push({
+          id: `upgrade-${donor.contactId ?? donor.contact_id}`,
+          type: 'upgrade_opportunity',
+          severity: 'opportunity',
+          title: `${donor.firstName ?? donor.first_name} ${donor.lastName ?? donor.last_name} likely to upgrade`,
+          description: `Upgrade likelihood: ${Math.round((donor.upgradeLikelihood ?? donor.upgrade_likelihood) * 100)}%. Estimated capacity: $${(Number(donor.givingCapacity ?? donor.giving_capacity) / 100).toLocaleString()}.`,
+          entityType: 'donor',
+          entityId: donor.contactId ?? donor.contact_id,
+          suggestedAction: {
+            label: 'View donor',
+            action: 'navigate',
+            params: { href: `/dashboard/donors/${donor.contactId ?? donor.contact_id}` },
+          },
+        });
+      }
+
       return {
         greeting,
         highlights,
-        nudges: nudges.slice(0, 8),
+        nudges: nudges.slice(0, 12),
         generatedAt: now.toISOString(),
       };
     },

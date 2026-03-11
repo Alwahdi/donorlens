@@ -59,6 +59,7 @@ import { workflowRoutes } from './modules/workflows/routes.js';
 import { communicationRoutes } from './modules/communications/routes.js';
 import { ontologyRoutes } from './infrastructure/ontology/routes.js';
 import { importExportRoutes } from './modules/import-export/routes.js';
+import { uploadRoutes } from './modules/uploads/routes.js';
 import { offlinePaymentRoutes } from './modules/offline-payments/routes.js';
 import { activityRoutes } from './modules/activity/routes.js';
 import { brandingRoutes } from './modules/branding/routes.js';
@@ -68,11 +69,17 @@ import { formRoutes } from './modules/forms/routes.js';
 import { publicFormRoutes } from './modules/forms/public-routes.js';
 import { taxReceiptRoutes } from './modules/tax-receipts/routes.js';
 import { pledgeRoutes } from './modules/pledges/routes.js';
+import { publicPledgePortalRoutes } from './modules/pledges/public-routes.js';
 import { matchingGiftRoutes } from './modules/matching-gifts/routes.js';
 import { publicMatchingGiftRoutes } from './modules/matching-gifts/public-routes.js';
 import { savedViewRoutes } from './modules/saved-views/routes.js';
 import { aiAnalyticsRoutes } from './modules/ai-analytics/routes.js';
 import { aiIntelligenceRoutes } from './modules/ai-intelligence/routes.js';
+import { scoringRoutes } from './modules/ai-intelligence/scoring/routes.js';
+import { alertRoutes } from './modules/ai-intelligence/alert-routes.js';
+import { dataExplorerRoutes } from './modules/ai-intelligence/data-explorer/routes.js';
+import { playbookRoutes } from './modules/ai-intelligence/playbook-routes.js';
+import { goalRoutes } from './modules/ai-intelligence/goals/routes.js';
 
 await initSentry();
 
@@ -284,6 +291,7 @@ server.addHook(
       '/public/donor-portal',
       '/public/forms',
       '/public/matching-gifts',
+      '/public/pledge-portal',
     ],
   })
 );
@@ -328,6 +336,7 @@ await server.register(workflowRoutes);
 await server.register(communicationRoutes);
 await server.register(ontologyRoutes);
 await server.register(importExportRoutes);
+await server.register(uploadRoutes);
 await server.register(offlinePaymentRoutes);
 await server.register(activityRoutes);
 await server.register(brandingRoutes);
@@ -337,11 +346,17 @@ await server.register(formRoutes);
 await server.register(publicFormRoutes);
 await server.register(taxReceiptRoutes);
 await server.register(pledgeRoutes);
+await server.register(publicPledgePortalRoutes);
 await server.register(matchingGiftRoutes);
 await server.register(publicMatchingGiftRoutes);
 await server.register(savedViewRoutes);
 await server.register(aiAnalyticsRoutes);
 await server.register(aiIntelligenceRoutes);
+await server.register(scoringRoutes);
+await server.register(alertRoutes);
+await server.register(dataExplorerRoutes);
+await server.register(playbookRoutes);
+await server.register(goalRoutes);
 
 // Global error handler for DomainError
 server.setErrorHandler((error, request, reply) => {

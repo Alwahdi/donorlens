@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useState, useEffect, type FormEvent } from 'react';
 import {
   Sheet,
   SheetContent,
@@ -30,6 +30,7 @@ interface CreateSegmentSheetProps {
   onClose: () => void;
   onSuccess?: () => void;
   initialValues?: { name: string; description: string | null; rules: RuleGroup } | null;
+  editSegment?: { id: string; name: string; description: string | null; rules: RuleGroup } | null;
 }
 
 const DEFAULT_RULES: RuleGroup = { combinator: 'and', rules: [] };
@@ -41,13 +42,25 @@ export function CreateSegmentSheet({
   onClose,
   onSuccess,
   initialValues,
+  editSegment,
 }: CreateSegmentSheetProps) {
-  const { create } = useSegmentMutations();
+  const { create, update } = useSegmentMutations();
   const { data: segmentSuggestions = [] } = useSegmentSuggestionsQuery();
-  const [step, setStep] = useState<Step>(initialValues ? 'form' : 'choose');
-  const [name, setName] = useState(initialValues?.name ?? '');
-  const [description, setDescription] = useState(initialValues?.description ?? '');
-  const [rules, setRules] = useState<RuleGroup>(initialValues?.rules ?? DEFAULT_RULES);
+  const isEdit = !!editSegment;
+  const seed = editSegment ?? initialValues;
+  const [step, setStep] = useState<Step>(seed ? 'form' : 'choose');
+  const [name, setName] = useState(seed?.name ?? '');
+  const [description, setDescription] = useState(seed?.description ?? '');
+  const [rules, setRules] = useState<RuleGroup>(seed?.rules ?? DEFAULT_RULES);
+
+  useEffect(() => {
+    if (open && seed) {
+      setName(seed.name);
+      setDescription(seed.description ?? '');
+      setRules(seed.rules);
+      setStep('form');
+    }
+  }, [open]);
 
   const reset = () => {
     setStep('choose');
@@ -87,18 +100,30 @@ export function CreateSegmentSheet({
     }
 
     try {
-      await create.mutateAsync({
-        name: name.trim(),
-        description: description.trim() || undefined,
-        rules,
-        isDynamic: true,
-      });
-      toast.success('Segment created');
+      if (isEdit && editSegment) {
+        await update.mutateAsync({
+          id: editSegment.id,
+          data: {
+            name: name.trim(),
+            description: description.trim() || undefined,
+            rules,
+          },
+        });
+        toast.success('Segment updated');
+      } else {
+        await create.mutateAsync({
+          name: name.trim(),
+          description: description.trim() || undefined,
+          rules,
+          isDynamic: true,
+        });
+        toast.success('Segment created');
+      }
       reset();
       onClose();
       onSuccess?.();
     } catch (err: any) {
-      toast.error(err.message ?? 'Failed to create segment');
+      toast.error(err.message ?? `Failed to ${isEdit ? 'update' : 'create'} segment`);
     }
   };
 
@@ -168,9 +193,13 @@ export function CreateSegmentSheet({
         ) : (
           <>
             <SheetHeader className="shrink-0 border-b border-border/60 px-6 py-4">
-              <SheetTitle className="text-[15px] font-semibold">Create Segment</SheetTitle>
+              <SheetTitle className="text-[15px] font-semibold">
+                {isEdit ? 'Edit Segment' : 'Create Segment'}
+              </SheetTitle>
               <SheetDescription className="text-[12px]">
-                Define rules to group contacts dynamically.
+                {isEdit
+                  ? 'Update segment name, description, or rules.'
+                  : 'Define rules to group contacts dynamically.'}
               </SheetDescription>
             </SheetHeader>
 
@@ -238,7 +267,7 @@ export function CreateSegmentSheet({
             </ScrollArea>
 
             <SheetFooter className="shrink-0 border-t border-border/60 px-6 py-3 gap-2">
-              {!initialValues && (
+              {!initialValues && !isEdit && (
                 <Button
                   type="button"
                   variant="ghost"
@@ -264,10 +293,10 @@ export function CreateSegmentSheet({
                 form="create-segment-form"
                 size="sm"
                 className="text-[13px]"
-                disabled={create.isPending || !name.trim()}
+                disabled={(isEdit ? update.isPending : create.isPending) || !name.trim()}
               >
-                {create.isPending && <AgentDots size="sm" />}
-                Create Segment
+                {(isEdit ? update.isPending : create.isPending) && <AgentDots size="sm" />}
+                {isEdit ? 'Save Changes' : 'Create Segment'}
               </Button>
             </SheetFooter>
           </>

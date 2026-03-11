@@ -119,12 +119,14 @@ async function dispatchWebhookEvent(event: Stripe.Event) {
       logger.info({ intentId: intent.id }, 'Payment failed');
 
       if (intent.metadata?.referenceType === 'donation' && intent.metadata?.donationId) {
-        eventBus.publish(DomainEvents.DONATION_FAILED, {
-          donationId: intent.metadata.donationId,
-          organizationId: intent.metadata.organizationId,
-          failureCode: lastError?.code,
-          failureMessage: lastError?.message,
-        }).catch((err) => logger.warn({ err }, 'Event publish failed'));
+        eventBus
+          .publish(DomainEvents.DONATION_FAILED, {
+            donationId: intent.metadata.donationId,
+            organizationId: intent.metadata.organizationId,
+            failureCode: lastError?.code,
+            failureMessage: lastError?.message,
+          })
+          .catch((err) => logger.warn({ err }, 'Event publish failed'));
       }
       break;
     }
@@ -152,9 +154,11 @@ async function dispatchWebhookEvent(event: Stripe.Event) {
       // Detect onboarding completion transition
       const nowComplete = account.details_submitted && account.charges_enabled;
       if (!wasComplete && nowComplete && wasOnboarded?.organizationId) {
-        eventBus.publish(DomainEvents.STRIPE_CONNECT_ACTIVATED, {
-          organizationId: wasOnboarded.organizationId,
-        }).catch((err) => logger.warn({ err }, 'Event publish failed'));
+        eventBus
+          .publish(DomainEvents.STRIPE_CONNECT_ACTIVATED, {
+            organizationId: wasOnboarded.organizationId,
+          })
+          .catch((err) => logger.warn({ err }, 'Event publish failed'));
       }
       break;
     }
@@ -183,11 +187,13 @@ async function dispatchWebhookEvent(event: Stripe.Event) {
 
       // Publish subscription.created only for new platform subscriptions
       if (event.type === 'customer.subscription.created' && sub.metadata?.plan) {
-        eventBus.publish(DomainEvents.SUBSCRIPTION_CREATED, {
-          organizationId,
-          plan,
-          status: sub.status,
-        }).catch((err) => logger.warn({ err }, 'Event publish failed'));
+        eventBus
+          .publish(DomainEvents.SUBSCRIPTION_CREATED, {
+            organizationId,
+            plan,
+            status: sub.status,
+          })
+          .catch((err) => logger.warn({ err }, 'Event publish failed'));
       }
       break;
     }
@@ -208,10 +214,12 @@ async function dispatchWebhookEvent(event: Stripe.Event) {
           canceledAt: new Date(),
         });
 
-        eventBus.publish(DomainEvents.SUBSCRIPTION_CANCELED, {
-          organizationId,
-          plan: sub.metadata.plan,
-        }).catch((err) => logger.warn({ err }, 'Event publish failed'));
+        eventBus
+          .publish(DomainEvents.SUBSCRIPTION_CANCELED, {
+            organizationId,
+            plan: sub.metadata.plan,
+          })
+          .catch((err) => logger.warn({ err }, 'Event publish failed'));
       }
 
       // Recurring donor subscription — mark donation(s) as failed
@@ -227,10 +235,12 @@ async function dispatchWebhookEvent(event: Stripe.Event) {
           'Recurring donation subscription canceled'
         );
 
-        eventBus.publish(DomainEvents.DONATION_RECURRING_CANCELED, {
-          subscriptionId: sub.id,
-          organizationId,
-        }).catch((err) => logger.warn({ err }, 'Event publish failed'));
+        eventBus
+          .publish(DomainEvents.DONATION_RECURRING_CANCELED, {
+            subscriptionId: sub.id,
+            organizationId,
+          })
+          .catch((err) => logger.warn({ err }, 'Event publish failed'));
       }
       break;
     }
@@ -346,18 +356,87 @@ async function dispatchWebhookEvent(event: Stripe.Event) {
         .where('organization_id', '=', organizationId)
         .execute();
 
+      // ── Dunning escalation for recurring donations ──
+      const { recurringDonationRepository } = await import('../recurring-donations/repository.js');
+      const recurringSub = await recurringDonationRepository.findByStripeSubscriptionId(sub);
+      if (recurringSub) {
+        const s = recurringSub as any;
+        const retryCount = (s.retryCount ?? 0) + 1;
+        let dunningStage: string;
+        if (retryCount <= 1) dunningStage = 'gentle_reminder';
+        else if (retryCount <= 3) dunningStage = 'urgent';
+        else dunningStage = 'final_notice';
+
+        await recurringDonationRepository.update(s.id, {
+          status: 'past_due',
+          retry_count: retryCount,
+          last_failure_at: new Date(),
+          last_failure_code: (invoice as any).last_finalization_error?.code ?? 'unknown',
+          last_failure_message:
+            (invoice as any).last_finalization_error?.message ?? 'Payment failed',
+          dunning_stage: dunningStage,
+          dunning_started_at: s.dunningStartedAt ? undefined : new Date(),
+        });
+
+        await recurringDonationRepository.createDunningEvent({
+          recurring_subscription_id: s.id,
+          organization_id: organizationId,
+          event_type: 'payment_failed',
+          metadata: { retryCount, dunningStage, invoiceId: invoice.id },
+        });
+
+        // Send dunning email if donor has email
+        const donorEmail = s.donorEmail ?? s.donor_email;
+        if (donorEmail) {
+          const org = await db
+            .selectFrom('organizations')
+            .select('name')
+            .where('id', '=', organizationId)
+            .executeTakeFirst();
+          const amount = new Intl.NumberFormat('en-US', {
+            style: 'currency',
+            currency: 'USD',
+          }).format(s.amountCents / 100);
+          const frontendUrl = env.FRONTEND_URL || 'http://localhost:3000';
+
+          await queues.emails.add('send-email', {
+            type: 'recurring-donation-failed',
+            payload: {
+              to: donorEmail,
+              donorName: s.donorName ?? s.donor_name ?? 'Valued Donor',
+              amount,
+              organizationName: (org as any)?.name ?? 'Your Organization',
+              updatePaymentUrl: `${frontendUrl}/portal/update-payment`,
+            },
+          });
+        }
+
+        eventBus
+          .publish(DomainEvents.RECURRING_DONATION_PAYMENT_FAILED, {
+            subscriptionId: s.id,
+            organizationId,
+            dunningStage,
+            retryCount,
+          })
+          .catch((err) => logger.warn({ err }, 'Event publish failed'));
+      }
+
       // Publish appropriate failure event
       if (subscription.metadata?.referenceType === 'donation') {
-        eventBus.publish(DomainEvents.DONATION_FAILED, {
-          subscriptionId: sub,
-          organizationId,
-          invoiceId: invoice.id,
-        }).catch((err) => logger.warn({ err }, 'Event publish failed'));
+        eventBus
+          .publish(DomainEvents.DONATION_FAILED, {
+            subscriptionId: sub,
+            organizationId,
+            invoiceId: invoice.id,
+          })
+          .catch((err) => logger.warn({ err }, 'Event publish failed'));
       } else if (subscription.metadata?.plan) {
-        eventBus.publish(DomainEvents.SUBSCRIPTION_PAYMENT_FAILED, {
-          organizationId,
-          plan: subscription.metadata.plan,
-        }).catch((err) => logger.warn({ err }, 'Event publish failed'));
+        eventBus
+          .publish(DomainEvents.SUBSCRIPTION_PAYMENT_FAILED, {
+            organizationId,
+            plan: subscription.metadata.plan,
+          })
+          .catch((err) => logger.warn({ err }, 'Event publish failed'));
       }
 
       logger.info(
@@ -381,17 +460,22 @@ async function dispatchWebhookEvent(event: Stripe.Event) {
       const organizationId = charge.metadata?.organizationId;
 
       if (donationId && organizationId) {
-        eventBus.publish(DomainEvents.DONATION_REFUNDED, {
-          donationId,
-          organizationId,
-          chargeId: charge.id,
-          amount: charge.amount_refunded,
-        }).catch((err) => logger.warn({ err }, 'Event publish failed'));
+        eventBus
+          .publish(DomainEvents.DONATION_REFUNDED, {
+            donationId,
+            organizationId,
+            chargeId: charge.id,
+            amount: charge.amount_refunded,
+          })
+          .catch((err) => logger.warn({ err }, 'Event publish failed'));
       }
 
       // Sync donation status from payment record
       if (charge.payment_intent) {
-        const intentId = typeof charge.payment_intent === 'string' ? charge.payment_intent : charge.payment_intent.id;
+        const intentId =
+          typeof charge.payment_intent === 'string'
+            ? charge.payment_intent
+            : charge.payment_intent.id;
         const record = await paymentRepository.findByIntentId(intentId);
         if (record?.referenceType === 'donation' && record.referenceId) {
           const isFullRefund = charge.amount_refunded >= charge.amount;
@@ -410,9 +494,10 @@ async function dispatchWebhookEvent(event: Stripe.Event) {
 
     case 'charge.dispute.created': {
       const dispute = event.data.object as Stripe.Dispute;
-      const intentId = typeof dispute.payment_intent === 'string'
-        ? dispute.payment_intent
-        : dispute.payment_intent?.id;
+      const intentId =
+        typeof dispute.payment_intent === 'string'
+          ? dispute.payment_intent
+          : dispute.payment_intent?.id;
 
       if (intentId) {
         const record = await paymentRepository.findByIntentId(intentId);
@@ -420,13 +505,15 @@ async function dispatchWebhookEvent(event: Stripe.Event) {
           await paymentRepository.updateStatus(intentId, 'disputed');
 
           if (record.referenceType === 'donation' && record.referenceId) {
-            eventBus.publish(DomainEvents.DONATION_DISPUTED, {
-              donationId: record.referenceId,
-              organizationId: record.organizationId,
-              disputeId: dispute.id,
-              reason: dispute.reason,
-              amount: dispute.amount,
-            }).catch((err) => logger.warn({ err }, 'Event publish failed'));
+            eventBus
+              .publish(DomainEvents.DONATION_DISPUTED, {
+                donationId: record.referenceId,
+                organizationId: record.organizationId,
+                disputeId: dispute.id,
+                reason: dispute.reason,
+                amount: dispute.amount,
+              })
+              .catch((err) => logger.warn({ err }, 'Event publish failed'));
           }
         }
       }
@@ -437,9 +524,10 @@ async function dispatchWebhookEvent(event: Stripe.Event) {
 
     case 'charge.dispute.closed': {
       const dispute = event.data.object as Stripe.Dispute;
-      const intentId = typeof dispute.payment_intent === 'string'
-        ? dispute.payment_intent
-        : dispute.payment_intent?.id;
+      const intentId =
+        typeof dispute.payment_intent === 'string'
+          ? dispute.payment_intent
+          : dispute.payment_intent?.id;
 
       if (intentId) {
         const record = await paymentRepository.findByIntentId(intentId);
@@ -457,12 +545,14 @@ async function dispatchWebhookEvent(event: Stripe.Event) {
               .where('organization_id', '=', record.organizationId)
               .execute();
 
-            eventBus.publish(DomainEvents.DONATION_DISPUTE_CLOSED, {
-              donationId: record.referenceId,
-              organizationId: record.organizationId,
-              disputeId: dispute.id,
-              outcome: dispute.status,
-            }).catch((err) => logger.warn({ err }, 'Event publish failed'));
+            eventBus
+              .publish(DomainEvents.DONATION_DISPUTE_CLOSED, {
+                donationId: record.referenceId,
+                organizationId: record.organizationId,
+                disputeId: dispute.id,
+                outcome: dispute.status,
+              })
+              .catch((err) => logger.warn({ err }, 'Event publish failed'));
           }
         }
       }
@@ -476,7 +566,9 @@ async function dispatchWebhookEvent(event: Stripe.Event) {
   }
 }
 
-async function handlePublicDonationCreation(intent: Stripe.PaymentIntent): Promise<string | undefined> {
+async function handlePublicDonationCreation(
+  intent: Stripe.PaymentIntent
+): Promise<string | undefined> {
   const { organizationId, campaignId, donationRef } = intent.metadata;
   if (!organizationId || !donationRef) return undefined;
 

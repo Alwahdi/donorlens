@@ -13,7 +13,8 @@ queues.emails.process('send-email', async (job: Job<EmailJob>) => {
   try {
     switch (type) {
       case 'donation-receipt': {
-        const { DonationReceiptEmail } = await import('../../email/templates/DonationReceiptEmail.js');
+        const { DonationReceiptEmail } =
+          await import('../../email/templates/DonationReceiptEmail.js');
         const { to, ...data } = payload;
         const html = await render(DonationReceiptEmail(data));
         await emailService.send({
@@ -38,7 +39,8 @@ queues.emails.process('send-email', async (job: Job<EmailJob>) => {
       }
 
       case 'password-changed': {
-        const { PasswordChangedEmail } = await import('../../email/templates/PasswordChangedEmail.js');
+        const { PasswordChangedEmail } =
+          await import('../../email/templates/PasswordChangedEmail.js');
         const { to, ...data } = payload;
         const html = await render(PasswordChangedEmail(data));
         await emailService.send({ to, subject: 'Your password has been changed', html });
@@ -49,23 +51,54 @@ queues.emails.process('send-email', async (job: Job<EmailJob>) => {
         const { PaymentFailedEmail } = await import('../../email/templates/PaymentFailedEmail.js');
         const { to, ...data } = payload;
         const html = await render(PaymentFailedEmail(data));
-        await emailService.send({ to, subject: 'Payment failed', html, listUnsubscribe: data.unsubscribeUrl });
+        await emailService.send({
+          to,
+          subject: 'Payment failed',
+          html,
+          listUnsubscribe: data.unsubscribeUrl,
+        });
         break;
       }
 
       case 'recurring-donation-failed': {
-        const { RecurringDonationFailedEmail } = await import('../../email/templates/RecurringDonationFailedEmail.js');
+        const { RecurringDonationFailedEmail } =
+          await import('../../email/templates/RecurringDonationFailedEmail.js');
         const { to, ...data } = payload;
         const html = await render(RecurringDonationFailedEmail(data));
-        await emailService.send({ to, subject: 'Recurring donation payment failed', html, listUnsubscribe: data.unsubscribeUrl });
+        await emailService.send({
+          to,
+          subject: 'Recurring donation payment failed',
+          html,
+          listUnsubscribe: data.unsubscribeUrl,
+        });
         break;
       }
 
       case 'recurring-donation-canceled': {
-        const { RecurringDonationCanceledEmail } = await import('../../email/templates/RecurringDonationCanceledEmail.js');
+        const { RecurringDonationCanceledEmail } =
+          await import('../../email/templates/RecurringDonationCanceledEmail.js');
         const { to, ...data } = payload;
         const html = await render(RecurringDonationCanceledEmail(data));
-        await emailService.send({ to, subject: 'Recurring donation canceled', html, listUnsubscribe: data.unsubscribeUrl });
+        await emailService.send({
+          to,
+          subject: 'Recurring donation canceled',
+          html,
+          listUnsubscribe: data.unsubscribeUrl,
+        });
+        break;
+      }
+
+      case 'recurring-donation-setup': {
+        const { RecurringDonationSetupEmail } =
+          await import('../../email/templates/RecurringDonationSetupEmail.js');
+        const { to, ...data } = payload;
+        const html = await render(RecurringDonationSetupEmail(data));
+        await emailService.send({
+          to,
+          subject: `Set up your recurring gift to ${data.organizationName}`,
+          html,
+          listUnsubscribe: data.unsubscribeUrl,
+        });
         break;
       }
 
@@ -73,23 +106,40 @@ queues.emails.process('send-email', async (job: Job<EmailJob>) => {
         const { RefundIssuedEmail } = await import('../../email/templates/RefundIssuedEmail.js');
         const { to, ...data } = payload;
         const html = await render(RefundIssuedEmail(data));
-        await emailService.send({ to, subject: `Refund issued — ${data.amount}`, html, listUnsubscribe: data.unsubscribeUrl });
+        await emailService.send({
+          to,
+          subject: `Refund issued — ${data.amount}`,
+          html,
+          listUnsubscribe: data.unsubscribeUrl,
+        });
         break;
       }
 
       case 'event-registration': {
-        const { EventRegistrationEmail } = await import('../../email/templates/EventRegistrationEmail.js');
+        const { EventRegistrationEmail } =
+          await import('../../email/templates/EventRegistrationEmail.js');
         const { to, ...data } = payload;
         const html = await render(EventRegistrationEmail(data));
-        await emailService.send({ to, subject: `You're registered: ${data.eventName}`, html, listUnsubscribe: data.unsubscribeUrl });
+        await emailService.send({
+          to,
+          subject: `You're registered: ${data.eventName}`,
+          html,
+          listUnsubscribe: data.unsubscribeUrl,
+        });
         break;
       }
 
       case 'event-attendee-canceled': {
-        const { EventAttendeeCanceledEmail } = await import('../../email/templates/EventAttendeeCanceledEmail.js');
+        const { EventAttendeeCanceledEmail } =
+          await import('../../email/templates/EventAttendeeCanceledEmail.js');
         const { to, ...data } = payload;
         const html = await render(EventAttendeeCanceledEmail(data));
-        await emailService.send({ to, subject: `Registration canceled: ${data.eventName}`, html, listUnsubscribe: data.unsubscribeUrl });
+        await emailService.send({
+          to,
+          subject: `Registration canceled: ${data.eventName}`,
+          html,
+          listUnsubscribe: data.unsubscribeUrl,
+        });
         break;
       }
 
@@ -97,7 +147,12 @@ queues.emails.process('send-email', async (job: Job<EmailJob>) => {
         const { EventReminderEmail } = await import('../../email/templates/EventReminderEmail.js');
         const { to, ...data } = payload;
         const html = await render(EventReminderEmail(data));
-        await emailService.send({ to, subject: `Reminder: ${data.eventName} is tomorrow`, html, listUnsubscribe: data.unsubscribeUrl });
+        await emailService.send({
+          to,
+          subject: `Reminder: ${data.eventName} is tomorrow`,
+          html,
+          listUnsubscribe: data.unsubscribeUrl,
+        });
         break;
       }
 
@@ -105,7 +160,12 @@ queues.emails.process('send-email', async (job: Job<EmailJob>) => {
         const { EventUpdatedEmail } = await import('../../email/templates/EventUpdatedEmail.js');
         const { to, ...data } = payload;
         const html = await render(EventUpdatedEmail(data));
-        await emailService.send({ to, subject: `Event updated: ${data.eventName}`, html, listUnsubscribe: data.unsubscribeUrl });
+        await emailService.send({
+          to,
+          subject: `Event updated: ${data.eventName}`,
+          html,
+          listUnsubscribe: data.unsubscribeUrl,
+        });
         break;
       }
 
@@ -113,7 +173,12 @@ queues.emails.process('send-email', async (job: Job<EmailJob>) => {
         const { EventCanceledEmail } = await import('../../email/templates/EventCanceledEmail.js');
         const { to, ...data } = payload;
         const html = await render(EventCanceledEmail(data));
-        await emailService.send({ to, subject: `Event canceled: ${data.eventName}`, html, listUnsubscribe: data.unsubscribeUrl });
+        await emailService.send({
+          to,
+          subject: `Event canceled: ${data.eventName}`,
+          html,
+          listUnsubscribe: data.unsubscribeUrl,
+        });
         break;
       }
 
@@ -121,15 +186,24 @@ queues.emails.process('send-email', async (job: Job<EmailJob>) => {
         const { MemberInvitedEmail } = await import('../../email/templates/MemberInvitedEmail.js');
         const { to, ...data } = payload;
         const html = await render(MemberInvitedEmail(data));
-        await emailService.send({ to, subject: `You've been invited to ${data.organizationName}`, html });
+        await emailService.send({
+          to,
+          subject: `You've been invited to ${data.organizationName}`,
+          html,
+        });
         break;
       }
 
       case 'member-role-changed': {
-        const { MemberRoleChangedEmail } = await import('../../email/templates/MemberRoleChangedEmail.js');
+        const { MemberRoleChangedEmail } =
+          await import('../../email/templates/MemberRoleChangedEmail.js');
         const { to, ...data } = payload;
         const html = await render(MemberRoleChangedEmail(data));
-        await emailService.send({ to, subject: `Your role has changed in ${data.organizationName}`, html });
+        await emailService.send({
+          to,
+          subject: `Your role has changed in ${data.organizationName}`,
+          html,
+        });
         break;
       }
 
@@ -137,12 +211,17 @@ queues.emails.process('send-email', async (job: Job<EmailJob>) => {
         const { MemberRemovedEmail } = await import('../../email/templates/MemberRemovedEmail.js');
         const { to, ...data } = payload;
         const html = await render(MemberRemovedEmail(data));
-        await emailService.send({ to, subject: `You've been removed from ${data.organizationName}`, html });
+        await emailService.send({
+          to,
+          subject: `You've been removed from ${data.organizationName}`,
+          html,
+        });
         break;
       }
 
       case 'verification-approved': {
-        const { VerificationApprovedEmail } = await import('../../email/templates/VerificationApprovedEmail.js');
+        const { VerificationApprovedEmail } =
+          await import('../../email/templates/VerificationApprovedEmail.js');
         const { to, ...data } = payload;
         const html = await render(VerificationApprovedEmail(data));
         await emailService.send({ to, subject: `${data.organizationName} is verified!`, html });
@@ -150,31 +229,47 @@ queues.emails.process('send-email', async (job: Job<EmailJob>) => {
       }
 
       case 'verification-rejected': {
-        const { VerificationRejectedEmail } = await import('../../email/templates/VerificationRejectedEmail.js');
+        const { VerificationRejectedEmail } =
+          await import('../../email/templates/VerificationRejectedEmail.js');
         const { to, ...data } = payload;
         const html = await render(VerificationRejectedEmail(data));
-        await emailService.send({ to, subject: `Verification update for ${data.organizationName}`, html });
+        await emailService.send({
+          to,
+          subject: `Verification update for ${data.organizationName}`,
+          html,
+        });
         break;
       }
 
       case 'verification-info-requested': {
-        const { VerificationInfoRequestedEmail } = await import('../../email/templates/VerificationInfoRequestedEmail.js');
+        const { VerificationInfoRequestedEmail } =
+          await import('../../email/templates/VerificationInfoRequestedEmail.js');
         const { to, ...data } = payload;
         const html = await render(VerificationInfoRequestedEmail(data));
-        await emailService.send({ to, subject: `Additional information needed for ${data.organizationName}`, html });
+        await emailService.send({
+          to,
+          subject: `Additional information needed for ${data.organizationName}`,
+          html,
+        });
         break;
       }
 
       case 'verification-submitted-admin': {
-        const { VerificationSubmittedAdminEmail } = await import('../../email/templates/VerificationSubmittedAdminEmail.js');
+        const { VerificationSubmittedAdminEmail } =
+          await import('../../email/templates/VerificationSubmittedAdminEmail.js');
         const { to, ...data } = payload;
         const html = await render(VerificationSubmittedAdminEmail(data));
-        await emailService.send({ to, subject: `New verification request: ${data.organizationName}`, html });
+        await emailService.send({
+          to,
+          subject: `New verification request: ${data.organizationName}`,
+          html,
+        });
         break;
       }
 
       case 'subscription-payment-failed': {
-        const { SubscriptionPaymentFailedEmail } = await import('../../email/templates/SubscriptionPaymentFailedEmail.js');
+        const { SubscriptionPaymentFailedEmail } =
+          await import('../../email/templates/SubscriptionPaymentFailedEmail.js');
         const { to, ...data } = payload;
         const html = await render(SubscriptionPaymentFailedEmail(data));
         await emailService.send({ to, subject: `Payment failed for your ${data.plan} plan`, html });
@@ -182,7 +277,8 @@ queues.emails.process('send-email', async (job: Job<EmailJob>) => {
       }
 
       case 'subscription-created': {
-        const { SubscriptionCreatedEmail } = await import('../../email/templates/SubscriptionCreatedEmail.js');
+        const { SubscriptionCreatedEmail } =
+          await import('../../email/templates/SubscriptionCreatedEmail.js');
         const { to, ...data } = payload;
         const html = await render(SubscriptionCreatedEmail(data));
         await emailService.send({ to, subject: `Your ${data.plan} plan is active`, html });
@@ -190,7 +286,8 @@ queues.emails.process('send-email', async (job: Job<EmailJob>) => {
       }
 
       case 'subscription-canceled': {
-        const { SubscriptionCanceledEmail } = await import('../../email/templates/SubscriptionCanceledEmail.js');
+        const { SubscriptionCanceledEmail } =
+          await import('../../email/templates/SubscriptionCanceledEmail.js');
         const { to, ...data } = payload;
         const html = await render(SubscriptionCanceledEmail(data));
         await emailService.send({ to, subject: `Your ${data.plan} plan has been canceled`, html });
@@ -198,7 +295,8 @@ queues.emails.process('send-email', async (job: Job<EmailJob>) => {
       }
 
       case 'stripe-connect-activated': {
-        const { StripeConnectActivatedEmail } = await import('../../email/templates/StripeConnectActivatedEmail.js');
+        const { StripeConnectActivatedEmail } =
+          await import('../../email/templates/StripeConnectActivatedEmail.js');
         const { to, ...data } = payload;
         const html = await render(StripeConnectActivatedEmail(data));
         await emailService.send({ to, subject: 'Payments are now live!', html });
@@ -206,7 +304,8 @@ queues.emails.process('send-email', async (job: Job<EmailJob>) => {
       }
 
       case 'campaign-goal-reached': {
-        const { CampaignGoalReachedEmail } = await import('../../email/templates/CampaignGoalReachedEmail.js');
+        const { CampaignGoalReachedEmail } =
+          await import('../../email/templates/CampaignGoalReachedEmail.js');
         const { to, ...data } = payload;
         const html = await render(CampaignGoalReachedEmail(data));
         await emailService.send({ to, subject: `Goal reached: ${data.campaignName}`, html });
@@ -214,7 +313,8 @@ queues.emails.process('send-email', async (job: Job<EmailJob>) => {
       }
 
       case 'campaign-completed': {
-        const { CampaignCompletedEmail } = await import('../../email/templates/CampaignCompletedEmail.js');
+        const { CampaignCompletedEmail } =
+          await import('../../email/templates/CampaignCompletedEmail.js');
         const { to, ...data } = payload;
         const html = await render(CampaignCompletedEmail(data));
         await emailService.send({ to, subject: `Campaign completed: ${data.campaignName}`, html });
@@ -222,7 +322,8 @@ queues.emails.process('send-email', async (job: Job<EmailJob>) => {
       }
 
       case 'campaign-new-donation': {
-        const { CampaignNewDonationEmail } = await import('../../email/templates/CampaignNewDonationEmail.js');
+        const { CampaignNewDonationEmail } =
+          await import('../../email/templates/CampaignNewDonationEmail.js');
         const { to, ...data } = payload;
         const html = await render(CampaignNewDonationEmail(data));
         await emailService.send({ to, subject: `New donation to ${data.campaignName}`, html });
@@ -241,31 +342,53 @@ queues.emails.process('send-email', async (job: Job<EmailJob>) => {
         const { MonthlyReportEmail } = await import('../../email/templates/MonthlyReportEmail.js');
         const { to, ...data } = payload;
         const html = await render(MonthlyReportEmail(data));
-        await emailService.send({ to, subject: `Monthly report — ${data.month} ${data.year}`, html });
+        await emailService.send({
+          to,
+          subject: `Monthly report — ${data.month} ${data.year}`,
+          html,
+        });
         break;
       }
 
       case 'donor-milestone': {
-        const { DonorMilestoneEmail } = await import('../../email/templates/DonorMilestoneEmail.js');
+        const { DonorMilestoneEmail } =
+          await import('../../email/templates/DonorMilestoneEmail.js');
         const { to, ...data } = payload;
         const html = await render(DonorMilestoneEmail(data));
-        await emailService.send({ to, subject: `Thank you for ${data.milestoneAmount} in giving!`, html, listUnsubscribe: data.unsubscribeUrl });
+        await emailService.send({
+          to,
+          subject: `Thank you for ${data.milestoneAmount} in giving!`,
+          html,
+          listUnsubscribe: data.unsubscribeUrl,
+        });
         break;
       }
 
       case 'post-event-followup': {
-        const { PostEventFollowupEmail } = await import('../../email/templates/PostEventFollowupEmail.js');
+        const { PostEventFollowupEmail } =
+          await import('../../email/templates/PostEventFollowupEmail.js');
         const { to, ...data } = payload;
         const html = await render(PostEventFollowupEmail(data));
-        await emailService.send({ to, subject: `Thanks for attending ${data.eventName}`, html, listUnsubscribe: data.unsubscribeUrl });
+        await emailService.send({
+          to,
+          subject: `Thanks for attending ${data.eventName}`,
+          html,
+          listUnsubscribe: data.unsubscribeUrl,
+        });
         break;
       }
 
       case 'year-end-tax-receipt': {
-        const { YearEndTaxReceiptEmail } = await import('../../email/templates/YearEndTaxReceiptEmail.js');
+        const { YearEndTaxReceiptEmail } =
+          await import('../../email/templates/YearEndTaxReceiptEmail.js');
         const { to, ...data } = payload;
         const html = await render(YearEndTaxReceiptEmail(data));
-        await emailService.send({ to, subject: `${data.year} Giving Summary — ${data.organizationName}`, html, listUnsubscribe: data.unsubscribeUrl });
+        await emailService.send({
+          to,
+          subject: `${data.year} Giving Summary — ${data.organizationName}`,
+          html,
+          listUnsubscribe: data.unsubscribeUrl,
+        });
         break;
       }
 
@@ -273,12 +396,31 @@ queues.emails.process('send-email', async (job: Job<EmailJob>) => {
         const { OverdueTasksEmail } = await import('../../email/templates/OverdueTasksEmail.js');
         const { to, ...data } = payload;
         const html = await render(OverdueTasksEmail(data));
-        await emailService.send({ to, subject: `You have ${data.taskCount} overdue task${data.taskCount === 1 ? '' : 's'}`, html });
+        await emailService.send({
+          to,
+          subject: `You have ${data.taskCount} overdue task${data.taskCount === 1 ? '' : 's'}`,
+          html,
+        });
+        break;
+      }
+
+      case 'pledge-reminder': {
+        const { PledgeReminderEmail } =
+          await import('../../email/templates/PledgeReminderEmail.js');
+        const { to, ...data } = payload;
+        const html = await render(PledgeReminderEmail(data));
+        await emailService.send({
+          to,
+          subject: `Pledge payment reminder — ${data.amount} due ${data.dueDate}`,
+          html,
+          listUnsubscribe: data.unsubscribeUrl,
+        });
         break;
       }
 
       case 'event-invitation': {
-        const { EventInvitationEmail } = await import('../../email/templates/EventInvitationEmail.js');
+        const { EventInvitationEmail } =
+          await import('../../email/templates/EventInvitationEmail.js');
         const { to, ...data } = payload;
         const html = await render(EventInvitationEmail(data));
         await emailService.send({

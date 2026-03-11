@@ -24,14 +24,18 @@ export function AppShell({ children, verificationBanner }: AppShellProps) {
   const [collapsed, setCollapsed] = useState(false);
 
   useEffect(() => {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored === 'true') setCollapsed(true);
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored === 'true') setCollapsed(true);
+    } catch {}
   }, []);
 
   const toggle = useCallback(() => {
     setCollapsed((prev) => {
       const next = !prev;
-      localStorage.setItem(STORAGE_KEY, String(next));
+      try {
+        localStorage.setItem(STORAGE_KEY, String(next));
+      } catch {}
       return next;
     });
   }, []);

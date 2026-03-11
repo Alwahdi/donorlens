@@ -18,33 +18,30 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const logout = useLogout();
 
   useEffect(() => {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored === 'true') setCollapsed(true);
-  }, []);
-
-  useEffect(() => {
-    const theme = localStorage.getItem('theme');
-    setIsDark(theme === 'dark');
-    if (theme === 'dark') document.documentElement.classList.add('dark');
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored === 'true') setCollapsed(true);
+    } catch {}
+    setIsDark(document.documentElement.classList.contains('dark'));
   }, []);
 
   const toggle = useCallback(() => {
     setCollapsed((prev) => {
       const next = !prev;
-      localStorage.setItem(STORAGE_KEY, String(next));
+      try {
+        localStorage.setItem(STORAGE_KEY, String(next));
+      } catch {}
       return next;
     });
   }, []);
 
   const toggleTheme = () => {
-    setIsDark(!isDark);
-    if (!isDark) {
-      document.documentElement.classList.add('dark');
-      localStorage.setItem('theme', 'dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-      localStorage.setItem('theme', 'light');
-    }
+    const next = !isDark;
+    setIsDark(next);
+    document.documentElement.classList.toggle('dark', next);
+    try {
+      localStorage.setItem('theme', next ? 'dark' : 'light');
+    } catch {}
   };
 
   return (
@@ -102,15 +99,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 'hover:border-amber-500/40 hover:bg-accent hover:text-amber-500'
               )}
             >
-              {collapsed ? <ChevronRight className="h-3 w-3" /> : <ChevronLeft className="h-3 w-3" />}
+              {collapsed ? (
+                <ChevronRight className="h-3 w-3" />
+              ) : (
+                <ChevronLeft className="h-3 w-3" />
+              )}
             </button>
           </div>
 
           {/* Content */}
           <main className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
-            <div className="mx-auto max-w-[1680px] px-5 py-5 lg:px-7">
-              {children}
-            </div>
+            <div className="mx-auto max-w-[1680px] px-5 py-5 lg:px-7">{children}</div>
           </main>
         </div>
       </div>

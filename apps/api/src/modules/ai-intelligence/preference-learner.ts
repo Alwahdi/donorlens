@@ -3,6 +3,7 @@ import { sql } from 'kysely';
 import * as prefRepo from './repositories/preference.repository.js';
 import { logger } from '../../infrastructure/observability/logger.js';
 import type { PreferenceMap } from './types.js';
+import { analyzeOrgVoice } from './voice-analyzer.js';
 
 /**
  * Analyze feedback patterns for an org and derive AI preferences.
@@ -125,6 +126,12 @@ export async function learnPreferences(organizationId: string): Promise<Preferen
       'feedback',
       0.7
     );
+  }
+
+  try {
+    await analyzeOrgVoice(organizationId);
+  } catch (err) {
+    logger.warn({ err, organizationId }, 'Voice analysis failed during preference learning');
   }
 
   logger.info({ organizationId, learned }, 'Preferences learned from feedback');

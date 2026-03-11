@@ -14,6 +14,12 @@ interface SidePanelProps {
   showToggle?: boolean;
   /** Show X close button in top-right corner */
   showClose?: boolean;
+  /**
+   * "inline" renders as a flex sibling that reserves width (needs flex-row parent with height).
+   * "overlay" renders as a fixed panel sliding in from the right viewport edge.
+   * Default: "inline".
+   */
+  mode?: 'inline' | 'overlay';
   children: React.ReactNode;
   className?: string;
 }
@@ -24,27 +30,60 @@ export function SidePanel({
   width = 340,
   showToggle = false,
   showClose = false,
+  mode = 'inline',
   children,
   className,
 }: SidePanelProps) {
-  // Defer the visible state by one frame so the first open animates
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
     if (open) {
-      // Mount in closed position, then animate open on next frame
       const raf = requestAnimationFrame(() => setVisible(true));
       return () => cancelAnimationFrame(raf);
     }
     setVisible(false);
   }, [open]);
 
+  if (mode === 'overlay') {
+    if (!open && !visible) return null;
+    return (
+      <>
+        <div
+          className={cn(
+            'fixed inset-0 z-[60] bg-black/50 transition-opacity duration-300',
+            visible ? 'opacity-100' : 'opacity-0 pointer-events-none'
+          )}
+          onClick={onClose}
+        />
+        <div
+          className={cn(
+            'fixed top-0 right-0 bottom-0 z-[61] bg-background flex flex-col border-l shadow-2xl transition-transform duration-300 ease-out',
+            visible ? 'translate-x-0' : 'translate-x-full',
+            className
+          )}
+          style={{ width }}
+        >
+          {showClose && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="absolute right-3 top-3 z-10 h-7 w-7"
+              onClick={onClose}
+            >
+              <X className="h-3.5 w-3.5" />
+            </Button>
+          )}
+          {children}
+        </div>
+      </>
+    );
+  }
+
   return (
     <div
       className="shrink-0 relative transition-[width] duration-300 ease-out"
       style={{ width: visible ? width : 0 }}
     >
-      {/* Chevron toggle */}
       {showToggle && visible && (
         <button
           onClick={onClose}
@@ -62,7 +101,6 @@ export function SidePanel({
         )}
         style={{ width }}
       >
-        {/* Close button */}
         {showClose && (
           <Button
             variant="ghost"

@@ -84,20 +84,16 @@ export function DashboardHeader() {
   const { notifications, unreadCount, markAsRead, markAllAsRead, clearNotification } = useSocket();
 
   useEffect(() => {
-    const theme = localStorage.getItem('theme');
-    setIsDark(theme === 'dark');
-    if (theme === 'dark') document.documentElement.classList.add('dark');
+    setIsDark(document.documentElement.classList.contains('dark'));
   }, []);
 
   const toggleTheme = () => {
-    setIsDark(!isDark);
-    if (!isDark) {
-      document.documentElement.classList.add('dark');
-      localStorage.setItem('theme', 'dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-      localStorage.setItem('theme', 'light');
-    }
+    const next = !isDark;
+    setIsDark(next);
+    document.documentElement.classList.toggle('dark', next);
+    try {
+      localStorage.setItem('theme', next ? 'dark' : 'light');
+    } catch {}
   };
 
   const pageTitle = getPageTitle(pathname);

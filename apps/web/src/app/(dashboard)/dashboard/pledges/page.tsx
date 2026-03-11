@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { CreatePledgeSheet } from '@/components/pledges/create-pledge-sheet';
@@ -13,12 +13,12 @@ import {
   ProgressCell,
   type ColumnDef,
 } from '@dl/ui/components/ui';
-import { Plus, HandCoins } from 'lucide-react';
-import { StatCard } from '@/components/ui/stat-card';
+import { Plus, HandCoins, BarChart3 } from 'lucide-react';
 import { EmptyState } from '@/components/ui/empty-state';
+import { StatCard } from '@/components/ui/stat-card';
 import { cn } from '@dl/ui/lib/utils';
-import { formatCurrency } from '@/lib/format';
 import { containerVariants, itemVariants } from '@/lib/motion';
+import { formatCurrency } from '@/lib/format';
 import { usePermissions } from '@/hooks/usePermissions';
 import { Permission } from '@/lib/permissions';
 import { usePledgeListQuery, usePledgeStatsQuery, type Pledge } from '@dl/api';
@@ -71,11 +71,22 @@ export default function PledgesPage() {
   const router = useRouter();
   const [globalFilter, setGlobalFilter] = useState('');
   const [showCreate, setShowCreate] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<string | null>(null);
   const { can } = usePermissions();
   const canCreate = can(Permission.DONATION_CREATE);
 
-  const { data: pledges = [], isLoading } = usePledgeListQuery({});
+  const { data: pledges = [], isLoading } = usePledgeListQuery(
+    statusFilter ? { status: statusFilter as any } : {}
+  );
   const { data: stats } = usePledgeStatsQuery();
+
+  const statusCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    if (stats?.countByStatus) {
+      Object.assign(counts, stats.countByStatus);
+    }
+    return counts;
+  }, [stats]);
 
   const savedViews = useSavedViews('pledges', () => ({
     sorting: [],
@@ -190,54 +201,86 @@ export default function PledgesPage() {
       <motion.div variants={itemVariants} className="flex items-start justify-between">
         <div>
           <h1 className="text-[18px] font-semibold tracking-tight text-foreground">Pledges</h1>
-          <p className="mt-0.5 text-[13px] text-muted-foreground">
-            {stats?.countByStatus?.active ?? 0} active pledges ·{' '}
-            {formatCurrency(stats?.totalPledgedActive ?? 0)} pledged
-          </p>
+          <p className="mt-0.5 text-[13px] text-muted-foreground">{pledges.length} pledges</p>
         </div>
-        {canCreate && (
-          <Button size="sm" onClick={() => setShowCreate(true)}>
-            <Plus className="mr-1.5 h-3.5 w-3.5" />
-            New Pledge
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => router.push('/dashboard/pledges/reports')}
+          >
+            <BarChart3 className="mr-1.5 h-3.5 w-3.5" />
+            Reports
           </Button>
-        )}
+          {canCreate && (
+            <Button size="sm" onClick={() => setShowCreate(true)}>
+              <Plus className="mr-1.5 h-3.5 w-3.5" />
+              New Pledge
+            </Button>
+          )}
+        </div>
       </motion.div>
 
       {/* Stats */}
-      <motion.div variants={itemVariants}>
-        <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          <StatCard
-            title="Active Pledges"
-            value={stats?.countByStatus?.active ?? 0}
-            accent="blue"
-            delay={0}
-          />
-          <StatCard
-            title="Total Pledged"
-            value={formatCurrency(stats?.totalPledgedActive ?? 0)}
-            accent="violet"
-            delay={0.05}
-          />
-          <StatCard
-            title="Paid"
-            value={formatCurrency(stats?.totalReceived ?? 0)}
-            accent="emerald"
-            delay={0.1}
-          />
-          <StatCard
-            title="Outstanding"
-            value={formatCurrency((stats?.totalPledgedActive ?? 0) - (stats?.totalReceived ?? 0))}
-            accent="amber"
-            delay={0.15}
-          />
-          <StatCard
-            title="Fulfillment Rate"
-            value={`${(stats?.fulfillmentRate ?? 0).toFixed(1)}%`}
-            accent="cyan"
-            delay={0.2}
-          />
-          <StatCard title="Overdue" value={stats?.overdueCount ?? 0} accent="red" delay={0.25} />
-        </div>
+      <motion.div variants={itemVariants} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <StatCard
+          title="Active Pledged"
+          value={formatCurrency(stats?.totalPledgedActive ?? 0)}
+          accent="blue"
+          delay={0}
+        />
+        <StatCard
+          title="Total Received"
+          value={formatCurrency(stats?.totalReceived ?? 0)}
+          accent="emerald"
+          delay={0.05}
+        />
+        <StatCard
+          title="Fulfillment Rate"
+          value={`${(stats?.fulfillmentRate ?? 0).toFixed(1)}%`}
+          accent="violet"
+          delay={0.1}
+        />
+        <StatCard title="Overdue" value={stats?.overdueCount ?? 0} accent="red" delay={0.15} />
+        <StatCard
+          title="Overdue Amount"
+          value={formatCurrency(stats?.overdueAmount ?? 0)}
+          accent="amber"
+          delay={0.2}
+        />
+      </motion.div>
+
+      {/* Status filter chips */}
+      <motion.div variants={itemVariants} className="flex items-center gap-2 flex-wrap">
+        <button
+          onClick={() => setStatusFilter(null)}
+          className={cn(
+            'inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[12px] font-medium transition-colors',
+            statusFilter === null
+              ? 'border-primary/30 bg-primary/10 text-primary'
+              : 'border-border/60 bg-card text-muted-foreground hover:text-foreground'
+          )}
+        >
+          All
+        </button>
+        {(
+          Object.entries(STATUS_CONFIG) as [PledgeStatus, (typeof STATUS_CONFIG)[PledgeStatus]][]
+        ).map(([key, cfg]) => (
+          <button
+            key={key}
+            onClick={() => setStatusFilter(key)}
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[12px] font-medium transition-colors',
+              statusFilter === key
+                ? cn(cfg.badge)
+                : 'border-border/60 bg-card text-muted-foreground hover:text-foreground'
+            )}
+          >
+            <span className={cn('h-1.5 w-1.5 rounded-full', cfg.dot)} />
+            {cfg.label}
+            <span className="tabular-nums">{statusCounts[key] ?? 0}</span>
+          </button>
+        ))}
       </motion.div>
 
       {/* Table */}

@@ -1,5 +1,15 @@
 import { apiClient } from '../client.js';
-import type { Pledge, PledgeWithInstallments, CreatePledgeInput, UpdatePledgeInput, RecordPledgePaymentInput, PledgeFilters, PledgeStats, PledgeReport } from '../types/pledges.js';
+import type {
+  Pledge,
+  PledgeWithInstallments,
+  CreatePledgeInput,
+  UpdatePledgeInput,
+  RecordPledgePaymentInput,
+  PledgeFilters,
+  PledgeStats,
+  PledgeReport,
+  PortalPledge,
+} from '../types/pledges.js';
 
 const BASE = '/api/pledges';
 
@@ -47,5 +57,22 @@ export const pledgeApi = {
 
   getReports(): Promise<PledgeReport[]> {
     return apiClient.get<PledgeReport[]>(`${BASE}/reports`);
+  },
+
+  generatePortalLink(id: string): Promise<{ token: string; expiresAt: string }> {
+    return apiClient.post<{ token: string; expiresAt: string }>(`${BASE}/${id}/portal-link`, {});
+  },
+};
+
+export const pledgePortalApi = {
+  getByToken(token: string): Promise<PortalPledge> {
+    return apiClient.get<PortalPledge>(`/public/pledge-portal/${token}`);
+  },
+
+  recordPayment(token: string, installmentId: string, amount: number): Promise<PortalPledge> {
+    return apiClient.post<PortalPledge>(`/public/pledge-portal/${token}/record-payment`, {
+      installmentId,
+      amount,
+    });
   },
 };

@@ -19,8 +19,7 @@ type EventStatus = 'draft' | 'published' | 'cancelled' | 'completed';
 
 function getAppUrl(): string {
   return (
-    process.env.NEXT_PUBLIC_APP_URL ||
-    (typeof window !== 'undefined' ? window.location.origin : '')
+    process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? window.location.origin : '')
   );
 }
 
@@ -51,7 +50,7 @@ export const eventCapabilities: ModuleCapabilities<Event> = {
           scope: 'single',
           permission: Permission.EVENT_UPDATE,
           keywords: ['edit', 'modify', 'update', 'event'],
-          execute: (event, deps) => deps.openSheet('edit-event', event),
+          execute: (event, deps) => deps.router.push(`/dashboard/events/${event.id}`),
         },
       ],
     },
@@ -119,8 +118,7 @@ export const eventCapabilities: ModuleCapabilities<Event> = {
           isAvailable: (e) => (e.status as EventStatus) !== 'cancelled',
           confirm: {
             title: 'Cancel event',
-            description: (e) =>
-              `Cancel "${e.name}"? Attendees will not be notified automatically.`,
+            description: (e) => `Cancel "${e.name}"? Attendees will not be notified automatically.`,
           },
           execute: async (event, deps) => {
             await deps.mutations.update.mutateAsync({
@@ -188,14 +186,23 @@ export const eventCapabilities: ModuleCapabilities<Event> = {
           scope: 'single',
           permission: Permission.EVENT_READ,
           execute: (event, deps) => {
-            const headers = ['Name', 'Status', 'Type', 'Start Date', 'End Date', 'Venue', 'Capacity', 'Attendees'];
+            const headers = [
+              'Name',
+              'Status',
+              'Type',
+              'Start Date',
+              'End Date',
+              'Venue',
+              'Capacity',
+              'Attendees',
+            ];
             const row = [
               event.name,
               event.status,
               event.type || '',
               event.startDate,
               event.endDate || '',
-              event.isVirtual ? 'Virtual' : (event.venueName || ''),
+              event.isVirtual ? 'Virtual' : event.venueName || '',
               event.capacity || '',
               event.attendeeCount || 0,
             ].join(',');
@@ -242,8 +249,7 @@ export const eventCapabilities: ModuleCapabilities<Event> = {
           permission: Permission.EVENT_DELETE,
           confirm: {
             title: 'Delete event',
-            description: (e) =>
-              `Delete "${e.name}"? This action cannot be undone.`,
+            description: (e) => `Delete "${e.name}"? This action cannot be undone.`,
           },
           execute: async (event, deps) => {
             await deps.mutations.remove.mutateAsync(event.id);
@@ -274,9 +280,9 @@ export const eventCapabilities: ModuleCapabilities<Event> = {
                 e.status,
                 e.type || '',
                 e.startDate,
-                e.isVirtual ? 'Virtual' : (e.venueName || ''),
+                e.isVirtual ? 'Virtual' : e.venueName || '',
                 e.attendeeCount || 0,
-              ].join(','),
+              ].join(',')
             );
             const csv = [headers.join(','), ...csvRows].join('\n');
             const blob = new Blob([csv], { type: 'text/csv' });

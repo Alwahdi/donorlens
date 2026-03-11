@@ -1,6 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
-import { pledgeApi } from '../api/pledges.js';
-import type { Pledge, PledgeWithInstallments, PledgeFilters, PledgeStats, PledgeReport } from '../types/pledges.js';
+import { pledgeApi, pledgePortalApi } from '../api/pledges.js';
+import type {
+  Pledge,
+  PledgeWithInstallments,
+  PledgeFilters,
+  PledgeStats,
+  PledgeReport,
+  PortalPledge,
+} from '../types/pledges.js';
 
 export const pledgeKeys = {
   all: ['pledges'] as const,
@@ -42,5 +49,13 @@ export function usePledgeReportsQuery() {
     queryKey: pledgeKeys.reports(),
     queryFn: () => pledgeApi.getReports(),
     staleTime: 120_000,
+  });
+}
+
+export function usePledgePortalQuery(token: string) {
+  return useQuery<PortalPledge>({
+    queryKey: ['pledge-portal', token],
+    queryFn: () => pledgePortalApi.getByToken(token),
+    enabled: !!token,
   });
 }

@@ -9,16 +9,6 @@ import { Button } from '@dl/ui/components/ui/button';
 import { Badge } from '@dl/ui/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@dl/ui/components/ui/tabs';
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@dl/ui/components/ui/alert-dialog';
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -28,7 +18,6 @@ import {
 import {
   DollarSign,
   Receipt,
-  Trash2,
   Download,
   Mail,
   RefreshCcw,
@@ -54,18 +43,32 @@ import { formatCurrency, formatDate, formatRelativeDate } from '@/lib/format';
 import { AgentDots } from '@/components/ui/agent-loader';
 import { getAvatarColor, getInitials } from '@/lib/avatar';
 import { ActivityTimeline, type Activity } from '@/components/timeline/activity-timeline';
-import { AiInsightBanner } from '@/components/ui/ai-insight-banner';
 import { DetailInfoList, DetailInfoRow } from '@/components/ui/detail-info-list';
-import { useDonation, useDonations, useCancelRecurringDonation, useResendReceipt, type Donation } from '@/hooks/use-donations';
+import {
+  useDonation,
+  useDonations,
+  useCancelRecurringDonation,
+  useResendReceipt,
+  type Donation,
+} from '@/hooks/use-donations';
 import { useActionDeps } from '@/lib/actions/use-action-deps';
 import { donationCapabilities } from '@/lib/actions/modules/donations';
 import { AuditHistory } from '@/components/audit/audit-history';
-import { EntityMetadataPanel } from '@/components/ui/entity-metadata-panel';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 type DonationStatus = 'completed' | 'pending' | 'failed' | 'refunded';
-type PaymentMethod = 'card' | 'bank' | 'cash' | 'check' | 'zelle' | 'venmo' | 'paypal' | 'ach' | 'stripe_card' | 'stripe_ach';
+type PaymentMethod =
+  | 'card'
+  | 'bank'
+  | 'cash'
+  | 'check'
+  | 'zelle'
+  | 'venmo'
+  | 'paypal'
+  | 'ach'
+  | 'stripe_card'
+  | 'stripe_ach';
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 
@@ -77,7 +80,6 @@ const STATUS_CONFIG: Record<
     badge: string;
     icon: React.ElementType;
     variant: 'success' | 'warning' | 'destructive' | 'secondary';
-    bannerColor: 'primary' | 'amber' | 'emerald' | 'rose';
   }
 > = {
   completed: {
@@ -86,7 +88,6 @@ const STATUS_CONFIG: Record<
     badge: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20',
     icon: CheckCircle2,
     variant: 'success',
-    bannerColor: 'emerald',
   },
   pending: {
     label: 'Pending',
@@ -94,7 +95,6 @@ const STATUS_CONFIG: Record<
     badge: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20',
     icon: Clock,
     variant: 'warning',
-    bannerColor: 'amber',
   },
   failed: {
     label: 'Failed',
@@ -102,7 +102,6 @@ const STATUS_CONFIG: Record<
     badge: 'bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/20',
     icon: XCircle,
     variant: 'destructive',
-    bannerColor: 'rose',
   },
   refunded: {
     label: 'Refunded',
@@ -110,7 +109,6 @@ const STATUS_CONFIG: Record<
     badge: 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/20',
     icon: RotateCcw,
     variant: 'secondary',
-    bannerColor: 'primary',
   },
 };
 
@@ -135,51 +133,6 @@ const FREQUENCY_LABELS: Record<string, string> = {
   quarterly: 'Quarterly',
   annually: 'Annually',
 };
-
-// ─── AI insight text ──────────────────────────────────────────────────────────
-
-function getInsightText(donation: {
-  donorName: string;
-  amount: number;
-  status: string;
-  date: string;
-}): React.ReactNode {
-  const donor = <span className="font-semibold text-foreground">{donation.donorName}</span>;
-  const amt = (
-    <span className="font-semibold text-foreground">{formatCurrency(donation.amount)}</span>
-  );
-
-  switch (donation.status) {
-    case 'pending':
-      return (
-        <>
-          This donation has been pending for {formatRelativeDate(donation.date)}. Consider following
-          up with {donor} to confirm payment of {amt}.
-        </>
-      );
-    case 'failed':
-      return (
-        <>
-          {donor}&apos;s {amt} payment failed. Reach out to update their payment method before they
-          disengage.
-        </>
-      );
-    case 'refunded':
-      return (
-        <>
-          This {amt} donation from {donor} was refunded. Consider scheduling a re-engagement call to
-          understand their concerns.
-        </>
-      );
-    default:
-      return (
-        <>
-          {donor} completed a {amt} gift. A personalised thank-you note within 48 hours increases
-          retention by up to 40%.
-        </>
-      );
-  }
-}
 
 // ─── Activity timeline ────────────────────────────────────────────────────────
 
@@ -239,9 +192,7 @@ function generateActivities(donation: {
 // ─── Helper: find and execute a capability action ─────────────────────────────
 
 function findAction(id: string) {
-  return donationCapabilities.groups
-    .flatMap((g) => g.actions)
-    .find((a) => a.id === id);
+  return donationCapabilities.groups.flatMap((g) => g.actions).find((a) => a.id === id);
 }
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
@@ -251,13 +202,12 @@ export default function DonationDetailPage({ params }: { params: Promise<{ id: s
   const router = useRouter();
 
   const { data: donation, isLoading, isError } = useDonation(id);
-  const { donations: allDonations, deleteDonation } = useDonations();
+  const { donations: allDonations } = useDonations();
   const cancelRecurring = useCancelRecurringDonation();
   const resendReceipt = useResendReceipt();
 
   const actionDeps = useActionDeps({
     mutations: {
-      remove: { mutate: deleteDonation, mutateAsync: deleteDonation },
       cancelRecurring: cancelRecurring,
       resendReceipt: resendReceipt,
     },
@@ -309,15 +259,6 @@ export default function DonationDetailPage({ params }: { params: Promise<{ id: s
     .slice(0, 4);
   const nameParts = donation.donorName.split(' ');
 
-  const handleDelete = async () => {
-    try {
-      await deleteDonation(donation.id);
-      router.push('/dashboard/donations');
-    } catch {
-      // handled by hook
-    }
-  };
-
   // ─── Secondary actions for dropdown menu ───────────────────────────────
   const secondaryActions = donationCapabilities.groups
     .flatMap((g) => g.actions)
@@ -329,7 +270,11 @@ export default function DonationDetailPage({ params }: { params: Promise<{ id: s
       <div className="space-y-5">
         {/* ═══ BACK NAV ═══ */}
         <Link href="/dashboard/donations">
-          <Button variant="ghost" size="sm" className="-ml-2 gap-1.5 text-muted-foreground hover:text-foreground">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="-ml-2 gap-1.5 text-muted-foreground hover:text-foreground"
+          >
             <ArrowLeft className="h-3.5 w-3.5" />
             Donations
           </Button>
@@ -442,20 +387,15 @@ export default function DonationDetailPage({ params }: { params: Promise<{ id: s
                   .map((a) => {
                     const Icon = a.icon;
                     return (
-                      <DropdownMenuItem
-                        key={a.id}
-                        onClick={() =>
-                          a.id === 'delete'
-                            ? sheetState.openSheet('delete-donation')
-                            : a.execute(donation, actionDeps)
-                        }
-                      >
+                      <DropdownMenuItem key={a.id} onClick={() => a.execute(donation, actionDeps)}>
                         <Icon className="h-3.5 w-3.5 mr-2" />
                         {a.label}
                       </DropdownMenuItem>
                     );
                   })}
-                <DropdownMenuSeparator />
+                {secondaryActions.some((a) => a.variant === 'destructive') && (
+                  <DropdownMenuSeparator />
+                )}
                 {secondaryActions
                   .filter((a) => a.variant === 'destructive')
                   .map((a) => {
@@ -464,11 +404,7 @@ export default function DonationDetailPage({ params }: { params: Promise<{ id: s
                       <DropdownMenuItem
                         key={a.id}
                         className="text-destructive focus:text-destructive"
-                        onClick={() =>
-                          a.id === 'delete'
-                            ? sheetState.openSheet('delete-donation')
-                            : a.execute(donation, actionDeps)
-                        }
+                        onClick={() => a.execute(donation, actionDeps)}
                       >
                         <Icon className="h-3.5 w-3.5 mr-2" />
                         {a.label}
@@ -479,11 +415,6 @@ export default function DonationDetailPage({ params }: { params: Promise<{ id: s
             </DropdownMenu>
           </div>
         </div>
-
-        {/* ═══ AI INSIGHT BANNER ═══ */}
-        <AiInsightBanner color={statusCfg.bannerColor}>
-          {getInsightText(donation)}
-        </AiInsightBanner>
       </div>
 
       {/* ═══ TWO-COLUMN LAYOUT ═══ */}
@@ -584,8 +515,8 @@ export default function DonationDetailPage({ params }: { params: Promise<{ id: s
                 <div className="flex-1 min-w-0">
                   <p className="text-[13px] font-semibold text-foreground">Payment pending</p>
                   <p className="text-[12px] text-muted-foreground mt-0.5">
-                    This donation was submitted {formatRelativeDate(donation.date)} and has not
-                    yet cleared. You can mark it as paid once the payment is confirmed.
+                    This donation was submitted {formatRelativeDate(donation.date)} and has not yet
+                    cleared. You can mark it as paid once the payment is confirmed.
                   </p>
                 </div>
                 <Button
@@ -629,8 +560,12 @@ export default function DonationDetailPage({ params }: { params: Promise<{ id: s
           {/* ═══ TABS: Timeline & History ═══ */}
           <Tabs defaultValue="timeline">
             <TabsList variant="pills">
-              <TabsTrigger variant="pills" value="timeline">Timeline</TabsTrigger>
-              <TabsTrigger variant="pills" value="history">History</TabsTrigger>
+              <TabsTrigger variant="pills" value="timeline">
+                Timeline
+              </TabsTrigger>
+              <TabsTrigger variant="pills" value="history">
+                History
+              </TabsTrigger>
             </TabsList>
             <TabsContent value="timeline">
               <ActivityTimeline activities={activities} />
@@ -659,9 +594,7 @@ export default function DonationDetailPage({ params }: { params: Promise<{ id: s
                   {getInitials(nameParts[0] ?? '', nameParts[1] ?? '')}
                 </div>
                 <div>
-                  <p className="text-[14px] font-semibold text-foreground">
-                    {donation.donorName}
-                  </p>
+                  <p className="text-[14px] font-semibold text-foreground">{donation.donorName}</p>
                   {donation.email && (
                     <p className="text-[12px] text-muted-foreground">{donation.email}</p>
                   )}
@@ -756,9 +689,7 @@ export default function DonationDetailPage({ params }: { params: Promise<{ id: s
                           {formatDate(d.date)}
                         </span>
                       </div>
-                      <span className="font-semibold tabular-nums">
-                        {formatCurrency(d.amount)}
-                      </span>
+                      <span className="font-semibold tabular-nums">{formatCurrency(d.amount)}</span>
                     </Link>
                   );
                 })}
@@ -807,42 +738,8 @@ export default function DonationDetailPage({ params }: { params: Promise<{ id: s
               </CardContent>
             </Card>
           )}
-
-          {/* Entity metadata */}
-          <EntityMetadataPanel
-            entityId={donation.id}
-            entityType="Donation"
-            createdAt={donation.createdAt}
-            updatedAt={donation.updatedAt}
-            status={donation.status}
-          />
         </div>
       </div>
-
-      {/* ═══ DELETE CONFIRM DIALOG ═══ */}
-      <AlertDialog
-        open={sheetState.isOpen('delete-donation')}
-        onOpenChange={(open: boolean) => !open && sheetState.closeSheet('delete-donation')}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete this donation?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This will permanently remove the {formatCurrency(donation.amount)} donation from{' '}
-              {donation.donorName}. This action cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={handleDelete}
-            >
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </DetailPageShell>
   );
 }

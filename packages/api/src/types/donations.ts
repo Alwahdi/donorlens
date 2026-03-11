@@ -58,6 +58,7 @@ export interface UpdateDonationInput {
   notes?: string;
   isRecurring?: boolean;
   recurringFrequency?: RecurringFrequency;
+  status?: DonationStatus;
 }
 
 export interface DonationListFilters {

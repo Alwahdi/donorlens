@@ -3,7 +3,13 @@ import { cache } from '../../infrastructure/cache/redis.js';
 import { NotFoundError, badRequest } from '../../infrastructure/errors/index.js';
 import { withTransaction } from '../../infrastructure/database/kysely.js';
 import { addMonths } from 'date-fns';
-import type { CreatePledgeDto, UpdatePledgeDto, RecordPledgePaymentDto, PledgeFiltersDto } from './validation.js';
+import { randomBytes, createHash } from 'crypto';
+import type {
+  CreatePledgeDto,
+  UpdatePledgeDto,
+  RecordPledgePaymentDto,
+  PledgeFiltersDto,
+} from './validation.js';
 
 export class PledgeService {
   constructor(private readonly repo: PledgeRepository = pledgeRepository) {}
@@ -59,7 +65,8 @@ export class PledgeService {
     if (data.totalAmount !== undefined) update.total_amount = data.totalAmount;
     if (data.endDate !== undefined) update.end_date = data.endDate;
     if (data.notes !== undefined) update.notes = data.notes;
-    if (data.reminderDaysBefore !== undefined) update.reminder_days_before = data.reminderDaysBefore;
+    if (data.reminderDaysBefore !== undefined)
+      update.reminder_days_before = data.reminderDaysBefore;
     if (data.status !== undefined) {
       update.status = data.status;
       if (data.status === 'cancelled' || data.status === 'written_off') {
@@ -77,18 +84,25 @@ export class PledgeService {
     cache.delete(`pledges:stats:${organizationId}`);
   }
 
-  async recordPayment(organizationId: string, pledgeId: string, data: RecordPledgePaymentDto, userId: string) {
+  async recordPayment(
+    organizationId: string,
+    pledgeId: string,
+    data: RecordPledgePaymentDto,
+    userId: string
+  ) {
     const pledge = await this.repo.findWithInstallments(organizationId, pledgeId);
     if (!pledge) throw new NotFoundError('Pledge not found');
 
     const installment = await this.repo.getInstallment(data.installmentId, organizationId);
     if (!installment) throw new NotFoundError('Installment not found');
     const inst = installment as any;
-    if ((inst.pledgeId ?? inst.pledge_id) !== pledgeId) throw badRequest('Installment does not belong to this pledge');
+    if ((inst.pledgeId ?? inst.pledge_id) !== pledgeId)
+      throw badRequest('Installment does not belong to this pledge');
 
     const newPaidAmount = Number(inst.paidAmount ?? inst.paid_amount ?? 0) + data.amount;
     const instAmount = Number(inst.amount);
-    const newStatus = newPaidAmount >= instAmount ? 'paid' : (inst.status === 'overdue' ? 'overdue' : 'pending');
+    const newStatus =
+      newPaidAmount >= instAmount ? 'paid' : inst.status === 'overdue' ? 'overdue' : 'pending';
 
     await this.repo.updateInstallment(data.installmentId, {
       paid_amount: newPaidAmount,
@@ -111,41 +125,122 @@ export class PledgeService {
 
   async getStats(organizationId: string) {
     const cacheKey = `pledges:stats:${organizationId}`;
-    return cache.getOrSet(cacheKey, async () => {
-      const raw = await this.repo.getStats(organizationId);
-      if (!raw) return { totalPledgedActive: 0, totalReceived: 0, fulfillmentRate: 0, overdueCount: 0, overdueAmount: 0, countByStatus: {} };
-      const r = raw as any;
-      const totalActive = Number(r.totalPledgedActive ?? r.total_pledged_active ?? 0);
-      const totalReceived = Number(r.totalReceived ?? r.total_received ?? 0);
-      return {
-        totalPledgedActive: totalActive,
-        totalReceived,
-        fulfillmentRate: totalActive > 0 ? Math.round((totalReceived / totalActive) * 10000) / 100 : 0,
-        overdueCount: r.overdueCount ?? r.overdue_count ?? 0,
-        overdueAmount: Number(r.overdueAmount ?? r.overdue_amount ?? 0),
-        countByStatus: {
-          active: r.activeCount ?? r.active_count ?? 0,
-          fulfilled: r.fulfilledCount ?? r.fulfilled_count ?? 0,
-          overdue: r.overdueCount ?? r.overdue_count ?? 0,
-          cancelled: r.cancelledCount ?? r.cancelled_count ?? 0,
-          written_off: r.writtenOffCount ?? r.written_off_count ?? 0,
-        },
-      };
-    }, 300);
+    return cache.getOrSet(
+      cacheKey,
+      async () => {
+        const raw = await this.repo.getStats(organizationId);
+        if (!raw)
+          return {
+            totalPledgedActive: 0,
+            totalReceived: 0,
+            fulfillmentRate: 0,
+            overdueCount: 0,
+            overdueAmount: 0,
+            countByStatus: {},
+          };
+        const r = raw as any;
+        const totalActive = Number(r.totalPledgedActive ?? r.total_pledged_active ?? 0);
+        const totalReceived = Number(r.totalReceived ?? r.total_received ?? 0);
+        return {
+          totalPledgedActive: totalActive,
+          totalReceived,
+          fulfillmentRate:
+            totalActive > 0 ? Math.round((totalReceived / totalActive) * 10000) / 100 : 0,
+          overdueCount: r.overdueCount ?? r.overdue_count ?? 0,
+          overdueAmount: Number(r.overdueAmount ?? r.overdue_amount ?? 0),
+          countByStatus: {
+            active: r.activeCount ?? r.active_count ?? 0,
+            fulfilled: r.fulfilledCount ?? r.fulfilled_count ?? 0,
+            overdue: r.overdueCount ?? r.overdue_count ?? 0,
+            cancelled: r.cancelledCount ?? r.cancelled_count ?? 0,
+            written_off: r.writtenOffCount ?? r.written_off_count ?? 0,
+          },
+        };
+      },
+      300
+    );
   }
 
   async getReports(organizationId: string) {
     return this.repo.getReportByCampaign(organizationId);
   }
 
-  private generateInstallments(pledge: { id: string; organizationId: string; totalAmount: number; schedule: string; startDate: Date; endDate: Date | null }) {
+  async generatePortalLink(organizationId: string, id: string) {
+    const pledge = await this.repo.findWithInstallments(organizationId, id);
+    if (!pledge) throw new NotFoundError('Pledge not found');
+
+    const token = randomBytes(32).toString('hex');
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+    const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000); // 72 hours
+
+    await this.repo.update(id, organizationId, {
+      portal_token_hash: tokenHash,
+      portal_token_expires_at: expiresAt,
+    });
+
+    return { token, expiresAt };
+  }
+
+  async getByPortalToken(token: string) {
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+    const pledge = await this.repo.findByPortalTokenHash(tokenHash);
+    if (!pledge) throw new NotFoundError('Invalid or expired portal link');
+    return pledge;
+  }
+
+  async recordPaymentFromPortal(token: string, installmentId: string, amount: number) {
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+    const pledge = await this.repo.findByPortalTokenHash(tokenHash);
+    if (!pledge) throw new NotFoundError('Invalid or expired portal link');
+
+    const p = pledge as any;
+    const pledgeId = p.id;
+    const organizationId = p.organizationId ?? p.organization_id;
+
+    const installment = await this.repo.getInstallment(installmentId, organizationId);
+    if (!installment) throw new NotFoundError('Installment not found');
+    const inst = installment as any;
+    if ((inst.pledgeId ?? inst.pledge_id) !== pledgeId)
+      throw badRequest('Installment does not belong to this pledge');
+
+    const newPaidAmount = Number(inst.paidAmount ?? inst.paid_amount ?? 0) + amount;
+    const instAmount = Number(inst.amount);
+    const newStatus =
+      newPaidAmount >= instAmount ? 'paid' : inst.status === 'overdue' ? 'overdue' : 'pending';
+
+    await this.repo.updateInstallment(installmentId, {
+      paid_amount: newPaidAmount,
+      paid_date: new Date().toISOString().split('T')[0],
+      status: newStatus,
+    });
+
+    const totalPaid = await this.repo.recalcPaidAmount(pledgeId);
+    const totalAmount = Number(p.totalAmount ?? p.total_amount);
+    if (totalPaid >= totalAmount) {
+      await this.repo.update(pledgeId, organizationId, { status: 'fulfilled' });
+    }
+
+    cache.delete(`pledges:stats:${organizationId}`);
+    return this.repo.findByPortalTokenHash(tokenHash);
+  }
+
+  private generateInstallments(pledge: {
+    id: string;
+    organizationId: string;
+    totalAmount: number;
+    schedule: string;
+    startDate: Date;
+    endDate: Date | null;
+  }) {
     if (pledge.schedule === 'one_time') {
-      return [{
-        pledge_id: pledge.id,
-        organization_id: pledge.organizationId,
-        amount: pledge.totalAmount,
-        due_date: pledge.startDate,
-      }];
+      return [
+        {
+          pledge_id: pledge.id,
+          organization_id: pledge.organizationId,
+          amount: pledge.totalAmount,
+          due_date: pledge.startDate,
+        },
+      ];
     }
 
     const monthInterval = { monthly: 1, quarterly: 3, annual: 12 }[pledge.schedule] ?? 1;
@@ -163,7 +258,10 @@ export class PledgeService {
     return dates.map((d, i) => ({
       pledge_id: pledge.id,
       organization_id: pledge.organizationId,
-      amount: i === dates.length - 1 ? Math.round((pledge.totalAmount - perInstallment * (dates.length - 1)) * 100) / 100 : perInstallment,
+      amount:
+        i === dates.length - 1
+          ? Math.round((pledge.totalAmount - perInstallment * (dates.length - 1)) * 100) / 100
+          : perInstallment,
       due_date: d,
     }));
   }

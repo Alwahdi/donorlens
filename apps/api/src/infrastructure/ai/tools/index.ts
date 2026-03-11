@@ -16,6 +16,13 @@ import { campaignTools } from './campaign-tools.js';
 import { eventTools } from './event-tools.js';
 import { communicationTools } from './communication-tools.js';
 import { taskTools } from './task-tools.js';
+import { memoryTools } from './memory-tools.js';
+import { scoringTools } from './scoring-tools.js';
+import { alertTools } from './alert-tools.js';
+import { dataExplorerTools } from './data-explorer-tools.js';
+import { playbookTools } from './playbook-tools.js';
+import { goalTools } from './goal-tools.js';
+import { graphTools } from './graph-tools.js';
 
 const MODULES: ToolModule[] = [
   contactTools,
@@ -24,6 +31,13 @@ const MODULES: ToolModule[] = [
   eventTools,
   communicationTools,
   taskTools,
+  memoryTools,
+  scoringTools,
+  alertTools,
+  dataExplorerTools,
+  playbookTools,
+  goalTools,
+  graphTools,
 ];
 
 /** CRM domain tools only */

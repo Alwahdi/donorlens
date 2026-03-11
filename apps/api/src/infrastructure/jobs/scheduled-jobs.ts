@@ -87,6 +87,72 @@ export async function initializeScheduledJobs(): Promise<void> {
     }
   );
 
+  // Overdue pledge detection — daily at 7:00 AM UTC
+  await queues.emails.add(
+    'check-overdue-pledges',
+    {},
+    {
+      repeat: { cron: '0 7 * * *' },
+      jobId: 'check-overdue-pledges',
+      removeOnComplete: true,
+    }
+  );
+
+  // Pledge installment reminders — daily at 9:30 AM UTC
+  await queues.emails.add(
+    'check-pledge-reminders',
+    {},
+    {
+      repeat: { cron: '30 9 * * *' },
+      jobId: 'check-pledge-reminders',
+      removeOnComplete: true,
+    }
+  );
+
+  // Summarize stale conversations — every 30 minutes
+  await queues.ai.add(
+    'summarize-stale-conversations',
+    {},
+    {
+      repeat: { cron: '*/30 * * * *' },
+      jobId: 'summarize-stale-conversations',
+      removeOnComplete: true,
+    }
+  );
+
+  // Anomaly detection — every hour
+  await queues.ai.add(
+    'detect-anomalies',
+    {},
+    {
+      repeat: { cron: '0 * * * *' },
+      jobId: 'detect-anomalies',
+      removeOnComplete: true,
+    }
+  );
+
+  // Opportunity detection — daily at 4:00 AM UTC
+  await queues.ai.add(
+    'detect-opportunities',
+    {},
+    {
+      repeat: { cron: '0 4 * * *' },
+      jobId: 'detect-opportunities',
+      removeOnComplete: true,
+    }
+  );
+
+  // Clean expired alerts — daily at 5:00 AM UTC
+  await queues.ai.add(
+    'clean-expired-alerts',
+    {},
+    {
+      repeat: { cron: '0 5 * * *' },
+      jobId: 'clean-expired-alerts',
+      removeOnComplete: true,
+    }
+  );
+
   // AI insight generation — daily at 6:00 AM UTC
   await queues.ai.add(
     'generate-insights',
@@ -109,6 +175,17 @@ export async function initializeScheduledJobs(): Promise<void> {
     }
   );
 
+  // Resume paused playbook runs — every 5 minutes
+  await queues.workflows.add(
+    'resume-playbook-runs',
+    {},
+    {
+      repeat: { cron: '*/5 * * * *' },
+      jobId: 'resume-playbook-runs',
+      removeOnComplete: true,
+    }
+  );
+
   // Nightly signal computation — 3:00 AM UTC
   const existingAnalyticsJobs = await queues.analytics.getRepeatableJobs();
   for (const job of existingAnalyticsJobs) {
@@ -121,6 +198,17 @@ export async function initializeScheduledJobs(): Promise<void> {
     {
       repeat: { cron: '0 3 * * *' },
       jobId: 'nightly-signal-computation',
+      removeOnComplete: true,
+    }
+  );
+
+  // Scoring pipeline — 3:30 AM UTC (after nightly signal computation)
+  await queues.ai.add(
+    'run-scoring-pipeline',
+    {},
+    {
+      repeat: { cron: '30 3 * * *' },
+      jobId: 'run-scoring-pipeline',
       removeOnComplete: true,
     }
   );
@@ -143,6 +231,28 @@ export async function initializeScheduledJobs(): Promise<void> {
     {
       repeat: { cron: '*/15 * * * *' },
       jobId: 'check-event-lifecycle',
+      removeOnComplete: true,
+    }
+  );
+
+  // Relationship graph building — daily at 4:30 AM UTC
+  await queues.analytics.add(
+    'build-relationships',
+    {},
+    {
+      repeat: { cron: '30 4 * * *' },
+      jobId: 'build-relationships',
+      removeOnComplete: true,
+    }
+  );
+
+  // Goal snapshot computation — daily at 6:30 AM UTC
+  await queues.ai.add(
+    'compute-goal-snapshots',
+    {},
+    {
+      repeat: { cron: '30 6 * * *' },
+      jobId: 'compute-goal-snapshots',
       removeOnComplete: true,
     }
   );

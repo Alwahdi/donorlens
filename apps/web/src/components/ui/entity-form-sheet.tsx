@@ -30,7 +30,7 @@ export function EntityFormSheet({
   const formId = useId();
 
   return (
-    <SidePanel open={open} onClose={onClose} width={340} showToggle>
+    <SidePanel open={open} onClose={onClose} width={340} showToggle mode="overlay">
       {/* Header */}
       <div className="shrink-0 border-b border-border/60 px-5 py-4">
         <h2 className="text-[15px] font-semibold">{title}</h2>
@@ -45,7 +45,7 @@ export function EntityFormSheet({
       </div>
 
       {/* Footer */}
-      <div className="shrink-0 border-t border-border/60 px-5 py-4 pb-16 flex items-center justify-end gap-2">
+      <div className="shrink-0 border-t border-border/60 px-5 py-4 flex items-center justify-end gap-2">
         <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={isSubmitting}>
           Cancel
         </Button>

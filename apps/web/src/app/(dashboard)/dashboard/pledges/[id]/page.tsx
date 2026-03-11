@@ -20,7 +20,9 @@ import {
   Clock,
   XCircle,
   CreditCard,
+  ExternalLink,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { formatCurrency, formatDate } from '@/lib/format';
 import { cn } from '@dl/ui/lib/utils';
 import { AgentDots } from '@/components/ui/agent-loader';
@@ -103,7 +105,7 @@ export default function PledgeDetailPage({ params }: { params: Promise<{ id: str
   const router = useRouter();
 
   const { data: pledge, isLoading, isError } = usePledgeQuery(id);
-  const { recordPayment } = usePledgeMutations();
+  const { recordPayment, generatePortalLink } = usePledgeMutations();
 
   if (isLoading) {
     return (
@@ -278,6 +280,29 @@ export default function PledgeDetailPage({ params }: { params: Promise<{ id: str
                 )}
               </div>
             </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0 sm:mt-1">
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5 text-[12px]"
+              disabled={generatePortalLink.isPending}
+              onClick={async () => {
+                try {
+                  const result = await generatePortalLink.mutateAsync(id);
+                  if (result?.token) {
+                    const url = `${window.location.origin}/portal/pledge/${result.token}`;
+                    await navigator.clipboard.writeText(url);
+                    toast.success('Portal link copied to clipboard');
+                  }
+                } catch {
+                  toast.error('Failed to generate portal link');
+                }
+              }}
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              {generatePortalLink.isPending ? 'Generating...' : 'Copy Portal Link'}
+            </Button>
           </div>
         </motion.div>
 

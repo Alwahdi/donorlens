@@ -13,6 +13,7 @@ import { anthropic } from '../../../infrastructure/ai/providers/anthropic.js';
 import { logger } from '../../../infrastructure/observability/logger.js';
 import { cache } from '../../../infrastructure/cache/index.js';
 import { createHash } from 'crypto';
+import * as prefRepo from '../../ai-intelligence/repositories/preference.repository.js';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -86,11 +87,39 @@ export async function generateContent(
   const tone = request.tone ?? 'professional';
   const toneInstruction = TONE_INSTRUCTIONS[tone] ?? TONE_INSTRUCTIONS.professional;
 
+  let voiceInstruction = '';
+  try {
+    const prefs = await prefRepo.getPreferences(tenant.organizationId);
+    const voicePref = prefs.find(
+      (p: any) => (p.preferenceKey ?? p.preference_key) === 'voice_profile'
+    );
+    if (voicePref) {
+      const vp =
+        typeof voicePref.preferenceValue === 'string'
+          ? JSON.parse(voicePref.preferenceValue)
+          : (voicePref.preferenceValue ?? voicePref.preference_value);
+      if (vp) {
+        const parts = [
+          `\n\n## Organization Voice Profile`,
+          `Tone: ${vp.tone}, Formality: ${vp.formality}`,
+          `Average sentence length: ${vp.avgSentenceLength} words`,
+        ];
+        if (vp.brandPhrases?.length > 0) {
+          parts.push(`Brand phrases to use: ${vp.brandPhrases.join(', ')}`);
+        }
+        parts.push('Match this communication style.');
+        voiceInstruction = parts.join('\n');
+      }
+    }
+  } catch {
+    // Non-fatal
+  }
+
   const numVariants = Math.min(request.variants ?? 1, 3);
   const temperatures = [0.7, 0.8, 0.9];
 
   const variantPromises = Array.from({ length: numVariants }, (_, i) =>
-    polishWithHaiku(scrubbedDraft, recipe.polishPrompt!, toneInstruction, {
+    polishWithHaiku(scrubbedDraft, recipe.polishPrompt!, toneInstruction + voiceInstruction, {
       temperature: temperatures[i] ?? 0.7,
       maxTokens: recipe.maxTokens ?? 200,
     })

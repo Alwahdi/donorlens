@@ -50,7 +50,10 @@ export interface BriefingNudge {
     | 'campaign_ending'
     | 'giving_spike'
     | 'milestone'
-    | 'segment_opportunity';
+    | 'segment_opportunity'
+    | 'high_churn_risk'
+    | 'campaign_at_risk'
+    | 'upgrade_opportunity';
   severity: 'info' | 'warning' | 'opportunity';
   title: string;
   description: string;

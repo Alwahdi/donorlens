@@ -8,14 +8,27 @@ export const createDonationSchema = z.object({
   donorName: z.string().min(1, 'Donor name is required').max(255),
   amount: z.coerce.number().positive().max(99_999_999, 'Amount cannot exceed $99,999,999'),
   date: z.string(), // ISO date string
-  paymentMethod: z.enum(['card', 'bank', 'cash', 'check', 'zelle', 'venmo', 'paypal', 'ach', 'stripe_card', 'stripe_ach']),
+  paymentMethod: z.enum([
+    'card',
+    'bank',
+    'cash',
+    'check',
+    'zelle',
+    'venmo',
+    'paypal',
+    'ach',
+    'stripe_card',
+    'stripe_ach',
+  ]),
   campaign: z.string().optional(),
   notes: z.string().optional(),
   isRecurring: z.boolean().optional(),
   recurringFrequency: z.enum(['monthly', 'quarterly', 'annually']).optional(),
 });
 
-export const updateDonationSchema = createDonationSchema.partial();
+export const updateDonationSchema = createDonationSchema.partial().extend({
+  status: z.enum(['completed', 'pending', 'failed', 'refunded']).optional(),
+});
 
 export const donationFiltersSchema = z.object({
   page: z.number().int().min(1).default(1),

@@ -37,6 +37,11 @@ export const pledgeFiltersSchema = z.object({
   schedule: z.enum(['one_time', 'monthly', 'quarterly', 'annual']).optional(),
 });
 
+export const portalRecordPaymentSchema = z.object({
+  installmentId: z.string().uuid(),
+  amount: z.coerce.number().positive(),
+});
+
 export type CreatePledgeDto = z.infer<typeof createPledgeSchema>;
 export type UpdatePledgeDto = z.infer<typeof updatePledgeSchema>;
 export type RecordPledgePaymentDto = z.infer<typeof recordPledgePaymentSchema>;

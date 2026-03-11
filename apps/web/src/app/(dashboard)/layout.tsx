@@ -9,7 +9,6 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
 import { AppShell } from '@/components/layout/AppShell';
 import { OnboardingGuard } from '@/components/onboarding/OnboardingGuard';
 import { VerificationBanner } from '@/components/onboarding/VerificationBanner';
@@ -17,19 +16,14 @@ import { AppUpdatesModal } from '@/components/updates/AppUpdatesModal';
 import { useCurrentUser } from '@/hooks/useAuth';
 
 function DashboardWithBanner({ children }: { children: React.ReactNode }) {
-  const { data: user } = useCurrentUser();
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const { data: user, isLoading } = useCurrentUser();
 
-  const verificationStatus = user?.verificationStatus ?? 'unverified';
+  const verificationStatus = user?.verificationStatus ?? 'verified';
+  const showBanner = !isLoading && user && verificationStatus !== 'verified';
 
   return (
     <AppShell
-      verificationBanner={
-        mounted && verificationStatus !== 'verified' ? (
-          <VerificationBanner status={verificationStatus} />
-        ) : null
-      }
+      verificationBanner={showBanner ? <VerificationBanner status={verificationStatus} /> : null}
     >
       {children}
       <AppUpdatesModal />

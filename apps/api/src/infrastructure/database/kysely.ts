@@ -151,6 +151,24 @@ export interface Database {
 
   // Saved Views
   saved_views: SavedViewRow;
+
+  // Uploads
+  uploads: UploadRow;
+
+  // Proactive Alerts
+  donix_alerts: DonixAlertRow;
+
+  // Predictive Scoring
+  donor_scores: DonorScoreRow;
+  campaign_predictions: CampaignPredictionRow;
+
+  // Fundraising Goals
+  fundraising_goals: FundraisingGoalRow;
+  goal_snapshots: GoalSnapshotRow;
+
+  // Playbooks
+  playbooks: PlaybookRow;
+  playbook_runs: PlaybookRunRow;
 }
 
 export interface NotificationRow {
@@ -998,34 +1016,46 @@ export interface OfflinePaymentReportRow {
 export interface RecurringDonationSubscriptionRow {
   id: Generated<string>;
   organization_id: string;
-  contact_id: string;
-  donation_id: string | null;
-  stripe_subscription_id: string | null;
+  contact_id: string | null;
+  campaign_id: string | null;
+  stripe_subscription_id: string;
+  stripe_customer_id: string;
+  stripe_account_id: string;
+  stripe_price_id: string | null;
   amount_cents: number;
   currency: Generated<string>;
   frequency: string;
   status: Generated<string>;
-  next_payment_date: Date | null;
-  last_payment_date: Date | null;
+  current_period_start: Date | null;
+  current_period_end: Date | null;
+  next_billing_date: Date | null;
   retry_count: Generated<number>;
-  dunning_stage: Generated<string>;
+  last_failure_at: Date | null;
+  last_failure_code: string | null;
+  last_failure_message: string | null;
+  dunning_stage: string | null;
+  dunning_started_at: Date | null;
+  paused_at: Date | null;
+  resume_at: Date | null;
+  cancel_at_period_end: Generated<boolean>;
+  canceled_at: Date | null;
+  cancellation_reason: string | null;
+  donor_email: string | null;
+  donor_name: string | null;
   portal_token_hash: string | null;
   portal_token_expires_at: Date | null;
-  paused_at: Date | null;
-  canceled_at: Date | null;
-  cancel_reason: string | null;
-  created_by: string | null;
+  total_collected_cents: Generated<number>;
+  total_payments: Generated<number>;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
 }
 
 export interface DunningEventRow {
   id: Generated<string>;
-  subscription_id: string;
+  recurring_subscription_id: string;
+  organization_id: string;
   event_type: string;
-  retry_number: number | null;
-  email_sent: Generated<boolean>;
-  notes: string | null;
+  metadata: Generated<Record<string, any>>;
   created_at: Generated<Date>;
 }
 
@@ -1110,6 +1140,8 @@ export interface PledgeRow {
   end_date: string | null;
   notes: string | null;
   reminder_days_before: Generated<number>;
+  portal_token_hash: string | null;
+  portal_token_expires_at: Date | null;
   created_by: string | null;
   updated_by: string | null;
   created_at: Generated<Date>;
@@ -1192,6 +1224,127 @@ export interface MatchingGiftRequestRow {
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
   deleted_at: Date | null;
+}
+
+export interface UploadRow {
+  id: Generated<string>;
+  organization_id: string;
+  uploaded_by: string;
+  original_filename: string;
+  storage_key: string;
+  thumbnail_key: string | null;
+  mime_type: string;
+  file_size: number;
+  width: number | null;
+  height: number | null;
+  purpose: string | null;
+  entity_id: string | null;
+  created_at: Generated<Date>;
+  deleted_at: Date | null;
+}
+
+export interface DonixAlertRow {
+  id: Generated<string>;
+  organization_id: string;
+  alert_type: string;
+  severity: string;
+  title: string;
+  description: string;
+  entity_type: string | null;
+  entity_id: string | null;
+  suggested_action: Record<string, any> | null;
+  is_read: Generated<boolean>;
+  is_dismissed: Generated<boolean>;
+  created_at: Generated<Date>;
+  expires_at: Date | null;
+}
+
+export interface DonorScoreRow {
+  id: Generated<string>;
+  organization_id: string;
+  contact_id: string;
+  churn_risk: number;
+  giving_capacity: number;
+  upgrade_likelihood: number;
+  optimal_contact_day: number | null;
+  optimal_contact_hour: number | null;
+  score_factors: Record<string, any>;
+  computed_at: Generated<Date>;
+}
+
+export interface CampaignPredictionRow {
+  id: Generated<string>;
+  organization_id: string;
+  campaign_id: string;
+  predicted_total: number;
+  success_probability: number;
+  pace_score: number;
+  risk_factors: any[];
+  computed_at: Generated<Date>;
+}
+
+// ── Fundraising Goals Row Types ───────────────────────────────────────────────
+
+export interface FundraisingGoalRow {
+  id: Generated<string>;
+  organization_id: string;
+  name: string;
+  goal_type: string;
+  metric: string;
+  target_value: number;
+  current_value: Generated<number>;
+  start_date: string;
+  end_date: string;
+  campaign_id: string | null;
+  milestones: Generated<any[]>;
+  status: Generated<string>;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface GoalSnapshotRow {
+  id: Generated<string>;
+  goal_id: string;
+  organization_id: string;
+  current_value: number;
+  pace_score: Generated<number>;
+  projected_value: Generated<number>;
+  ai_commentary: string | null;
+  snapshot_date: string;
+  created_at: Generated<Date>;
+}
+
+// ── Playbook Row Types ────────────────────────────────────────────────────────
+
+export interface PlaybookRow {
+  id: Generated<string>;
+  organization_id: string | null;
+  name: string;
+  description: string | null;
+  category: string;
+  trigger_conditions: Generated<Record<string, any>>;
+  steps: Generated<any[]>;
+  is_template: Generated<boolean>;
+  approval_required: Generated<boolean>;
+  success_metric: string | null;
+  run_count: Generated<number>;
+  success_count: Generated<number>;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface PlaybookRunRow {
+  id: Generated<string>;
+  organization_id: string;
+  playbook_id: string;
+  status: Generated<string>;
+  triggered_by: string | null;
+  contact_ids: Generated<string[]>;
+  current_step: Generated<number>;
+  step_results: Generated<any[]>;
+  started_at: Date | null;
+  completed_at: Date | null;
+  created_at: Generated<Date>;
 }
 
 // Initialize Kysely with connection pool

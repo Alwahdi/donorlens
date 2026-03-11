@@ -146,9 +146,21 @@ export default function DonorsPage() {
   const { can } = usePermissions();
   const canCreate = can(Permission.CONTACT_CREATE);
 
-  const actionDeps = useActionDeps({ mutations: { remove } });
-  const { sheetState } = actionDeps;
+  const rawActionDeps = useActionDeps({ mutations: { remove } });
+  const { sheetState } = rawActionDeps;
   const { forRow, forBulk } = useActions(donorCapabilities);
+
+  // Wrap openSheet so it also closes the profile panel (prevents two panels stacking)
+  const actionDeps = useMemo(
+    () => ({
+      ...rawActionDeps,
+      openSheet: (id: string, data?: unknown) => {
+        setPanelOpen(false);
+        sheetState.openSheet(id, data);
+      },
+    }),
+    [rawActionDeps, sheetState]
+  );
 
   const rowActions = useMemo(() => forRow(actionDeps), [forRow, actionDeps]);
   const bulkActions = useMemo(() => forBulk(actionDeps), [forBulk, actionDeps]);
@@ -404,7 +416,13 @@ export default function DonorsPage() {
             <p className="mt-0.5 text-[13px] text-muted-foreground">{portfolio.headline}</p>
           </div>
           {canCreate && (
-            <Button size="sm" onClick={() => sheetState.openSheet('add-donor')}>
+            <Button
+              size="sm"
+              onClick={() => {
+                setPanelOpen(false);
+                sheetState.openSheet('add-donor');
+              }}
+            >
               <Plus className="mr-1.5 h-3.5 w-3.5" />
               Add Donor
             </Button>
@@ -432,6 +450,8 @@ export default function DonorsPage() {
             onRenameView={handleRenameView}
             pagination={{ pageIndex: 0, pageSize: 10, pageSizeOptions: [10, 20, 50] }}
             onRowClick={(d) => {
+              sheetState.closeSheet('add-donor');
+              sheetState.closeSheet('log-interaction');
               setPeekDonor(d);
               setPanelOpen(true);
             }}

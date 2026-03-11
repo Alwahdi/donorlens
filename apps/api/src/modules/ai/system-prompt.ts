@@ -19,8 +19,28 @@ export const TOOL_LABELS: Record<string, string> = {
   analyze_event: 'Analyze Event',
   get_event_details: 'Get Event Details',
   create_task: 'Create Task',
+  get_donor_insights: 'Get Donor Insights',
+  log_interaction: 'Log Interaction',
+  semantic_search: 'Searching Memory',
+  recall_conversations: 'Recalling Conversations',
   ask_user: 'Asking for Clarification',
   mark_complete: 'Task Complete',
+  get_donor_score: 'Get Donor Score',
+  get_campaign_prediction: 'Get Campaign Prediction',
+  get_recent_alerts: 'Get Recent Alerts',
+  dismiss_alert: 'Dismiss Alert',
+  explore_data: 'Querying Data',
+  suggest_playbook: 'Suggesting Playbook',
+  run_playbook: 'Running Playbook',
+  list_pending_playbooks: 'Listing Pending Playbooks',
+  approve_playbook: 'Approving Playbook',
+  list_goals: 'List Goals',
+  create_goal: 'Create Goal',
+  get_goal_progress: 'Get Goal Progress',
+  goal_what_if: 'Goal What-If Scenario',
+  get_entity_relationships: 'Get Relationships',
+  find_connections: 'Find Connections',
+  get_influence_map: 'Get Influence Map',
 };
 
 const SYSTEM_PROMPT = `You are Donix, a CRM co-pilot for nonprofit fundraising teams using DonorLens. You help with donor management, campaigns, events, donations, emails, tasks, and segments — nothing else.
@@ -114,6 +134,7 @@ export async function buildSystemPrompt(context?: {
   entityType?: string;
   entityId?: string;
   organizationId?: string;
+  memorySnippets?: Array<{ source: string; content: string }>;
 }): Promise<string> {
   let prompt = SYSTEM_PROMPT;
 
@@ -127,6 +148,11 @@ export async function buildSystemPrompt(context?: {
     } catch {
       // Non-fatal: use base prompt if personalization fails
     }
+  }
+
+  if (context?.memorySnippets && context.memorySnippets.length > 0) {
+    const snippetLines = context.memorySnippets.map((s) => `- [${s.source}] ${s.content}`);
+    prompt += `\n\n## Relevant Context\nThe following information was retrieved from organizational memory and may be relevant:\n${snippetLines.join('\n')}\nUse this context to inform your responses but always verify with tools when needed.`;
   }
 
   if (!context?.pagePath && !context?.entityType) {

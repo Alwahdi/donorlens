@@ -1,7 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { pledgeApi } from '../api/pledges.js';
 import { pledgeKeys } from './usePledgeQuery.js';
-import type { CreatePledgeInput, UpdatePledgeInput, RecordPledgePaymentInput } from '../types/pledges.js';
+import type {
+  CreatePledgeInput,
+  UpdatePledgeInput,
+  RecordPledgePaymentInput,
+} from '../types/pledges.js';
 
 export function usePledgeMutations() {
   const queryClient = useQueryClient();
@@ -38,5 +42,9 @@ export function usePledgeMutations() {
     },
   });
 
-  return { create, update, remove, recordPayment };
+  const generatePortalLink = useMutation({
+    mutationFn: (id: string) => pledgeApi.generatePortalLink(id),
+  });
+
+  return { create, update, remove, recordPayment, generatePortalLink };
 }

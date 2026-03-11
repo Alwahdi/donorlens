@@ -17,6 +17,7 @@ import {
 import { toast } from 'sonner';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
+import { ImageUpload } from '@/components/ui/image-upload';
 import { Button } from '@dl/ui/components/ui/button';
 import { Input } from '@dl/ui/components/ui/input';
 import { Label } from '@dl/ui/components/ui/label';
@@ -533,70 +534,37 @@ export default function BrandingSettingsPage() {
 
             <div className="grid gap-5 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="logo-url">Logo URL</Label>
-                <Input
-                  id="logo-url"
-                  value={branding.logoUrl ?? ''}
-                  onChange={(e) => update({ logoUrl: e.target.value })}
-                  placeholder="https://example.com/logo.png"
+                <Label>Logo</Label>
+                <ImageUpload
+                  value={branding.logoUrl}
+                  onChange={(url) => update({ logoUrl: url ?? '' })}
+                  purpose="branding_logo"
+                  aspectRatio="1/1"
+                  compact
                 />
-                {branding.logoUrl && (
-                  <div className="mt-2 h-12 w-12 rounded border overflow-hidden bg-muted">
-                    <img
-                      src={branding.logoUrl}
-                      alt="Logo preview"
-                      className="h-full w-full object-cover"
-                      onError={(e: React.SyntheticEvent<HTMLImageElement>) => {
-                        e.currentTarget.style.display = 'none';
-                      }}
-                    />
-                  </div>
-                )}
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="favicon-url">Favicon URL</Label>
-                <Input
-                  id="favicon-url"
-                  value={branding.faviconUrl ?? ''}
-                  onChange={(e) => update({ faviconUrl: e.target.value })}
-                  placeholder="https://example.com/favicon.ico"
+                <Label>Favicon</Label>
+                <ImageUpload
+                  value={branding.faviconUrl}
+                  onChange={(url) => update({ faviconUrl: url ?? '' })}
+                  purpose="branding_favicon"
+                  aspectRatio="1/1"
+                  compact
                 />
-                {branding.faviconUrl && (
-                  <div className="mt-2 h-8 w-8 rounded border overflow-hidden bg-muted">
-                    <img
-                      src={branding.faviconUrl}
-                      alt="Favicon preview"
-                      className="h-full w-full object-cover"
-                      onError={(e: React.SyntheticEvent<HTMLImageElement>) => {
-                        e.currentTarget.style.display = 'none';
-                      }}
-                    />
-                  </div>
-                )}
               </div>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="cover-url">Default Cover Image URL</Label>
-              <Input
-                id="cover-url"
-                value={branding.coverImageUrl ?? ''}
-                onChange={(e) => update({ coverImageUrl: e.target.value })}
-                placeholder="https://example.com/cover.jpg"
+              <Label>Default Cover Image</Label>
+              <ImageUpload
+                value={branding.coverImageUrl}
+                onChange={(url) => update({ coverImageUrl: url ?? '' })}
+                purpose="branding_cover"
+                aspectRatio="16/9"
+                placeholder="Drop a cover image or click to browse"
               />
-              {branding.coverImageUrl && (
-                <div className="mt-2 h-24 w-full max-w-sm rounded border overflow-hidden bg-muted">
-                  <img
-                    src={branding.coverImageUrl}
-                    alt="Cover preview"
-                    className="h-full w-full object-cover"
-                    onError={(e: React.SyntheticEvent<HTMLImageElement>) => {
-                      e.currentTarget.style.display = 'none';
-                    }}
-                  />
-                </div>
-              )}
             </div>
           </motion.div>
 

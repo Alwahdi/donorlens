@@ -170,6 +170,35 @@ export class PledgeRepository {
     return totalPaid;
   }
 
+  async findByPortalTokenHash(tokenHash: string) {
+    const pledge = await db
+      .selectFrom('pledges as p')
+      .leftJoin('contacts as c', 'c.id', 'p.contact_id')
+      .leftJoin('campaigns as camp', 'camp.id', 'p.campaign_id')
+      .selectAll('p')
+      .select(['c.first_name', 'c.last_name', 'c.email', 'camp.name as campaign_name'] as any)
+      .select(
+        sql<number>`case when p.total_amount > 0 then round((p.paid_amount / p.total_amount * 100)::numeric, 1) else 0 end`.as(
+          'fulfillment_pct'
+        )
+      )
+      .where('p.portal_token_hash', '=', tokenHash)
+      .where('p.portal_token_expires_at', '>', new Date())
+      .where('p.deleted_at', 'is', null)
+      .executeTakeFirst();
+
+    if (!pledge) return null;
+
+    const installments = await db
+      .selectFrom('pledge_installments')
+      .selectAll()
+      .where('pledge_id', '=', (pledge as any).id)
+      .orderBy('due_date', 'asc')
+      .execute();
+
+    return { ...pledge, installments };
+  }
+
   async getStats(organizationId: string) {
     const result = await db
       .selectFrom('pledges')

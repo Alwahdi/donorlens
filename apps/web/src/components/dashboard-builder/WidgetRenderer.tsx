@@ -54,6 +54,9 @@ const AIExperimentStatusWidget = lazy(() =>
     default: m.AIExperimentStatusWidget,
   }))
 );
+const PledgesWidget = lazy(() =>
+  import('./widgets/PledgesWidget').then((m) => ({ default: m.PledgesWidget }))
+);
 
 const WIDGET_MAP: Record<WidgetType, ComponentType<any>> = {
   'kpi-revenue': () => <KpiWidget type="kpi-revenue" />,
@@ -74,6 +77,7 @@ const WIDGET_MAP: Record<WidgetType, ComponentType<any>> = {
   'ai-attribution-revenue': AIAttributionRevenueWidget,
   'ai-feedback-summary': AIFeedbackSummaryWidget,
   'ai-experiment-status': AIExperimentStatusWidget,
+  pledges: PledgesWidget,
 };
 
 export function WidgetRenderer({ type }: { type: WidgetType }) {

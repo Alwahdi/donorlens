@@ -30,6 +30,9 @@ import {
   ChevronRight,
   Send,
   Terminal,
+  Database,
+  Target,
+  Play,
 } from 'lucide-react';
 import { useInsightUnreadCountQuery } from '@dl/api';
 
@@ -69,6 +72,7 @@ const MAIN_NAV: NavEntry[] = [
       { label: 'Donations', href: '/dashboard/donations', icon: CreditCard },
       { label: 'Pledges', href: '/dashboard/pledges', icon: HandCoins },
       { label: 'Campaigns', href: '/dashboard/campaigns', icon: Megaphone },
+      { label: 'Goals', href: '/dashboard/goals', icon: Target },
     ],
   },
   {
@@ -81,6 +85,8 @@ const MAIN_NAV: NavEntry[] = [
   },
   { label: 'Reports', href: '/dashboard/reports', icon: BarChart3 },
   { label: 'AI Analytics', href: '/dashboard/ai-analytics', icon: Sparkles },
+  { label: 'Playbooks', href: '/dashboard/playbooks', icon: Play },
+  { label: 'Data Explorer', href: '/dashboard/data-explorer', icon: Database },
   { label: 'Command Center', href: '/dashboard/command-center', icon: Terminal },
 ];
 

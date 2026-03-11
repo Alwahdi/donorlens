@@ -52,6 +52,15 @@ export async function initializeJobWorkers(): Promise<void> {
   await import('./ontology/jobs/compute-signals.worker.js');
   await import('./jobs/workers/outbox-poller.worker.js');
   await import('./jobs/workers/insight-generator.worker.js');
+  await import('./jobs/workers/pledge-overdue.worker.js');
+  await import('./jobs/workers/pledge-reminder.worker.js');
+  await import('./jobs/workers/proactive-alerts.worker.js');
+  await import('./jobs/workers/run-playbook.worker.js');
+  await import('./jobs/workers/compute-goal-snapshots.worker.js');
+  await import('./jobs/workers/summarize-conversation.worker.js');
+  await import('./jobs/workers/summarize-stale-conversations.worker.js');
+  await import('./jobs/workers/run-scoring-pipeline.worker.js');
+  await import('./jobs/workers/build-relationships.worker.js');
 
   // Initialize scheduled/repeatable jobs
   const { initializeScheduledJobs } = await import('./jobs/scheduled-jobs.js');

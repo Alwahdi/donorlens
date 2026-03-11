@@ -38,12 +38,15 @@ export { brandingApi } from './api/branding';
 export { recurringDonationApi, donorPortalApi } from './api/recurring-donations';
 export { formApi, publicFormApi } from './api/forms';
 export { taxReceiptApi } from './api/tax-receipts';
-export { pledgeApi } from './api/pledges';
+export { pledgeApi, pledgePortalApi } from './api/pledges';
 export { matchingGiftApi, publicMatchingGiftApi } from './api/matching-gifts';
 export { savedViewApi } from './api/saved-views';
+export { uploadApi } from './api/uploads';
 export { contentAssistApi } from './api/content-assist';
 export { aiAnalyticsApi } from './api/ai-analytics';
 export { aiIntelligenceApi } from './api/ai-intelligence';
+export { dataExplorerApi } from './api/data-explorer';
+export { goalApi } from './api/goals';
 
 // Query Hooks
 export * from './hooks/useDashboardQuery';
@@ -102,12 +105,17 @@ export * from './hooks/useTaxReceiptMutations';
 export * from './hooks/usePledgeMutations';
 export * from './hooks/useMatchingGiftMutations';
 export * from './hooks/useSavedViewMutations';
+export * from './hooks/useUploadMutations';
 export * from './hooks/useContentAssistQuery';
 export * from './hooks/useContentAssistMutations';
 export * from './hooks/useAIAnalyticsQuery';
 export * from './hooks/useAIAnalyticsMutations';
 export * from './hooks/useAIIntelligenceQuery';
 export * from './hooks/useAIIntelligenceMutations';
+export * from './hooks/useDataExplorerQuery';
+export * from './hooks/useDataExplorerMutations';
+export * from './hooks/useGoalQuery';
+export * from './hooks/useGoalMutations';
 
 // Types
 export * from './types/dashboard';
@@ -137,6 +145,9 @@ export * from './types/tax-receipts';
 export * from './types/pledges';
 export * from './types/matching-gifts';
 export * from './types/saved-views';
+export * from './types/uploads';
 export * from './types/content-assist';
 export * from './types/ai-analytics';
 export * from './types/ai-intelligence';
+export * from './types/data-explorer';
+export * from './types/goals';

@@ -50,6 +50,16 @@ export interface RecurringDonationCanceledEmailPayload {
   unsubscribeUrl?: string;
 }
 
+export interface RecurringDonationSetupEmailPayload {
+  to: string;
+  donorName: string;
+  amount: string;
+  frequency: string;
+  organizationName: string;
+  setupUrl: string;
+  unsubscribeUrl?: string;
+}
+
 export interface RefundIssuedEmailPayload {
   to: string;
   donorName: string;
@@ -271,6 +281,17 @@ export interface EventInvitationEmailPayload {
   unsubscribeUrl?: string;
 }
 
+export interface PledgeReminderEmailPayload {
+  to: string;
+  donorName: string;
+  amount: string;
+  dueDate: string;
+  pledgeTotal: string;
+  organizationName: string;
+  schedule: string;
+  unsubscribeUrl?: string;
+}
+
 export interface OverdueTasksEmailPayload {
   to: string;
   userName: string;
@@ -285,6 +306,7 @@ export type EmailJob =
   | { type: 'payment-failed'; payload: PaymentFailedEmailPayload }
   | { type: 'recurring-donation-failed'; payload: RecurringDonationFailedEmailPayload }
   | { type: 'recurring-donation-canceled'; payload: RecurringDonationCanceledEmailPayload }
+  | { type: 'recurring-donation-setup'; payload: RecurringDonationSetupEmailPayload }
   | { type: 'refund-issued'; payload: RefundIssuedEmailPayload }
   | { type: 'event-registration'; payload: EventRegistrationEmailPayload }
   | { type: 'event-attendee-canceled'; payload: EventAttendeeCanceledEmailPayload }
@@ -311,4 +333,5 @@ export type EmailJob =
   | { type: 'post-event-followup'; payload: PostEventFollowupEmailPayload }
   | { type: 'year-end-tax-receipt'; payload: YearEndTaxReceiptEmailPayload }
   | { type: 'overdue-tasks'; payload: OverdueTasksEmailPayload }
+  | { type: 'pledge-reminder'; payload: PledgeReminderEmailPayload }
   | { type: 'event-invitation'; payload: EventInvitationEmailPayload };

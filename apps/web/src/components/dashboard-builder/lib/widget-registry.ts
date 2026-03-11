@@ -163,6 +163,15 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
     defaultH: 3,
     icon: 'FlaskConical',
   },
+  {
+    type: 'pledges',
+    label: 'Pledges',
+    description: 'Pledge status, fulfillment rate, and overdue count',
+    category: 'kpi',
+    defaultW: 6,
+    defaultH: 2,
+    icon: 'HandCoins',
+  },
 ];
 
 export const DEFAULT_WIDGETS: WidgetInstance[] = [

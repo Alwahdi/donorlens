@@ -24,6 +24,7 @@ import {
 import { cn } from '@dl/ui/lib/utils';
 import { AgentDots } from '@/components/ui/agent-loader';
 import { ContentAssistButton } from '@/components/content-assist';
+import { toast } from 'sonner';
 import { formatCurrency, formatDate } from '@/lib/format';
 import { containerVariants, itemVariants } from '@/lib/motion';
 import { StatCard } from '@/components/ui/stat-card';
@@ -34,6 +35,7 @@ import {
   useYearEndPreviewQuery,
   useBatchStatusQuery,
   useTaxReceiptMutations,
+  taxReceiptApi,
 } from '@dl/api';
 
 export default function TaxReceiptsPage() {
@@ -45,7 +47,7 @@ export default function TaxReceiptsPage() {
   const { data: log = [], isLoading: logLoading } = useReceiptLogQuery({});
   const { data: preview } = useYearEndPreviewQuery(selectedYear);
   const { data: batchStatus } = useBatchStatusQuery(selectedYear, batchId);
-  const { updateSettings, sendReceipt, startBatch } = useTaxReceiptMutations();
+  const { updateSettings, sendReceipt, sendYearEndReceipt, startBatch } = useTaxReceiptMutations();
 
   const [formState, setFormState] = useState<Record<string, string>>({});
 
@@ -372,11 +374,46 @@ export default function TaxReceiptsPage() {
                             </td>
                             <td className="px-4 py-2.5">
                               <div className="flex items-center gap-1">
-                                <Button size="sm" variant="ghost" className="h-7 px-2 text-xs">
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="h-7 px-2 text-xs"
+                                  onClick={async () => {
+                                    try {
+                                      const url = await taxReceiptApi.downloadYearEndReceipt(
+                                        selectedYear,
+                                        d.contactId
+                                      );
+                                      const a = document.createElement('a');
+                                      a.href = url;
+                                      a.download = `year-end-receipt-${selectedYear}-${d.firstName}-${d.lastName}.pdf`;
+                                      a.click();
+                                      URL.revokeObjectURL(url);
+                                    } catch {
+                                      toast.error('Failed to download receipt');
+                                    }
+                                  }}
+                                >
                                   <Download className="mr-1 h-3 w-3" />
                                   PDF
                                 </Button>
-                                <Button size="sm" variant="ghost" className="h-7 px-2 text-xs">
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="h-7 px-2 text-xs"
+                                  onClick={async () => {
+                                    try {
+                                      const result = await sendYearEndReceipt.mutateAsync({
+                                        year: selectedYear,
+                                        contactId: d.contactId,
+                                      });
+                                      toast.success(`Receipt emailed to ${result.sentTo}`);
+                                    } catch (err: any) {
+                                      toast.error(err?.message || 'Failed to send receipt');
+                                    }
+                                  }}
+                                  disabled={sendYearEndReceipt.isPending}
+                                >
                                   <Send className="mr-1 h-3 w-3" />
                                   Email
                                 </Button>

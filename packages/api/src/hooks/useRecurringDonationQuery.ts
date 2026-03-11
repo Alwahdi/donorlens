@@ -1,6 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { recurringDonationApi } from '../api/recurring-donations.js';
-import type { RecurringDonation, RecurringDonationFilters, RecurringDonationMetrics } from '../types/recurring-donations.js';
+import { recurringDonationApi, donorPortalApi } from '../api/recurring-donations.js';
+import type {
+  RecurringDonation,
+  RecurringDonationFilters,
+  RecurringDonationMetrics,
+  PortalSubscription,
+} from '../types/recurring-donations.js';
 
 export const recurringDonationKeys = {
   all: ['recurring-donations'] as const,
@@ -33,5 +38,13 @@ export function useRecurringDonationMetricsQuery() {
     queryKey: recurringDonationKeys.metrics(),
     queryFn: () => recurringDonationApi.getMetrics(),
     staleTime: 120_000,
+  });
+}
+
+export function useDonorPortalQuery(token: string) {
+  return useQuery<PortalSubscription>({
+    queryKey: ['donor-portal', token],
+    queryFn: () => donorPortalApi.getSubscription(token),
+    enabled: !!token,
   });
 }

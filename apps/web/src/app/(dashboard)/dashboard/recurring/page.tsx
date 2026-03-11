@@ -3,6 +3,7 @@
 import { useState, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
+import { toast } from 'sonner';
 import {
   DataTable,
   Button,
@@ -18,11 +19,13 @@ import {
   MoreHorizontal,
   Pause,
   Play,
+  Plus,
   RotateCcw,
   ExternalLink,
   CalendarClock,
   XCircle,
   AlertTriangle,
+  Mail,
 } from 'lucide-react';
 import { StatCard } from '@/components/ui/stat-card';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -33,33 +36,11 @@ import {
   useRecurringDonationListQuery,
   useRecurringDonationMetricsQuery,
   useRecurringDonationMutations,
+  type RecurringDonation,
+  type RecurringDonationStatus,
 } from '@dl/api';
-
-type RecurringDonationStatus = 'active' | 'paused' | 'canceled' | 'past_due' | 'failed';
-
-interface RecurringDonation {
-  id: string;
-  organizationId: string;
-  contactId: string;
-  donationId: string;
-  stripeSubscriptionId: string;
-  amountCents: number;
-  currency: string;
-  frequency: string;
-  status: RecurringDonationStatus;
-  nextPaymentDate: string | null;
-  lastPaymentDate: string | null;
-  retryCount: number;
-  dunningStage: string | null;
-  pausedAt: string | null;
-  canceledAt: string | null;
-  cancelReason: string | null;
-  createdAt: string;
-  updatedAt: string;
-  firstName?: string;
-  lastName?: string;
-  email?: string;
-}
+import { CreateRecurringDonationSheet } from '@/components/recurring/CreateRecurringDonationSheet';
+import { SendSetupEmailDialog } from '@/components/recurring/SendSetupEmailDialog';
 
 const STATUS_CONFIG: Record<
   RecurringDonationStatus,
@@ -85,8 +66,13 @@ const STATUS_CONFIG: Record<
     dot: 'bg-red-500',
     badge: 'bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/20',
   },
-  failed: {
-    label: 'Failed',
+  incomplete: {
+    label: 'Incomplete',
+    dot: 'bg-orange-500',
+    badge: 'bg-orange-500/10 text-orange-700 dark:text-orange-400 border-orange-500/20',
+  },
+  unpaid: {
+    label: 'Unpaid',
     dot: 'bg-red-500',
     badge: 'bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/20',
   },
@@ -101,9 +87,10 @@ const FREQUENCY_LABELS: Record<string, string> = {
 
 const DUNNING_LABELS: Record<string, { label: string; cls: string }> = {
   none: { label: 'None', cls: 'text-muted-foreground' },
-  reminder_1: { label: 'Reminder 1', cls: 'text-amber-600 dark:text-amber-400' },
-  reminder_2: { label: 'Reminder 2', cls: 'text-orange-600 dark:text-orange-400' },
+  gentle_reminder: { label: 'Gentle Reminder', cls: 'text-amber-600 dark:text-amber-400' },
+  urgent: { label: 'Urgent', cls: 'text-orange-600 dark:text-orange-400' },
   final_notice: { label: 'Final Notice', cls: 'text-red-600 dark:text-red-400' },
+  canceled: { label: 'Canceled', cls: 'text-red-600 dark:text-red-400' },
 };
 
 const AVATAR_COLORS = [
@@ -131,42 +118,35 @@ export default function RecurringDonationsPage() {
   const router = useRouter();
   const [globalFilter, setGlobalFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState<RecurringDonationStatus | 'all'>('all');
+  const [showCreate, setShowCreate] = useState(false);
+  const [setupEmailId, setSetupEmailId] = useState<string | null>(null);
+  const [setupEmailAddr, setSetupEmailAddr] = useState('');
 
-  const { data: allDonations = [], isLoading } = useRecurringDonationListQuery(
-    statusFilter === 'all' ? {} : { status: statusFilter },
+  const { data: donations = [], isLoading } = useRecurringDonationListQuery(
+    statusFilter === 'all' ? {} : { status: statusFilter }
   );
   const { data: metrics } = useRecurringDonationMetricsQuery();
   const { retryPayment, pause, resume, cancel, generatePortalLink } =
     useRecurringDonationMutations();
 
-  const donations = allDonations as RecurringDonation[];
+  const handleRetry = useCallback((id: string) => retryPayment.mutate(id), [retryPayment]);
 
-  const handleRetry = useCallback(
-    (id: string) => retryPayment.mutate(id),
-    [retryPayment],
-  );
+  const handlePause = useCallback((id: string) => pause.mutate({ id }), [pause]);
 
-  const handlePause = useCallback(
-    (id: string) => pause.mutate({ id }),
-    [pause],
-  );
+  const handleResume = useCallback((id: string) => resume.mutate(id), [resume]);
 
-  const handleResume = useCallback(
-    (id: string) => resume.mutate(id),
-    [resume],
-  );
-
-  const handleCancel = useCallback(
-    (id: string) => cancel.mutate({ id }),
-    [cancel],
-  );
+  const handleCancel = useCallback((id: string) => cancel.mutate({ id }), [cancel]);
 
   const handlePortalLink = useCallback(
     async (id: string) => {
       const result = await generatePortalLink.mutateAsync(id);
-      if (result?.url) window.open(result.url, '_blank');
+      if (result?.token) {
+        const url = `${window.location.origin}/portal/${result.token}`;
+        await navigator.clipboard.writeText(url);
+        toast.success('Portal link copied to clipboard');
+      }
     },
-    [generatePortalLink],
+    [generatePortalLink]
   );
 
   const columns: ColumnDef<RecurringDonation>[] = useMemo(
@@ -187,7 +167,7 @@ export default function RecurringDonationsPage() {
               <div
                 className={cn(
                   'flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold',
-                  colorCls,
+                  colorCls
                 )}
               >
                 {initials}
@@ -242,7 +222,7 @@ export default function RecurringDonationsPage() {
             <span
               className={cn(
                 'inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-medium',
-                cfg.badge,
+                cfg.badge
               )}
             >
               <span className={cn('h-1.5 w-1.5 rounded-full', cfg.dot)} />
@@ -252,24 +232,24 @@ export default function RecurringDonationsPage() {
         },
       },
       {
-        id: 'nextPayment',
-        accessorFn: (row) => row.nextPaymentDate,
+        id: 'nextBilling',
+        accessorFn: (row) => row.nextBillingDate,
         header: 'Next Payment',
         meta: { type: 'date' as const },
         cell: ({ row }) => (
           <span className="text-[12px] tabular-nums text-foreground">
-            {row.original.nextPaymentDate ? formatDate(row.original.nextPaymentDate) : '—'}
+            {row.original.nextBillingDate ? formatDate(row.original.nextBillingDate) : '—'}
           </span>
         ),
       },
       {
-        id: 'lastPayment',
-        accessorFn: (row) => row.lastPaymentDate,
-        header: 'Last Payment',
+        id: 'periodStart',
+        accessorFn: (row) => row.currentPeriodStart,
+        header: 'Period Start',
         meta: { type: 'date' as const },
         cell: ({ row }) => (
           <span className="text-[12px] tabular-nums text-foreground">
-            {row.original.lastPaymentDate ? formatDate(row.original.lastPaymentDate) : '—'}
+            {row.original.currentPeriodStart ? formatDate(row.original.currentPeriodStart) : '—'}
           </span>
         ),
       },
@@ -320,7 +300,7 @@ export default function RecurringDonationsPage() {
                     Resume
                   </DropdownMenuItem>
                 )}
-                {(d.status === 'past_due' || d.status === 'failed') && (
+                {(d.status === 'past_due' || d.status === 'unpaid') && (
                   <DropdownMenuItem onClick={() => handleRetry(d.id)}>
                     <RotateCcw className="mr-2 h-3.5 w-3.5" />
                     Retry Payment
@@ -329,6 +309,15 @@ export default function RecurringDonationsPage() {
                 <DropdownMenuItem onClick={() => handlePortalLink(d.id)}>
                   <ExternalLink className="mr-2 h-3.5 w-3.5" />
                   Donor Portal Link
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => {
+                    setSetupEmailId(d.id);
+                    setSetupEmailAddr(d.donorEmail ?? d.email ?? '');
+                  }}
+                >
+                  <Mail className="mr-2 h-3.5 w-3.5" />
+                  Send Setup Email
                 </DropdownMenuItem>
                 {d.status !== 'canceled' && (
                   <>
@@ -348,7 +337,7 @@ export default function RecurringDonationsPage() {
         },
       },
     ],
-    [handlePause, handleResume, handleRetry, handleCancel, handlePortalLink],
+    [handlePause, handleResume, handleRetry, handleCancel, handlePortalLink]
   );
 
   const statusCounts = useMemo(() => {
@@ -357,7 +346,8 @@ export default function RecurringDonationsPage() {
       paused: 0,
       canceled: 0,
       past_due: 0,
-      failed: 0,
+      incomplete: 0,
+      unpaid: 0,
     };
     for (const d of donations) {
       counts[d.status] = (counts[d.status] ?? 0) + 1;
@@ -382,50 +372,38 @@ export default function RecurringDonationsPage() {
             Manage subscriptions, track retention, and handle failed payments
           </p>
         </div>
+        <Button size="sm" onClick={() => setShowCreate(true)}>
+          <Plus className="mr-1.5 h-3.5 w-3.5" />
+          New Subscription
+        </Button>
       </motion.div>
 
       {/* Stats */}
-      <motion.div variants={itemVariants} className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <motion.div variants={itemVariants} className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <StatCard
           title="Active Subscriptions"
-          value={metrics?.totalActive ?? 0}
+          value={metrics?.activeCount ?? 0}
           accent="blue"
           delay={0}
         />
         <StatCard
           title="Monthly Recurring"
-          value={formatCurrency((metrics?.totalMrr ?? 0) / 100)}
+          value={formatCurrency((metrics?.mrr ?? 0) / 100)}
           accent="emerald"
           delay={0.05}
         />
-        <StatCard
-          title="Past Due"
-          value={metrics?.totalPastDue ?? 0}
-          accent="amber"
-          delay={0.1}
-        />
-        <StatCard
-          title="Canceled"
-          value={metrics?.totalCanceled ?? 0}
-          accent="slate"
-          delay={0.15}
-        />
-        <StatCard
-          title="Avg Amount"
-          value={formatCurrency((metrics?.avgDonationAmount ?? 0) / 100)}
-          accent="violet"
-          delay={0.2}
-        />
+        <StatCard title="Past Due" value={metrics?.pastDueCount ?? 0} accent="amber" delay={0.1} />
+        <StatCard title="Paused" value={metrics?.pausedCount ?? 0} accent="violet" delay={0.2} />
         <StatCard
           title="Churn Rate"
-          value={`${((metrics?.churnRate ?? 0) * 100).toFixed(1)}%`}
+          value={`${((metrics?.monthlyChurnRate ?? 0) * 100).toFixed(1)}%`}
           accent="red"
           delay={0.25}
         />
       </motion.div>
 
       {/* Past due alert */}
-      {(metrics?.totalPastDue ?? 0) > 0 && (
+      {(metrics?.pastDueCount ?? 0) > 0 && (
         <motion.div variants={itemVariants}>
           <div className="relative overflow-hidden rounded-lg border border-red-500/[0.22] bg-red-500/[0.03] px-4 py-3">
             <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-red-500/[0.06] via-transparent to-transparent" />
@@ -439,7 +417,7 @@ export default function RecurringDonationsPage() {
                 </p>
                 <p className="text-[12px] leading-relaxed text-muted-foreground">
                   <span className="font-semibold text-foreground">
-                    {metrics!.totalPastDue} subscription{metrics!.totalPastDue > 1 ? 's' : ''} past
+                    {metrics!.pastDueCount} subscription{metrics!.pastDueCount > 1 ? 's' : ''} past
                     due
                   </span>{' '}
                   — review and retry failed payments to reduce churn.{' '}
@@ -464,30 +442,33 @@ export default function RecurringDonationsPage() {
             'inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[12px] font-medium transition-colors',
             statusFilter === 'all'
               ? 'border-primary/30 bg-primary/10 text-primary'
-              : 'border-border/60 bg-card text-muted-foreground hover:text-foreground',
+              : 'border-border/60 bg-card text-muted-foreground hover:text-foreground'
           )}
         >
           All
           <span className="tabular-nums">{donations.length}</span>
         </button>
-        {(Object.entries(STATUS_CONFIG) as [RecurringDonationStatus, (typeof STATUS_CONFIG)[RecurringDonationStatus]][]).map(
-          ([key, cfg]) => (
-            <button
-              key={key}
-              onClick={() => setStatusFilter(key)}
-              className={cn(
-                'inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[12px] font-medium transition-colors',
-                statusFilter === key
-                  ? cn(cfg.badge)
-                  : 'border-border/60 bg-card text-muted-foreground hover:text-foreground',
-              )}
-            >
-              <span className={cn('h-1.5 w-1.5 rounded-full', cfg.dot)} />
-              {cfg.label}
-              <span className="tabular-nums">{statusCounts[key] ?? 0}</span>
-            </button>
-          ),
-        )}
+        {(
+          Object.entries(STATUS_CONFIG) as [
+            RecurringDonationStatus,
+            (typeof STATUS_CONFIG)[RecurringDonationStatus],
+          ][]
+        ).map(([key, cfg]) => (
+          <button
+            key={key}
+            onClick={() => setStatusFilter(key)}
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[12px] font-medium transition-colors',
+              statusFilter === key
+                ? cn(cfg.badge)
+                : 'border-border/60 bg-card text-muted-foreground hover:text-foreground'
+            )}
+          >
+            <span className={cn('h-1.5 w-1.5 rounded-full', cfg.dot)} />
+            {cfg.label}
+            <span className="tabular-nums">{statusCounts[key] ?? 0}</span>
+          </button>
+        ))}
       </motion.div>
 
       {/* Table */}
@@ -497,7 +478,7 @@ export default function RecurringDonationsPage() {
           data={donations}
           globalFilter={globalFilter}
           onGlobalFilterChange={setGlobalFilter}
-          onRowClick={(d) => router.push(`/dashboard/donations/${d.donationId}`)}
+          onRowClick={(d) => router.push(`/dashboard/recurring/${d.id}`)}
           pagination={{ pageIndex: 0, pageSize: 10, pageSizeOptions: [10, 20, 50] }}
           loading={isLoading}
           emptyState={
@@ -510,6 +491,21 @@ export default function RecurringDonationsPage() {
           density="normal"
         />
       </motion.div>
+
+      {showCreate && (
+        <CreateRecurringDonationSheet open={showCreate} onClose={() => setShowCreate(false)} />
+      )}
+      {setupEmailId && (
+        <SendSetupEmailDialog
+          open={!!setupEmailId}
+          subscriptionId={setupEmailId}
+          defaultEmail={setupEmailAddr}
+          onClose={() => {
+            setSetupEmailId(null);
+            setSetupEmailAddr('');
+          }}
+        />
+      )}
     </motion.div>
   );
 }
