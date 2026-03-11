@@ -99,7 +99,7 @@ export function ImageUpload({
         >
           <img
             src={value}
-            alt="Uploaded"
+            alt="Uploaded image preview"
             className="max-h-full max-w-full object-contain"
             style={
               aspectRatio ? { aspectRatio, objectFit: 'cover', width: '100%', height: '100%' } : {}

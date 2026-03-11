@@ -50,15 +50,6 @@ export async function mockAllEndpoints(page: Page, passthrough: string[] = []): 
       route.abort();
       return;
     }
-    // Return null for singular endpoints so truthy checks fail
-    if (url.includes('/latest') || url.includes('/status')) {
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ data: null }),
-      });
-      return;
-    }
     route.fulfill({
       status: 200,
       contentType: 'application/json',

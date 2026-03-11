@@ -5,6 +5,7 @@ import type {
   WorkflowRun,
   WorkflowTemplate,
   WorkflowListFilters,
+  WorkflowBatchStatus,
 } from '../types/workflows';
 
 export function useWorkflowListQuery(filters: WorkflowListFilters = {}) {
@@ -48,6 +49,16 @@ export function usePendingRunsQuery() {
   return useQuery<WorkflowRun[]>({
     queryKey: ['workflows', 'pending-runs'],
     queryFn: () => workflowApi.listPendingRuns(),
+    refetchInterval: 15000,
+  });
+}
+
+export function useWorkflowBatchStatusQuery(batchId: string) {
+  return useQuery<WorkflowBatchStatus>({
+    queryKey: ['workflows', 'batch', batchId],
+    queryFn: () => workflowApi.getBatchStatus(batchId),
+    enabled: !!batchId,
+    staleTime: 10 * 1000,
     refetchInterval: 15000,
   });
 }

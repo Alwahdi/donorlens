@@ -28,6 +28,7 @@ import {
   Check,
   X as XIcon,
   Palette,
+  Fingerprint,
 } from 'lucide-react';
 import Link from 'next/link';
 import { toast } from 'sonner';
@@ -36,12 +37,7 @@ import { Input } from '@dl/ui/components/ui/input';
 import { Label } from '@dl/ui/components/ui/label';
 import { Badge } from '@dl/ui/components/ui/badge';
 import { Separator } from '@dl/ui/components/ui/separator';
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from '@dl/ui/components/ui/tabs';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@dl/ui/components/ui/tabs';
 import {
   Select,
   SelectContent,
@@ -76,7 +72,13 @@ import { formatDate } from '@/lib/format';
 import { useCurrentUser } from '@/hooks/useAuth';
 import { usePermissions } from '@/hooks/usePermissions';
 import { PermissionGate } from '@/components/guards/PermissionGate';
-import { Permission, hasPermission, ROLE_PERMISSIONS, PERMISSION_CATEGORIES, type Role } from '@/lib/permissions';
+import {
+  Permission,
+  Role,
+  hasPermission,
+  ROLE_PERMISSIONS,
+  PERMISSION_CATEGORIES,
+} from '@/lib/permissions';
 import {
   useOrgQuery,
   useUpdateOrg,
@@ -94,6 +96,8 @@ import {
   type NotificationCategory,
 } from '@dl/api';
 import { Switch } from '@dl/ui/components/ui/switch';
+import { SSOSettingsTab } from '@/components/settings/SSOSettingsTab';
+import { LocaleSwitcher } from '@/components/settings/LocaleSwitcher';
 
 // ---------------------------------------------------------------------------
 // General Tab
@@ -129,7 +133,12 @@ function GeneralTab({ orgId }: { orgId: string }) {
   }
 
   return (
-    <motion.div variants={containerVariants} initial="hidden" animate="visible" className="space-y-6">
+    <motion.div
+      variants={containerVariants}
+      initial="hidden"
+      animate="visible"
+      className="space-y-6"
+    >
       <motion.div variants={itemVariants}>
         <div className="flex items-center gap-2 mb-1">
           <Building2 className="h-5 w-5 text-primary" />
@@ -202,6 +211,16 @@ function GeneralTab({ orgId }: { orgId: string }) {
 
         <Separator />
 
+        <div className="space-y-2">
+          <Label>Language</Label>
+          <p className="text-sm text-muted-foreground mb-2">
+            Choose your preferred language for the interface.
+          </p>
+          <LocaleSwitcher />
+        </div>
+
+        <Separator />
+
         <PermissionGate permission={Permission.ORG_UPDATE}>
           <div className="flex justify-end">
             <Button onClick={handleSave} disabled={updateOrg.isPending || !name.trim()}>
@@ -220,10 +239,22 @@ function GeneralTab({ orgId }: { orgId: string }) {
 // ---------------------------------------------------------------------------
 
 const ROLE_CONFIG: Record<string, { label: string; color: string }> = {
-  owner: { label: 'Owner', color: 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400' },
-  admin: { label: 'Admin', color: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400' },
-  member: { label: 'Member', color: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400' },
-  viewer: { label: 'Viewer', color: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-400' },
+  owner: {
+    label: 'Owner',
+    color: 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400',
+  },
+  admin: {
+    label: 'Admin',
+    color: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
+  },
+  member: {
+    label: 'Member',
+    color: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400',
+  },
+  viewer: {
+    label: 'Viewer',
+    color: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-400',
+  },
 };
 
 function TeamTab({ currentUserId }: { currentUserId: string }) {
@@ -253,8 +284,16 @@ function TeamTab({ currentUserId }: { currentUserId: string }) {
   }
 
   return (
-    <motion.div variants={containerVariants} initial="hidden" animate="visible" className="space-y-6">
-      <motion.div variants={itemVariants} className="flex items-start justify-between gap-4 flex-wrap">
+    <motion.div
+      variants={containerVariants}
+      initial="hidden"
+      animate="visible"
+      className="space-y-6"
+    >
+      <motion.div
+        variants={itemVariants}
+        className="flex items-start justify-between gap-4 flex-wrap"
+      >
         <div>
           <div className="flex items-center gap-2 mb-1">
             <Users className="h-5 w-5 text-primary" />
@@ -266,57 +305,61 @@ function TeamTab({ currentUserId }: { currentUserId: string }) {
         </div>
 
         <PermissionGate permission={Permission.ORG_MANAGE_MEMBERS}>
-        <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
-          <DialogTrigger asChild>
-            <Button size="sm">
-              <UserPlus className="h-4 w-4 mr-2" />
-              Invite Member
-            </Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Invite Team Member</DialogTitle>
-              <DialogDescription>
-                Send an invitation to join your organization.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-4 py-2">
-              <div className="space-y-2">
-                <Label htmlFor="invite-email">Email address</Label>
-                <Input
-                  id="invite-email"
-                  type="email"
-                  placeholder="colleague@example.com"
-                  value={inviteEmail}
-                  onChange={(e) => setInviteEmail(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && handleInvite()}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Role</Label>
-                <Select value={inviteRole} onValueChange={(v) => setInviteRole(v as typeof inviteRole)}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="admin">Admin — Full management access</SelectItem>
-                    <SelectItem value="member">Member — Create and edit content</SelectItem>
-                    <SelectItem value="viewer">Viewer — Read-only access</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setInviteOpen(false)}>
-                Cancel
+          <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
+            <DialogTrigger asChild>
+              <Button size="sm">
+                <UserPlus className="h-4 w-4 mr-2" />
+                Invite Member
               </Button>
-              <Button onClick={handleInvite} disabled={inviteMember.isPending || !inviteEmail.trim()}>
-                {inviteMember.isPending && <AgentDots size="sm" />}
-                Send Invite
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Invite Team Member</DialogTitle>
+                <DialogDescription>Send an invitation to join your organization.</DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4 py-2">
+                <div className="space-y-2">
+                  <Label htmlFor="invite-email">Email address</Label>
+                  <Input
+                    id="invite-email"
+                    type="email"
+                    placeholder="colleague@example.com"
+                    value={inviteEmail}
+                    onChange={(e) => setInviteEmail(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && handleInvite()}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Role</Label>
+                  <Select
+                    value={inviteRole}
+                    onValueChange={(v) => setInviteRole(v as typeof inviteRole)}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="admin">Admin — Full management access</SelectItem>
+                      <SelectItem value="member">Member — Create and edit content</SelectItem>
+                      <SelectItem value="viewer">Viewer — Read-only access</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setInviteOpen(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handleInvite}
+                  disabled={inviteMember.isPending || !inviteEmail.trim()}
+                >
+                  {inviteMember.isPending && <AgentDots size="sm" />}
+                  Send Invite
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         </PermissionGate>
       </motion.div>
 
@@ -347,7 +390,7 @@ function TeamTab({ currentUserId }: { currentUserId: string }) {
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-medium uppercase">
-                      {(m.first_name?.[0] ?? m.email[0])}
+                      {m.first_name?.[0] ?? m.email[0]}
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
@@ -375,9 +418,7 @@ function TeamTab({ currentUserId }: { currentUserId: string }) {
                     ) : (
                       <Select
                         value={m.role}
-                        onValueChange={(role) =>
-                          updateRole.mutate({ userId: m.user_id, role })
-                        }
+                        onValueChange={(role) => updateRole.mutate({ userId: m.user_id, role })}
                       >
                         <SelectTrigger className="w-[120px] h-8 text-xs">
                           <SelectValue />
@@ -393,7 +434,11 @@ function TeamTab({ currentUserId }: { currentUserId: string }) {
                     {!isOwner && !isSelf && canManageMembers && (
                       <AlertDialog>
                         <AlertDialogTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                          >
                             <Trash2 className="h-4 w-4" />
                           </Button>
                         </AlertDialogTrigger>
@@ -401,7 +446,8 @@ function TeamTab({ currentUserId }: { currentUserId: string }) {
                           <AlertDialogHeader>
                             <AlertDialogTitle>Remove team member?</AlertDialogTitle>
                             <AlertDialogDescription>
-                              {displayName} will lose access to this organization. This action can be undone by re-inviting them.
+                              {displayName} will lose access to this organization. This action can
+                              be undone by re-inviting them.
                             </AlertDialogDescription>
                           </AlertDialogHeader>
                           <AlertDialogFooter>
@@ -453,7 +499,11 @@ function NotificationsTab() {
 
   const prefsMap = new Map(preferences.map((p) => [p.category, p]));
 
-  const handleToggle = (category: NotificationCategory, field: 'inApp' | 'email', value: boolean) => {
+  const handleToggle = (
+    category: NotificationCategory,
+    field: 'inApp' | 'email',
+    value: boolean
+  ) => {
     updatePreferences.mutate([{ category, [field]: value }], {
       onSuccess: () => toast.success('Preference updated'),
       onError: () => toast.error('Failed to update preference'),
@@ -477,14 +527,23 @@ function NotificationsTab() {
 
       <div className="rounded-lg border border-border/60 overflow-hidden">
         <div className="grid grid-cols-[1fr_70px_70px] gap-2 px-4 py-2.5 bg-muted/30 border-b border-border/60">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Category</span>
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground text-center">In-App</span>
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground text-center">Email</span>
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Category
+          </span>
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground text-center">
+            In-App
+          </span>
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground text-center">
+            Email
+          </span>
         </div>
         {NOTIF_CATEGORIES.map(({ key, label }) => {
           const pref = prefsMap.get(key);
           return (
-            <div key={key} className="grid grid-cols-[1fr_70px_70px] gap-2 px-4 py-3 items-center border-b border-border/30 last:border-0">
+            <div
+              key={key}
+              className="grid grid-cols-[1fr_70px_70px] gap-2 px-4 py-3 items-center border-b border-border/30 last:border-0"
+            >
               <span className="text-[13px] text-foreground">{label}</span>
               <div className="flex justify-center">
                 <Switch
@@ -539,7 +598,12 @@ function AccountTab() {
   }
 
   return (
-    <motion.div variants={containerVariants} initial="hidden" animate="visible" className="space-y-6">
+    <motion.div
+      variants={containerVariants}
+      initial="hidden"
+      animate="visible"
+      className="space-y-6"
+    >
       <motion.div variants={itemVariants}>
         <div className="flex items-center gap-2 mb-1">
           <KeyRound className="h-5 w-5 text-primary" />
@@ -589,9 +653,7 @@ function AccountTab() {
               autoComplete="new-password"
               className={mismatch ? 'border-destructive focus-visible:ring-destructive' : ''}
             />
-            {mismatch && (
-              <p className="text-xs text-destructive">Passwords do not match</p>
-            )}
+            {mismatch && <p className="text-xs text-destructive">Passwords do not match</p>}
           </div>
 
           <div className="flex justify-end pt-1">
@@ -607,8 +669,9 @@ function AccountTab() {
         <div className="flex items-start gap-3 p-4 rounded-xl border bg-card text-sm text-muted-foreground max-w-lg">
           <Shield className="h-4 w-4 mt-0.5 text-primary shrink-0" />
           <span>
-            Passwords are managed securely through <strong className="text-foreground">Supabase Auth</strong>.
-            We never store your password in plain text.
+            Passwords are managed securely through{' '}
+            <strong className="text-foreground">Supabase Auth</strong>. We never store your password
+            in plain text.
           </span>
         </div>
       </motion.div>
@@ -625,15 +688,18 @@ function DangerZoneTab({ orgId, orgName }: { orgId: string; orgName: string }) {
   const confirmed = confirmation === orgName;
 
   return (
-    <motion.div variants={containerVariants} initial="hidden" animate="visible" className="space-y-6">
+    <motion.div
+      variants={containerVariants}
+      initial="hidden"
+      animate="visible"
+      className="space-y-6"
+    >
       <motion.div variants={itemVariants}>
         <div className="flex items-center gap-2 mb-1">
           <AlertTriangle className="h-5 w-5 text-destructive" />
           <h2 className="text-xl font-semibold">Danger Zone</h2>
         </div>
-        <p className="text-sm text-muted-foreground">
-          Irreversible and destructive actions.
-        </p>
+        <p className="text-sm text-muted-foreground">Irreversible and destructive actions.</p>
       </motion.div>
 
       <motion.div
@@ -644,7 +710,8 @@ function DangerZoneTab({ orgId, orgName }: { orgId: string; orgName: string }) {
           <div>
             <h3 className="font-semibold text-destructive">Delete Organization</h3>
             <p className="text-sm text-muted-foreground mt-1">
-              Permanently delete <strong className="text-foreground">{orgName}</strong> and all associated data including donors, events, campaigns, and payment history.
+              Permanently delete <strong className="text-foreground">{orgName}</strong> and all
+              associated data including donors, events, campaigns, and payment history.
             </p>
           </div>
 
@@ -805,7 +872,12 @@ function BillingTab() {
         : 'not_started';
 
   return (
-    <motion.div variants={containerVariants} initial="hidden" animate="visible" className="space-y-8">
+    <motion.div
+      variants={containerVariants}
+      initial="hidden"
+      animate="visible"
+      className="space-y-8"
+    >
       {/* Stripe Connect */}
       <motion.div variants={itemVariants} className="space-y-4">
         <div className="flex items-center gap-2 mb-1">
@@ -873,10 +945,14 @@ function BillingTab() {
                   size="sm"
                 >
                   {startConnectOnboarding.isPending ? (
-                    <><AgentDots size="sm" /> Redirecting...</>
+                    <>
+                      <AgentDots size="sm" /> Redirecting...
+                    </>
                   ) : (
-                    <><ExternalLink className="h-4 w-4 mr-2" />
-                      {connectStatus === 'incomplete' ? 'Continue Setup' : 'Connect Stripe'}</>
+                    <>
+                      <ExternalLink className="h-4 w-4 mr-2" />
+                      {connectStatus === 'incomplete' ? 'Continue Setup' : 'Connect Stripe'}
+                    </>
                   )}
                 </Button>
               )}
@@ -893,7 +969,10 @@ function BillingTab() {
               ].map((item) => (
                 <div key={item.label} className="flex items-center gap-2 text-sm">
                   <CheckCircle2
-                    className={cn('h-4 w-4', item.enabled ? 'text-emerald-500' : 'text-muted-foreground')}
+                    className={cn(
+                      'h-4 w-4',
+                      item.enabled ? 'text-emerald-500' : 'text-muted-foreground'
+                    )}
                   />
                   <span className={item.enabled ? 'text-foreground' : 'text-muted-foreground'}>
                     {item.label}
@@ -942,7 +1021,10 @@ function BillingTab() {
             </span>
             {subscription.currentPeriodEnd && (
               <span>
-                Renews: <strong className="text-foreground">{formatDate(subscription.currentPeriodEnd)}</strong>
+                Renews:{' '}
+                <strong className="text-foreground">
+                  {formatDate(subscription.currentPeriodEnd)}
+                </strong>
               </span>
             )}
             <span>
@@ -950,7 +1032,9 @@ function BillingTab() {
               <strong
                 className={cn(
                   'capitalize',
-                  subscription.status === 'active' ? 'text-emerald-600 dark:text-emerald-400' : 'text-foreground'
+                  subscription.status === 'active'
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : 'text-foreground'
                 )}
               >
                 {subscription.status}
@@ -983,7 +1067,9 @@ function BillingTab() {
                   <div className="flex items-center justify-between mb-1">
                     <h3 className="font-semibold">{plan.name}</h3>
                     {isCurrent && (
-                      <Badge variant="outline" className="text-xs">Current</Badge>
+                      <Badge variant="outline" className="text-xs">
+                        Current
+                      </Badge>
                     )}
                   </div>
                   <div className="flex items-baseline gap-1">
@@ -1049,12 +1135,12 @@ function BillingTab() {
 // ---------------------------------------------------------------------------
 // Role Permissions Panel
 // ---------------------------------------------------------------------------
-const ROLES: Role[] = ['owner', 'admin', 'member', 'viewer'];
+const ROLES: Role[] = [Role.OWNER, Role.ADMIN, Role.MEMBER, Role.VIEWER];
 const ROLE_LABELS: Record<Role, string> = {
-  owner: 'Owner',
-  admin: 'Admin',
-  member: 'Member',
-  viewer: 'Viewer',
+  [Role.OWNER]: 'Owner',
+  [Role.ADMIN]: 'Admin',
+  [Role.MEMBER]: 'Member',
+  [Role.VIEWER]: 'Viewer',
 };
 
 function RolePermissionsPanel() {
@@ -1068,9 +1154,7 @@ function RolePermissionsPanel() {
       >
         <Shield className="h-4 w-4" />
         View role permissions
-        <ChevronDown
-          className={cn('h-4 w-4 transition-transform', expanded && 'rotate-180')}
-        />
+        <ChevronDown className={cn('h-4 w-4 transition-transform', expanded && 'rotate-180')} />
       </button>
 
       {expanded && (
@@ -1083,8 +1167,13 @@ function RolePermissionsPanel() {
                     Permission
                   </th>
                   {ROLES.map((role) => (
-                    <th key={role} className="px-4 py-3 text-center font-semibold text-foreground w-24">
-                      <Badge className={cn('text-xs font-medium border-0', ROLE_CONFIG[role]?.color)}>
+                    <th
+                      key={role}
+                      className="px-4 py-3 text-center font-semibold text-foreground w-24"
+                    >
+                      <Badge
+                        className={cn('text-xs font-medium border-0', ROLE_CONFIG[role]?.color)}
+                      >
                         {role === 'owner' && <Crown className="h-3 w-3 mr-1" />}
                         {ROLE_LABELS[role]}
                       </Badge>
@@ -1096,12 +1185,18 @@ function RolePermissionsPanel() {
                 {PERMISSION_CATEGORIES.map((category) => (
                   <>
                     <tr key={category.label} className="border-b bg-muted/10">
-                      <td colSpan={5} className="px-4 py-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      <td
+                        colSpan={5}
+                        className="px-4 py-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+                      >
                         {category.label}
                       </td>
                     </tr>
                     {category.permissions.map((perm) => (
-                      <tr key={perm.permission} className="border-b last:border-b-0 hover:bg-muted/20">
+                      <tr
+                        key={perm.permission}
+                        className="border-b last:border-b-0 hover:bg-muted/20"
+                      >
                         <td className="px-4 py-2 text-[13px] text-foreground pl-6">{perm.label}</td>
                         {ROLES.map((role) => (
                           <td key={role} className="px-4 py-2 text-center">
@@ -1134,7 +1229,7 @@ export default function SettingsPage() {
   const { data: org } = useOrgQuery(orgId);
   const { can, isAtLeast } = usePermissions();
   const canManageSettings = can(Permission.ORG_MANAGE_SETTINGS);
-  const isOwnerRole = isAtLeast('owner');
+  const isOwnerRole = isAtLeast(Role.OWNER);
 
   if (userLoading) {
     return (
@@ -1183,6 +1278,12 @@ export default function SettingsPage() {
               <KeyRound className="h-3.5 w-3.5 hidden sm:block" />
               Account
             </TabsTrigger>
+            {canManageSettings && (
+              <TabsTrigger value="sso" className="gap-1.5">
+                <Fingerprint className="h-3.5 w-3.5 hidden sm:block" />
+                SSO
+              </TabsTrigger>
+            )}
             {isOwnerRole && (
               <TabsTrigger value="danger" className="gap-1.5">
                 <AlertTriangle className="h-3.5 w-3.5 hidden sm:block" />
@@ -1232,6 +1333,10 @@ export default function SettingsPage() {
 
           <TabsContent value="account">
             <AccountTab />
+          </TabsContent>
+
+          <TabsContent value="sso">
+            <SSOSettingsTab />
           </TabsContent>
 
           <TabsContent value="danger">

@@ -82,6 +82,7 @@ export const queues = {
   reports: createQueue('reports'),
   webhooks: createQueue('webhooks'),
   workflows: createQueue('workflows'),
+  'workflow-steps': createQueue('workflow-steps'),
 };
 
 if (!redisUrl) {

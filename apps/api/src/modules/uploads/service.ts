@@ -9,6 +9,8 @@ import {
   MAX_FILE_SIZE,
   MAX_IMAGE_WIDTH,
   THUMBNAIL_WIDTH,
+  DEFAULT_STORAGE_QUOTA,
+  validateMagicBytes,
 } from './validation.js';
 import type { Upload, UploadPurpose } from './types.js';
 
@@ -22,9 +24,26 @@ function isIco(mimeType: string): boolean {
 
 function sanitizeSvg(buffer: Buffer): Buffer {
   let svg = buffer.toString('utf-8');
+  // Strip dangerous tags
   svg = svg.replace(/<script[\s\S]*?<\/script>/gi, '');
+  svg = svg.replace(/<iframe[\s\S]*?<\/iframe>/gi, '');
+  svg = svg.replace(/<iframe[^>]*\/?\s*>/gi, '');
+  svg = svg.replace(/<object[\s\S]*?<\/object>/gi, '');
+  svg = svg.replace(/<object[^>]*\/?\s*>/gi, '');
+  svg = svg.replace(/<embed[^>]*\/?\s*>/gi, '');
+  svg = svg.replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, '');
+  svg = svg.replace(/<foreignObject[^>]*\/?\s*>/gi, '');
+  // Strip event handlers
   svg = svg.replace(/on\w+="[^"]*"/gi, '');
   svg = svg.replace(/on\w+='[^']*'/gi, '');
+  // Strip javascript: URLs in href and xlink:href
+  svg = svg.replace(/href\s*=\s*"javascript:[^"]*"/gi, '');
+  svg = svg.replace(/href\s*=\s*'javascript:[^']*'/gi, '');
+  svg = svg.replace(/xlink:href\s*=\s*"javascript:[^"]*"/gi, '');
+  svg = svg.replace(/xlink:href\s*=\s*'javascript:[^']*'/gi, '');
+  // Strip data:text/html URLs in attributes
+  svg = svg.replace(/="data:text\/html[^"]*"/gi, '=""');
+  svg = svg.replace(/='data:text\/html[^']*'/gi, "=''");
   return Buffer.from(svg, 'utf-8');
 }
 
@@ -77,6 +96,16 @@ export const uploadService = {
     const allowedTypes = purpose === 'branding_favicon' ? ALL_ALLOWED_TYPES : ALLOWED_MIME_TYPES;
     if (!allowedTypes.includes(mimetype)) {
       throw new Error(`File type ${mimetype} is not allowed`);
+    }
+
+    if (!validateMagicBytes(buffer, mimetype)) {
+      throw new Error('File content does not match declared type');
+    }
+
+    // Per-org storage quota check
+    const currentUsage = await uploadRepository.getOrgUsage(organizationId);
+    if (currentUsage + buffer.length > DEFAULT_STORAGE_QUOTA) {
+      throw new Error('Organization storage quota exceeded (500 MB limit)');
     }
 
     let processedBuffer = buffer;
@@ -138,6 +167,10 @@ export const uploadService = {
   async getById(organizationId: string, id: string): Promise<Upload | null> {
     const row = await uploadRepository.getById(organizationId, id);
     return row ? rowToUpload(row) : null;
+  },
+
+  async getOrgUsage(organizationId: string): Promise<number> {
+    return uploadRepository.getOrgUsage(organizationId);
   },
 
   async remove(organizationId: string, id: string): Promise<void> {

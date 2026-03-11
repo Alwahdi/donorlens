@@ -1,0 +1,265 @@
+groups:
+  - name: donorlens-availability
+    rules:
+      - alert: HighErrorRate
+        expr: sum(rate(http_requests_total{status=~"5.."}[5m])) / sum(rate(http_requests_total[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+          team: backend
+          service: donorlens-api
+        annotations:
+          summary: "High error rate (>5%)"
+          description: "{{ $value | humanizePercentage }} of requests are failing over the last 5 minutes"
+          runbook: "https://github.com/your-org/donorlens/blob/main/docs/runbooks/high-error-rate.md"
+
+      - alert: Http5xxRateHigh
+        expr: sum(rate(http_requests_total{status=~"5.."}[1m])) * 60 > 10
+        for: 2m
+        labels:
+          severity: critical
+          team: backend
+          service: donorlens-api
+        annotations:
+          summary: "HTTP 5xx rate >10/min"
+          description: "{{ $value | humanize }} 5xx responses per minute"
+          runbook: "https://github.com/your-org/donorlens/blob/main/docs/runbooks/high-error-rate.md"
+
+      - alert: HealthCheckFailing
+        expr: probe_success{job="donorlens-health"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          team: backend
+          service: donorlens-api
+        annotations:
+          summary: "Health check failing"
+          description: "DonorLens health probe has been failing for >2 minutes"
+          runbook: "https://github.com/your-org/donorlens/blob/main/docs/runbooks/high-error-rate.md"
+
+      - alert: ContainerDown
+        expr: up{job="donorlens-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          team: backend
+          service: donorlens-api
+        annotations:
+          summary: "DonorLens API container is down"
+          description: "API container has been unreachable for >1 minute"
+
+      - alert: ContainerRestarting
+        expr: increase(container_restart_count[1h]) > 3
+        for: 0m
+        labels:
+          severity: warning
+          team: backend
+          service: "{{ $labels.name }}"
+        annotations:
+          summary: "Container restarting frequently"
+          description: "{{ $labels.name }} has restarted {{ $value }} times in the last hour"
+
+  - name: donorlens-latency
+    rules:
+      - alert: HighLatencyP99
+        expr: histogram_quantile(0.99, rate(http_request_duration_seconds_bucket[5m])) > 5
+        for: 10m
+        labels:
+          severity: warning
+          team: backend
+          service: donorlens-api
+        annotations:
+          summary: "p99 latency >5s for 10 minutes"
+          description: "p99 latency is {{ $value | humanizeDuration }} over the last 5 minutes"
+          runbook: "https://github.com/your-org/donorlens/blob/main/docs/runbooks/high-latency.md"
+
+      - alert: HighMedianLatency
+        expr: histogram_quantile(0.50, rate(http_request_duration_seconds_bucket[5m])) > 1
+        for: 10m
+        labels:
+          severity: warning
+          team: backend
+          service: donorlens-api
+        annotations:
+          summary: "Median latency >1s for 10 minutes"
+          description: "p50 latency is {{ $value | humanizeDuration }}"
+          runbook: "https://github.com/your-org/donorlens/blob/main/docs/runbooks/high-latency.md"
+
+  - name: donorlens-database
+    rules:
+      - alert: DatabasePoolExhausted
+        expr: db_pool_waiting > 5
+        for: 2m
+        labels:
+          severity: critical
+          team: backend
+          service: donorlens-postgres
+        annotations:
+          summary: "Database connection pool exhausted"
+          description: "{{ $value }} queries waiting for a connection"
+          runbook: "https://github.com/your-org/donorlens/blob/main/docs/runbooks/db-pool-exhaustion.md"
+
+      - alert: DatabasePoolUtilizationHigh
+        expr: db_pool_active / db_pool_size > 0.85
+        for: 5m
+        labels:
+          severity: warning
+          team: backend
+          service: donorlens-postgres
+        annotations:
+          summary: "Database pool utilization >85%"
+          description: "{{ $value | humanizePercentage }} of connections in use"
+          runbook: "https://github.com/your-org/donorlens/blob/main/docs/runbooks/db-pool-exhaustion.md"
+
+      - alert: DatabaseCircuitBreakerOpen
+        expr: db_circuit_breaker_state == 2
+        for: 0m
+        labels:
+          severity: critical
+          team: backend
+          service: donorlens-postgres
+        annotations:
+          summary: "Database circuit breaker is OPEN"
+          description: "Database has been marked unhealthy after 5 consecutive failures"
+          runbook: "https://github.com/your-org/donorlens/blob/main/docs/runbooks/db-pool-exhaustion.md"
+
+  - name: donorlens-redis
+    rules:
+      - alert: RedisDisconnected
+        expr: up{job="redis"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          team: backend
+          service: donorlens-redis
+        annotations:
+          summary: "Redis is disconnected"
+          description: "Redis has been unreachable for >1 minute"
+          runbook: "https://github.com/your-org/donorlens/blob/main/docs/runbooks/redis-disconnected.md"
+
+      - alert: RedisHighMemory
+        expr: redis_memory_used_bytes / redis_memory_max_bytes > 0.85
+        for: 5m
+        labels:
+          severity: warning
+          team: backend
+          service: donorlens-redis
+        annotations:
+          summary: "Redis memory usage >85%"
+          description: "Redis is using {{ $value | humanizePercentage }} of max memory"
+          runbook: "https://github.com/your-org/donorlens/blob/main/docs/runbooks/redis-disconnected.md"
+
+  - name: donorlens-system
+    rules:
+      - alert: HighMemoryUsage
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) > 0.90
+        for: 5m
+        labels:
+          severity: warning
+          team: infrastructure
+          service: donorlens-host
+        annotations:
+          summary: "Host memory usage >90%"
+          description: "{{ $value | humanizePercentage }} of system memory in use"
+          runbook: "https://github.com/your-org/donorlens/blob/main/docs/runbooks/memory-usage.md"
+
+      - alert: HighMemoryUsageAPI
+        expr: process_resident_memory_bytes / 1024 / 1024 > 1400
+        for: 2m
+        labels:
+          severity: critical
+          team: backend
+          service: donorlens-api
+        annotations:
+          summary: "API memory usage >1.4GB — OOM risk"
+          description: "API process using {{ $value }}MB, approaching container limit"
+          runbook: "https://github.com/your-org/donorlens/blob/main/docs/runbooks/memory-usage.md"
+
+      - alert: DiskUsageHigh
+        expr: node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 0.15
+        for: 10m
+        labels:
+          severity: warning
+          team: infrastructure
+          service: donorlens-host
+        annotations:
+          summary: "Disk usage >85%"
+          description: "Only {{ $value | humanizePercentage }} disk space remaining"
+          runbook: "https://github.com/your-org/donorlens/blob/main/docs/runbooks/disk-usage.md"
+
+      - alert: DiskUsageCritical
+        expr: node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 0.05
+        for: 5m
+        labels:
+          severity: critical
+          team: infrastructure
+          service: donorlens-host
+        annotations:
+          summary: "Disk usage >95%"
+          description: "Only {{ $value | humanizePercentage }} disk space remaining — immediate action required"
+          runbook: "https://github.com/your-org/donorlens/blob/main/docs/runbooks/disk-usage.md"
+
+  - name: donorlens-tls
+    rules:
+      - alert: CertificateExpiringSoon
+        expr: ssl_cert_not_after - time() < 14 * 24 * 3600
+        for: 1h
+        labels:
+          severity: warning
+          team: infrastructure
+          service: donorlens-nginx
+        annotations:
+          summary: "TLS certificate expires in <14 days"
+          description: "Certificate expires in {{ $value | humanizeDuration }}"
+
+      - alert: CertificateExpiryCritical
+        expr: ssl_cert_not_after - time() < 3 * 24 * 3600
+        for: 0m
+        labels:
+          severity: critical
+          team: infrastructure
+          service: donorlens-nginx
+        annotations:
+          summary: "TLS certificate expires in <3 days"
+          description: "Certificate expires in {{ $value | humanizeDuration }} — renew immediately"
+
+  - name: donorlens-webhooks
+    rules:
+      - alert: WebhookDeliveryFailuresHigh
+        expr: >
+          rate(webhook_deliveries_failed_total[15m])
+          / (rate(webhook_deliveries_failed_total[15m]) + rate(webhook_deliveries_success_total[15m]))
+          > 0.5
+        for: 15m
+        labels:
+          severity: info
+          team: backend
+          service: donorlens-api
+        annotations:
+          summary: "Webhook delivery failure rate >50%"
+          description: "{{ $value | humanizePercentage }} of webhook deliveries are failing over the last 15 minutes"
+          runbook: "https://github.com/your-org/donorlens/blob/main/docs/runbooks/webhook-failures.md"
+
+      - alert: StripeAPIErrors
+        expr: rate(stripe_api_errors_total[5m]) > 1
+        for: 10m
+        labels:
+          severity: warning
+          team: backend
+          service: donorlens-api
+        annotations:
+          summary: "Elevated Stripe API errors"
+          description: "{{ $value }} Stripe errors per second"
+
+  - name: donorlens-queues
+    rules:
+      - alert: QueueBacklogHigh
+        expr: queue_messages_pending > 1000
+        for: 10m
+        labels:
+          severity: warning
+          team: backend
+          service: donorlens-api
+        annotations:
+          summary: "Queue backlog exceeds 1000 messages"
+          description: "{{ $value }} messages pending in queue {{ $labels.queue }}"

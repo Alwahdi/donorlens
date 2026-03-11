@@ -2,7 +2,7 @@ import { eventBus } from '../bus.js';
 import { logger } from '../../observability/logger.js';
 import { workflowRepository } from '../../../modules/workflows/repositories/workflow.repository.js';
 import { workflowRunRepository } from '../../../modules/workflows/repositories/workflow-run.repository.js';
-import { workflowEngine } from '../../../modules/workflows/engine.js';
+import { queues } from '../../jobs/queues.js';
 
 const TRIGGERABLE_EVENTS = [
   'contact.created',
@@ -45,6 +45,17 @@ for (const eventName of TRIGGERABLE_EVENTS) {
 
           const orgId = workflow.organizationId ?? workflow.organization_id;
 
+          const steps =
+            typeof workflow.steps === 'string' ? JSON.parse(workflow.steps) : workflow.steps;
+          const retryPolicy = workflow.retryPolicy ?? workflow.retry_policy;
+          const onFailureSteps = workflow.onFailureSteps ?? workflow.on_failure_steps;
+
+          const snapshotConfig = {
+            ...triggerConfig,
+            retry_policy: retryPolicy,
+            on_failure_steps: onFailureSteps,
+          };
+
           const run = await workflowRunRepository.create({
             workflow_id: workflow.id,
             organization_id: orgId,
@@ -53,6 +64,8 @@ for (const eventName of TRIGGERABLE_EVENTS) {
             status: 'running',
             current_step: 0,
             step_results: JSON.stringify([]),
+            snapshot_steps: JSON.stringify(steps),
+            snapshot_config: JSON.stringify(snapshotConfig),
           });
 
           await workflowRepository.incrementRunCount(workflow.id);
@@ -62,12 +75,11 @@ for (const eventName of TRIGGERABLE_EVENTS) {
             'Workflow triggered by event'
           );
 
-          workflowEngine.advanceRun(run.id).catch((err: Error) => {
-            logger.error(
-              { err, runId: run.id, workflowId: workflow.id },
-              'Workflow run advancement failed'
-            );
-          });
+          await queues['workflow-steps'].add(
+            'execute-step',
+            { runId: run.id, stepIndex: 0 },
+            { jobId: `step-${run.id}-0` }
+          );
         } catch (err) {
           logger.error(
             { err, workflowId: workflow.id, eventName },

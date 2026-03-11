@@ -71,4 +71,14 @@ export const uploadRepository = {
       .where('deleted_at', 'is', null)
       .executeTakeFirst();
   },
+
+  async getOrgUsage(orgId: string): Promise<number> {
+    const result = await (db as any)
+      .selectFrom('uploads')
+      .select((eb: any) => eb.fn.sum('file_size').as('total'))
+      .where('organization_id', '=', orgId)
+      .where('deleted_at', 'is', null)
+      .executeTakeFirst();
+    return Number(result?.total ?? 0);
+  },
 };

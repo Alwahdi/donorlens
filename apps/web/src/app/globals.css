@@ -465,19 +465,25 @@ body {
   outline-offset: 2px;
 }
 
-/* Remove default outline for elements that have custom focus styles */
+/* Replace browser outline with ring-based focus indicator for interactive elements */
 button:focus-visible,
 [role="button"]:focus-visible,
 [role="option"]:focus-visible,
 [role="menuitem"]:focus-visible,
 [role="menuitemradio"]:focus-visible,
 [role="menuitemcheckbox"]:focus-visible,
-[data-radix-collection-item]:focus-visible,
+[data-radix-collection-item]:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px hsl(var(--background)),
+    0 0 0 4px hsl(var(--ring));
+}
+
+/* Form inputs use border-color shift on :focus (see below), so only remove outline */
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible {
   outline: none;
-  box-shadow: none;
 }
 
 /* =============================================================================

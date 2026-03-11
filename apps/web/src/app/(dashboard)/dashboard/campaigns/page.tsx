@@ -200,8 +200,10 @@ export default function CampaignsPage() {
     [statusFilter, typeFilter, sortBy, sortOrder]
   );
 
-  const { data: campaigns = [], isLoading } = useCampaignListQuery(serverFilters);
-  const { data: templates = [], isLoading: templatesLoading } = useCampaignTemplatesQuery();
+  const { data: rawCampaigns, isLoading } = useCampaignListQuery(serverFilters);
+  const campaigns = rawCampaigns ?? [];
+  const { data: rawTemplates, isLoading: templatesLoading } = useCampaignTemplatesQuery();
+  const templates = rawTemplates ?? [];
   const {
     update,
     remove,

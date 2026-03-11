@@ -1,0 +1,138 @@
+global:
+  resolve_timeout: 5m
+  # TODO: Set your Slack webhook URL
+  slack_api_url: 'https://hooks.slack.com/services/TODO/REPLACE/WITH_ACTUAL_WEBHOOK'
+  # TODO: Set your SMTP server for email notifications
+  smtp_smarthost: 'smtp.sendgrid.net:587'
+  smtp_from: 'alerts@donorlens.app'
+  smtp_auth_username: 'apikey'
+  # TODO: Set your SendGrid API key
+  smtp_auth_password: 'TODO_SENDGRID_API_KEY'
+  smtp_require_tls: true
+
+templates:
+  - '/etc/alertmanager/templates/*.tmpl'
+
+inhibit_rules:
+  # P1 (critical) inhibits P2 (warning) and P3 (info) for the same service
+  - source_matchers:
+      - severity = critical
+    target_matchers:
+      - severity = warning
+    equal: ['service']
+
+  - source_matchers:
+      - severity = critical
+    target_matchers:
+      - severity = info
+    equal: ['service']
+
+  # P2 (warning) inhibits P3 (info) for the same service
+  - source_matchers:
+      - severity = warning
+    target_matchers:
+      - severity = info
+    equal: ['service']
+
+  # If the API container is down, suppress downstream alerts
+  - source_matchers:
+      - alertname = ContainerDown
+    target_matchers:
+      - alertname =~ "HighErrorRate|Http5xxRateHigh|HighLatencyP99|HighMedianLatency|DatabasePoolExhausted|HealthCheckFailing"
+
+route:
+  group_by: ['alertname', 'service']
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  receiver: 'email-notifications'
+  routes:
+    # P1 — Critical → PagerDuty (repeat every 5 minutes)
+    - matchers:
+        - severity = critical
+      receiver: 'pagerduty-critical'
+      repeat_interval: 5m
+      continue: false
+
+    # P2 — Warning → Slack #alerts (repeat every 30 minutes)
+    - matchers:
+        - severity = warning
+      receiver: 'slack-warnings'
+      repeat_interval: 30m
+      continue: false
+
+    # P3 — Info → Email (repeat every 4 hours)
+    - matchers:
+        - severity = info
+      receiver: 'email-notifications'
+      repeat_interval: 4h
+      continue: false
+
+receivers:
+  - name: 'pagerduty-critical'
+    pagerduty_configs:
+      # TODO: Replace with your PagerDuty integration key
+      # Create a service in PagerDuty and use the Events API v2 integration key
+      - routing_key: 'TODO_PAGERDUTY_INTEGRATION_KEY'
+        severity: critical
+        description: '{{ .CommonAnnotations.summary }}'
+        details:
+          firing: '{{ template "pagerduty.default.description" . }}'
+          service: '{{ .CommonLabels.service }}'
+          team: '{{ .CommonLabels.team }}'
+    slack_configs:
+      - channel: '#alerts-critical'
+        send_resolved: true
+        title: '[CRITICAL] {{ .CommonLabels.alertname }}'
+        text: >-
+          *Alert:* {{ .CommonAnnotations.summary }}
+
+          *Description:* {{ .CommonAnnotations.description }}
+
+          *Service:* {{ .CommonLabels.service }}
+
+          *Runbook:* {{ .CommonAnnotations.runbook }}
+        actions:
+          - type: button
+            text: 'Runbook'
+            url: '{{ (index .Alerts 0).Annotations.runbook }}'
+          - type: button
+            text: 'Sentry'
+            url: 'https://sentry.io/organizations/donorlens/issues/'
+
+  - name: 'slack-warnings'
+    slack_configs:
+      - channel: '#alerts'
+        send_resolved: true
+        title: '[WARNING] {{ .CommonLabels.alertname }}'
+        text: >-
+          *Alert:* {{ .CommonAnnotations.summary }}
+
+          *Description:* {{ .CommonAnnotations.description }}
+
+          *Service:* {{ .CommonLabels.service }}
+
+          *Runbook:* {{ .CommonAnnotations.runbook }}
+        actions:
+          - type: button
+            text: 'Runbook'
+            url: '{{ (index .Alerts 0).Annotations.runbook }}'
+          - type: button
+            text: 'Sentry'
+            url: 'https://sentry.io/organizations/donorlens/issues/'
+
+  - name: 'email-notifications'
+    email_configs:
+      # TODO: Replace with your on-call/team email address
+      - to: 'oncall@donorlens.app'
+        send_resolved: true
+        headers:
+          Subject: '[DonorLens {{ .Status | toUpper }}] {{ .CommonLabels.alertname }}'
+        html: |
+          <h2>{{ .CommonAnnotations.summary }}</h2>
+          <p>{{ .CommonAnnotations.description }}</p>
+          <p><strong>Service:</strong> {{ .CommonLabels.service }}</p>
+          <p><strong>Severity:</strong> {{ .CommonLabels.severity }}</p>
+          {{ if .CommonAnnotations.runbook }}
+          <p><a href="{{ .CommonAnnotations.runbook }}">View Runbook</a></p>
+          {{ end }}

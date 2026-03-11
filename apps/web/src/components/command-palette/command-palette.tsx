@@ -9,69 +9,59 @@ import { cn } from '@/lib/utils';
 import { useCommandPalette } from './command-palette-provider';
 import { createCommandActions } from './command-actions';
 import { CommandAction, CommandSection, RecentItem } from './types';
-import {
-  Clock,
-  Search,
-  Users,
-  Megaphone,
-  Calendar,
-  DollarSign,
-} from 'lucide-react';
+import { Clock, Search, Users, Megaphone, Calendar, CreditCard } from 'lucide-react';
 import { AgentDots } from '@/components/ui/agent-loader';
-import { donorApi, campaignApi, eventApi } from '@dl/api';
+import { searchApi, type SearchResultItem } from '@dl/api';
 import { useActionDeps } from '@/lib/actions';
 
 const RECENT_ITEMS_KEY = 'dl-command-palette-recent';
 const MAX_RECENT_ITEMS = 5;
-const SEARCH_DEBOUNCE_MS = 300;
+const SEARCH_DEBOUNCE_MS = 200;
 const MIN_SEARCH_LENGTH = 2;
 
-interface SearchResult {
-  id: string;
-  label: string;
-  description: string;
-  href: string;
-  icon: typeof Users;
-  category: string;
-}
+const TYPE_ICONS: Record<string, typeof Users> = {
+  contacts: Users,
+  campaigns: Megaphone,
+  donations: CreditCard,
+};
+
+const TYPE_LABELS: Record<string, string> = {
+  contacts: 'Contacts',
+  campaigns: 'Campaigns',
+  donations: 'Donations',
+};
 
 export function CommandPalette() {
   const { open, setOpen } = useCommandPalette();
   const router = useRouter();
   const [search, setSearch] = useState('');
   const [recentItems, setRecentItems] = useState<RecentItem[]>([]);
-  const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
+  const [searchResults, setSearchResults] = useState<Record<string, SearchResultItem[]>>({});
   const [isSearching, setIsSearching] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
-  // Load recent items from localStorage
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const stored = localStorage.getItem(RECENT_ITEMS_KEY);
     if (stored) {
       try {
         setRecentItems(JSON.parse(stored));
-      } catch {
-        // Ignore parse errors
-      }
+      } catch {}
     }
   }, []);
 
-  // Reset search when closed
   useEffect(() => {
     if (!open) {
       setSearch('');
-      setSearchResults([]);
+      setSearchResults({});
       setIsSearching(false);
     }
   }, [open]);
 
-  // Create command actions with router and action deps
   const actionDeps = useActionDeps();
   const actions = useMemo(() => createCommandActions(router, actionDeps), [router, actionDeps]);
 
-  // Debounced live search
   const performSearch = useCallback(async (query: string) => {
     abortRef.current?.abort();
     const controller = new AbortController();
@@ -79,60 +69,20 @@ export function CommandPalette() {
 
     setIsSearching(true);
     try {
-      const [donors, campaigns, events] = await Promise.allSettled([
-        donorApi.list({ search: query, limit: 5 }),
-        campaignApi.list({ search: query, limit: 5 }),
-        eventApi.list({ search: query, limit: 5 }),
-      ]);
+      const result = await searchApi.search({ q: query, limit: 5 });
 
       if (controller.signal.aborted) return;
 
-      const results: SearchResult[] = [];
-
-      if (donors.status === 'fulfilled') {
-        for (const d of donors.value.slice(0, 5)) {
-          const name = [d.firstName, d.lastName].filter(Boolean).join(' ') || d.email || 'Unknown';
-          results.push({
-            id: `donor-${d.id}`,
-            label: name,
-            description: d.email || 'Donor',
-            href: `/dashboard/donors/${d.id}`,
-            icon: Users,
-            category: 'Donors',
-          });
+      const grouped: Record<string, SearchResultItem[]> = {};
+      for (const type of ['contacts', 'campaigns', 'donations'] as const) {
+        if (result[type].length > 0) {
+          grouped[type] = result[type];
         }
       }
-
-      if (campaigns.status === 'fulfilled') {
-        for (const c of campaigns.value.slice(0, 5)) {
-          results.push({
-            id: `campaign-${c.id}`,
-            label: c.name,
-            description: c.status ? `${c.status} campaign` : 'Campaign',
-            href: `/dashboard/campaigns/${c.id}`,
-            icon: Megaphone,
-            category: 'Campaigns',
-          });
-        }
-      }
-
-      if (events.status === 'fulfilled') {
-        for (const e of events.value.slice(0, 5)) {
-          results.push({
-            id: `event-${e.id}`,
-            label: e.name,
-            description: e.status ? `${e.status} event` : 'Event',
-            href: `/dashboard/events/${e.id}`,
-            icon: Calendar,
-            category: 'Events',
-          });
-        }
-      }
-
-      setSearchResults(results);
+      setSearchResults(grouped);
     } catch {
       if (!controller.signal.aborted) {
-        setSearchResults([]);
+        setSearchResults({});
       }
     } finally {
       if (!controller.signal.aborted) {
@@ -141,12 +91,11 @@ export function CommandPalette() {
     }
   }, []);
 
-  // Trigger debounced search on query change
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
 
     if (search.length < MIN_SEARCH_LENGTH) {
-      setSearchResults([]);
+      setSearchResults({});
       setIsSearching(false);
       return;
     }
@@ -161,7 +110,6 @@ export function CommandPalette() {
     };
   }, [search, performSearch]);
 
-  // Add item to recent items
   const addToRecent = (item: { id: string; label: string; icon: typeof Users }) => {
     const newRecent: RecentItem[] = [
       {
@@ -185,14 +133,14 @@ export function CommandPalette() {
     setSearch('');
   };
 
-  const handleResultSelect = (result: SearchResult) => {
-    router.push(result.href);
-    addToRecent(result);
+  const handleResultSelect = (result: SearchResultItem) => {
+    router.push(result.url);
+    const icon = TYPE_ICONS[result.type] ?? Search;
+    addToRecent({ id: result.id, label: result.title, icon });
     setOpen(false);
     setSearch('');
   };
 
-  // Group actions by section
   const groupedActions = useMemo(() => {
     const groups: Record<CommandSection, CommandAction[]> = {
       actions: [],
@@ -206,7 +154,6 @@ export function CommandPalette() {
     return groups;
   }, [actions]);
 
-  // Filter actions based on search
   const filteredActions = useMemo(() => {
     if (!search) return groupedActions;
 
@@ -233,19 +180,9 @@ export function CommandPalette() {
     return filtered;
   }, [search, actions, groupedActions]);
 
-  // Group search results by category
-  const groupedResults = useMemo(() => {
-    const groups: Record<string, SearchResult[]> = {};
-    for (const result of searchResults) {
-      if (!groups[result.category]) groups[result.category] = [];
-      groups[result.category].push(result);
-    }
-    return groups;
-  }, [searchResults]);
-
   const hasCommandResults =
     filteredActions.actions.length > 0 || filteredActions.navigation.length > 0;
-  const hasSearchResults = searchResults.length > 0;
+  const hasSearchResults = Object.keys(searchResults).length > 0;
   const hasRecentItems = recentItems.length > 0 && !search;
   const hasAnyResults = hasCommandResults || hasSearchResults || hasRecentItems;
 
@@ -265,7 +202,7 @@ export function CommandPalette() {
               <Search className="mr-2 h-4 w-4 shrink-0 opacity-50" />
             )}
             <Command.Input
-              placeholder="Search donors, campaigns, events..."
+              placeholder="Search donors, campaigns, donations..."
               value={search}
               onValueChange={setSearch}
               className="flex h-12 w-full rounded-md bg-transparent py-3 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
@@ -280,7 +217,7 @@ export function CommandPalette() {
             {/* Empty State */}
             {!hasAnyResults && !isSearching && search.length >= MIN_SEARCH_LENGTH && (
               <div className="py-6 text-center text-sm text-muted-foreground">
-                No results found for "{search}"
+                No results found for &ldquo;{search}&rdquo;
               </div>
             )}
 
@@ -291,32 +228,33 @@ export function CommandPalette() {
               </div>
             )}
 
-            {/* Search Results from API */}
-            {Object.entries(groupedResults).map(([category, results]) => (
-              <Command.Group key={category} heading={category}>
-                {results.map((result) => {
-                  const Icon = result.icon;
-                  return (
+            {/* Full-text search results grouped by type */}
+            {Object.entries(searchResults).map(([type, results]) => {
+              const Icon = TYPE_ICONS[type] ?? Search;
+              const label = TYPE_LABELS[type] ?? type;
+              return (
+                <Command.Group key={type} heading={label}>
+                  {results.map((result) => (
                     <Command.Item
                       key={result.id}
-                      value={result.id}
+                      value={`${type}-${result.id}`}
                       onSelect={() => handleResultSelect(result)}
                       className="flex items-center gap-3 rounded-md px-3 py-2 text-sm cursor-pointer aria-selected:bg-accent aria-selected:text-accent-foreground"
                     >
                       <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
                       <div className="flex-1 min-w-0">
-                        <div className="font-medium truncate">{result.label}</div>
+                        <div className="font-medium truncate">{result.title}</div>
                         <div className="text-xs text-muted-foreground truncate">
-                          {result.description}
+                          {result.subtitle}
                         </div>
                       </div>
                     </Command.Item>
-                  );
-                })}
-              </Command.Group>
-            ))}
+                  ))}
+                </Command.Group>
+              );
+            })}
 
-            {/* Recent Items - Only show when no search */}
+            {/* Recent Items */}
             {!search && recentItems.length > 0 && (
               <Command.Group heading="Recent">
                 {recentItems.map((item) => {

@@ -1,0 +1,121 @@
+name: Security Scan
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'  # Every Monday at 06:00 UTC
+  workflow_dispatch:
+
+concurrency:
+  group: security-scan
+  cancel-in-progress: true
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_PREFIX: ${{ github.repository }}
+
+jobs:
+  dependency-audit:
+    name: Dependency Audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - name: pnpm audit
+        run: |
+          echo "### Dependency Audit" >> $GITHUB_STEP_SUMMARY
+          pnpm audit --audit-level=moderate 2>&1 | tee audit-output.txt || true
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          cat audit-output.txt >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+      - name: Check for high/critical vulnerabilities
+        run: pnpm audit --audit-level=high
+
+  license-check:
+    name: License Compliance
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - name: Check for GPL licenses in production deps
+        run: |
+          echo "### License Check" >> $GITHUB_STEP_SUMMARY
+
+          VIOLATIONS=""
+
+          for pkg_json in $(find node_modules/.pnpm -name 'package.json' -maxdepth 3 2>/dev/null | head -2000); do
+            LICENSE=$(node -e "try { const p = require('./$pkg_json'); console.log(p.license || '') } catch(e) { }" 2>/dev/null || true)
+            if echo "$LICENSE" | grep -iqE '^(GPL|AGPL|LGPL-3)'; then
+              PKG_NAME=$(node -e "try { const p = require('./$pkg_json'); console.log(p.name || 'unknown') } catch(e) { }" 2>/dev/null || true)
+              VIOLATIONS="${VIOLATIONS}\n- ${PKG_NAME}: ${LICENSE}"
+            fi
+          done
+
+          if [ -n "$VIOLATIONS" ]; then
+            echo "GPL-family licenses found in dependencies:" >> $GITHUB_STEP_SUMMARY
+            echo -e "$VIOLATIONS" >> $GITHUB_STEP_SUMMARY
+            echo "::warning::GPL-family licenses detected in dependencies"
+            echo -e "GPL-family licenses found:$VIOLATIONS"
+          else
+            echo "No GPL-family licenses found in production dependencies." >> $GITHUB_STEP_SUMMARY
+            echo "License check passed."
+          fi
+
+  container-scan:
+    name: Container Security Scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+      security-events: write
+    strategy:
+      matrix:
+        image: [api, web]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull latest image
+        run: |
+          IMAGE=$(echo "${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/${{ matrix.image }}" | tr '[:upper:]' '[:lower:]')
+          docker pull "${IMAGE}:latest" || echo "::warning::Could not pull ${IMAGE}:latest — image may not exist yet"
+          echo "IMAGE_REF=${IMAGE}:latest" >> $GITHUB_ENV
+
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: ${{ env.IMAGE_REF }}
+          severity: 'CRITICAL,HIGH'
+          format: 'sarif'
+          output: 'trivy-${{ matrix.image }}.sarif'
+          exit-code: '0'
+
+      - name: Upload to GitHub Security tab
+        if: ${{ !cancelled() }}
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: 'trivy-${{ matrix.image }}.sarif'
+          category: 'trivy-${{ matrix.image }}'
+
+      - name: Trivy table output
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: ${{ env.IMAGE_REF }}
+          severity: 'CRITICAL,HIGH'
+          format: 'table'
+          exit-code: '0'

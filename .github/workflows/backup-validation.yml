@@ -1,0 +1,93 @@
+name: Backup Validation
+
+on:
+  schedule:
+    - cron: '0 3 * * 0' # Sunday at 3:00 AM UTC
+  workflow_dispatch: # Allow manual trigger
+
+jobs:
+  validate-backup:
+    name: Validate Latest Backup
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: donorlens_restore_test
+          POSTGRES_USER: donorlens
+          POSTGRES_PASSWORD: test_restore_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U donorlens -d donorlens_restore_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+
+      - name: Find latest backup
+        id: find-backup
+        run: |
+          LATEST=$(aws s3 ls "s3://${{ secrets.S3_BACKUP_BUCKET }}/db/" --recursive \
+            | sort -k1,2 | tail -1 | awk '{print $4}')
+
+          if [ -z "$LATEST" ]; then
+            echo "::error::No backups found in S3 bucket"
+            exit 1
+          fi
+
+          echo "backup_key=$LATEST" >> "$GITHUB_OUTPUT"
+          echo "Found latest backup: $LATEST"
+
+      - name: Download backup
+        run: |
+          aws s3 cp "s3://${{ secrets.S3_BACKUP_BUCKET }}/${{ steps.find-backup.outputs.backup_key }}" /tmp/backup.sql.gz
+
+          echo "Backup size: $(du -h /tmp/backup.sql.gz | cut -f1)"
+
+      - name: Verify backup integrity
+        run: gunzip -t /tmp/backup.sql.gz
+
+      - name: Restore to test database
+        run: |
+          gunzip -c /tmp/backup.sql.gz | PGPASSWORD=test_restore_password psql \
+            -h localhost -U donorlens -d donorlens_restore_test -q 2>&1 | tail -5
+
+      - name: Validate restored data
+        run: |
+          PGPASSWORD=test_restore_password psql -h localhost -U donorlens -d donorlens_restore_test -t -A <<'SQL'
+            SELECT 'organizations: ' || count(*) FROM organizations;
+            SELECT 'users: ' || count(*) FROM users;
+            SELECT 'contacts: ' || count(*) FROM contacts;
+            SELECT 'donations: ' || count(*) FROM donations;
+          SQL
+
+          # Fail if organizations table is empty (sanity check)
+          ORG_COUNT=$(PGPASSWORD=test_restore_password psql -h localhost -U donorlens \
+            -d donorlens_restore_test -t -A -c "SELECT count(*) FROM organizations;")
+
+          echo "Organization count: $ORG_COUNT"
+
+          if [ "$ORG_COUNT" -eq 0 ]; then
+            echo "::error::Restored database has 0 organizations — backup may be corrupt"
+            exit 1
+          fi
+
+          echo "Backup validation passed."
+
+      - name: Report failure
+        if: failure()
+        run: |
+          echo "::error::Backup validation failed. The latest backup may be corrupt or incomplete."
+          echo "Backup key: ${{ steps.find-backup.outputs.backup_key }}"

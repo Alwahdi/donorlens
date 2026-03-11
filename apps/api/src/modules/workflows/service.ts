@@ -8,6 +8,8 @@ import { workflowTemplates } from './templates.js';
 import { cache } from '../../infrastructure/cache/redis.js';
 import { eventBus } from '../../infrastructure/events/bus.js';
 import { logger } from '../../infrastructure/observability/logger.js';
+import { queues } from '../../infrastructure/jobs/queues.js';
+import { workflowMetrics } from './workflow-metrics.js';
 import { NotFoundError, BadRequestError } from '../../infrastructure/errors/index.js';
 import type { CreateWorkflowDto, UpdateWorkflowDto, WorkflowFiltersDto } from './validation.js';
 import type { PaginationResult } from '../../infrastructure/database/base-repository.js';
@@ -50,6 +52,8 @@ export class WorkflowService {
         organization_id: organizationId,
         steps: JSON.stringify(data.steps),
         trigger_config: JSON.stringify(data.trigger_config),
+        ...(data.retry_policy && { retry_policy: JSON.stringify(data.retry_policy) }),
+        ...(data.on_failure_steps && { on_failure_steps: JSON.stringify(data.on_failure_steps) }),
       },
       userId
     );
@@ -74,6 +78,12 @@ export class WorkflowService {
     const updateData: any = { ...data };
     if (data.steps) updateData.steps = JSON.stringify(data.steps);
     if (data.trigger_config) updateData.trigger_config = JSON.stringify(data.trigger_config);
+    if (data.retry_policy !== undefined)
+      updateData.retry_policy = data.retry_policy ? JSON.stringify(data.retry_policy) : null;
+    if (data.on_failure_steps !== undefined)
+      updateData.on_failure_steps = data.on_failure_steps
+        ? JSON.stringify(data.on_failure_steps)
+        : null;
 
     const updated = await this.repository.update(workflowId, updateData);
     if (!updated) throw new NotFoundError('Workflow not found', 'WORKFLOW_NOT_FOUND');
@@ -160,18 +170,50 @@ export class WorkflowService {
       (workflow as any).approvalRequired ?? (workflow as any).approval_required ?? false;
     const runStatus = approvalRequired ? 'pending_approval' : 'running';
 
+    const steps = typeof workflow.steps === 'string' ? JSON.parse(workflow.steps) : workflow.steps;
+    const triggerConfig =
+      typeof (workflow.triggerConfig ?? workflow.trigger_config) === 'string'
+        ? JSON.parse(workflow.triggerConfig ?? workflow.trigger_config)
+        : (workflow.triggerConfig ?? workflow.trigger_config ?? {});
+    const retryPolicy = workflow.retryPolicy ?? workflow.retry_policy;
+    const onFailureSteps = workflow.onFailureSteps ?? workflow.on_failure_steps;
+
+    const snapshotConfig = {
+      ...triggerConfig,
+      retry_policy: retryPolicy,
+      on_failure_steps: onFailureSteps,
+    };
+
+    const contactIds = opts?.contactIds ?? [];
+
+    if (contactIds.length > 1) {
+      return this.triggerBatch(
+        organizationId,
+        workflowId,
+        contactIds,
+        userId,
+        workflow,
+        steps,
+        snapshotConfig,
+        runStatus
+      );
+    }
+
     const run = await this.runRepository.create({
       workflow_id: workflowId,
       organization_id: organizationId,
       contact_id: contactId,
       triggered_by: userId,
-      contact_ids: opts?.contactIds ?? [],
+      contact_ids: contactIds,
       status: runStatus,
       current_step: 0,
       step_results: JSON.stringify([]),
+      snapshot_steps: JSON.stringify(steps),
+      snapshot_config: JSON.stringify(snapshotConfig),
     });
 
     await this.repository.incrementRunCount(workflowId);
+    workflowMetrics.incActiveRuns(organizationId);
 
     await eventBus.publish('workflow.triggered', {
       workflowId,
@@ -182,9 +224,11 @@ export class WorkflowService {
     });
 
     if (!approvalRequired) {
-      this.engine.advanceRun(run.id).catch((err) => {
-        logger.error({ err, runId: run.id, workflowId }, 'Failed to advance workflow run');
-      });
+      await queues['workflow-steps'].add(
+        'execute-step',
+        { runId: run.id, stepIndex: 0 },
+        { jobId: `step-${run.id}-0` }
+      );
     }
 
     await this.invalidateListCache(organizationId);
@@ -243,6 +287,9 @@ export class WorkflowService {
         ? (workflow.triggerConfig ?? workflow.trigger_config)
         : JSON.stringify(workflow.triggerConfig ?? workflow.trigger_config ?? {});
 
+    const retryPolicy = workflow.retryPolicy ?? workflow.retry_policy;
+    const onFailureSteps = workflow.onFailureSteps ?? workflow.on_failure_steps;
+
     const duplicate = await this.repository.create(
       {
         organization_id: organizationId,
@@ -259,6 +306,16 @@ export class WorkflowService {
         max_concurrent_runs: workflow.maxConcurrentRuns ?? workflow.max_concurrent_runs ?? null,
         max_steps: workflow.maxSteps ?? workflow.max_steps ?? null,
         step_timeout_seconds: workflow.stepTimeoutSeconds ?? workflow.step_timeout_seconds ?? null,
+        retry_policy: retryPolicy
+          ? typeof retryPolicy === 'string'
+            ? retryPolicy
+            : JSON.stringify(retryPolicy)
+          : null,
+        on_failure_steps: onFailureSteps
+          ? typeof onFailureSteps === 'string'
+            ? onFailureSteps
+            : JSON.stringify(onFailureSteps)
+          : null,
         status: 'draft',
       },
       userId
@@ -278,9 +335,12 @@ export class WorkflowService {
     }
 
     const updated = await this.runRepository.updateStatus(runId, 'approved');
-    this.engine.advanceRun(runId).catch((err) => {
-      logger.error({ err, runId }, 'Failed to advance approved run');
-    });
+    const currentStep = run.currentStep ?? run.current_step ?? 0;
+    await queues['workflow-steps'].add(
+      'execute-step',
+      { runId, stepIndex: currentStep },
+      { jobId: `step-${runId}-${currentStep}` }
+    );
     return updated;
   }
 
@@ -307,6 +367,78 @@ export class WorkflowService {
   ): Promise<PaginationResult<any>> {
     await this.getWorkflow(organizationId, workflowId);
     return this.runRepository.findByWorkflow(workflowId, params);
+  }
+
+  private async triggerBatch(
+    organizationId: string,
+    workflowId: string,
+    contactIds: string[],
+    userId: string,
+    workflow: any,
+    steps: any[],
+    snapshotConfig: any,
+    runStatus: string
+  ): Promise<any> {
+    const batchId = crypto.randomUUID();
+    const runs: any[] = [];
+
+    for (const cid of contactIds) {
+      const run = await this.runRepository.create({
+        workflow_id: workflowId,
+        organization_id: organizationId,
+        contact_id: cid,
+        triggered_by: userId,
+        contact_ids: [],
+        status: runStatus,
+        current_step: 0,
+        step_results: JSON.stringify([]),
+        snapshot_steps: JSON.stringify(steps),
+        snapshot_config: JSON.stringify(snapshotConfig),
+        batch_id: batchId,
+      });
+      runs.push(run);
+    }
+
+    await this.repository.incrementRunCount(workflowId);
+    workflowMetrics.incActiveRuns(organizationId, contactIds.length);
+
+    if (runStatus !== 'pending_approval') {
+      for (const run of runs) {
+        await queues['workflow-steps'].add(
+          'execute-step',
+          { runId: run.id, stepIndex: 0 },
+          { jobId: `step-${run.id}-0` }
+        );
+      }
+    }
+
+    await this.invalidateListCache(organizationId);
+    return { batchId, runCount: runs.length, runs };
+  }
+
+  async getBatchStatus(organizationId: string, batchId: string): Promise<any> {
+    const runs = await this.runRepository.findByBatchId(batchId);
+    if (runs.length === 0) {
+      throw new NotFoundError('Batch not found', 'BATCH_NOT_FOUND');
+    }
+
+    const firstRunOrg = runs[0].organizationId ?? runs[0].organization_id;
+    if (firstRunOrg !== organizationId) {
+      throw new NotFoundError('Batch not found', 'BATCH_NOT_FOUND');
+    }
+
+    const statusCounts: Record<string, number> = {};
+    for (const run of runs) {
+      const s = run.status ?? 'unknown';
+      statusCounts[s] = (statusCounts[s] || 0) + 1;
+    }
+
+    return {
+      batchId,
+      totalRuns: runs.length,
+      statusCounts,
+      runs,
+    };
   }
 
   getTemplates() {

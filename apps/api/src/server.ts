@@ -1,4 +1,9 @@
-import { shutdownTracing } from './infrastructure/observability/tracing.js';
+import {
+  shutdownTracing,
+  startSpan,
+  endSpan,
+  type Span,
+} from './infrastructure/observability/tracing.js';
 import {
   registerMetricsHooks,
   startPoolMetricsCollection,
@@ -37,6 +42,7 @@ import { initializeEventHandlers, initializeJobWorkers } from './infrastructure/
 import { aiRoutes } from './modules/ai/routes.js';
 import { contentAssistRoutes } from './modules/ai/content-assist/index.js';
 import { semanticSearchRoutes } from './modules/search/semantic.js';
+import { fullTextSearchRoutes } from './modules/search/routes.js';
 import { contactRoutes } from './modules/contacts/routes.js';
 import { donationRoutes } from './modules/donations/routes.js';
 import { campaignRoutes } from './modules/campaigns/routes.js';
@@ -52,6 +58,7 @@ import { dashboardRoutes } from './modules/dashboard/routes.js';
 import { dashboardLayoutRoutes } from './modules/dashboard-layout/routes.js';
 import { notificationRoutes } from './modules/notifications/routes.js';
 import { adminRoutes } from './modules/admin/routes.js';
+import { backupRoutes } from './modules/admin/backup-routes.js';
 import { settingsRoutes } from './modules/admin/settings-routes.js';
 import { supportRoutes } from './modules/support/routes.js';
 import { adminSupportRoutes } from './modules/support/admin-routes.js';
@@ -90,6 +97,7 @@ import { tourRoutes } from './modules/tour/routes.js';
 import { earlyAccessRoutes } from './modules/early-access/routes.js';
 import { complianceRoutes } from './modules/compliance/routes.js';
 import { webhookRoutes } from './modules/webhooks/routes.js';
+import { startWebhookWorker, stopWebhookWorker } from './modules/webhooks/worker.js';
 import { featureFlagRoutes } from './modules/admin/feature-flags-routes.js';
 import { financeRoutes } from './modules/admin/finance-routes.js';
 import { monitoringRoutes } from './modules/admin/monitoring-routes.js';
@@ -101,6 +109,11 @@ import { analyticsRoutes } from './modules/admin/analytics-routes.js';
 import { quotaRoutes } from './modules/admin/quota-routes.js';
 import { migrationRoutes } from './modules/admin/migration-routes.js';
 import { adminNotificationRoutes } from './modules/admin/notification-routes.js';
+import { bulkOperationRoutes } from './modules/bulk-operations/routes.js';
+import { emailPreferenceRoutes } from './modules/email-preferences/routes.js';
+import { auditLogRoutes } from './modules/audit/routes.js';
+import { activeSessionRoutes } from './modules/sessions/routes.js';
+import { ssoRoutes } from './modules/sso/routes.js';
 
 await initSentry();
 
@@ -148,6 +161,7 @@ await server.register(cors, {
     'Authorization',
     'x-csrf-token',
     'x-correlation-id',
+    'x-trace-id',
     'Idempotency-Key',
   ],
   credentials: true,
@@ -193,23 +207,86 @@ if (frontendIsHttps) {
 await server.register(rateLimit, globalRateLimitConfig);
 
 // Swagger/OpenAPI documentation
+// TODO: When introducing breaking changes, migrate to /api/v1/ prefix for versioned routing
 await server.register(swagger, {
   openapi: {
     info: {
       title: 'DonorLens API',
-      description: 'Enterprise nonprofit CRM and fundraising platform API',
-      version: env.APP_VERSION || '1.0.0',
+      description:
+        'DonorLens is an enterprise nonprofit CRM and fundraising platform. ' +
+        'This API provides programmatic access to contacts, donations, campaigns, events, ' +
+        'payments, reports, and administrative functions. All endpoints require JWT authentication ' +
+        'unless explicitly marked as public. Multi-tenant isolation is enforced via organization context.',
+      version: env.APP_VERSION || '2.0.0',
       contact: {
-        name: 'DonorLens Support',
-        email: 'support@donorlens.com',
-        url: 'https://donorlens.com',
+        name: 'DonorLens Engineering',
+        email: 'engineering@donorlens.com',
+        url: 'https://donorlens.com/docs',
       },
+      license: {
+        name: 'Proprietary',
+        url: 'https://donorlens.com/terms',
+      },
+    },
+    externalDocs: {
+      description: 'DonorLens Developer Guide',
+      url: 'https://donorlens.com/docs/api',
     },
     servers: [
       {
         url: env.API_URL || `http://localhost:${env.PORT}`,
         description: env.NODE_ENV === 'production' ? 'Production server' : 'Development server',
       },
+      ...(env.NODE_ENV !== 'production'
+        ? [{ url: 'http://localhost:3001', description: 'Local development' }]
+        : []),
+    ],
+    tags: [
+      {
+        name: 'Auth',
+        description: 'Authentication, registration, password management, and session control',
+      },
+      {
+        name: 'Contacts',
+        description: 'Contact and donor management — CRUD, interactions, and follow-ups',
+      },
+      {
+        name: 'Donations',
+        description: 'Donation records — create, update, receipts, and reporting',
+      },
+      {
+        name: 'Campaigns',
+        description: 'Fundraising campaigns — CRUD, templates, cloning, and activity logs',
+      },
+      {
+        name: 'Events',
+        description: 'Event management — CRUD, tickets, attendees, invitations, and waitlists',
+      },
+      { name: 'Payments', description: 'Stripe Connect onboarding, payment intents, and billing' },
+      { name: 'Organizations', description: 'Organization profile and settings management' },
+      {
+        name: 'Onboarding',
+        description: 'Organization onboarding wizard and verification workflow',
+      },
+      { name: 'Dashboard', description: 'Dashboard statistics and customizable layout management' },
+      { name: 'Reports', description: 'Financial and donor analytics reports' },
+      {
+        name: 'AI & Search',
+        description: 'AI analytics, content assist, semantic search, and intelligence features',
+      },
+      { name: 'Segments', description: 'Donor segmentation and saved segment management' },
+      {
+        name: 'Communications',
+        description: 'Email campaigns, templates, and communication tracking',
+      },
+      { name: 'Tasks', description: 'Task management and assignment' },
+      { name: 'Workflows', description: 'Automated workflow definitions and execution' },
+      { name: 'Notifications', description: 'In-app notification management' },
+      {
+        name: 'Admin',
+        description: 'Platform administration — users, settings, feature flags, and monitoring',
+      },
+      { name: 'Health', description: 'Liveness, readiness, and deep health check endpoints' },
     ],
     components: {
       securitySchemes: {
@@ -217,6 +294,14 @@ await server.register(swagger, {
           type: 'http',
           scheme: 'bearer',
           bearerFormat: 'JWT',
+          description:
+            'Supabase-issued JWT token. Pass via Authorization header or httpOnly cookie.',
+        },
+        cookieAuth: {
+          type: 'apiKey',
+          in: 'cookie',
+          name: 'dl-access-token',
+          description: 'httpOnly cookie set automatically on login/refresh.',
         },
       },
     },
@@ -228,26 +313,49 @@ await server.register(swaggerUi, {
   routePrefix: '/docs',
   uiConfig: {
     docExpansion: 'list',
-    deepLinking: false,
+    deepLinking: true,
+    displayRequestDuration: true,
+    filter: true,
+    syntaxHighlight: { theme: 'monokai' },
+    tryItOutEnabled: true,
   },
   staticCSP: true,
   transformSpecification: (swaggerObject) => swaggerObject,
 });
 
-// Request context middleware (for correlation IDs and structured logging)
+// Request context middleware (for correlation IDs, trace IDs, and structured logging)
 server.addHook('onRequest', async (request, reply) => {
   const correlationId = extractCorrelationId(request.headers as any) || undefined;
   const context = createContext({ correlationId });
 
+  const traceId = (request.headers['x-trace-id'] as string) || context.correlationId;
+  const span = startSpan(`${request.method} ${request.url.split('?')[0]}`, {
+    'http.method': request.method,
+    'http.url': request.url,
+    'http.route': request.url.split('?')[0],
+    'http.user_agent': request.headers['user-agent'],
+  });
+  span.traceId = traceId;
+
   (request as any).context = context;
   (request as any).startTime = process.hrtime.bigint();
+  (request as any).traceId = traceId;
+  (request as any).traceSpan = span;
 
   reply.header('x-correlation-id', context.correlationId);
   reply.header('x-request-id', context.requestId);
+  reply.header('x-trace-id', traceId);
 });
 
-// Request latency logging
+// Request latency logging + trace span completion
 server.addHook('onResponse', async (request, reply) => {
+  const span = (request as any).traceSpan as Span | undefined;
+  if (span) {
+    span.attributes['http.status_code'] = reply.statusCode;
+    const isError = reply.statusCode >= 500;
+    endSpan(span, isError ? new Error(`HTTP ${reply.statusCode}`) : undefined);
+  }
+
   const startTime = (request as any).startTime;
   if (!startTime) return;
   const durationMs = Number(process.hrtime.bigint() - startTime) / 1_000_000;
@@ -258,6 +366,7 @@ server.addHook('onResponse', async (request, reply) => {
       url: request.url,
       statusCode: reply.statusCode,
       durationMs: Math.round(durationMs * 100) / 100,
+      traceId: (request as any).traceId,
     },
     level === 'warn' ? 'Slow request' : 'Request completed'
   );
@@ -316,6 +425,16 @@ server.addHook(
       '/public/matching-gifts',
       '/public/pledge-portal',
       '/api/early-access',
+      '/api/public/email-preferences',
+      '/api/webhooks/sendgrid',
+      '/api/sso/login',
+      '/api/sso/callback',
+      '/api/sso/saml/login',
+      '/api/sso/saml/acs',
+      '/api/sso/saml/metadata',
+      '/api/sso/metadata',
+      '/api/sso/oidc/login',
+      '/api/sso/oidc/callback',
     ],
   })
 );
@@ -344,6 +463,7 @@ await server.register(sessionRoutes);
 await server.register(aiRoutes);
 await server.register(contentAssistRoutes);
 await server.register(semanticSearchRoutes);
+await server.register(fullTextSearchRoutes);
 
 // Core domain routes
 await server.register(contactRoutes);
@@ -362,6 +482,7 @@ await server.register(dashboardLayoutRoutes);
 await server.register(notificationRoutes);
 await server.register(bullBoardRoutes);
 await server.register(adminRoutes);
+await server.register(backupRoutes);
 await server.register(settingsRoutes);
 await server.register(featureFlagRoutes);
 await server.register(financeRoutes);
@@ -408,10 +529,23 @@ await server.register(userManagementRoutes);
 await server.register(analyticsRoutes);
 await server.register(quotaRoutes);
 await server.register(migrationRoutes);
+await server.register(bulkOperationRoutes);
+await server.register(emailPreferenceRoutes);
+await server.register(auditLogRoutes);
+await server.register(activeSessionRoutes);
+await server.register(ssoRoutes);
 
 // Global error handler for DomainError
 server.setErrorHandler((error, request, reply) => {
   const requestId = (request as any).context?.requestId as string | undefined;
+  const traceId = (request as any).traceId as string | undefined;
+
+  // End trace span with error
+  const span = (request as any).traceSpan as Span | undefined;
+  if (span && !span.endTime) {
+    span.attributes['http.status_code'] = reply.statusCode;
+    endSpan(span, error as Error);
+  }
 
   if (DomainError.isDomainError(error)) {
     const domainError = error as DomainError;
@@ -421,11 +555,13 @@ server.setErrorHandler((error, request, reply) => {
         code: domainError.code,
         statusCode: domainError.statusCode,
         requestId,
+        traceId,
       },
       'Domain error'
     );
     const response = domainError.toResponse();
     response.error.requestId = requestId;
+    (response.error as any).traceId = traceId;
     return reply.status(domainError.statusCode).send(response);
   }
 
@@ -438,17 +574,19 @@ server.setErrorHandler((error, request, reply) => {
         statusCode: domainError.statusCode,
         details: domainError.details,
         requestId,
+        traceId,
       },
       'Validation error'
     );
     const response = domainError.toResponse();
     response.error.requestId = requestId;
+    (response.error as any).traceId = traceId;
     return reply.status(domainError.statusCode).send(response);
   }
 
   // Log unexpected errors
   Sentry.captureException(error);
-  logger.error({ err: error, requestId }, 'Unhandled error');
+  logger.error({ err: error, requestId, traceId }, 'Unhandled error');
 
   // Don't expose internal errors in production
   if (env.NODE_ENV === 'production') {
@@ -457,6 +595,7 @@ server.setErrorHandler((error, request, reply) => {
         message: 'Internal server error',
         code: 'INTERNAL_ERROR',
         requestId,
+        traceId,
       },
     });
   }
@@ -466,6 +605,7 @@ server.setErrorHandler((error, request, reply) => {
       message: (error as Error).message,
       code: 'INTERNAL_ERROR',
       requestId,
+      traceId,
     },
   });
 });
@@ -565,6 +705,7 @@ const shutdown = async (signal: string) => {
   forceExitTimer.unref();
 
   try {
+    stopWebhookWorker();
     await server.close();
     await closeDatabase();
     if (redis) {
@@ -595,6 +736,7 @@ const start = async () => {
     startPoolMetricsCollection(getPoolStats);
     const port = Number(env.PORT);
     await server.listen({ port, host: '0.0.0.0' });
+    startWebhookWorker();
     logger.info(`API Server running on http://localhost:${port}`);
     logger.info(`Live: http://localhost:${port}/health/live`);
     logger.info(`Ready: http://localhost:${port}/health/ready`);

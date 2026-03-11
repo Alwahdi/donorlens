@@ -110,11 +110,15 @@ export const webhookRepository = {
     attempts: number,
     nextRetryAt: string | null
   ) {
+    const isSuccess = statusCode !== null && statusCode >= 200 && statusCode <= 299;
+    const isDead = !isSuccess && attempts >= 5 && nextRetryAt === null;
+    const status = isSuccess ? 'delivered' : isDead ? 'dead' : 'failed';
+
     await pool.query(
       `UPDATE webhook_deliveries SET status_code = $2, response_body = $3, attempts = $4, next_retry_at = $5,
-       delivered_at = CASE WHEN $2 BETWEEN 200 AND 299 THEN NOW() ELSE NULL END
+       status = $6, delivered_at = CASE WHEN $2 BETWEEN 200 AND 299 THEN NOW() ELSE NULL END
        WHERE id = $1`,
-      [id, statusCode, responseBody?.slice(0, 1000), attempts, nextRetryAt]
+      [id, statusCode, responseBody?.slice(0, 1000), attempts, nextRetryAt, status]
     );
   },
 
@@ -124,6 +128,22 @@ export const webhookRepository = {
       [endpointId, limit]
     );
     return result.rows;
+  },
+
+  async getDelivery(endpointId: string, deliveryId: string) {
+    const result = await pool.query(
+      `SELECT * FROM webhook_deliveries WHERE id = $1 AND webhook_endpoint_id = $2`,
+      [deliveryId, endpointId]
+    );
+    return result.rows[0] ?? null;
+  },
+
+  async resetDeliveryForRetry(deliveryId: string) {
+    await pool.query(
+      `UPDATE webhook_deliveries SET attempts = 0, status = 'pending', next_retry_at = NOW(), delivered_at = NULL,
+       status_code = NULL, response_body = NULL WHERE id = $1`,
+      [deliveryId]
+    );
   },
 
   async getPendingRetries() {

@@ -29,6 +29,9 @@ vi.mock('../repositories/workflow-run.repository.js', () => ({
     cancelRun: vi.fn(),
     findPendingApproval: vi.fn(),
     updateStatus: vi.fn(),
+    findByBatchId: vi.fn(),
+    updateHeartbeat: vi.fn(),
+    updateRetryState: vi.fn(),
   },
   WorkflowRunRepository: class {},
 }));
@@ -36,8 +39,36 @@ vi.mock('../repositories/workflow-run.repository.js', () => ({
 vi.mock('../engine.js', () => ({
   workflowEngine: {
     advanceRun: vi.fn().mockResolvedValue(undefined),
+    executeStep: vi.fn(),
+    loadContactSafe: vi.fn(),
   },
   WorkflowEngine: class {},
+}));
+
+vi.mock('../../../infrastructure/jobs/queues.js', () => ({
+  queues: {
+    'workflow-steps': {
+      add: vi.fn().mockResolvedValue({ id: 'job-1' }),
+      process: vi.fn(),
+      getRepeatableJobs: async () => [],
+      removeRepeatableByKey: async () => {},
+      close: async () => {},
+      on: () => {},
+    },
+  },
+}));
+
+vi.mock('../workflow-metrics.js', () => ({
+  workflowMetrics: {
+    startStepTimer: vi.fn().mockReturnValue(vi.fn()),
+    recordStepOutcome: vi.fn(),
+    incActiveRuns: vi.fn(),
+    decActiveRuns: vi.fn(),
+    recordRunCompletion: vi.fn(),
+    recordRunFailure: vi.fn(),
+    incRetries: vi.fn(),
+    incBatches: vi.fn(),
+  },
 }));
 
 vi.mock('../templates.js', () => ({
@@ -68,12 +99,14 @@ import { workflowRunRepository } from '../repositories/workflow-run.repository.j
 import { workflowEngine } from '../engine.js';
 import { cache } from '../../../infrastructure/cache/redis.js';
 import { eventBus } from '../../../infrastructure/events/bus.js';
+import { queues } from '../../../infrastructure/jobs/queues.js';
 
 const mockRepo = workflowRepository as unknown as Record<string, ReturnType<typeof vi.fn>>;
 const mockRunRepo = workflowRunRepository as unknown as Record<string, ReturnType<typeof vi.fn>>;
 const mockEngine = workflowEngine as unknown as Record<string, ReturnType<typeof vi.fn>>;
 const mockCache = cache as unknown as Record<string, ReturnType<typeof vi.fn>>;
 const mockBus = eventBus as unknown as Record<string, ReturnType<typeof vi.fn>>;
+const mockQueues = queues as unknown as Record<string, Record<string, ReturnType<typeof vi.fn>>>;
 
 const ORG_ID = 'org-test-123';
 const USER_ID = 'user-test-456';
@@ -330,7 +363,7 @@ describe('WorkflowService', () => {
   });
 
   describe('triggerWorkflow', () => {
-    it('creates run and triggers engine', async () => {
+    it('creates run and enqueues step job', async () => {
       const activeWorkflow = { ...mockWorkflow, status: 'active' };
       mockRepo.findById.mockResolvedValueOnce(activeWorkflow);
       mockRunRepo.create.mockResolvedValueOnce(mockRun);
@@ -346,10 +379,16 @@ describe('WorkflowService', () => {
           workflow_id: WORKFLOW_ID,
           contact_id: CONTACT_ID,
           status: 'running',
+          snapshot_steps: expect.any(String),
+          snapshot_config: expect.any(String),
         })
       );
       expect(mockRepo.incrementRunCount).toHaveBeenCalledWith(WORKFLOW_ID);
-      expect(mockEngine.advanceRun).toHaveBeenCalledWith(RUN_ID);
+      expect(mockQueues['workflow-steps'].add).toHaveBeenCalledWith(
+        'execute-step',
+        { runId: RUN_ID, stepIndex: 0 },
+        { jobId: `step-${RUN_ID}-0` }
+      );
     });
 
     it('throws BadRequestError if workflow is not active', async () => {
@@ -405,23 +444,25 @@ describe('WorkflowService', () => {
       ).rejects.toMatchObject({ code: 'WORKFLOW_CONCURRENT_LIMIT' });
     });
 
-    it('passes contact_ids as array, not JSON string', async () => {
+    it('creates batch runs for multiple contactIds', async () => {
       const activeWorkflow = { ...mockWorkflow, status: 'active' };
       mockRepo.findById.mockResolvedValueOnce(activeWorkflow);
-      mockRunRepo.create.mockResolvedValueOnce(mockRun);
+      let runIdx = 0;
+      mockRunRepo.create.mockImplementation(async (data: any) => ({
+        id: `run-${++runIdx}`,
+        ...data,
+      }));
       mockRepo.incrementRunCount.mockResolvedValueOnce(undefined);
-      mockBus.publish.mockResolvedValueOnce(undefined);
       mockCache.deletePattern.mockResolvedValue(undefined);
 
       const contactIds = ['c1', 'c2', 'c3'];
-      await service.triggerWorkflow(ORG_ID, WORKFLOW_ID, CONTACT_ID, USER_ID, { contactIds });
+      const result = await service.triggerWorkflow(ORG_ID, WORKFLOW_ID, CONTACT_ID, USER_ID, {
+        contactIds,
+      });
 
-      expect(mockRunRepo.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          contact_ids: contactIds,
-          organization_id: ORG_ID,
-        })
-      );
+      expect(result.batchId).toBeDefined();
+      expect(result.runCount).toBe(3);
+      expect(mockRunRepo.create).toHaveBeenCalledTimes(3);
     });
   });
 

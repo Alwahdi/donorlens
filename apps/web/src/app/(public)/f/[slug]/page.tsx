@@ -214,7 +214,11 @@ export default function PublicFormPage() {
         {/* Logo */}
         {form.branding?.logoUrl && (
           <div className="mb-6 flex justify-center">
-            <img src={form.branding.logoUrl} alt="Logo" className="h-10 w-auto object-contain" />
+            <img
+              src={form.branding.logoUrl}
+              alt={`${form.name} logo`}
+              className="h-10 w-auto object-contain"
+            />
           </div>
         )}
 

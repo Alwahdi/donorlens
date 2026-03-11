@@ -97,6 +97,7 @@ const TableHead = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <th
     ref={ref}
+    scope={props.scope ?? 'col'}
     className={cn(
       // Sizing - compact
       'h-9 px-3',

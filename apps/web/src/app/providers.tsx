@@ -26,13 +26,17 @@ const queryClient = new QueryClient({
       staleTime: 60 * 1000, // 1 minute
       refetchOnWindowFocus: false,
       retry: (failureCount, error) => {
-        // Don't retry 401s — the apiClient interceptor already attempted refresh
         if (isUnrecoverable401(error)) return false;
         return failureCount < 3;
       },
+      retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 30_000),
     },
     mutations: {
-      retry: false,
+      retry: (failureCount, error) => {
+        if (isUnrecoverable401(error)) return false;
+        return failureCount < 1;
+      },
+      retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 30_000),
     },
   },
   queryCache: new QueryCache({

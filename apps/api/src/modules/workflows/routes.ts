@@ -213,6 +213,24 @@ export async function workflowRoutes(app: FastifyInstance) {
     }
   );
 
+  // ── Batch Status ───────────────────────────────────────────────────────────
+  app.get(
+    `${BASE}/batches/:batchId`,
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.WORKFLOW_READ),
+      ],
+    },
+    async (request, reply) => {
+      const { organizationId } = request.tenant!;
+      const { batchId } = request.params as { batchId: string };
+      const result = await workflowService.getBatchStatus(organizationId, batchId);
+      return sendSuccess(reply, result);
+    }
+  );
+
   // ── Workflow Runs ───────────────────────────────────────────────────────────
   app.get(
     `${BASE}/:id/runs`,

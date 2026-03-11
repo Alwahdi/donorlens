@@ -46,6 +46,8 @@ export async function initializeJobWorkers(): Promise<void> {
   await import('./jobs/workers/scheduled-campaign.worker.js');
   await import('./jobs/workers/generate-insights.worker.js');
   await import('./jobs/workers/resume-delayed-runs.worker.js');
+  await import('./jobs/workers/execute-workflow-step.worker.js');
+  await import('./jobs/workers/detect-stuck-runs.worker.js');
   await import('./jobs/workers/run-import.worker.js');
   await import('./jobs/workers/campaign-lifecycle.worker.js');
   await import('./jobs/workers/event-lifecycle.worker.js');

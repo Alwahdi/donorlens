@@ -170,6 +170,13 @@ export interface Database {
   tour_progress: TourProgressRow;
   tour_events: TourEventRow;
   setup_checklist: SetupChecklistRow;
+
+  // Active Sessions
+  active_sessions: ActiveSessionRow;
+
+  // SSO
+  sso_configurations: SsoConfigurationRow;
+  sso_sessions: SsoSessionRow;
 }
 
 export interface NotificationRow {
@@ -765,6 +772,8 @@ export interface WorkflowRow {
   max_concurrent_runs: number | null;
   max_steps: number | null;
   step_timeout_seconds: Generated<number | null>;
+  retry_policy: Generated<Record<string, any>>;
+  on_failure_steps: any[] | null;
   created_by: string | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
@@ -787,6 +796,14 @@ export interface WorkflowRunRow {
   error_message: string | null;
   canceled_at: Date | null;
   canceled_by: string | null;
+  snapshot_steps: any[] | null;
+  snapshot_config: Record<string, any> | null;
+  retry_count: Generated<number>;
+  last_heartbeat_at: Date | null;
+  batch_id: string | null;
+  parallel_state: Record<string, any> | null;
+  error_history: Generated<any[]>;
+  parent_run_id: string | null;
   created_at: Generated<Date>;
 }
 
@@ -1371,6 +1388,61 @@ export interface SetupChecklistRow {
   metadata: Generated<Record<string, any>>;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+}
+
+export interface ActiveSessionRow {
+  id: Generated<string>;
+  user_id: string;
+  organization_id: string;
+  device_type: string | null;
+  browser: string | null;
+  os: string | null;
+  ip_address: string | null;
+  country: string | null;
+  city: string | null;
+  last_active_at: Generated<Date>;
+  created_at: Generated<Date>;
+  expires_at: Generated<Date>;
+}
+
+// ── SSO Row Types ─────────────────────────────────────────────────────────────
+
+export interface SsoConfigurationRow {
+  id: Generated<string>;
+  organization_id: string;
+  provider: string;
+  provider_type: string;
+  display_name: string | null;
+  client_id: string;
+  client_secret: string;
+  client_secret_encrypted: string | null;
+  issuer_url: string;
+  authorization_url: string | null;
+  token_url: string | null;
+  userinfo_url: string | null;
+  redirect_uri: string;
+  scopes: string;
+  metadata_url: string | null;
+  entity_id: string | null;
+  acs_url: string | null;
+  certificate: string | null;
+  auto_provision: Generated<boolean>;
+  allow_jit_provisioning: Generated<boolean>;
+  default_role: Generated<string>;
+  enabled: Generated<boolean>;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface SsoSessionRow {
+  id: Generated<string>;
+  user_id: string;
+  sso_configuration_id: string;
+  session_index: string | null;
+  name_id: string | null;
+  attributes: Generated<Record<string, any>>;
+  created_at: Generated<Date>;
+  expires_at: Generated<Date>;
 }
 
 // Initialize Kysely with connection pool

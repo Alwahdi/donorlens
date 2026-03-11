@@ -2,15 +2,28 @@ name: Deploy
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main]
   workflow_dispatch:
     inputs:
-      confirm:
-        description: 'Type "deploy" to confirm production deployment'
+      environment:
+        description: 'Deploy environment'
         required: true
+        default: 'production'
+        type: choice
+        options:
+          - staging
+          - production
+      confirm:
+        description: 'Type "deploy" to confirm'
+        required: true
+      rollback:
+        description: 'Rollback to previous version'
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
-  group: deploy-production
+  group: deploy-${{ github.event.inputs.environment || 'production' }}
   cancel-in-progress: false
 
 env:
@@ -18,24 +31,53 @@ env:
   IMAGE_PREFIX: ${{ github.repository }}
 
 jobs:
+  # Gate: require CI to pass before deploying
+  ci-check:
+    name: Verify CI Status
+    runs-on: ubuntu-latest
+    if: github.event.inputs.rollback != 'true' && (github.event_name == 'push' || github.event.inputs.confirm == 'deploy')
+    steps:
+      - name: Check CI workflow status
+        uses: actions/github-script@v7
+        with:
+          script: |
+            if (context.eventName === 'workflow_dispatch') {
+              core.info('Manual deploy — skipping CI gate');
+              return;
+            }
+            const runs = await github.rest.actions.listWorkflowRunsForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              head_sha: context.sha,
+              status: 'completed',
+            });
+            const ciRun = runs.data.workflow_runs.find(r => r.name === 'CI');
+            if (!ciRun || ciRun.conclusion !== 'success') {
+              core.setFailed('CI workflow has not passed for this commit');
+            }
+
   build-and-push:
     name: Build & Push Images
     runs-on: ubuntu-latest
+    needs: ci-check
     permissions:
       contents: read
       packages: write
     outputs:
       api_image: ${{ steps.images.outputs.api }}
       web_image: ${{ steps.images.outputs.web }}
+      sha_short: ${{ steps.images.outputs.sha_short }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set lowercase image names
+      - name: Set image tags
         id: images
         run: |
           PREFIX=$(echo "${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}" | tr '[:upper:]' '[:lower:]')
-          echo "api=${PREFIX}/api:latest" >> "$GITHUB_OUTPUT"
-          echo "web=${PREFIX}/web:latest" >> "$GITHUB_OUTPUT"
+          SHA_SHORT=$(echo "${{ github.sha }}" | cut -c1-7)
+          echo "api=${PREFIX}/api" >> "$GITHUB_OUTPUT"
+          echo "web=${PREFIX}/web" >> "$GITHUB_OUTPUT"
+          echo "sha_short=${SHA_SHORT}" >> "$GITHUB_OUTPUT"
 
       - name: Log in to GHCR
         uses: docker/login-action@v3
@@ -51,7 +93,7 @@ jobs:
         id: meta-api
         uses: docker/metadata-action@v5
         with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/api
+          images: ${{ steps.images.outputs.api }}
           tags: |
             type=sha,prefix=,suffix=,format=short
             type=raw,value=latest
@@ -70,7 +112,7 @@ jobs:
         id: meta-web
         uses: docker/metadata-action@v5
         with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/web
+          images: ${{ steps.images.outputs.web }}
           tags: |
             type=sha,prefix=,suffix=,format=short
             type=raw,value=latest
@@ -108,7 +150,7 @@ jobs:
       - name: Scan API image
         uses: aquasecurity/trivy-action@master
         with:
-          image-ref: ${{ needs.build-and-push.outputs.api_image }}
+          image-ref: ${{ needs.build-and-push.outputs.api_image }}:${{ needs.build-and-push.outputs.sha_short }}
           severity: 'CRITICAL,HIGH'
           exit-code: '0'
           format: 'table'
@@ -116,16 +158,16 @@ jobs:
       - name: Scan Web image
         uses: aquasecurity/trivy-action@master
         with:
-          image-ref: ${{ needs.build-and-push.outputs.web_image }}
+          image-ref: ${{ needs.build-and-push.outputs.web_image }}:${{ needs.build-and-push.outputs.sha_short }}
           severity: 'CRITICAL,HIGH'
           exit-code: '0'
           format: 'table'
 
   deploy:
-    name: Deploy to Production
+    name: Deploy to ${{ github.event.inputs.environment || 'production' }}
     runs-on: ubuntu-latest
     needs: [build-and-push, scan]
-    environment: production
+    environment: ${{ github.event.inputs.environment || 'production' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -134,7 +176,8 @@ jobs:
       - name: Deployment summary
         run: |
           echo "## Deployment Summary" >> $GITHUB_STEP_SUMMARY
-          echo "**Commit:** ${{ github.sha }}" >> $GITHUB_STEP_SUMMARY
+          echo "**Environment:** ${{ github.event.inputs.environment || 'production' }}" >> $GITHUB_STEP_SUMMARY
+          echo "**Commit:** \`${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
           echo "**Triggered by:** ${{ github.actor }}" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### Changes included:" >> $GITHUB_STEP_SUMMARY
@@ -148,4 +191,71 @@ jobs:
           key: ${{ secrets.DEPLOY_SSH_KEY }}
           script: |
             cd /opt/donorlens
-            bash deploy.sh
+            bash deploy.sh ${{ needs.build-and-push.outputs.sha_short }}
+
+  smoke-test:
+    name: Post-deploy Smoke Test
+    runs-on: ubuntu-latest
+    needs: deploy
+    steps:
+      - name: Wait for services to stabilize
+        run: sleep 15
+
+      - name: Health check — API
+        run: |
+          HTTP_CODE=$(curl -sf -o /dev/null -w '%{http_code}' --max-time 30 --retry 5 --retry-delay 10 \
+            "https://${{ secrets.DEPLOY_HOST }}/api/health/live" 2>/dev/null || echo "000")
+
+          echo "### Smoke Test" >> $GITHUB_STEP_SUMMARY
+          echo "API health: HTTP ${HTTP_CODE}" >> $GITHUB_STEP_SUMMARY
+
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "::error::API health check returned HTTP ${HTTP_CODE}"
+            exit 1
+          fi
+
+      - name: Health check — Web
+        run: |
+          HTTP_CODE=$(curl -sf -o /dev/null -w '%{http_code}' --max-time 30 --retry 5 --retry-delay 10 \
+            "https://${{ secrets.DEPLOY_HOST }}/" 2>/dev/null || echo "000")
+
+          echo "Web health: HTTP ${HTTP_CODE}" >> $GITHUB_STEP_SUMMARY
+
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "::warning::Web health check returned HTTP ${HTTP_CODE}"
+          fi
+
+  # Manual rollback — triggered via workflow_dispatch with rollback=true
+  rollback:
+    name: Rollback Production
+    runs-on: ubuntu-latest
+    if: github.event.inputs.rollback == 'true' && github.event.inputs.confirm == 'deploy'
+    environment: ${{ github.event.inputs.environment || 'production' }}
+    steps:
+      - name: Rollback via SSH
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          script: |
+            cd /opt/donorlens
+            bash deploy.sh --rollback
+
+      - name: Rollback summary
+        run: |
+          echo "## Rollback Complete" >> $GITHUB_STEP_SUMMARY
+          echo "**Environment:** ${{ github.event.inputs.environment || 'production' }}" >> $GITHUB_STEP_SUMMARY
+          echo "**Triggered by:** ${{ github.actor }}" >> $GITHUB_STEP_SUMMARY
+          echo "Rolled back to previous image versions." >> $GITHUB_STEP_SUMMARY
+
+      - name: Verify rollback health
+        run: |
+          sleep 15
+          HTTP_CODE=$(curl -sf -o /dev/null -w '%{http_code}' --max-time 30 --retry 5 --retry-delay 10 \
+            "https://${{ secrets.DEPLOY_HOST }}/api/health/live" 2>/dev/null || echo "000")
+          echo "Post-rollback API health: HTTP ${HTTP_CODE}" >> $GITHUB_STEP_SUMMARY
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "::error::API health check failed after rollback (HTTP ${HTTP_CODE})"
+            exit 1
+          fi

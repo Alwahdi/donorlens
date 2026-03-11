@@ -6,7 +6,10 @@ export type StepType =
   | 'delay'
   | 'condition'
   | 'update_contact'
-  | 'log_interaction';
+  | 'log_interaction'
+  | 'wait_until'
+  | 'parallel'
+  | 'run_workflow';
 export type RunStatus =
   | 'pending_approval'
   | 'approved'
@@ -17,6 +20,12 @@ export type RunStatus =
   | 'canceled'
   | 'rejected';
 
+export interface RetryPolicy {
+  maxAttempts: number;
+  backoff: 'exponential' | 'linear';
+  initialDelayMs: number;
+}
+
 export interface WorkflowStep {
   id: string;
   type: StepType;
@@ -24,6 +33,8 @@ export interface WorkflowStep {
   config: Record<string, any>;
   trueBranch?: WorkflowStep[];
   falseBranch?: WorkflowStep[];
+  branches?: WorkflowStep[][];
+  retry?: Partial<RetryPolicy>;
 }
 
 export interface Workflow {
@@ -47,6 +58,8 @@ export interface Workflow {
   maxConcurrentRuns?: number | null;
   maxSteps?: number | null;
   stepTimeoutSeconds?: number | null;
+  retryPolicy?: RetryPolicy;
+  onFailureSteps?: WorkflowStep[];
   createdBy?: string;
   createdAt: string;
   updatedAt: string;
@@ -68,6 +81,14 @@ export interface WorkflowRun {
   errorMessage?: string;
   canceledAt?: string;
   canceledBy?: string;
+  snapshotSteps?: WorkflowStep[];
+  snapshotConfig?: Record<string, any>;
+  retryCount?: number;
+  lastHeartbeatAt?: string;
+  batchId?: string;
+  parallelState?: Record<string, any>;
+  errorHistory?: any[];
+  parentRunId?: string;
 }
 
 export interface WorkflowTemplate {

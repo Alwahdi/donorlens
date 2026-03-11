@@ -41,7 +41,7 @@ export function TourChecklist() {
   const { checklist, checklistOpen, toggleChecklist, completeChecklistItem } = useTour();
   const [expandedItem, setExpandedItem] = useState<string | null>(null);
 
-  const completedKeys = new Set(checklist.filter((c) => c.completed).map((c) => c.itemKey));
+  const completedKeys = new Set((checklist ?? []).filter((c) => c.completed).map((c) => c.itemKey));
   const completedCount = completedKeys.size;
   const totalCount = CHECKLIST_DEFS.length;
   const progressPct = totalCount > 0 ? (completedCount / totalCount) * 100 : 0;

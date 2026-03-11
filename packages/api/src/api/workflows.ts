@@ -5,6 +5,7 @@ import type {
   WorkflowRun,
   WorkflowRunRecord,
   WorkflowTemplate,
+  WorkflowBatchStatus,
   CreateWorkflowInput,
   UpdateWorkflowInput,
   WorkflowListFilters,
@@ -122,5 +123,15 @@ export const workflowApi = {
 
   rejectRun(runId: string): Promise<WorkflowRun> {
     return apiClient.patch<WorkflowRunRecord>(`${BASE}/runs/${runId}/reject`).then(mapWorkflowRun);
+  },
+
+  async getBatchStatus(batchId: string): Promise<WorkflowBatchStatus> {
+    const result = await apiClient.get<any>(`${BASE}/batches/${batchId}`);
+    return {
+      batchId: result.batchId ?? result.batch_id,
+      totalRuns: result.totalRuns ?? result.total_runs,
+      statusCounts: result.statusCounts ?? result.status_counts ?? {},
+      runs: Array.isArray(result.runs) ? result.runs.map(mapWorkflowRun) : [],
+    };
   },
 };

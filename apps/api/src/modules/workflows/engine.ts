@@ -12,6 +12,9 @@ const REQUIRED_CONFIG: Record<string, string[]> = {
   condition: ['field', 'operator'],
   update_contact: ['fields'],
   log_interaction: [],
+  wait_until: ['field', 'operator'],
+  parallel: [],
+  run_workflow: ['workflowId'],
 };
 
 function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
@@ -66,6 +69,15 @@ export class WorkflowEngine {
             return await this.executeUpdateContact(step, run, contact);
           case 'log_interaction':
             return await this.executeLogInteraction(step, run, contact);
+          case 'wait_until':
+            return await this.executeWaitUntil(step, run, contact);
+          case 'parallel':
+            return {
+              success: true,
+              result: { type: 'parallel', branches: step.branches?.length ?? 0 },
+            };
+          case 'run_workflow':
+            return await this.executeRunWorkflow(step, run, contact);
           default:
             return { success: false, error: `Unknown step type: ${step.type}` };
         }
@@ -215,7 +227,7 @@ export class WorkflowEngine {
     }
   }
 
-  private async loadContact(orgId: string, contactId: string): Promise<any> {
+  async loadContactSafe(orgId: string, contactId: string): Promise<any> {
     try {
       const { contactService } = await import('../contacts/service.js');
       return await (contactService as any).getContact(orgId, contactId);
@@ -223,6 +235,10 @@ export class WorkflowEngine {
       logger.warn({ err, orgId, contactId }, 'Failed to load contact for workflow — using stub');
       return { id: contactId };
     }
+  }
+
+  private async loadContact(orgId: string, contactId: string): Promise<any> {
+    return this.loadContactSafe(orgId, contactId);
   }
 
   private async executeSendEmail(
@@ -326,6 +342,127 @@ export class WorkflowEngine {
       notes: step.config.notes || `Logged by workflow automation`,
     });
     return { success: true, result: { interactionId: interaction.id } };
+  }
+
+  private async executeWaitUntil(
+    step: WorkflowStep,
+    run: any,
+    contact: any
+  ): Promise<{ success: boolean; result?: any; error?: string }> {
+    const { workflowRunRepository } = await import('./repositories/workflow-run.repository.js');
+
+    const conditionMet = this.evaluateCondition(
+      { field: step.config.field, operator: step.config.operator, value: step.config.value },
+      contact
+    );
+
+    if (conditionMet) {
+      return { success: true, result: { conditionMet: true } };
+    }
+
+    const timeoutHours = step.config.timeoutHours ?? 48;
+    const runStarted = run.startedAt ?? run.started_at ?? run.createdAt ?? run.created_at;
+    const startTime = new Date(runStarted).getTime();
+    const elapsed = Date.now() - startTime;
+
+    if (elapsed > timeoutHours * 3600000) {
+      const onTimeout = step.config.onTimeout ?? 'fail';
+      if (onTimeout === 'skip') {
+        return { success: true, result: { conditionMet: false, timedOut: true, skipped: true } };
+      }
+      return { success: false, error: `wait_until timed out after ${timeoutHours}h` };
+    }
+
+    const checkIntervalMinutes = step.config.checkIntervalMinutes ?? 60;
+    const nextCheck = new Date(Date.now() + checkIntervalMinutes * 60000);
+    await workflowRunRepository.setNextStepAt(run.id, nextCheck);
+
+    return { success: true, result: { waiting: true, nextCheck: nextCheck.toISOString() } };
+  }
+
+  private async executeRunWorkflow(
+    step: WorkflowStep,
+    run: any,
+    contact: any
+  ): Promise<{ success: boolean; result?: any; error?: string }> {
+    const targetWorkflowId = step.config.workflowId;
+    const waitForCompletion = step.config.waitForCompletion ?? false;
+    const timeoutMinutes = step.config.timeoutMinutes ?? 60;
+
+    const currentWorkflowId = run.workflowId ?? run.workflow_id;
+    if (targetWorkflowId === currentWorkflowId) {
+      return { success: false, error: 'Cannot trigger self as sub-workflow (cycle detected)' };
+    }
+
+    const snapshotConfig = run.snapshotConfig ?? run.snapshot_config;
+    const parsedConfig =
+      typeof snapshotConfig === 'string' ? JSON.parse(snapshotConfig) : (snapshotConfig ?? {});
+    const depth = (parsedConfig.nesting_depth ?? run.nestingDepth ?? 0) + 1;
+    if (depth > 3) {
+      return { success: false, error: `Sub-workflow nesting depth exceeded (max 3)` };
+    }
+
+    const { workflowRunRepository } = await import('./repositories/workflow-run.repository.js');
+    const { workflowRepository } = await import('./repositories/workflow.repository.js');
+
+    const childWorkflow = await workflowRepository.findById(targetWorkflowId);
+    if (!childWorkflow) {
+      return { success: false, error: `Sub-workflow ${targetWorkflowId} not found` };
+    }
+
+    const orgId = run.organizationId ?? run.organization_id;
+    const contactId = contact?.id ?? run.contactId ?? run.contact_id;
+
+    const childSteps =
+      typeof childWorkflow.steps === 'string'
+        ? JSON.parse(childWorkflow.steps)
+        : childWorkflow.steps;
+    const childConfig =
+      typeof (childWorkflow.triggerConfig ?? childWorkflow.trigger_config) === 'string'
+        ? JSON.parse(childWorkflow.triggerConfig ?? childWorkflow.trigger_config)
+        : (childWorkflow.triggerConfig ?? childWorkflow.trigger_config ?? {});
+
+    const childRun = await workflowRunRepository.create({
+      workflow_id: targetWorkflowId,
+      organization_id: orgId,
+      contact_id: contactId,
+      triggered_by: run.triggeredBy ?? run.triggered_by,
+      status: 'running',
+      current_step: 0,
+      step_results: JSON.stringify([]),
+      snapshot_steps: JSON.stringify(childSteps),
+      snapshot_config: JSON.stringify({
+        ...childConfig,
+        retry_policy: childWorkflow.retryPolicy ?? childWorkflow.retry_policy,
+        nesting_depth: depth,
+      }),
+      parent_run_id: run.id,
+    });
+
+    const { queues } = await import('../../infrastructure/jobs/queues.js');
+    await queues['workflow-steps'].add(
+      'execute-step',
+      { runId: childRun.id, stepIndex: 0 },
+      { jobId: `step-${childRun.id}-0` }
+    );
+
+    if (!waitForCompletion) {
+      return { success: true, result: { childRunId: childRun.id, waitForCompletion: false } };
+    }
+
+    const nextCheck = new Date(Date.now() + 30000);
+    await workflowRunRepository.setNextStepAt(run.id, nextCheck);
+
+    return {
+      success: true,
+      result: {
+        waiting: true,
+        childRunId: childRun.id,
+        waitForCompletion: true,
+        timeoutMinutes,
+        startedAt: new Date().toISOString(),
+      },
+    };
   }
 }
 

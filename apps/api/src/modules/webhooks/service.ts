@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { webhookRepository } from './repository.js';
 import { logger } from '../../infrastructure/observability/index.js';
-import type { WebhookEventType } from './types.js';
+import type { WebhookEventType, WebhookDeliveryStatus } from './types.js';
 
 function generateSecret(): string {
   return `whsec_${crypto.randomBytes(24).toString('hex')}`;
@@ -110,6 +110,59 @@ export const webhookService = {
     }
   },
 
+  async replayDelivery(orgId: string, endpointId: string, deliveryId: string) {
+    const endpoint = await webhookRepository.getById(orgId, endpointId);
+    if (!endpoint) return null;
+
+    const delivery = await webhookRepository.getDelivery(endpointId, deliveryId);
+    if (!delivery) return null;
+
+    const status = (delivery.status ?? deriveStatus(delivery)) as WebhookDeliveryStatus;
+    if (status !== 'failed' && status !== 'dead') return null;
+
+    await webhookRepository.resetDeliveryForRetry(deliveryId);
+    return { replayed: true };
+  },
+
+  async sendTest(orgId: string, endpointId: string) {
+    const endpoint = await webhookRepository.getById(orgId, endpointId);
+    if (!endpoint) return null;
+
+    const payload = {
+      event: 'test',
+      data: { message: 'Test webhook from DonorLens' },
+      timestamp: new Date().toISOString(),
+    };
+    const body = JSON.stringify(payload);
+    const signature = signPayload(body, endpoint.secret);
+
+    try {
+      const response = await fetch(endpoint.url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Webhook-Signature': signature,
+          'X-Webhook-Event': 'test',
+          'User-Agent': 'DonorLens-Webhooks/1.0',
+        },
+        body,
+        signal: AbortSignal.timeout(10_000),
+      });
+
+      return {
+        success: response.ok,
+        statusCode: response.status,
+        responseBody: (await response.text().catch(() => null))?.slice(0, 1000) ?? null,
+      };
+    } catch (err) {
+      return {
+        success: false,
+        statusCode: null,
+        responseBody: (err as Error).message,
+      };
+    }
+  },
+
   async retryPending() {
     const pending = await webhookRepository.getPendingRetries();
 
@@ -156,6 +209,13 @@ export const webhookService = {
     }
   },
 };
+
+function deriveStatus(delivery: any): WebhookDeliveryStatus {
+  if (delivery.delivered_at) return 'delivered';
+  if (delivery.attempts >= 5 && !delivery.next_retry_at) return 'dead';
+  if (delivery.attempts > 0) return 'failed';
+  return 'pending';
+}
 
 function retryAt(attempt: number): string {
   // Exponential backoff: 30s, 2m, 8m, 32m

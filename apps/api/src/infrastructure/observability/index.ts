@@ -1,7 +1,7 @@
 /**
  * Observability Module
  *
- * Exports logging, context management, and metrics utilities.
+ * Exports logging, context management, metrics, and tracing utilities.
  */
 
 // Logger
@@ -40,6 +40,38 @@ export {
   startPoolMetricsCollection,
   metricsHandler,
 } from './metrics.js';
+
+// Business Metrics
+export {
+  donationAmountHistogram,
+  donationSuccessCounter,
+  donationFailureCounter,
+  importRowsCounter,
+  importDurationHistogram,
+  aiInferenceHistogram,
+  aiInferenceErrorCounter,
+  emailDeliveryCounter,
+  emailBounceCounter,
+  webhookDeliveryCounter,
+  webhookDeliveryDuration,
+  campaignProgressGauge,
+  tenantActiveUsersGauge,
+  tenantApiCallsCounter,
+} from './metrics-business.js';
+
+// Tracing
+export {
+  startSpan,
+  endSpan,
+  trace,
+  traceSync,
+  traceExternalCall,
+  getActiveSpanCount,
+  getActiveSpans,
+  shutdownTracing,
+  type Span,
+  type TraceContext,
+} from './tracing.js';
 
 // Context
 export {

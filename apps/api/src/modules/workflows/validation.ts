@@ -1,5 +1,11 @@
 import { z } from 'zod';
 
+const retryPolicySchema = z.object({
+  maxAttempts: z.number().int().min(1).max(10).default(3),
+  backoff: z.enum(['exponential', 'linear']).default('exponential'),
+  initialDelayMs: z.number().int().min(100).max(300000).default(1000),
+});
+
 const stepSchema: z.ZodType<any> = z.lazy(() =>
   z.object({
     id: z.string().min(1),
@@ -10,11 +16,16 @@ const stepSchema: z.ZodType<any> = z.lazy(() =>
       'condition',
       'update_contact',
       'log_interaction',
+      'wait_until',
+      'parallel',
+      'run_workflow',
     ]),
     label: z.string().min(1).max(255),
     config: z.record(z.any()).default({}),
     trueBranch: z.array(stepSchema).optional(),
     falseBranch: z.array(stepSchema).optional(),
+    branches: z.array(z.array(stepSchema)).optional(),
+    retry: retryPolicySchema.partial().optional(),
   })
 );
 
@@ -32,6 +43,8 @@ export const createWorkflowSchema = z.object({
   max_concurrent_runs: z.number().int().min(1).max(100).optional(),
   max_steps: z.number().int().min(1).max(200).optional(),
   step_timeout_seconds: z.number().int().min(10).max(3600).optional(),
+  retry_policy: retryPolicySchema.optional(),
+  on_failure_steps: z.array(stepSchema).optional(),
 });
 
 export const updateWorkflowSchema = z.object({
@@ -47,6 +60,8 @@ export const updateWorkflowSchema = z.object({
   max_concurrent_runs: z.number().int().min(1).max(100).nullable().optional(),
   max_steps: z.number().int().min(1).max(200).nullable().optional(),
   step_timeout_seconds: z.number().int().min(10).max(3600).nullable().optional(),
+  retry_policy: retryPolicySchema.nullable().optional(),
+  on_failure_steps: z.array(stepSchema).nullable().optional(),
 });
 
 export const workflowFiltersSchema = z.object({

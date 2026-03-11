@@ -33,6 +33,46 @@ export async function donationRoutes(app: FastifyInstance) {
   app.get(
     basePath,
     {
+      schema: {
+        description:
+          'Retrieve a paginated list of donations. Supports filtering by contact, campaign, recurring status, payment status, and free-text search.',
+        tags: ['Donations'],
+        summary: 'List donations',
+        querystring: {
+          type: 'object',
+          properties: {
+            page: { type: 'integer', minimum: 1, default: 1 },
+            limit: { type: 'integer', minimum: 1, maximum: 100, default: 20 },
+            search: { type: 'string', description: 'Search by donor name' },
+            contactId: { type: 'string', format: 'uuid', description: 'Filter by contact' },
+            campaignId: { type: 'string', format: 'uuid', description: 'Filter by campaign' },
+            isRecurring: {
+              type: 'string',
+              enum: ['true', 'false'],
+              description: 'Filter recurring donations',
+            },
+            status: { type: 'string', enum: ['completed', 'pending', 'failed', 'refunded'] },
+          },
+        },
+        response: {
+          200: {
+            description: 'Paginated list of donations',
+            type: 'object',
+            properties: {
+              data: { type: 'array', items: { type: 'object' } },
+              meta: {
+                type: 'object',
+                properties: {
+                  total: { type: 'integer' },
+                  page: { type: 'integer' },
+                  limit: { type: 'integer' },
+                  totalPages: { type: 'integer' },
+                },
+              },
+            },
+          },
+        },
+      },
       preHandler: [
         requireAuth,
         requireTenantContext(),
@@ -71,6 +111,28 @@ export async function donationRoutes(app: FastifyInstance) {
   app.get(
     `${basePath}/:id`,
     {
+      schema: {
+        description: 'Retrieve a single donation by ID.',
+        tags: ['Donations'],
+        summary: 'Get donation',
+        params: {
+          type: 'object',
+          properties: { id: { type: 'string', format: 'uuid' } },
+          required: ['id'],
+        },
+        response: {
+          200: {
+            description: 'Donation details',
+            type: 'object',
+            properties: { data: { type: 'object' } },
+          },
+          404: {
+            description: 'Donation not found',
+            type: 'object',
+            properties: { error: { type: 'object' } },
+          },
+        },
+      },
       preHandler: [
         requireAuth,
         requireTenantContext(),
@@ -92,6 +154,52 @@ export async function donationRoutes(app: FastifyInstance) {
   app.post(
     basePath,
     {
+      schema: {
+        description:
+          'Record a new donation. Requires a verified organization. Idempotency-Key header is mandatory to prevent duplicate records.',
+        tags: ['Donations'],
+        summary: 'Create donation',
+        body: {
+          type: 'object',
+          required: ['donorName', 'amount', 'date', 'paymentMethod'],
+          properties: {
+            donorName: { type: 'string', minLength: 1, maxLength: 255 },
+            amount: { type: 'number', exclusiveMinimum: 0, maximum: 99999999 },
+            date: { type: 'string', format: 'date', description: 'ISO date string' },
+            paymentMethod: {
+              type: 'string',
+              enum: [
+                'card',
+                'bank',
+                'cash',
+                'check',
+                'zelle',
+                'venmo',
+                'paypal',
+                'ach',
+                'stripe_card',
+                'stripe_ach',
+              ],
+            },
+            campaign: { type: 'string' },
+            notes: { type: 'string' },
+            isRecurring: { type: 'boolean' },
+            recurringFrequency: { type: 'string', enum: ['monthly', 'quarterly', 'annually'] },
+          },
+        },
+        response: {
+          201: {
+            description: 'Donation created',
+            type: 'object',
+            properties: { data: { type: 'object' } },
+          },
+          422: {
+            description: 'Validation error',
+            type: 'object',
+            properties: { error: { type: 'object' } },
+          },
+        },
+      },
       preHandler: [
         requireAuth,
         requireTenantContext(),
@@ -117,6 +225,28 @@ export async function donationRoutes(app: FastifyInstance) {
   app.put(
     `${basePath}/:id`,
     {
+      schema: {
+        description: 'Update an existing donation record. All fields are optional.',
+        tags: ['Donations'],
+        summary: 'Update donation',
+        params: {
+          type: 'object',
+          properties: { id: { type: 'string', format: 'uuid' } },
+          required: ['id'],
+        },
+        response: {
+          200: {
+            description: 'Updated donation',
+            type: 'object',
+            properties: { data: { type: 'object' } },
+          },
+          404: {
+            description: 'Donation not found',
+            type: 'object',
+            properties: { error: { type: 'object' } },
+          },
+        },
+      },
       preHandler: [
         requireAuth,
         requireTenantContext(),
@@ -140,6 +270,25 @@ export async function donationRoutes(app: FastifyInstance) {
   app.get(
     `${basePath}/:id/receipt.pdf`,
     {
+      schema: {
+        description: 'Download a PDF tax receipt for a specific donation.',
+        tags: ['Donations'],
+        summary: 'Download receipt PDF',
+        params: {
+          type: 'object',
+          properties: { id: { type: 'string', format: 'uuid' } },
+          required: ['id'],
+        },
+        produces: ['application/pdf'],
+        response: {
+          200: { description: 'PDF file', type: 'string', format: 'binary' },
+          404: {
+            description: 'Donation not found',
+            type: 'object',
+            properties: { error: { type: 'object' } },
+          },
+        },
+      },
       preHandler: [
         requireAuth,
         requireTenantContext(),
@@ -167,6 +316,23 @@ export async function donationRoutes(app: FastifyInstance) {
   app.post(
     `${basePath}/:id/resend-receipt`,
     {
+      schema: {
+        description: 'Resend the donation receipt email to the donor.',
+        tags: ['Donations'],
+        summary: 'Resend receipt email',
+        params: {
+          type: 'object',
+          properties: { id: { type: 'string', format: 'uuid' } },
+          required: ['id'],
+        },
+        response: {
+          200: {
+            description: 'Receipt email sent',
+            type: 'object',
+            properties: { data: { type: 'object' } },
+          },
+        },
+      },
       preHandler: [
         requireAuth,
         requireTenantContext(),
@@ -189,6 +355,24 @@ export async function donationRoutes(app: FastifyInstance) {
   app.delete(
     `${basePath}/:id`,
     {
+      schema: {
+        description: 'Soft-delete a donation record.',
+        tags: ['Donations'],
+        summary: 'Delete donation',
+        params: {
+          type: 'object',
+          properties: { id: { type: 'string', format: 'uuid' } },
+          required: ['id'],
+        },
+        response: {
+          204: { description: 'Donation deleted', type: 'null' },
+          404: {
+            description: 'Donation not found',
+            type: 'object',
+            properties: { error: { type: 'object' } },
+          },
+        },
+      },
       preHandler: [
         requireAuth,
         requireTenantContext(),

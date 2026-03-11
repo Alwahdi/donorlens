@@ -6,7 +6,16 @@ export type StepType =
   | 'delay'
   | 'condition'
   | 'update_contact'
-  | 'log_interaction';
+  | 'log_interaction'
+  | 'wait_until'
+  | 'parallel'
+  | 'run_workflow';
+
+export interface RetryPolicy {
+  maxAttempts: number;
+  backoff: 'exponential' | 'linear';
+  initialDelayMs: number;
+}
 
 export interface WorkflowStep {
   id: string;
@@ -15,6 +24,8 @@ export interface WorkflowStep {
   config: Record<string, any>;
   trueBranch?: WorkflowStep[];
   falseBranch?: WorkflowStep[];
+  branches?: WorkflowStep[][];
+  retry?: Partial<RetryPolicy>;
 }
 
 export interface Workflow {
@@ -38,6 +49,8 @@ export interface Workflow {
   maxConcurrentRuns?: number | null;
   maxSteps?: number | null;
   stepTimeoutSeconds?: number | null;
+  retryPolicy?: RetryPolicy;
+  onFailureSteps?: WorkflowStep[];
   createdBy?: string;
   createdAt: string;
   updatedAt: string;
@@ -55,6 +68,8 @@ export interface WorkflowRecord {
   template_id?: string;
   run_count: number;
   last_run_at?: string;
+  retry_policy?: any;
+  on_failure_steps?: any;
   created_by?: string;
   created_at: string;
   updated_at: string;
@@ -63,6 +78,8 @@ export interface WorkflowRecord {
 export function mapWorkflow(r: WorkflowRecord & Record<string, any>): Workflow {
   const rawTriggerConfig = r.triggerConfig ?? r.trigger_config;
   const rawSteps = r.steps;
+  const rawRetryPolicy = r.retryPolicy ?? r.retry_policy;
+  const rawOnFailureSteps = r.onFailureSteps ?? r.on_failure_steps;
   return {
     id: r.id,
     organizationId: r.organizationId ?? r.organization_id,
@@ -87,6 +104,16 @@ export function mapWorkflow(r: WorkflowRecord & Record<string, any>): Workflow {
     maxConcurrentRuns: r.maxConcurrentRuns ?? r.max_concurrent_runs ?? null,
     maxSteps: r.maxSteps ?? r.max_steps ?? null,
     stepTimeoutSeconds: r.stepTimeoutSeconds ?? r.step_timeout_seconds ?? null,
+    retryPolicy: rawRetryPolicy
+      ? typeof rawRetryPolicy === 'string'
+        ? JSON.parse(rawRetryPolicy)
+        : rawRetryPolicy
+      : undefined,
+    onFailureSteps: rawOnFailureSteps
+      ? typeof rawOnFailureSteps === 'string'
+        ? JSON.parse(rawOnFailureSteps)
+        : rawOnFailureSteps
+      : undefined,
     createdBy: r.createdBy ?? r.created_by,
     createdAt: r.createdAt ?? r.created_at,
     updatedAt: r.updatedAt ?? r.updated_at,
@@ -119,6 +146,10 @@ export interface WorkflowRun {
   errorMessage?: string;
   canceledAt?: string;
   canceledBy?: string;
+  retryCount?: number;
+  batchId?: string;
+  errorHistory?: any[];
+  parentRunId?: string;
 }
 
 export interface WorkflowRunRecord {
@@ -137,10 +168,15 @@ export interface WorkflowRunRecord {
   error_message?: string;
   canceled_at?: string;
   canceled_by?: string;
+  retry_count?: number;
+  batch_id?: string;
+  error_history?: any;
+  parent_run_id?: string;
 }
 
 export function mapWorkflowRun(r: WorkflowRunRecord & Record<string, any>): WorkflowRun {
   const rawStepResults = r.stepResults ?? r.step_results;
+  const rawErrorHistory = r.errorHistory ?? r.error_history;
   return {
     id: r.id,
     workflowId: r.workflowId ?? r.workflow_id,
@@ -158,6 +194,14 @@ export function mapWorkflowRun(r: WorkflowRunRecord & Record<string, any>): Work
     errorMessage: r.errorMessage ?? r.error_message,
     canceledAt: r.canceledAt ?? r.canceled_at,
     canceledBy: r.canceledBy ?? r.canceled_by,
+    retryCount: r.retryCount ?? r.retry_count ?? 0,
+    batchId: r.batchId ?? r.batch_id,
+    errorHistory: rawErrorHistory
+      ? typeof rawErrorHistory === 'string'
+        ? JSON.parse(rawErrorHistory)
+        : rawErrorHistory
+      : [],
+    parentRunId: r.parentRunId ?? r.parent_run_id,
   };
 }
 
@@ -169,6 +213,13 @@ export interface WorkflowTemplate {
   triggerConfig: Record<string, any>;
   steps: WorkflowStep[];
   category: string;
+}
+
+export interface WorkflowBatchStatus {
+  batchId: string;
+  totalRuns: number;
+  statusCounts: Record<string, number>;
+  runs: WorkflowRun[];
 }
 
 export interface CreateWorkflowInput {
@@ -185,6 +236,8 @@ export interface CreateWorkflowInput {
   max_concurrent_runs?: number;
   max_steps?: number;
   step_timeout_seconds?: number;
+  retry_policy?: RetryPolicy;
+  on_failure_steps?: WorkflowStep[];
 }
 
 export interface UpdateWorkflowInput {
@@ -200,6 +253,8 @@ export interface UpdateWorkflowInput {
   max_concurrent_runs?: number | null;
   max_steps?: number | null;
   step_timeout_seconds?: number | null;
+  retry_policy?: RetryPolicy | null;
+  on_failure_steps?: WorkflowStep[] | null;
 }
 
 export interface WorkflowListFilters {

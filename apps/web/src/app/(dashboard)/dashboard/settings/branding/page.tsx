@@ -338,7 +338,7 @@ function LivePreview({ branding }: { branding: OrgBranding }) {
             {branding.logoUrl ? (
               <img
                 src={branding.logoUrl}
-                alt="Logo"
+                alt="Organization logo"
                 className="h-8 w-8 rounded object-cover"
                 onError={(e: React.SyntheticEvent<HTMLImageElement>) => {
                   e.currentTarget.style.display = 'none';

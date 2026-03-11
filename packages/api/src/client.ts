@@ -1,10 +1,15 @@
 /**
  * Base API Client
  *
- * HTTP client with authentication, error handling, and 401 token refresh.
+ * HTTP client with authentication, retry with exponential backoff, and 401 token refresh.
  */
 
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
+
+const DEFAULT_TIMEOUT_MS = 30_000;
+const MAX_RETRIES = 3;
+const BASE_DELAY_MS = 1_000;
+const MAX_JITTER_MS = 500;
 
 export class ApiError extends Error {
   constructor(
@@ -63,6 +68,65 @@ function getCsrfToken(): string | null {
   return match ? decodeURIComponent(match[1]!) : null;
 }
 
+function isRetryableMethod(method: string): boolean {
+  // GET/HEAD are always safe. POST is retryable because we send idempotency-key.
+  return ['GET', 'HEAD', 'POST'].includes(method);
+}
+
+function isTransientError(status: number): boolean {
+  return status >= 500 || status === 429;
+}
+
+function getRetryDelay(attempt: number, response?: Response): number {
+  if (response?.status === 429) {
+    const retryAfter = response.headers.get('Retry-After');
+    if (retryAfter) {
+      const seconds = Number(retryAfter);
+      if (!Number.isNaN(seconds)) return seconds * 1_000 + Math.random() * MAX_JITTER_MS;
+    }
+  }
+  return BASE_DELAY_MS * 2 ** attempt + Math.random() * MAX_JITTER_MS;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// ── Fetch with Retry ────────────────────────────────────────────────────────
+
+async function fetchWithRetry(url: string, init: RequestInit, method: string): Promise<Response> {
+  const canRetry = isRetryableMethod(method);
+
+  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    try {
+      const response = await fetch(url, {
+        ...init,
+        signal: init.signal ?? AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
+      });
+
+      if (canRetry && isTransientError(response.status) && attempt < MAX_RETRIES) {
+        await sleep(getRetryDelay(attempt, response));
+        continue;
+      }
+
+      return response;
+    } catch (error) {
+      // Network errors (TypeError) and timeout errors are retryable
+      const isNetworkError = error instanceof TypeError;
+      const isTimeoutError = error instanceof DOMException && error.name === 'TimeoutError';
+
+      if (canRetry && (isNetworkError || isTimeoutError) && attempt < MAX_RETRIES) {
+        await sleep(getRetryDelay(attempt));
+        continue;
+      }
+      throw error;
+    }
+  }
+
+  // Unreachable, but TypeScript needs it
+  throw new Error('Retry loop exhausted');
+}
+
 // Auth endpoints that should NOT trigger 401 refresh logic
 const AUTH_ENDPOINTS = ['/api/auth/login', '/api/auth/register', '/api/auth/refresh'];
 
@@ -87,11 +151,9 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     (headers as Record<string, string>)['idempotency-key'] = crypto.randomUUID();
   }
 
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    ...options,
-    headers,
-    credentials: 'include',
-  });
+  const url = `${API_BASE_URL}${endpoint}`;
+  const fetchInit: RequestInit = { ...options, headers, credentials: 'include' };
+  const response = await fetchWithRetry(url, fetchInit, method);
 
   // ── 401 Interceptor: attempt refresh then retry once ──────────────────────
   if (response.status === 401 && !AUTH_ENDPOINTS.some((p) => endpoint.startsWith(p))) {
@@ -107,11 +169,12 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
         if (csrf) (retryHeaders as Record<string, string>)['x-csrf-token'] = csrf;
       }
 
-      const retryResponse = await fetch(`${API_BASE_URL}${endpoint}`, {
+      const retryInit: RequestInit = {
         ...options,
         headers: retryHeaders,
         credentials: 'include',
-      });
+      };
+      const retryResponse = await fetchWithRetry(url, retryInit, method);
 
       if (retryResponse.ok) {
         if (retryResponse.status === 204) return undefined as T;

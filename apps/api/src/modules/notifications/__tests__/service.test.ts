@@ -12,6 +12,8 @@ vi.mock('../repository.js', () => ({
     getPreferences: vi.fn(),
     upsertPreference: vi.fn(),
     create: vi.fn(),
+    getSettings: vi.fn(),
+    upsertSettings: vi.fn(),
   },
 }));
 
@@ -23,10 +25,20 @@ vi.mock('../../../infrastructure/observability/index.js', () => ({
   logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn(), debug: vi.fn() },
 }));
 
+vi.mock('../../../infrastructure/events/handlers/notification-email-handler.js', () => ({
+  enqueueNotificationEmail: vi.fn().mockResolvedValue(undefined),
+}));
+
+vi.mock('../channels.js', () => ({
+  fanOutToChannels: vi.fn().mockResolvedValue(undefined),
+}));
+
 import { notificationService, createNotification } from '../service.js';
 import { notificationRepository } from '../repository.js';
 import { emitToOrg } from '../../../infrastructure/socket.js';
 import { logger } from '../../../infrastructure/observability/index.js';
+import { enqueueNotificationEmail } from '../../../infrastructure/events/handlers/notification-email-handler.js';
+import { fanOutToChannels } from '../channels.js';
 
 const mockRepo = notificationRepository as unknown as Record<string, ReturnType<typeof vi.fn>>;
 const mockEmit = emitToOrg as unknown as ReturnType<typeof vi.fn>;
@@ -235,5 +247,200 @@ describe('createNotification', () => {
     await createNotification(baseInput);
     expect((logger as any).error).toHaveBeenCalled();
     expect(mockEmit).not.toHaveBeenCalled();
+  });
+
+  it('calls fanOutToChannels on success', async () => {
+    mockRepo.create.mockResolvedValue(makeRow());
+    await createNotification(baseInput);
+    expect(fanOutToChannels).toHaveBeenCalledWith(
+      expect.objectContaining({
+        organizationId: ORG_ID,
+        title: 'New',
+        message: 'msg',
+        category: 'donations',
+      })
+    );
+  });
+
+  it('calls enqueueNotificationEmail on success', async () => {
+    mockRepo.create.mockResolvedValue(makeRow());
+    await createNotification(baseInput);
+    expect(enqueueNotificationEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        organizationId: ORG_ID,
+        type: 'donation_received',
+        category: 'donations',
+      })
+    );
+  });
+
+  it('passes optional fields to repo', async () => {
+    mockRepo.create.mockResolvedValue(makeRow());
+    await createNotification({
+      ...baseInput,
+      data: { amount: 500 },
+      actionUrl: '/donations/456',
+      groupKey: 'grp-1',
+      expiresAt: new Date('2026-12-31'),
+    });
+    expect(mockRepo.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { amount: 500 },
+        actionUrl: '/donations/456',
+        groupKey: 'grp-1',
+        expiresAt: expect.any(Date),
+      })
+    );
+  });
+});
+
+describe('notificationService - settings', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  describe('getSettings', () => {
+    it('returns defaults when no settings found', async () => {
+      mockRepo.getSettings.mockResolvedValue(null);
+      const result = await notificationService.getSettings(USER_ID, ORG_ID);
+      expect(result).toEqual({
+        soundEnabled: true,
+        desktopEnabled: false,
+        quietHoursEnabled: false,
+        quietStart: '21:00',
+        quietEnd: '08:00',
+        digestFrequency: 'off',
+        frequencyCapPerHour: 50,
+      });
+    });
+
+    it('maps snake_case settings row', async () => {
+      mockRepo.getSettings.mockResolvedValue({
+        sound_enabled: false,
+        desktop_enabled: true,
+        quiet_hours_enabled: true,
+        quiet_start: '22:00',
+        quiet_end: '07:00',
+        digest_frequency: 'daily',
+        frequency_cap_per_hour: 20,
+      });
+      const result = await notificationService.getSettings(USER_ID, ORG_ID);
+      expect(result.soundEnabled).toBe(false);
+      expect(result.desktopEnabled).toBe(true);
+      expect(result.quietHoursEnabled).toBe(true);
+      expect(result.quietStart).toBe('22:00');
+      expect(result.quietEnd).toBe('07:00');
+      expect(result.digestFrequency).toBe('daily');
+      expect(result.frequencyCapPerHour).toBe(20);
+    });
+
+    it('maps camelCase settings row', async () => {
+      mockRepo.getSettings.mockResolvedValue({
+        soundEnabled: true,
+        desktopEnabled: false,
+        quietHoursEnabled: false,
+        quietStart: '21:00',
+        quietEnd: '08:00',
+        digestFrequency: 'weekly',
+        frequencyCapPerHour: 100,
+      });
+      const result = await notificationService.getSettings(USER_ID, ORG_ID);
+      expect(result.digestFrequency).toBe('weekly');
+      expect(result.frequencyCapPerHour).toBe(100);
+    });
+  });
+
+  describe('updateSettings', () => {
+    it('delegates to upsertSettings and maps result', async () => {
+      mockRepo.upsertSettings.mockResolvedValue({
+        sound_enabled: false,
+        desktop_enabled: true,
+        quiet_hours_enabled: false,
+        quiet_start: '21:00',
+        quiet_end: '08:00',
+        digest_frequency: 'off',
+        frequency_cap_per_hour: 50,
+      });
+      const result = await notificationService.updateSettings(USER_ID, ORG_ID, {
+        soundEnabled: false,
+        desktopEnabled: true,
+      });
+      expect(mockRepo.upsertSettings).toHaveBeenCalledWith(USER_ID, ORG_ID, {
+        soundEnabled: false,
+        desktopEnabled: true,
+      });
+      expect(result.soundEnabled).toBe(false);
+      expect(result.desktopEnabled).toBe(true);
+    });
+  });
+});
+
+describe('notificationService - isInQuietHours', () => {
+  it('returns false when quiet hours disabled', () => {
+    const result = notificationService.isInQuietHours({
+      quietHoursEnabled: false,
+      quietStart: '21:00',
+      quietEnd: '08:00',
+    });
+    expect(result).toBe(false);
+  });
+
+  it('detects quiet hours in same-day range', () => {
+    const realDate = Date;
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-03-11T14:30:00'));
+    const result = notificationService.isInQuietHours({
+      quietHoursEnabled: true,
+      quietStart: '13:00',
+      quietEnd: '16:00',
+    });
+    expect(result).toBe(true);
+    vi.useRealTimers();
+  });
+
+  it('returns false outside same-day quiet range', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-03-11T10:00:00'));
+    const result = notificationService.isInQuietHours({
+      quietHoursEnabled: true,
+      quietStart: '13:00',
+      quietEnd: '16:00',
+    });
+    expect(result).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it('handles midnight-wrapping range (e.g. 21:00-08:00) — during quiet', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-03-11T23:00:00'));
+    const result = notificationService.isInQuietHours({
+      quietHoursEnabled: true,
+      quietStart: '21:00',
+      quietEnd: '08:00',
+    });
+    expect(result).toBe(true);
+    vi.useRealTimers();
+  });
+
+  it('handles midnight-wrapping range — early morning during quiet', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-03-11T05:00:00'));
+    const result = notificationService.isInQuietHours({
+      quietHoursEnabled: true,
+      quietStart: '21:00',
+      quietEnd: '08:00',
+    });
+    expect(result).toBe(true);
+    vi.useRealTimers();
+  });
+
+  it('handles midnight-wrapping range — outside quiet hours', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-03-11T12:00:00'));
+    const result = notificationService.isInQuietHours({
+      quietHoursEnabled: true,
+      quietStart: '21:00',
+      quietEnd: '08:00',
+    });
+    expect(result).toBe(false);
+    vi.useRealTimers();
   });
 });

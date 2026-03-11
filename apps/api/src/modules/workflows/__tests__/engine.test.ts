@@ -10,6 +10,11 @@ vi.mock('../repositories/workflow-run.repository.js', () => ({
     markFailed: vi.fn(),
     setNextStepAt: vi.fn(),
     updateStatus: vi.fn(),
+    updateHeartbeat: vi.fn(),
+    updateRetryState: vi.fn(),
+    updateParallelState: vi.fn(),
+    findChildRuns: vi.fn(),
+    create: vi.fn(),
   },
 }));
 
@@ -317,6 +322,148 @@ describe('WorkflowEngine', () => {
       expect(contactService.updateContact).toHaveBeenCalledWith(ORG_ID, 'contact-1', {
         donor_status: 'active',
       });
+    });
+  });
+
+  describe('executeStep — wait_until', () => {
+    it('returns conditionMet when condition is true', async () => {
+      const step: WorkflowStep = {
+        id: 'w1',
+        type: 'wait_until',
+        label: 'Wait for active',
+        config: { field: 'donorStatus', operator: 'eq', value: 'active' },
+      };
+      const run = { id: RUN_ID, startedAt: new Date().toISOString() };
+      const contact = { id: 'c1', donorStatus: 'active' };
+
+      const result = await engine.executeStep(run, step, contact);
+      expect(result.success).toBe(true);
+      expect(result.result.conditionMet).toBe(true);
+    });
+
+    it('returns waiting when condition is not met', async () => {
+      const step: WorkflowStep = {
+        id: 'w1',
+        type: 'wait_until',
+        label: 'Wait for active',
+        config: { field: 'donorStatus', operator: 'eq', value: 'active', checkIntervalMinutes: 30 },
+      };
+      const run = { id: RUN_ID, startedAt: new Date().toISOString() };
+      const contact = { id: 'c1', donorStatus: 'lapsed' };
+
+      mockRunRepo.setNextStepAt.mockResolvedValueOnce(undefined);
+
+      const result = await engine.executeStep(run, step, contact);
+      expect(result.success).toBe(true);
+      expect(result.result.waiting).toBe(true);
+      expect(mockRunRepo.setNextStepAt).toHaveBeenCalled();
+    });
+
+    it('fails when timeout exceeded', async () => {
+      const step: WorkflowStep = {
+        id: 'w1',
+        type: 'wait_until',
+        label: 'Wait for active',
+        config: { field: 'donorStatus', operator: 'eq', value: 'active', timeoutHours: 1 },
+      };
+      const twoHoursAgo = new Date(Date.now() - 2 * 3600000).toISOString();
+      const run = { id: RUN_ID, startedAt: twoHoursAgo };
+      const contact = { id: 'c1', donorStatus: 'lapsed' };
+
+      const result = await engine.executeStep(run, step, contact);
+      expect(result.success).toBe(false);
+      expect(result.error).toContain('timed out');
+    });
+
+    it('skips when timeout exceeded and onTimeout=skip', async () => {
+      const step: WorkflowStep = {
+        id: 'w1',
+        type: 'wait_until',
+        label: 'Wait for active',
+        config: {
+          field: 'donorStatus',
+          operator: 'eq',
+          value: 'active',
+          timeoutHours: 1,
+          onTimeout: 'skip',
+        },
+      };
+      const twoHoursAgo = new Date(Date.now() - 2 * 3600000).toISOString();
+      const run = { id: RUN_ID, startedAt: twoHoursAgo };
+      const contact = { id: 'c1', donorStatus: 'lapsed' };
+
+      const result = await engine.executeStep(run, step, contact);
+      expect(result.success).toBe(true);
+      expect(result.result.timedOut).toBe(true);
+      expect(result.result.skipped).toBe(true);
+    });
+  });
+
+  describe('executeStep — wait_until config validation', () => {
+    it('rejects wait_until missing field', async () => {
+      const step: WorkflowStep = {
+        id: 'w1',
+        type: 'wait_until',
+        label: 'Wait',
+        config: { operator: 'eq', value: 'x' },
+      };
+      const result = await engine.executeStep({ id: RUN_ID }, step, {});
+      expect(result.success).toBe(false);
+      expect(result.error).toContain('missing required config: field');
+    });
+  });
+
+  describe('executeStep — run_workflow', () => {
+    it('rejects self-referential sub-workflow', async () => {
+      const step: WorkflowStep = {
+        id: 'rw1',
+        type: 'run_workflow',
+        label: 'Run Self',
+        config: { workflowId: WORKFLOW_ID },
+      };
+      const run = { id: RUN_ID, workflowId: WORKFLOW_ID };
+      const result = await engine.executeStep(run, step, null);
+      expect(result.success).toBe(false);
+      expect(result.error).toContain('cycle detected');
+    });
+
+    it('rejects nesting depth > 3', async () => {
+      const step: WorkflowStep = {
+        id: 'rw1',
+        type: 'run_workflow',
+        label: 'Deep Nest',
+        config: { workflowId: 'other-wf' },
+      };
+      const run = { id: RUN_ID, workflowId: WORKFLOW_ID, nestingDepth: 3 };
+      const result = await engine.executeStep(run, step, null);
+      expect(result.success).toBe(false);
+      expect(result.error).toContain('nesting depth exceeded');
+    });
+  });
+
+  describe('executeStep — parallel (passthrough)', () => {
+    it('returns success with branch count', async () => {
+      const step: WorkflowStep = {
+        id: 'p1',
+        type: 'parallel',
+        label: 'Parallel',
+        config: { mode: 'all' },
+        branches: [
+          [{ id: 'b1s1', type: 'send_email', label: 'Email 1', config: { subject: 'Hi' } }],
+          [{ id: 'b2s1', type: 'send_email', label: 'Email 2', config: { subject: 'Hey' } }],
+        ],
+      };
+      const result = await engine.executeStep({ id: RUN_ID }, step, null);
+      expect(result.success).toBe(true);
+      expect(result.result.branches).toBe(2);
+    });
+  });
+
+  describe('loadContactSafe', () => {
+    it('returns contact from service', async () => {
+      const contact = await engine.loadContactSafe(ORG_ID, 'contact-1');
+      expect(contact).toHaveProperty('id', 'contact-1');
+      expect(contact).toHaveProperty('email', 'test@example.com');
     });
   });
 });

@@ -1,22 +1,23 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useMemo } from 'react';
 import { useCurrentUser } from './useAuth';
-import { hasPermission, isRoleAtLeast, type Role, Permission } from '@/lib/permissions';
+import { Permission, Role, ROLE_PERMISSIONS, isRoleAtLeast } from '@dl/api';
 
 export function usePermissions() {
   const { data: user } = useCurrentUser();
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const role = (user?.role as Role) || Role.VIEWER;
+  const permissions = useMemo(() => ROLE_PERMISSIONS[role] ?? [], [role]);
 
-  // During SSR and hydration, return no-permissions to avoid mismatches
-  // with permission-gated UI that would differ server vs client
-  const role = (mounted ? (user?.role ?? 'viewer') : 'viewer') as Role;
-
-  return {
-    role,
-    can: (permission: Permission) => mounted && hasPermission(role, permission),
-    canAny: (permissions: Permission[]) => mounted && permissions.some((p) => hasPermission(role, p)),
-    isAtLeast: (requiredRole: Role) => mounted && isRoleAtLeast(role, requiredRole),
-  };
+  return useMemo(
+    () => ({
+      role,
+      permissions,
+      can: (permission: Permission) => permissions.includes(permission),
+      canAny: (perms: Permission[]) => perms.some((p) => permissions.includes(p)),
+      canAll: (perms: Permission[]) => perms.every((p) => permissions.includes(p)),
+      isAtLeast: (requiredRole: Role) => isRoleAtLeast(role, requiredRole),
+    }),
+    [role, permissions]
+  );
 }

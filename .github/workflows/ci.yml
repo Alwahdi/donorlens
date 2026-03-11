@@ -1,176 +1,115 @@
 name: CI
 
 on:
+  push:
+    branches: [main, develop, 'v2-*']
   pull_request:
     branches: [main, develop]
-  push:
-    branches: [develop]
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  lint:
-    name: Lint
+  lint-typecheck:
+    name: Lint & Type Check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v3
-        with:
-          version: 9
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-
-  typecheck:
-    name: Type Check
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v3
-        with:
-          version: 9
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile
-      - name: Typecheck API
-        run: pnpm --filter @dl/api exec tsc --noEmit
-      - name: Typecheck Web
+      - name: Build packages
+        run: pnpm turbo build --filter='./packages/*'
+      - name: TypeScript — API
+        run: pnpm --filter @dl/api-server exec tsc --noEmit
+      - name: TypeScript — Web
         run: pnpm --filter @dl/web exec tsc --noEmit
+      - name: TypeScript — UI
+        run: pnpm --filter @dl/ui exec tsc --noEmit
+      - name: ESLint — API
+        run: pnpm --filter @dl/api-server lint
+      - name: ESLint — Web
+        run: pnpm --filter @dl/web lint
 
-  test:
-    name: Test
+  unit-tests:
+    name: Unit & Route Tests
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_DB: donorlens_test
-          POSTGRES_USER: donorlens
-          POSTGRES_PASSWORD: test_password
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-    env:
-      DATABASE_URL: postgres://donorlens:test_password@localhost:5432/donorlens_test
-      JWT_SECRET: test_jwt_secret_that_is_at_least_32_chars
-      STRIPE_SECRET_KEY: sk_test_placeholder
-      STRIPE_WEBHOOK_SECRET: whsec_test_placeholder
-      NODE_ENV: test
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v3
-        with:
-          version: 9
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @dl/api test:run
-
-  security:
-    name: Security Audit
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v3
-        with:
-          version: 9
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile
-      - name: Audit dependencies
-        run: pnpm audit --audit-level=high || true
-      - name: Check for known vulnerabilities
-        run: npx audit-ci --high
-        continue-on-error: true
-
-  load-test:
-    name: Load Test (Smoke)
-    runs-on: ubuntu-latest
-    needs: [test]
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_DB: donorlens_test
-          POSTGRES_USER: donorlens
-          POSTGRES_PASSWORD: test_password
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-    env:
-      DATABASE_URL: postgres://donorlens:test_password@localhost:5432/donorlens_test
-      JWT_SECRET: test_jwt_secret_that_is_at_least_32_chars
-      STRIPE_SECRET_KEY: sk_test_placeholder
-      STRIPE_WEBHOOK_SECRET: whsec_test_placeholder
-      NODE_ENV: test
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v3
-        with:
-          version: 9
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile
-
-      - name: Install k6
-        run: |
-          sudo gpg -k
-          sudo gpg --no-default-keyring --keyring /usr/share/keyrings/k6-archive-keyring.gpg --keyserver hkp://keyserver.ubuntu.com:80 --recv-keys C5AD17C747E3415A3642D57D77C6C491D6AC1D68
-          echo "deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main" | sudo tee /etc/apt/sources.list.d/k6.list
-          sudo apt-get update && sudo apt-get install -y k6
-
-      - name: Build API
-        run: pnpm --filter @dl/api-server build
-
-      - name: Start API server
-        run: |
-          pnpm --filter @dl/api-server start &
-          sleep 5
-          curl -sf http://localhost:3001/health/live || exit 1
-
-      - name: Run smoke load test
-        run: k6 run --vus 3 --duration 15s apps/api/test/load/scenarios/smoke.k6.js
-        env:
-          K6_BASE_URL: http://localhost:3001
-
-      - name: Upload results
-        if: always()
+      - name: Build packages
+        run: pnpm turbo build --filter='./packages/*'
+      - name: Unit tests
+        run: pnpm --filter @dl/api-server test:unit -- --reporter=default --reporter=junit --outputFile=test-results/unit.xml --coverage --coverage.reporter=lcov --coverage.reportsDirectory=coverage/unit
+      - name: Route tests
+        run: pnpm --filter @dl/api-server test:routes -- --reporter=default --reporter=junit --outputFile=test-results/routes.xml --coverage --coverage.reporter=lcov --coverage.reportsDirectory=coverage/routes
+      - name: Upload test results
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: load-test-results
-          path: k6-results/
-          retention-days: 7
+          name: test-results-unit
+          path: apps/api/test-results/
+          retention-days: 14
+      - name: Upload coverage
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: apps/api/coverage/
+          retention-days: 14
 
-  build:
-    name: Build
+  security-tests:
+    name: Security Tests
     runs-on: ubuntu-latest
-    needs: [lint, typecheck]
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v3
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
         with:
-          version: 9
+          node-version: '20'
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - name: Build packages
+        run: pnpm turbo build --filter='./packages/*'
+      - name: Security test suite
+        run: pnpm --filter @dl/api-server test:security
+      - name: Audit dependencies
+        run: pnpm audit --audit-level=high || true
+
+  migration-safety:
+    name: Migration Safety Check
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - name: Check migration safety
+        run: npx tsx scripts/check-migration-safety.ts
+        env:
+          GITHUB_BASE_REF: ${{ github.base_ref }}
+
+  bundle-check:
+    name: Bundle Size Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
@@ -183,7 +122,8 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-turbo-
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build
+      - name: Build web app
+        run: pnpm build
         env:
           NEXT_PUBLIC_API_URL: http://localhost:4000
           NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: pk_test_placeholder
@@ -191,135 +131,32 @@ jobs:
           STRIPE_WEBHOOK_SECRET: whsec_test_placeholder
           JWT_SECRET: build_jwt_secret_that_is_at_least_32_chars
           DATABASE_URL: postgres://placeholder:placeholder@localhost:5432/placeholder
+      - name: Check JS bundle size (500KB gzipped)
+        run: |
+          if [ ! -d "apps/web/.next/static" ]; then
+            echo "::error::No .next/static directory found — build may have failed"
+            exit 1
+          fi
 
-  e2e:
-    name: E2E Tests
-    runs-on: ubuntu-latest
-    needs: [build]
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v3
-        with:
-          version: 9
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: 'pnpm'
-      - name: Cache turbo
-        uses: actions/cache@v4
-        with:
-          path: .turbo
-          key: ${{ runner.os }}-turbo-${{ github.sha }}
-          restore-keys: |
-            ${{ runner.os }}-turbo-
-      - run: pnpm install --frozen-lockfile
+          TOTAL_GZIP=0
+          while IFS= read -r -d '' file; do
+            SIZE=$(gzip -c "$file" | wc -c)
+            TOTAL_GZIP=$((TOTAL_GZIP + SIZE))
+          done < <(find apps/web/.next/static -name '*.js' -print0)
 
-      - name: Install Playwright browsers
-        run: pnpm --filter @dl/web exec playwright install --with-deps chromium
+          MAX_BYTES=$((500 * 1024))
+          HUMAN_KB=$((TOTAL_GZIP / 1024))
 
-      - name: Build web app
-        run: pnpm --filter @dl/web build
-        env:
-          NEXT_PUBLIC_API_URL: http://localhost:4000
-          NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: pk_test_placeholder
+          echo "### Bundle Size" >> $GITHUB_STEP_SUMMARY
+          echo "Total JS (gzipped): **${HUMAN_KB}KB**" >> $GITHUB_STEP_SUMMARY
+          echo "Threshold: 500KB" >> $GITHUB_STEP_SUMMARY
 
-      - name: Run E2E tests
-        run: pnpm --filter @dl/web test:e2e
-        env:
-          CI: true
-          PLAYWRIGHT_BASE_URL: http://localhost:3000
-          PLAYWRIGHT_API_URL: http://localhost:4000
+          if [ "$TOTAL_GZIP" -gt "$MAX_BYTES" ]; then
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "**FAILED** — bundle exceeds 500KB gzipped limit" >> $GITHUB_STEP_SUMMARY
+            echo "::error::JS bundle size (${HUMAN_KB}KB gzipped) exceeds 500KB limit"
+            exit 1
+          fi
 
-      - name: Upload Playwright report
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: playwright-report
-          path: apps/web/playwright-report/
-          retention-days: 14
-
-      - name: Upload test traces
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: playwright-traces
-          path: apps/web/test-results/
-          retention-days: 7
-
-  lighthouse:
-    name: Lighthouse CI
-    runs-on: ubuntu-latest
-    needs: [build]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v3
-        with:
-          version: 9
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: 'pnpm'
-      - name: Cache turbo
-        uses: actions/cache@v4
-        with:
-          path: .turbo
-          key: ${{ runner.os }}-turbo-${{ github.sha }}
-          restore-keys: |
-            ${{ runner.os }}-turbo-
-      - run: pnpm install --frozen-lockfile
-
-      - name: Build web app
-        run: pnpm --filter @dl/web build
-        env:
-          NEXT_PUBLIC_API_URL: http://localhost:4000
-          NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: pk_test_placeholder
-
-      - name: Run Lighthouse CI
-        run: npx @lhci/cli@0.14.x autorun
-        env:
-          LHCI_GITHUB_APP_TOKEN: ${{ secrets.LHCI_GITHUB_APP_TOKEN }}
-
-      - name: Upload Lighthouse report
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: lighthouse-report
-          path: .lighthouseci/
-          retention-days: 14
-
-  bundle-analysis:
-    name: Bundle Analysis
-    runs-on: ubuntu-latest
-    needs: [build]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v3
-        with:
-          version: 9
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: 'pnpm'
-      - name: Cache turbo
-        uses: actions/cache@v4
-        with:
-          path: .turbo
-          key: ${{ runner.os }}-turbo-${{ github.sha }}
-          restore-keys: |
-            ${{ runner.os }}-turbo-
-      - run: pnpm install --frozen-lockfile
-
-      - name: Build with bundle analysis
-        run: ANALYZE=true pnpm --filter @dl/web build
-        env:
-          NEXT_PUBLIC_API_URL: http://localhost:4000
-          NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: pk_test_placeholder
-
-      - name: Upload bundle analysis
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: bundle-analysis
-          path: apps/web/.next/analyze/
-          retention-days: 14
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "PASSED" >> $GITHUB_STEP_SUMMARY

@@ -19,6 +19,13 @@ vi.mock('../../src/modules/workflows/service.js', () => ({
     triggerWorkflow: vi.fn(),
     getWorkflowRuns: vi.fn(),
     getTemplates: vi.fn(),
+    getRun: vi.fn(),
+    cancelRun: vi.fn(),
+    approveRun: vi.fn(),
+    rejectRun: vi.fn(),
+    listPendingRuns: vi.fn(),
+    duplicateWorkflow: vi.fn(),
+    getBatchStatus: vi.fn(),
   },
 }));
 
@@ -504,5 +511,188 @@ describe('GET /api/workflows/:id/runs', () => {
     });
 
     expect(res.statusCode).toBe(404);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// GET /api/workflows/batches/:batchId
+// ---------------------------------------------------------------------------
+describe('GET /api/workflows/batches/:batchId', () => {
+  const BATCH_ID = 'batch-uuid-123';
+
+  it('401 without token', async () => {
+    const res = await app.inject({ method: 'GET', url: `/api/workflows/batches/${BATCH_ID}` });
+    expect(res.statusCode).toBe(401);
+  });
+
+  it('200 returns batch status', async () => {
+    mockService.getBatchStatus.mockResolvedValueOnce({
+      batchId: BATCH_ID,
+      totalRuns: 3,
+      statusCounts: { completed: 2, running: 1 },
+      runs: [
+        { id: 'r1', status: 'completed' },
+        { id: 'r2', status: 'completed' },
+        { id: 'r3', status: 'running' },
+      ],
+    });
+
+    const res = await app.inject({
+      method: 'GET',
+      url: `/api/workflows/batches/${BATCH_ID}`,
+      headers: { Authorization: `Bearer ${ownerToken()}` },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json().data.totalRuns).toBe(3);
+    expect(res.json().data.statusCounts.completed).toBe(2);
+  });
+
+  it('404 for unknown batch', async () => {
+    mockService.getBatchStatus.mockRejectedValueOnce(
+      new NotFoundError('Batch not found', 'BATCH_NOT_FOUND')
+    );
+
+    const res = await app.inject({
+      method: 'GET',
+      url: `/api/workflows/batches/nonexistent`,
+      headers: { Authorization: `Bearer ${ownerToken()}` },
+    });
+
+    expect(res.statusCode).toBe(404);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// POST /api/workflows — retry policy validation
+// ---------------------------------------------------------------------------
+describe('POST /api/workflows — retry policy', () => {
+  it('201 with valid retry policy', async () => {
+    mockService.createWorkflow.mockResolvedValueOnce(mockWorkflow);
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/workflows',
+      headers: { Authorization: `Bearer ${ownerToken()}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'With Retry',
+        trigger_type: 'manual',
+        steps: [],
+        retry_policy: { maxAttempts: 5, backoff: 'exponential', initialDelayMs: 2000 },
+      }),
+    });
+
+    expect(res.statusCode).toBe(201);
+  });
+
+  it('201 with on_failure_steps', async () => {
+    mockService.createWorkflow.mockResolvedValueOnce(mockWorkflow);
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/workflows',
+      headers: { Authorization: `Bearer ${ownerToken()}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'With Fallback',
+        trigger_type: 'manual',
+        steps: [],
+        on_failure_steps: [
+          { id: 'f1', type: 'send_email', label: 'Alert Admin', config: { subject: 'Error' } },
+        ],
+      }),
+    });
+
+    expect(res.statusCode).toBe(201);
+  });
+
+  it('422 with invalid retry backoff type', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/workflows',
+      headers: { Authorization: `Bearer ${ownerToken()}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Bad Retry',
+        trigger_type: 'manual',
+        retry_policy: { maxAttempts: 3, backoff: 'invalid', initialDelayMs: 1000 },
+      }),
+    });
+
+    expect(res.statusCode).toBe(422);
+  });
+
+  it('201 with wait_until step type', async () => {
+    mockService.createWorkflow.mockResolvedValueOnce(mockWorkflow);
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/workflows',
+      headers: { Authorization: `Bearer ${ownerToken()}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Wait Until',
+        trigger_type: 'manual',
+        steps: [
+          {
+            id: 'w1',
+            type: 'wait_until',
+            label: 'Wait for active',
+            config: { field: 'donorStatus', operator: 'eq', value: 'active' },
+          },
+        ],
+      }),
+    });
+
+    expect(res.statusCode).toBe(201);
+  });
+
+  it('201 with parallel step type', async () => {
+    mockService.createWorkflow.mockResolvedValueOnce(mockWorkflow);
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/workflows',
+      headers: { Authorization: `Bearer ${ownerToken()}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Parallel',
+        trigger_type: 'manual',
+        steps: [
+          {
+            id: 'p1',
+            type: 'parallel',
+            label: 'Parallel Branches',
+            config: { mode: 'all' },
+            branches: [
+              [{ id: 'b1', type: 'send_email', label: 'Email 1', config: { subject: 'A' } }],
+              [{ id: 'b2', type: 'send_email', label: 'Email 2', config: { subject: 'B' } }],
+            ],
+          },
+        ],
+      }),
+    });
+
+    expect(res.statusCode).toBe(201);
+  });
+
+  it('201 with run_workflow step type', async () => {
+    mockService.createWorkflow.mockResolvedValueOnce(mockWorkflow);
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/workflows',
+      headers: { Authorization: `Bearer ${ownerToken()}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Sub-Workflow',
+        trigger_type: 'manual',
+        steps: [
+          {
+            id: 'rw1',
+            type: 'run_workflow',
+            label: 'Run Child',
+            config: { workflowId: 'child-wf-id', waitForCompletion: true },
+          },
+        ],
+      }),
+    });
+
+    expect(res.statusCode).toBe(201);
   });
 });

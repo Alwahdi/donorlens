@@ -175,6 +175,17 @@ export async function initializeScheduledJobs(): Promise<void> {
     }
   );
 
+  // Detect stuck workflow runs — every 5 minutes
+  await queues.workflows.add(
+    'detect-stuck-runs',
+    {},
+    {
+      repeat: { cron: '*/5 * * * *' },
+      jobId: 'detect-stuck-runs',
+      removeOnComplete: true,
+    }
+  );
+
   // resume-playbook-runs removed — playbooks merged into workflows (uses resume-delayed-runs)
 
   // Nightly signal computation — 3:00 AM UTC

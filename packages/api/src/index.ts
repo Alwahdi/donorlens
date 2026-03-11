@@ -5,6 +5,17 @@
  * Auto-generated from backend routes.
  */
 
+// Permissions & Roles
+export {
+  Permission,
+  Role,
+  ROLE_PERMISSIONS,
+  hasPermission,
+  hasAnyPermission,
+  hasAllPermissions,
+  isRoleAtLeast,
+} from './permissions';
+
 // Base client
 export { apiClient, ApiError } from './client';
 
@@ -48,6 +59,10 @@ export { aiIntelligenceApi } from './api/ai-intelligence';
 export { dataExplorerApi } from './api/data-explorer';
 export { goalApi } from './api/goals';
 export { tourApi } from './api/tour';
+export { searchApi } from './api/search';
+export { ssoApi } from './api/sso';
+export type { SSOConfig, SSOConfigInput, SSOTestResult } from './api/sso';
+export type { SSOProviderType, SSOProvider } from './types/sso';
 
 // Query Hooks
 export * from './hooks/useDashboardQuery';
@@ -119,6 +134,9 @@ export * from './hooks/useGoalQuery';
 export * from './hooks/useGoalMutations';
 export * from './hooks/useTourQuery';
 export * from './hooks/useTourMutations';
+export * from './hooks/useSearchQuery';
+export * from './hooks/useSSOQuery';
+export * from './hooks/useSSOmutations';
 
 // Types
 export * from './types/dashboard';
@@ -155,3 +173,4 @@ export * from './types/ai-intelligence';
 export * from './types/data-explorer';
 export * from './types/goals';
 export * from './types/tour';
+export * from './types/search';

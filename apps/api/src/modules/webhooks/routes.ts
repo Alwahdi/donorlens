@@ -99,4 +99,48 @@ export async function webhookRoutes(server: FastifyInstance) {
       return sendSuccess(reply, deliveries);
     }
   );
+
+  // Replay a failed/dead delivery
+  server.post(
+    '/api/webhooks/:id/deliveries/:deliveryId/retry',
+    { preHandler: [requireTenantContext(), requirePermission('ORG_MANAGE')] },
+    async (request: FastifyRequest, reply) => {
+      const { id, deliveryId } = request.params as { id: string; deliveryId: string };
+      const result = await webhookService.replayDelivery(
+        request.tenant!.organizationId,
+        id,
+        deliveryId
+      );
+      if (!result) {
+        return reply
+          .status(404)
+          .send({ error: { message: 'Delivery not found or not retryable', code: 'NOT_FOUND' } });
+      }
+      await auditLog.log({
+        organizationId: request.tenant!.organizationId,
+        userId: request.user!.id,
+        action: 'update',
+        resourceType: 'webhook_delivery',
+        resourceId: deliveryId,
+        metadata: { action: 'replay' },
+      });
+      return sendSuccess(reply, result);
+    }
+  );
+
+  // Send a test payload to a webhook endpoint
+  server.post(
+    '/api/webhooks/:id/test',
+    { preHandler: [requireTenantContext(), requirePermission('ORG_MANAGE')] },
+    async (request: FastifyRequest, reply) => {
+      const { id } = request.params as { id: string };
+      const result = await webhookService.sendTest(request.tenant!.organizationId, id);
+      if (!result) {
+        return reply
+          .status(404)
+          .send({ error: { message: 'Webhook endpoint not found', code: 'NOT_FOUND' } });
+      }
+      return sendSuccess(reply, result);
+    }
+  );
 }

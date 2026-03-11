@@ -28,7 +28,8 @@
     "db:reset": "tsx src/scripts/reset-db.ts",
     "db:reset-and-migrate": "tsx src/scripts/reset-and-migrate.ts && tsx src/scripts/migrate.ts",
     "db:setup": "pnpm db:migrate && pnpm db:seed",
-    "seed:demo": "tsx src/scripts/seed-demo.ts"
+    "seed:demo": "tsx src/scripts/seed-demo.ts",
+    "generate:openapi": "tsx ../../scripts/generate-openapi.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.74.0",

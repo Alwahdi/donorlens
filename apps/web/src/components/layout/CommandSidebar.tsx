@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
@@ -35,19 +35,23 @@ import {
   FileText,
   Workflow,
 } from 'lucide-react';
-import { useInsightUnreadCountQuery } from '@dl/api';
+import { useInsightUnreadCountQuery, Permission } from '@dl/api';
+import { usePermissions } from '@/hooks/usePermissions';
+import { useTranslations } from 'next-intl';
 
 interface NavItem {
-  label: string;
+  tKey: string;
   href: string;
   icon: React.ElementType;
   tour?: string;
+  permission?: Permission;
 }
 
 interface NavGroup {
-  label: string;
+  tKey: string;
   icon: React.ElementType;
   children: NavItem[];
+  permission?: Permission;
 }
 
 type NavEntry = NavItem | NavGroup;
@@ -57,50 +61,77 @@ function isGroup(entry: NavEntry): entry is NavGroup {
 }
 
 const MAIN_NAV: NavEntry[] = [
-  { label: 'Donix', href: '/dashboard/streams', icon: Sparkles, tour: 'donix' },
-  { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, tour: 'dashboard' },
   {
-    label: 'Donors',
+    tKey: 'donix',
+    href: '/dashboard/streams',
+    icon: Sparkles,
+    tour: 'donix',
+    permission: Permission.ANALYTICS_READ,
+  },
+  { tKey: 'dashboard', href: '/dashboard', icon: LayoutDashboard, tour: 'dashboard' },
+  {
+    tKey: 'donors',
     icon: Users,
     children: [
-      { label: 'All Donors', href: '/dashboard/donors', icon: Users, tour: 'donors' },
-      { label: 'Segments', href: '/dashboard/segments', icon: Layers2 },
+      { tKey: 'allDonors', href: '/dashboard/donors', icon: Users, tour: 'donors' },
+      { tKey: 'segments', href: '/dashboard/segments', icon: Layers2 },
     ],
   },
   {
-    label: 'Fundraising',
+    tKey: 'fundraising',
     icon: HandCoins,
     children: [
-      { label: 'Donations', href: '/dashboard/donations', icon: CreditCard, tour: 'donations' },
-      { label: 'Pledges', href: '/dashboard/pledges', icon: HandCoins },
-      { label: 'Campaigns', href: '/dashboard/campaigns', icon: Megaphone, tour: 'campaigns' },
-      { label: 'Goals', href: '/dashboard/goals', icon: Target },
+      { tKey: 'donations', href: '/dashboard/donations', icon: CreditCard, tour: 'donations' },
+      { tKey: 'pledges', href: '/dashboard/pledges', icon: HandCoins },
+      { tKey: 'campaigns', href: '/dashboard/campaigns', icon: Megaphone, tour: 'campaigns' },
+      { tKey: 'goals', href: '/dashboard/goals', icon: Target },
     ],
   },
   {
-    label: 'Engage',
+    tKey: 'engage',
     icon: Send,
     children: [
       {
-        label: 'Communications',
+        tKey: 'communications',
         href: '/dashboard/communications',
         icon: Mail,
         tour: 'communications',
       },
-      { label: 'Events', href: '/dashboard/events', icon: Calendar },
-      { label: 'Forms', href: '/dashboard/forms', icon: FileText },
-      { label: 'Automations', href: '/dashboard/automations', icon: Workflow },
+      { tKey: 'events', href: '/dashboard/events', icon: Calendar },
+      { tKey: 'forms', href: '/dashboard/forms', icon: FileText },
+      { tKey: 'automations', href: '/dashboard/automations', icon: Workflow },
     ],
   },
-  { label: 'Reports', href: '/dashboard/reports', icon: BarChart3, tour: 'reports' },
-  { label: 'AI Analytics', href: '/dashboard/ai-analytics', icon: Sparkles },
-  { label: 'Data Explorer', href: '/dashboard/data-explorer', icon: Database },
-  { label: 'Command Center', href: '/dashboard/command-center', icon: Terminal },
+  {
+    tKey: 'reports',
+    href: '/dashboard/reports',
+    icon: BarChart3,
+    tour: 'reports',
+    permission: Permission.ANALYTICS_READ,
+  },
+  {
+    tKey: 'aiAnalytics',
+    href: '/dashboard/ai-analytics',
+    icon: Sparkles,
+    permission: Permission.ANALYTICS_READ,
+  },
+  {
+    tKey: 'dataExplorer',
+    href: '/dashboard/data-explorer',
+    icon: Database,
+    permission: Permission.ANALYTICS_READ,
+  },
+  {
+    tKey: 'commandCenter',
+    href: '/dashboard/command-center',
+    icon: Terminal,
+    permission: Permission.ANALYTICS_READ,
+  },
 ];
 
 const BOTTOM_NAV: NavItem[] = [
-  { label: 'Settings', href: '/dashboard/settings', icon: Settings },
-  { label: 'Help', href: '/dashboard/help', icon: HelpCircle },
+  { tKey: 'settings', href: '/dashboard/settings', icon: Settings },
+  { tKey: 'help', href: '/dashboard/help', icon: HelpCircle },
 ];
 
 interface CommandSidebarProps {
@@ -111,6 +142,29 @@ interface CommandSidebarProps {
 export function CommandSidebar({ collapsed, onToggle }: CommandSidebarProps) {
   const pathname = usePathname();
   const { data: insightUnreadCount } = useInsightUnreadCountQuery();
+  const { can } = usePermissions();
+  const t = useTranslations('nav');
+
+  const filterByPermission = useCallback(
+    (entries: NavEntry[]): NavEntry[] =>
+      entries.reduce<NavEntry[]>((acc, entry) => {
+        if (isGroup(entry)) {
+          if (entry.permission && !can(entry.permission)) return acc;
+          const children = entry.children.filter((c) => !c.permission || can(c.permission));
+          if (children.length > 0) acc.push({ ...entry, children });
+        } else {
+          if (!entry.permission || can(entry.permission)) acc.push(entry);
+        }
+        return acc;
+      }, []),
+    [can]
+  );
+
+  const visibleMainNav = useMemo(() => filterByPermission(MAIN_NAV), [filterByPermission]);
+  const visibleBottomNav = useMemo(
+    () => BOTTOM_NAV.filter((item) => !item.permission || can(item.permission)),
+    [can]
+  );
 
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const [hydrated, setHydrated] = useState(false);
@@ -130,7 +184,7 @@ export function CommandSidebar({ collapsed, onToggle }: CommandSidebarProps) {
         isGroup(entry) &&
         entry.children.some((c) => pathname === c.href || pathname.startsWith(c.href + '/'))
       ) {
-        restored[entry.label] = true;
+        restored[entry.tKey] = true;
       }
     }
 
@@ -170,9 +224,9 @@ export function CommandSidebar({ collapsed, onToggle }: CommandSidebarProps) {
   useEffect(() => {
     if (!hydrated) return;
     for (const entry of MAIN_NAV) {
-      if (isGroup(entry) && isGroupActive(entry) && !openGroups[entry.label]) {
+      if (isGroup(entry) && isGroupActive(entry) && !openGroups[entry.tKey]) {
         setOpenGroups((prev) => {
-          const next = { ...prev, [entry.label]: true };
+          const next = { ...prev, [entry.tKey]: true };
           localStorage.setItem('dl-nav-groups', JSON.stringify(next));
           return next;
         });
@@ -193,6 +247,7 @@ export function CommandSidebar({ collapsed, onToggle }: CommandSidebarProps) {
       <Link
         href={item.href}
         data-tour={item.tour}
+        aria-current={active ? 'page' : undefined}
         className={cn(
           'group relative flex items-center rounded-lg text-[13px] font-medium transition-all duration-100',
           collapsed ? 'h-9 w-9 justify-center' : 'h-8 gap-2.5 px-2.5',
@@ -210,8 +265,8 @@ export function CommandSidebar({ collapsed, onToggle }: CommandSidebarProps) {
               : 'text-sidebar-foreground/40 group-hover:text-sidebar-foreground/70'
           )}
         />
-        {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
-        {item.label === 'Reports' && !!insightUnreadCount && insightUnreadCount > 0 && (
+        {!collapsed && <span className="flex-1 truncate">{t(item.tKey)}</span>}
+        {item.tKey === 'reports' && !!insightUnreadCount && insightUnreadCount > 0 && (
           <span
             className={cn(
               'inline-flex items-center justify-center rounded-full bg-violet-600 text-[10px] font-semibold tabular-nums text-white',
@@ -232,7 +287,7 @@ export function CommandSidebar({ collapsed, onToggle }: CommandSidebarProps) {
           <Tooltip>
             <TooltipTrigger asChild>{el}</TooltipTrigger>
             <TooltipContent side="right" className="font-medium">
-              {item.label}
+              {t(item.tKey)}
             </TooltipContent>
           </Tooltip>
         </TooltipProvider>
@@ -242,14 +297,14 @@ export function CommandSidebar({ collapsed, onToggle }: CommandSidebarProps) {
   };
 
   const renderGroup = (group: NavGroup) => {
-    const open = !!openGroups[group.label];
+    const open = !!openGroups[group.tKey];
     const active = isGroupActive(group);
     const Icon = group.icon;
 
     if (collapsed) {
       // In collapsed mode, show the group icon as a popover-style tooltip with children
       return (
-        <TooltipProvider key={`group-${group.label}`} delayDuration={150}>
+        <TooltipProvider key={`group-${group.tKey}`} delayDuration={150}>
           <Tooltip>
             <TooltipTrigger asChild>
               <button
@@ -259,7 +314,7 @@ export function CommandSidebar({ collapsed, onToggle }: CommandSidebarProps) {
                     ? 'bg-sidebar-accent text-sidebar-accent-foreground'
                     : 'text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground'
                 )}
-                onClick={() => toggleGroup(group.label)}
+                onClick={() => toggleGroup(group.tKey)}
               >
                 <Icon
                   className={cn(
@@ -272,7 +327,7 @@ export function CommandSidebar({ collapsed, onToggle }: CommandSidebarProps) {
               </button>
             </TooltipTrigger>
             <TooltipContent side="right" className="font-medium">
-              {group.label}
+              {t(group.tKey)}
             </TooltipContent>
           </Tooltip>
         </TooltipProvider>
@@ -280,9 +335,9 @@ export function CommandSidebar({ collapsed, onToggle }: CommandSidebarProps) {
     }
 
     return (
-      <div key={`group-${group.label}`}>
+      <div key={`group-${group.tKey}`}>
         <button
-          onClick={() => toggleGroup(group.label)}
+          onClick={() => toggleGroup(group.tKey)}
           aria-expanded={open}
           className={cn(
             'group flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium transition-all duration-100',
@@ -299,7 +354,7 @@ export function CommandSidebar({ collapsed, onToggle }: CommandSidebarProps) {
                 : 'text-sidebar-foreground/40 group-hover:text-sidebar-foreground/70'
             )}
           />
-          <span className="flex-1 truncate text-left">{group.label}</span>
+          <span className="flex-1 truncate text-left">{t(group.tKey)}</span>
           <ChevronRight
             className={cn(
               'h-3 w-3 shrink-0 text-sidebar-foreground/30 transition-transform duration-150',
@@ -309,7 +364,7 @@ export function CommandSidebar({ collapsed, onToggle }: CommandSidebarProps) {
         </button>
         {open && (
           <div className="mt-0.5 space-y-0.5">
-            {group.children.map((child) => renderNavLink(child, `nav-${child.label}`, true))}
+            {group.children.map((child) => renderNavLink(child, `nav-${child.tKey}`, true))}
           </div>
         )}
       </div>
@@ -360,8 +415,8 @@ export function CommandSidebar({ collapsed, onToggle }: CommandSidebarProps) {
           className={cn('py-3', collapsed ? 'px-1.5' : 'px-2.5')}
         >
           <div className="space-y-0.5">
-            {MAIN_NAV.map((entry) =>
-              isGroup(entry) ? renderGroup(entry) : renderNavLink(entry, `nav-${entry.label}`)
+            {visibleMainNav.map((entry) =>
+              isGroup(entry) ? renderGroup(entry) : renderNavLink(entry, `nav-${entry.tKey}`)
             )}
           </div>
         </nav>
@@ -370,7 +425,7 @@ export function CommandSidebar({ collapsed, onToggle }: CommandSidebarProps) {
       {/* Bottom section */}
       <div className={cn('border-t border-border/40 py-2', collapsed ? 'px-1.5' : 'px-2.5')}>
         <div className="space-y-0.5">
-          {BOTTOM_NAV.map((item) => renderNavLink(item, `bottom-${item.label}`))}
+          {visibleBottomNav.map((item) => renderNavLink(item, `bottom-${item.tKey}`))}
         </div>
 
         {/* Collapse toggle */}

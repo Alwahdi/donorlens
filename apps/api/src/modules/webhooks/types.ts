@@ -51,11 +51,14 @@ export interface WebhookEndpoint {
   updatedAt: string;
 }
 
+export type WebhookDeliveryStatus = 'pending' | 'delivered' | 'failed' | 'dead';
+
 export interface WebhookDelivery {
   id: string;
   webhookEndpointId: string;
   eventType: string;
   payload: Record<string, unknown>;
+  status: WebhookDeliveryStatus;
   statusCode: number | null;
   responseBody: string | null;
   attempts: number;
