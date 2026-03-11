@@ -10,6 +10,12 @@ import type { FastifyRequest } from 'fastify';
 // Rate Limit Configurations
 // =============================================================================
 
+const isLocalhost = (ip: string) =>
+  ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1' || ip.startsWith('127.');
+
+const devAllowList =
+  process.env.NODE_ENV !== 'production' ? (req: FastifyRequest) => isLocalhost(req.ip) : undefined;
+
 /**
  * Global rate limit - applies to all endpoints by default
  * 100 requests per minute per IP
@@ -17,10 +23,9 @@ import type { FastifyRequest } from 'fastify';
 export const globalRateLimitConfig = {
   max: 100,
   timeWindow: '1 minute',
-  cache: 10000, // Cache 10k unique IPs
-  allowList: process.env.NODE_ENV !== 'production' ? ['127.0.0.1', '::1'] : [],
+  cache: 10000,
+  ...(devAllowList && { allowList: devAllowList }),
   keyGenerator: (request: FastifyRequest) => {
-    // Use IP address as key
     return request.ip;
   },
 };
@@ -34,9 +39,8 @@ export const authRateLimitConfig = {
   max: 5,
   timeWindow: '15 minutes',
   cache: 10000,
-  allowList: process.env.NODE_ENV !== 'production' ? ['127.0.0.1', '::1'] : [],
+  ...(devAllowList && { allowList: devAllowList }),
   keyGenerator: (request: FastifyRequest) => {
-    // Combine IP + email (from body) for more granular limiting
     const body = request.body as any;
     const email = body?.email || '';
     return `${request.ip}:${email}`;

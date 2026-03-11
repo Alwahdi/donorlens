@@ -36,8 +36,6 @@ import {
   Trash2,
   Plus,
   DollarSign,
-  Gift,
-  TrendingUp,
   Mail,
   Phone,
   Download,
@@ -77,9 +75,8 @@ import { cn } from '@dl/ui/lib/utils';
 import { getInitials, getAvatarColor } from '@/lib/avatar';
 import { AddDonorSheet } from '@/components/donors/add-donor-sheet';
 import { LogInteractionSheet } from '@/components/donors/log-interaction-sheet';
+import { CreateTaskSheet } from '@/components/tasks/CreateTaskSheet';
 import { AuditHistory } from '@/components/audit/audit-history';
-import { EntityMetadataPanel } from '@/components/ui/entity-metadata-panel';
-import { EntityRelationshipsPanel } from '@/components/ontology/entity-relationships-panel';
 import Link from 'next/link';
 import {
   useDonorQuery,
@@ -95,48 +92,40 @@ import { ContextualInsightBar } from '@/components/ai/ContextualInsightBar';
 import { useDonationsByContact, type Donation } from '@/hooks/use-donations';
 import { useActionDeps } from '@/lib/actions';
 import { donorCapabilities } from '@/lib/actions/modules/donors';
-import { StreamContextBar } from '@/components/streams/StreamContextBar';
 import {
   analyzeDonor,
   TIER_CONFIG,
   type DonorAnalysis,
   type DonorDonationInput,
 } from '@/lib/donor-nlp';
-import { EngagementGauge, DonorNarrative, ReportSections } from '@/components/donors/detail';
+import { DonorNarrative } from '@/components/donors/detail';
 
-// ─── Status config ─────────────────────────────────────────────────────────────
+// ─── Status config ──────────────────────────────────────────────────────────────
 
-const STATUS_CFG: Record<
-  string,
-  { label: string; variant: 'success' | 'warning' | 'info' | 'secondary'; dot: string; bg: string }
-> = {
+const STATUS_CFG: Record<string, { label: string; dot: string; bg: string }> = {
   active: {
     label: 'Active',
-    variant: 'success',
     dot: 'bg-emerald-500',
     bg: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20',
   },
   lapsed: {
     label: 'Lapsed',
-    variant: 'warning',
     dot: 'bg-amber-500',
     bg: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20',
   },
   prospect: {
     label: 'Prospect',
-    variant: 'info',
     dot: 'bg-sky-500',
     bg: 'bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-500/20',
   },
   inactive: {
     label: 'Inactive',
-    variant: 'secondary',
     dot: 'bg-slate-400',
     bg: 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/20',
   },
 };
 
-// ─── Giving History Chart Data ─────────────────────────────────────────────────
+// ─── Helpers ────────────────────────────────────────────────────────────────────
 
 function useGivingChartData(donations: Donation[]) {
   return useMemo(() => {
@@ -146,9 +135,7 @@ function useGivingChartData(donations: Donation[]) {
       const m = startOfMonth(subMonths(now, i));
       months.push({ label: format(m, 'MMM yy'), month: m });
     }
-
     const completedDonations = donations.filter((d: Donation) => d.status === 'completed');
-
     return months.map(({ label, month }) => {
       const nextMonth = startOfMonth(
         subMonths(now, months.findIndex((m) => m.label === label) - 1)
@@ -163,8 +150,6 @@ function useGivingChartData(donations: Donation[]) {
     });
   }, [donations]);
 }
-
-// ─── Interaction type config ───────────────────────────────────────────────────
 
 const INTERACTION_TYPE_CONFIG: Record<
   string,
@@ -205,27 +190,6 @@ const INTERACTION_TYPE_CONFIG: Record<
   },
 };
 
-// ─── Copy button ───────────────────────────────────────────────────────────────
-
-function CopyText({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <button
-      onClick={(e) => {
-        e.stopPropagation();
-        navigator.clipboard.writeText(text);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 1500);
-      }}
-      className="opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground/50 hover:text-foreground"
-    >
-      {copied ? <CheckIcon className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
-    </button>
-  );
-}
-
-// ─── Donation status badge ─────────────────────────────────────────────────────
-
 const DONATION_STATUS: Record<string, { label: string; cls: string }> = {
   completed: {
     label: 'Completed',
@@ -245,7 +209,24 @@ const DONATION_STATUS: Record<string, { label: string; cls: string }> = {
   },
 };
 
-// ─── Page ─────────────────────────────────────────────────────────────────────
+function CopyText({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      onClick={(e) => {
+        e.stopPropagation();
+        navigator.clipboard.writeText(text);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1500);
+      }}
+      className="opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground/50 hover:text-foreground"
+    >
+      {copied ? <CheckIcon className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
+    </button>
+  );
+}
+
+// ─── Page ───────────────────────────────────────────────────────────────────────
 
 export default function DonorProfilePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -269,7 +250,6 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
 
   const chartData = useGivingChartData(donations);
 
-  // NLP analysis — single compute from donor + donations
   const nlp = useMemo<DonorAnalysis | null>(() => {
     if (!donor) return null;
     const donationInputs: DonorDonationInput[] = donations.map((d: Donation) => ({
@@ -282,7 +262,7 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
     return analyzeDonor(donor, donationInputs);
   }, [donor, donations]);
 
-  // ─── Derived data ────────────────────────────────────────────────────────────
+  // ─── Derived data ───────────────────────────────────────────────────────────
 
   const unifiedTimeline = useMemo(() => {
     const items = [
@@ -308,7 +288,7 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
     return items.filter((i) => i.interactionType === activityFilter);
   }, [donations, interactions, activityFilter]);
 
-  // ─── Loading / Error ─────────────────────────────────────────────────────────
+  // ─── Loading / Error ──────────────────────────────────────────────────────────
 
   if (isLoading) {
     return (
@@ -321,8 +301,8 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
               <div className="h-3.5 w-32 agent-shimmer rounded" />
             </div>
           </div>
-          <div className="grid grid-cols-3 gap-4">
-            {[1, 2, 3].map((i) => (
+          <div className="grid grid-cols-2 gap-4">
+            {[1, 2].map((i) => (
               <div key={i} className="h-24 rounded-xl agent-shimmer" />
             ))}
           </div>
@@ -355,7 +335,6 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
   const totalGiven = Number(donor.totalGiven ?? 0);
   const totalGifts = Number(donor.totalGifts ?? 0);
   const avgGift = totalGifts > 0 ? totalGiven / totalGifts : 0;
-  const score = nlp?.engagementScore ?? 0;
   const askAmount = nlp?.suggestedAsk ?? 0;
   const tierCfg = nlp ? TIER_CONFIG[nlp.tier] : null;
   const cfg = STATUS_CFG[donor.donorStatus] ?? STATUS_CFG.prospect!;
@@ -388,7 +367,7 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
     sheetState.openSheet('log-interaction', type ? { type, contactId: id } : { contactId: id });
   };
 
-  // ─── Donation table columns ──────────────────────────────────────────────────
+  // ─── Donation table columns ─────────────────────────────────────────────────
 
   const donationColumns: ColumnDef<Donation>[] = [
     {
@@ -465,15 +444,13 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
   ];
 
   const completedDonations = donations.filter((d: Donation) => d.status === 'completed');
-
   const pendingTasks = contactTasks.filter((t) => t.status !== 'completed');
   const completedTasksCount = contactTasks.length - pendingTasks.length;
 
-  // ─── Render ──────────────────────────────────────────────────────────────────
+  // ─── Render ─────────────────────────────────────────────────────────────────
 
   return (
     <DetailPageShell maxWidth="full">
-      {/* ═══ RECORD HEADER ═══ */}
       <div className="space-y-5">
         {/* Back nav */}
         <Link href="/dashboard/donors">
@@ -487,10 +464,9 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
           </Button>
         </Link>
 
-        {/* Hero header */}
+        {/* ═══ HEADER ═══ */}
         <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex items-start gap-4 min-w-0 flex-1">
-            {/* Avatar */}
             <div
               className={cn(
                 'flex h-14 w-14 items-center justify-center rounded-2xl text-[15px] font-bold shrink-0',
@@ -499,7 +475,6 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
             >
               {getInitials(donor.firstName ?? '', donor.lastName ?? '')}
             </div>
-
             <div className="min-w-0 flex-1 space-y-1">
               <div className="flex flex-wrap items-center gap-2.5">
                 <h1 className="text-2xl font-semibold tracking-tight truncate">{fullName}</h1>
@@ -517,33 +492,12 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
                   {cfg.label}
                 </Badge>
               </div>
-
-              <div className="flex items-center gap-3 text-[13px] text-muted-foreground">
-                {donor.email && (
-                  <a
-                    href={`mailto:${donor.email}`}
-                    className="hover:text-foreground transition-colors flex items-center gap-1"
-                  >
-                    <Mail className="h-3.5 w-3.5" />
-                    {donor.email}
-                  </a>
-                )}
-                {donor.phone && (
-                  <a
-                    href={`tel:${donor.phone}`}
-                    className="hover:text-foreground transition-colors flex items-center gap-1"
-                  >
-                    <Phone className="h-3.5 w-3.5" />
-                    {donor.phone}
-                  </a>
-                )}
-                {donor.lastGiftDate && (
-                  <span className="flex items-center gap-1 text-[12px]">
-                    <Clock className="h-3.5 w-3.5" />
-                    Last gift {formatRelativeDate(donor.lastGiftDate)}
-                  </span>
-                )}
-              </div>
+              {donor.lastGiftDate && (
+                <p className="text-[12px] text-muted-foreground flex items-center gap-1">
+                  <Clock className="h-3 w-3" />
+                  Last gift {formatRelativeDate(donor.lastGiftDate)}
+                </p>
+              )}
             </div>
           </div>
 
@@ -558,7 +512,6 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
                 </TooltipTrigger>
                 <TooltipContent>Send Email</TooltipContent>
               </Tooltip>
-
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button variant="outline" size="sm" onClick={() => openLogInteraction('call')}>
@@ -590,6 +543,10 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
                   <Plus className="h-3.5 w-3.5 mr-2" />
                   Log Interaction
                 </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => sheetState.openSheet('create-task')}>
+                  <CheckSquare className="h-3.5 w-3.5 mr-2" />
+                  New Task
+                </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => {
                     const exportAction = donorCapabilities.groups
@@ -614,217 +571,109 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
           </div>
         </div>
 
-        {/* ═══ NLP NARRATIVE + GAUGE ═══ */}
+        {/* ═══ DONIX NARRATIVE BLOCK ═══ */}
         {nlp && (
-          <Card className="border-border/60 shadow-none overflow-hidden">
+          <Card className="border-border/60 shadow-none overflow-hidden bg-transparent">
             <CardContent className="p-0">
-              <div className="flex flex-col sm:flex-row items-center gap-4 px-5 py-4">
-                <EngagementGauge
-                  score={nlp.engagementScore}
-                  tier={nlp.tier}
-                  rfmLabel={`${nlp.rfm.recency}/${nlp.rfm.frequency}/${nlp.rfm.monetary}`}
-                />
-                <div className="flex-1 min-w-0 space-y-2">
-                  <DonorNarrative analysis={nlp} />
-                  <div className="flex items-center gap-3 pt-1">
+              <div className="flex gap-3.5 px-5 py-4">
+                {/* Donix avatar */}
+                <div className="shrink-0 pt-0.5">
+                  <div className="relative">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-violet-500/20 via-primary/10 to-blue-500/20 ring-1 ring-primary/10">
+                      <Sparkles className="h-4 w-4 text-violet-500" />
+                    </div>
+                    <div className="absolute -bottom-0.5 -right-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-emerald-500 ring-2 ring-background">
+                      <span className="text-[6px] font-bold text-white">AI</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Content */}
+                <div className="flex-1 min-w-0 space-y-2.5">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[12px] font-semibold text-foreground">Donix</span>
+                      <span className="text-[10px] text-muted-foreground/60">·</span>
+                      <span className="text-[10px] text-muted-foreground/60">
+                        Donor Intelligence
+                      </span>
+                    </div>
                     <Link
                       href={`/dashboard/donors/${id}/report`}
-                      className="inline-flex items-center gap-1.5 rounded-md border border-primary/20 bg-primary/5 px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary/10 transition-colors"
+                      className="inline-flex items-center gap-1.5 rounded-md border border-primary/20 bg-primary/5 px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary/10 transition-colors shrink-0"
                     >
                       <Sparkles className="h-3 w-3" />
-                      Full Intelligence Report
+                      Full Report
                     </Link>
+                  </div>
+
+                  <DonorNarrative analysis={nlp} />
+
+                  {/* Inline metrics */}
+                  <div className="flex items-center gap-3 pt-0.5 flex-wrap">
+                    <div className="inline-flex items-center gap-1.5 rounded-md border border-border/50 bg-muted/30 px-2 py-1">
+                      <span className="text-[10px] text-muted-foreground uppercase tracking-wide">
+                        Lifetime
+                      </span>
+                      <span className="text-[12px] font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+                        {formatCurrency(totalGiven)}
+                      </span>
+                    </div>
+                    <div className="inline-flex items-center gap-1.5 rounded-md border border-border/50 bg-muted/30 px-2 py-1">
+                      <span className="text-[10px] text-muted-foreground uppercase tracking-wide">
+                        Ask
+                      </span>
+                      <span className="text-[12px] font-bold tabular-nums text-primary">
+                        {formatCurrency(askAmount)}
+                      </span>
+                    </div>
+                    {totalGifts > 0 && (
+                      <div className="inline-flex items-center gap-1.5 rounded-md border border-border/50 bg-muted/30 px-2 py-1">
+                        <span className="text-[10px] text-muted-foreground uppercase tracking-wide">
+                          Avg Gift
+                        </span>
+                        <span className="text-[12px] font-bold tabular-nums text-foreground">
+                          {formatCurrency(avgGift)}
+                        </span>
+                      </div>
+                    )}
+                    <div className="inline-flex items-center gap-1.5 rounded-md border border-border/50 bg-muted/30 px-2 py-1">
+                      <span className="text-[10px] text-muted-foreground uppercase tracking-wide">
+                        Score
+                      </span>
+                      <span
+                        className={cn(
+                          'text-[12px] font-bold tabular-nums',
+                          nlp.engagementScore >= 70
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : nlp.engagementScore >= 40
+                              ? 'text-amber-600 dark:text-amber-400'
+                              : 'text-red-600 dark:text-red-400'
+                        )}
+                      >
+                        {nlp.engagementScore}/100
+                      </span>
+                    </div>
                   </div>
                 </div>
               </div>
-              <ReportSections
-                sections={nlp.report.sections}
-                risk={nlp.risk}
-                outlook={nlp.report.outlook}
-              />
             </CardContent>
           </Card>
         )}
 
-        {/* ═══ AI CONTEXT BAR ═══ */}
-        <StreamContextBar entityType="donor" entityId={id} entityName={fullName} />
-
         {/* ═══ AI INSIGHTS ═══ */}
-        {aiInsights.length > 0 && <ContextualInsightBar insights={aiInsights} className="mt-4" />}
-
-        {/* ═══ KEY METRICS ═══ */}
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-          <Card className="border-border/60 shadow-none">
-            <CardContent className="p-4">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide mb-1">
-                    Lifetime Value
-                  </p>
-                  <p className="text-xl font-bold tracking-tight tabular-nums text-emerald-600 dark:text-emerald-400">
-                    {formatCurrency(totalGiven)}
-                  </p>
-                  <p className="text-[11px] text-muted-foreground mt-0.5">
-                    {totalGifts > 0
-                      ? `${totalGifts} gift${totalGifts !== 1 ? 's' : ''} · avg ${formatCurrency(avgGift)}`
-                      : 'no gifts yet'}
-                  </p>
-                </div>
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl shrink-0 bg-emerald-500/10">
-                  <DollarSign className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-border/60 shadow-none">
-            <CardContent className="p-4">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide mb-1">
-                    Suggested Ask
-                  </p>
-                  <p className="text-xl font-bold tracking-tight tabular-nums text-primary">
-                    {formatCurrency(askAmount)}
-                  </p>
-                  <p className="text-[11px] text-muted-foreground mt-0.5">
-                    {nlp
-                      ? nlp.trajectory.trend === 'accelerating'
-                        ? 'trajectory supports growth'
-                        : nlp.trajectory.trend === 'decelerating'
-                          ? 'conservative — momentum slowing'
-                          : 'based on giving pattern'
-                      : 'no data'}
-                  </p>
-                </div>
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl shrink-0 bg-primary/10">
-                  <Gift className="h-5 w-5 text-primary" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-border/60 shadow-none">
-            <CardContent className="p-4">
-              <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide mb-1">
-                  Engagement
-                </p>
-                <p
-                  className={cn(
-                    'text-xl font-bold tracking-tight tabular-nums',
-                    score >= 70
-                      ? 'text-emerald-600 dark:text-emerald-400'
-                      : score >= 40
-                        ? 'text-amber-600 dark:text-amber-400'
-                        : 'text-red-600 dark:text-red-400'
-                  )}
-                >
-                  {score}/100
-                </p>
-                <p className="text-[11px] text-muted-foreground mt-0.5">{nlp?.subtitle ?? '—'}</p>
-                <div className="mt-2 h-1.5 rounded-full bg-muted overflow-hidden">
-                  <div
-                    className={cn(
-                      'h-full rounded-full transition-all duration-500',
-                      score >= 70 ? 'bg-emerald-500' : score >= 40 ? 'bg-amber-500' : 'bg-red-500'
-                    )}
-                    style={{ width: `${score}%` }}
-                  />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-border/60 shadow-none">
-            <CardContent className="p-4">
-              <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide mb-1">
-                  Trajectory
-                </p>
-                <p
-                  className={cn(
-                    'text-xl font-bold tracking-tight capitalize',
-                    nlp?.trajectory.trend === 'accelerating'
-                      ? 'text-emerald-600 dark:text-emerald-400'
-                      : nlp?.trajectory.trend === 'decelerating'
-                        ? 'text-red-600 dark:text-red-400'
-                        : nlp?.trajectory.trend === 'irregular'
-                          ? 'text-amber-600 dark:text-amber-400'
-                          : 'text-blue-600 dark:text-blue-400'
-                  )}
-                >
-                  {nlp?.trajectory.trend ?? '—'}
-                </p>
-                <p className="text-[11px] text-muted-foreground mt-0.5">
-                  {nlp && nlp.trajectory.changePct !== 0
-                    ? `${nlp.trajectory.changePct > 0 ? '+' : ''}${nlp.trajectory.changePct}% gift size change`
-                    : 'consistent giving pattern'}
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+        {aiInsights.length > 0 && <ContextualInsightBar insights={aiInsights} />}
       </div>
 
-      {/* ═══ MAIN CONTENT AREA ═══ */}
+      {/* ═══ MAIN CONTENT ═══ */}
       <div className="grid gap-6 lg:grid-cols-[1fr_320px] mt-6">
-        {/* ── Left: Giving chart + Tabs ── */}
-        <div className="space-y-6 min-w-0">
-          {/* Giving History Chart */}
-          <Card className="border-border/60 shadow-none">
-            <CardHeader className="pb-1 flex flex-row items-center justify-between">
-              <CardTitle className="text-[13px] font-semibold">Giving History</CardTitle>
-              <span className="text-[11px] text-muted-foreground">Last 12 months</span>
-            </CardHeader>
-            <CardContent className="pt-0">
-              {completedDonations.length > 0 ? (
-                <ResponsiveContainer width="100%" height={180}>
-                  <BarChart data={chartData} margin={{ top: 8, right: 0, left: -20, bottom: 0 }}>
-                    <XAxis
-                      dataKey="month"
-                      tickLine={false}
-                      axisLine={false}
-                      tick={{ fontSize: 10, fill: 'var(--color-muted-foreground)' }}
-                    />
-                    <YAxis
-                      tickLine={false}
-                      axisLine={false}
-                      tick={{ fontSize: 10, fill: 'var(--color-muted-foreground)' }}
-                      tickFormatter={(v) => `$${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`}
-                    />
-                    <RechartsTooltip
-                      contentStyle={{
-                        fontSize: 12,
-                        borderRadius: 8,
-                        border: '1px solid var(--color-border)',
-                        background: 'var(--color-card)',
-                      }}
-                      formatter={(value) => [
-                        `$${Number(value).toLocaleString('en-US', { minimumFractionDigits: 2 })}`,
-                        'Amount',
-                      ]}
-                    />
-                    <Bar
-                      dataKey="amount"
-                      fill="var(--color-primary)"
-                      radius={[4, 4, 0, 0]}
-                      maxBarSize={32}
-                    />
-                  </BarChart>
-                </ResponsiveContainer>
-              ) : (
-                <div className="flex flex-col items-center justify-center py-10 gap-2">
-                  <DollarSign className="h-6 w-6 text-muted-foreground/30" />
-                  <p className="text-[12px] text-muted-foreground">No giving history yet</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* ═══ TABS ═══ */}
-          <Tabs defaultValue="donations" className="space-y-4">
+        {/* ── Left: Tabs ── */}
+        <div className="min-w-0">
+          <Tabs defaultValue="overview" className="space-y-4">
             <TabsList variant="pills" className="w-full justify-start">
+              <TabsTrigger value="overview" variant="pills">
+                Overview
+              </TabsTrigger>
               <TabsTrigger value="donations" variant="pills">
                 Donations
                 {donations.length > 0 && (
@@ -835,7 +684,7 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
               </TabsTrigger>
               <TabsTrigger value="activity" variant="pills">
                 Activity
-                {unifiedTimeline.length > 0 && (
+                {donations.length + interactions.length > 0 && (
                   <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] tabular-nums">
                     {donations.length + interactions.length}
                   </span>
@@ -850,9 +699,229 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
                 )}
               </TabsTrigger>
               <TabsTrigger value="history" variant="pills">
-                History
+                Audit Log
               </TabsTrigger>
             </TabsList>
+
+            {/* ── Overview Tab ── */}
+            <TabsContent value="overview" className="mt-0 space-y-5">
+              {/* Giving History Chart */}
+              <Card className="border-border/60 shadow-none">
+                <CardHeader className="pb-1 flex flex-row items-center justify-between">
+                  <CardTitle className="text-[13px] font-semibold">Giving History</CardTitle>
+                  <span className="text-[11px] text-muted-foreground">Last 12 months</span>
+                </CardHeader>
+                <CardContent className="pt-0">
+                  {completedDonations.length > 0 ? (
+                    <ResponsiveContainer width="100%" height={180}>
+                      <BarChart
+                        data={chartData}
+                        margin={{ top: 8, right: 0, left: -20, bottom: 0 }}
+                      >
+                        <XAxis
+                          dataKey="month"
+                          tickLine={false}
+                          axisLine={false}
+                          tick={{ fontSize: 10, fill: 'var(--color-muted-foreground)' }}
+                        />
+                        <YAxis
+                          tickLine={false}
+                          axisLine={false}
+                          tick={{ fontSize: 10, fill: 'var(--color-muted-foreground)' }}
+                          tickFormatter={(v) => `$${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`}
+                        />
+                        <RechartsTooltip
+                          contentStyle={{
+                            fontSize: 12,
+                            borderRadius: 8,
+                            border: '1px solid var(--color-border)',
+                            background: 'var(--color-card)',
+                          }}
+                          formatter={(value) => [
+                            `$${Number(value).toLocaleString('en-US', { minimumFractionDigits: 2 })}`,
+                            'Amount',
+                          ]}
+                        />
+                        <Bar
+                          dataKey="amount"
+                          fill="var(--color-primary)"
+                          radius={[4, 4, 0, 0]}
+                          maxBarSize={32}
+                        />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  ) : (
+                    <div className="flex flex-col items-center justify-center py-10 gap-2">
+                      <DollarSign className="h-6 w-6 text-muted-foreground/30" />
+                      <p className="text-[12px] text-muted-foreground">No giving history yet</p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Contact Details */}
+              <Card className="border-border/60 shadow-none">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-[13px] font-semibold">Contact Details</CardTitle>
+                </CardHeader>
+                <CardContent className="pt-0">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-0">
+                    {donor.email && (
+                      <div className="group flex items-center justify-between py-2.5 border-b border-border/40">
+                        <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                          Email
+                        </span>
+                        <span className="flex items-center gap-1.5 text-[12px]">
+                          <a
+                            href={`mailto:${donor.email}`}
+                            className="text-primary hover:underline truncate max-w-[200px]"
+                          >
+                            {donor.email}
+                          </a>
+                          <CopyText text={donor.email} />
+                        </span>
+                      </div>
+                    )}
+                    {donor.phone && (
+                      <div className="group flex items-center justify-between py-2.5 border-b border-border/40">
+                        <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                          Phone
+                        </span>
+                        <span className="flex items-center gap-1.5 text-[12px]">
+                          <a
+                            href={`tel:${donor.phone}`}
+                            className="font-mono hover:text-primary transition-colors"
+                          >
+                            {donor.phone}
+                          </a>
+                          <CopyText text={donor.phone} />
+                        </span>
+                      </div>
+                    )}
+                    {hasAddress && (
+                      <div className="flex items-start justify-between py-2.5 border-b border-border/40">
+                        <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground pt-0.5">
+                          Address
+                        </span>
+                        <div className="text-[12px] text-foreground text-right leading-relaxed max-w-[200px]">
+                          {donor.addressLine1 && <div>{donor.addressLine1}</div>}
+                          {donor.addressLine2 && <div>{donor.addressLine2}</div>}
+                          {(donor.city || donor.state || donor.postalCode) && (
+                            <div>
+                              {[donor.city, donor.state].filter(Boolean).join(', ')}
+                              {donor.postalCode ? ` ${donor.postalCode}` : ''}
+                            </div>
+                          )}
+                          {donor.country && <div>{donor.country}</div>}
+                        </div>
+                      </div>
+                    )}
+                    {donor.lastGiftDate && (
+                      <div className="flex items-center justify-between py-2.5 border-b border-border/40">
+                        <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                          Last Gift
+                        </span>
+                        <span className="text-[12px] text-foreground">
+                          {formatDate(donor.lastGiftDate)}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  {donor.tags && donor.tags.length > 0 && (
+                    <div className="flex items-start gap-3 pt-3 mt-1 border-t border-border/40">
+                      <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground pt-0.5 shrink-0">
+                        Tags
+                      </span>
+                      <div className="flex flex-wrap gap-1">
+                        {donor.tags.map((tag) => (
+                          <span
+                            key={tag}
+                            className="inline-flex items-center gap-1 rounded border border-border/60 bg-muted/40 px-1.5 py-0.5 text-[10px] font-medium"
+                          >
+                            <Tag className="h-2.5 w-2.5 text-muted-foreground" />
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {donor.customFields && Object.keys(donor.customFields).length > 0 && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-0 mt-1 border-t border-border/40">
+                      {Object.entries(donor.customFields).map(([key, value]) => (
+                        <div
+                          key={key}
+                          className="flex items-center justify-between py-2.5 border-b border-border/40"
+                        >
+                          <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                            {key}
+                          </span>
+                          <span className="text-[12px] text-foreground">{String(value)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {donor.notes && (
+                    <div className="pt-3 mt-1 border-t border-border/40">
+                      <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                        Notes
+                      </span>
+                      <p className="text-[12px] text-muted-foreground leading-relaxed mt-1">
+                        {donor.notes}
+                      </p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Follow-ups */}
+              {followUps.length > 0 && (
+                <Card className="border-border/60 shadow-none">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-[13px] font-semibold flex items-center gap-1.5">
+                      <Clock className="h-3.5 w-3.5 text-amber-500" />
+                      Follow-Ups
+                      {followUps.filter((f) => f.isOverdue).length > 0 && (
+                        <span className="ml-auto text-[10px] text-red-500 font-medium">
+                          {followUps.filter((f) => f.isOverdue).length} overdue
+                        </span>
+                      )}
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="pt-0 space-y-2">
+                    {followUps.map((fu) => (
+                      <div
+                        key={fu.id}
+                        className={cn(
+                          'rounded-lg px-3 py-2 text-[12px] transition-colors',
+                          fu.isOverdue
+                            ? 'bg-red-500/5 border border-red-500/20'
+                            : 'bg-muted/30 border border-transparent'
+                        )}
+                      >
+                        <div className="flex items-center gap-1.5">
+                          {fu.isOverdue && (
+                            <AlertCircle className="h-3 w-3 shrink-0 text-red-500" />
+                          )}
+                          <span
+                            className={cn(
+                              'font-medium',
+                              fu.isOverdue && 'text-red-700 dark:text-red-400'
+                            )}
+                          >
+                            {formatDate(fu.date)}
+                          </span>
+                          <span className="text-muted-foreground capitalize">· {fu.type}</span>
+                        </div>
+                        <p className="truncate text-muted-foreground mt-0.5">{fu.subject}</p>
+                      </div>
+                    ))}
+                  </CardContent>
+                </Card>
+              )}
+            </TabsContent>
 
             {/* ── Donations Tab ── */}
             <TabsContent value="donations" className="mt-0">
@@ -993,14 +1062,30 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
                   <p className="text-[12px] text-muted-foreground max-w-[200px]">
                     Create tasks to track follow-ups for this donor.
                   </p>
+                  <Button size="sm" onClick={() => sheetState.openSheet('create-task')}>
+                    <Plus className="mr-1.5 h-3.5 w-3.5" />
+                    New Task
+                  </Button>
                 </div>
               ) : (
                 <>
-                  {completedTasksCount > 0 && pendingTasks.length > 0 && (
-                    <p className="text-[11px] text-muted-foreground">
-                      {pendingTasks.length} pending · {completedTasksCount} completed
-                    </p>
-                  )}
+                  <div className="flex items-center justify-between">
+                    {completedTasksCount > 0 && pendingTasks.length > 0 ? (
+                      <p className="text-[11px] text-muted-foreground">
+                        {pendingTasks.length} pending · {completedTasksCount} completed
+                      </p>
+                    ) : (
+                      <div />
+                    )}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => sheetState.openSheet('create-task')}
+                    >
+                      <Plus className="mr-1.5 h-3.5 w-3.5" />
+                      New Task
+                    </Button>
+                  </div>
                   {contactTasks.map((task: Task) => {
                     const priorityColor: Record<string, string> = {
                       low: 'text-slate-500',
@@ -1086,163 +1171,7 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
 
         {/* ── Right Sidebar ── */}
         <div className="space-y-4">
-          {/* Contact Details */}
-          <Card className="border-border/60 shadow-none">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-[13px] font-semibold">Contact Details</CardTitle>
-            </CardHeader>
-            <CardContent className="pt-0 space-y-0">
-              {donor.email && (
-                <div className="group flex items-center justify-between py-2 border-b border-border/40 last:border-0">
-                  <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                    Email
-                  </span>
-                  <span className="flex items-center gap-1.5 text-[12px]">
-                    <a
-                      href={`mailto:${donor.email}`}
-                      className="text-primary hover:underline truncate max-w-[180px]"
-                    >
-                      {donor.email}
-                    </a>
-                    <CopyText text={donor.email} />
-                  </span>
-                </div>
-              )}
-              {donor.phone && (
-                <div className="group flex items-center justify-between py-2 border-b border-border/40 last:border-0">
-                  <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                    Phone
-                  </span>
-                  <span className="flex items-center gap-1.5 text-[12px]">
-                    <a
-                      href={`tel:${donor.phone}`}
-                      className="font-mono hover:text-primary transition-colors"
-                    >
-                      {donor.phone}
-                    </a>
-                    <CopyText text={donor.phone} />
-                  </span>
-                </div>
-              )}
-              {donor.lastGiftDate && (
-                <div className="flex items-center justify-between py-2 border-b border-border/40 last:border-0">
-                  <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                    Last Gift
-                  </span>
-                  <span className="text-[12px] text-foreground">
-                    {formatDate(donor.lastGiftDate)}
-                  </span>
-                </div>
-              )}
-              {hasAddress && (
-                <div className="flex items-start justify-between py-2 border-b border-border/40 last:border-0">
-                  <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground pt-0.5">
-                    Address
-                  </span>
-                  <div className="text-[12px] text-foreground text-right leading-relaxed max-w-[180px]">
-                    {donor.addressLine1 && <div>{donor.addressLine1}</div>}
-                    {donor.addressLine2 && <div>{donor.addressLine2}</div>}
-                    {(donor.city || donor.state || donor.postalCode) && (
-                      <div>
-                        {[donor.city, donor.state].filter(Boolean).join(', ')}
-                        {donor.postalCode ? ` ${donor.postalCode}` : ''}
-                      </div>
-                    )}
-                    {donor.country && <div>{donor.country}</div>}
-                  </div>
-                </div>
-              )}
-              {donor.tags && donor.tags.length > 0 && (
-                <div className="flex items-start justify-between py-2 border-b border-border/40 last:border-0">
-                  <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground pt-0.5">
-                    Tags
-                  </span>
-                  <div className="flex flex-wrap gap-1 justify-end max-w-[180px]">
-                    {donor.tags.map((tag) => (
-                      <span
-                        key={tag}
-                        className="inline-flex items-center gap-1 rounded border border-border/60 bg-muted/40 px-1.5 py-0.5 text-[10px] font-medium"
-                      >
-                        <Tag className="h-2.5 w-2.5 text-muted-foreground" />
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-              {donor.customFields &&
-                Object.keys(donor.customFields).length > 0 &&
-                Object.entries(donor.customFields).map(([key, value]) => (
-                  <div
-                    key={key}
-                    className="flex items-center justify-between py-2 border-b border-border/40 last:border-0"
-                  >
-                    <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                      {key}
-                    </span>
-                    <span className="text-[12px] text-foreground">{String(value)}</span>
-                  </div>
-                ))}
-              {donor.notes && (
-                <div className="pt-2">
-                  <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                    Notes
-                  </span>
-                  <p className="text-[12px] text-muted-foreground leading-relaxed mt-1">
-                    {donor.notes}
-                  </p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Follow-ups */}
-          {followUps.length > 0 && (
-            <Card className="border-border/60 shadow-none">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-[13px] font-semibold flex items-center gap-1.5">
-                  <Clock className="h-3.5 w-3.5 text-amber-500" />
-                  Follow-Ups
-                  <span className="ml-auto text-[10px] font-normal text-muted-foreground">
-                    {followUps.filter((f) => f.isOverdue).length > 0 && (
-                      <span className="text-red-500 font-medium">
-                        {followUps.filter((f) => f.isOverdue).length} overdue
-                      </span>
-                    )}
-                  </span>
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="pt-0 space-y-2">
-                {followUps.map((fu) => (
-                  <div
-                    key={fu.id}
-                    className={cn(
-                      'rounded-lg px-3 py-2 text-[12px] transition-colors',
-                      fu.isOverdue
-                        ? 'bg-red-500/5 border border-red-500/20'
-                        : 'bg-muted/30 border border-transparent'
-                    )}
-                  >
-                    <div className="flex items-center gap-1.5">
-                      {fu.isOverdue && <AlertCircle className="h-3 w-3 shrink-0 text-red-500" />}
-                      <span
-                        className={cn(
-                          'font-medium',
-                          fu.isOverdue && 'text-red-700 dark:text-red-400'
-                        )}
-                      >
-                        {formatDate(fu.date)}
-                      </span>
-                      <span className="text-muted-foreground capitalize">· {fu.type}</span>
-                    </div>
-                    <p className="truncate text-muted-foreground mt-0.5">{fu.subject}</p>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-          )}
-
-          {/* NLP Next Best Actions */}
+          {/* Next Best Actions — promoted to top */}
           {nlp && nlp.nextActions.length > 0 && (
             <Card className="border-primary/15 shadow-none bg-primary/[0.02]">
               <CardHeader className="pb-2">
@@ -1316,17 +1245,6 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
               </CardContent>
             </Card>
           )}
-
-          {/* Metadata */}
-          <EntityMetadataPanel
-            entityId={donor.id}
-            entityType="Contact"
-            createdAt={donor.createdAt}
-            updatedAt={donor.updatedAt}
-          />
-
-          {/* Relationships */}
-          <EntityRelationshipsPanel entityType="person" entityId={id} />
         </div>
       </div>
 
@@ -1342,6 +1260,12 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
         onClose={() => sheetState.closeSheet('log-interaction')}
         contactId={id}
         defaultType={sheetState.getData<{ type?: InteractionType }>('log-interaction')?.type}
+      />
+
+      <CreateTaskSheet
+        open={sheetState.isOpen('create-task')}
+        onClose={() => sheetState.closeSheet('create-task')}
+        defaultContactId={id}
       />
 
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>

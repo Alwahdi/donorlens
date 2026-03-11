@@ -33,3 +33,9 @@ DonorLensAndMCCShort.csv
 test-results/
 playwright-report/
 playwright/.cache/
+
+# Playwright
+e2e/.auth/
+test-results/
+playwright-report/
+.env.test

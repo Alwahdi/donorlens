@@ -1,11 +1,11 @@
 'use client';
 
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
-import { useCommunicationMutations, useSegmentListQuery } from '@dl/api';
+import { useCommunicationMutations, useSegmentListQuery, useDonorListQuery } from '@dl/api';
 import type { EmailTemplate } from '@dl/api';
-import { PanelLeftClose, PanelRightClose, Columns2, Eye, Pencil } from 'lucide-react';
+import { Columns2, Eye, Pencil } from 'lucide-react';
 import { cn } from '@dl/ui/lib/utils';
 import { ComposeTopBar } from '@/components/communications/compose/ComposeTopBar';
 import { ComposeMetadataHeader } from '@/components/communications/compose/ComposeMetadataHeader';
@@ -17,24 +17,28 @@ import { ContentAssistButton } from '@/components/content-assist';
 
 type TemplateSelection = Pick<EmailTemplate, 'htmlContent' | 'subject' | 'name'>;
 type ViewMode = 'split' | 'editor' | 'preview';
+type RecipientMode = 'segment' | 'contacts';
 
 export default function NewCampaignPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { createCampaign, sendCampaign, sendTestEmail } = useCommunicationMutations();
   const { data: segments = [] } = useSegmentListQuery({});
+  const { data: allContacts = [] } = useDonorListQuery({ limit: 100 });
 
   const [name, setName] = useState('Untitled Campaign');
   const [subject, setSubject] = useState('');
   const [fromName, setFromName] = useState('');
   const [previewText, setPreviewText] = useState('');
   const [segmentId, setSegmentId] = useState('');
+  const [contactIds, setContactIds] = useState<string[]>([]);
+  const [recipientMode, setRecipientMode] = useState<RecipientMode>('segment');
   const [htmlContent, setHtmlContent] = useState('');
   const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
   const [savedCampaignId, setSavedCampaignId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>('editor');
 
-  // Pre-fill from starter template query param
+  // Pre-fill from query params (starter template or donor compose)
   useEffect(() => {
     const starterId = searchParams.get('starter');
     if (starterId) {
@@ -45,27 +49,63 @@ export default function NewCampaignPage() {
         setHtmlContent(starter.htmlContent);
       }
     }
+
+    // Pre-fill when composing to specific contacts
+    const contactId = searchParams.get('contactId');
+    const contactIdsParam = searchParams.get('contactIds');
+    const toName = searchParams.get('toName');
+    const toEmail = searchParams.get('to');
+
+    if (contactId) {
+      setRecipientMode('contacts');
+      setContactIds([contactId]);
+      setName(`Email to ${toName || toEmail || 'Contact'}`);
+      if (toName) setSubject(`Hi ${toName.split(' ')[0]}`);
+      if (toName && !htmlContent) {
+        setHtmlContent(`<p>Hi ${toName.split(' ')[0]},</p><p></p>`);
+      }
+    } else if (contactIdsParam) {
+      setRecipientMode('contacts');
+      setContactIds(contactIdsParam.split(',').filter(Boolean));
+      setName('Email to Selected Donors');
+    }
   }, [searchParams]);
+
+  const hasRecipients = recipientMode === 'segment' ? !!segmentId : contactIds.length > 0;
+
+  const buildPayload = () => ({
+    name,
+    subject: subject || '(No subject)',
+    from_name: fromName || undefined,
+    preview_text: previewText || undefined,
+    html_content: htmlContent || '<p></p>',
+    text_content: undefined,
+    ...(recipientMode === 'segment'
+      ? { segment_id: segmentId || undefined }
+      : { contact_ids: contactIds.length > 0 ? contactIds : undefined }),
+  });
 
   const saveDraft = useCallback(async () => {
     if (!name.trim()) return null;
     try {
-      const campaign = await createCampaign.mutateAsync({
-        name,
-        subject: subject || '(No subject)',
-        from_name: fromName || undefined,
-        preview_text: previewText || undefined,
-        html_content: htmlContent || '<p></p>',
-        text_content: undefined,
-        segment_id: segmentId || undefined,
-      });
+      const campaign = await createCampaign.mutateAsync(buildPayload());
       setSavedCampaignId(campaign.id);
       return campaign;
     } catch (err: any) {
       toast.error(err?.message || 'Failed to save campaign');
       return null;
     }
-  }, [name, subject, fromName, previewText, segmentId, htmlContent, createCampaign]);
+  }, [
+    name,
+    subject,
+    fromName,
+    previewText,
+    segmentId,
+    contactIds,
+    recipientMode,
+    htmlContent,
+    createCampaign,
+  ]);
 
   const handleSaveDraft = async () => {
     const campaign = await saveDraft();
@@ -76,17 +116,9 @@ export default function NewCampaignPage() {
   };
 
   const handleSendNow = async () => {
-    if (!name.trim() || !subject.trim() || !htmlContent.trim() || !segmentId) return;
+    if (!name.trim() || !subject.trim() || !htmlContent.trim() || !hasRecipients) return;
     try {
-      const campaign = await createCampaign.mutateAsync({
-        name,
-        subject,
-        from_name: fromName || undefined,
-        preview_text: previewText || undefined,
-        html_content: htmlContent,
-        text_content: undefined,
-        segment_id: segmentId,
-      });
+      const campaign = await createCampaign.mutateAsync(buildPayload());
       await sendCampaign.mutateAsync(campaign.id);
       toast.success('Campaign is being sent');
       router.push(`/dashboard/communications/${campaign.id}`);
@@ -118,7 +150,7 @@ export default function NewCampaignPage() {
   };
 
   const canSaveDraft = !!name.trim();
-  const canSend = !!(name.trim() && subject.trim() && segmentId && htmlContent.trim());
+  const canSend = !!(name.trim() && subject.trim() && hasRecipients && htmlContent.trim());
 
   return (
     <div className="flex flex-col h-[calc(100vh-5.25rem)] -mx-5 -mt-5 -mb-5 lg:-mx-7 w-[calc(100%+2.5rem)] lg:w-[calc(100%+3.5rem)]">
@@ -142,9 +174,14 @@ export default function NewCampaignPage() {
         onFromNameChange={setFromName}
         previewText={previewText}
         onPreviewTextChange={setPreviewText}
+        recipientMode={recipientMode}
+        onRecipientModeChange={setRecipientMode}
         segmentId={segmentId}
         onSegmentIdChange={setSegmentId}
         segments={segments}
+        contactIds={contactIds}
+        onContactIdsChange={setContactIds}
+        contacts={allContacts}
       />
 
       {/* View mode tabs */}
@@ -191,18 +228,17 @@ export default function NewCampaignPage() {
 
       {/* Editor + Preview area */}
       <div className="flex-1 min-h-0 flex overflow-hidden">
-        {/* Editor pane */}
         {viewMode !== 'preview' && (
           <div
             className={cn(
               'flex flex-col min-h-0 overflow-hidden',
-              viewMode === 'split' ? 'w-1/2 border-r border-border/30' : 'w-full w-full'
+              viewMode === 'split' ? 'w-1/2 border-r border-border/30' : 'w-full'
             )}
           >
             <EmailEditor
               value={htmlContent}
               onChange={setHtmlContent}
-              placeholder="Write your email content… press / for commands"
+              placeholder="Write your email content... press / for commands"
               className="flex-1 min-h-0 !rounded-none !border-0 !ring-0"
               showStatusBar
               showBubbleMenu
@@ -212,12 +248,11 @@ export default function NewCampaignPage() {
           </div>
         )}
 
-        {/* Preview pane */}
         {viewMode !== 'editor' && (
           <div
             className={cn(
               'flex flex-col min-h-0 overflow-hidden',
-              viewMode === 'split' ? 'w-1/2' : 'w-full w-full'
+              viewMode === 'split' ? 'w-1/2' : 'w-full'
             )}
           >
             <EmailPreview

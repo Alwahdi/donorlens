@@ -1,5 +1,19 @@
-export type EmailCampaignStatus = 'draft' | 'scheduled' | 'sending' | 'sent' | 'failed' | 'canceled';
-export type EmailCampaignSendStatus = 'pending' | 'sent' | 'delivered' | 'opened' | 'clicked' | 'bounced' | 'failed' | 'unsubscribed';
+export type EmailCampaignStatus =
+  | 'draft'
+  | 'scheduled'
+  | 'sending'
+  | 'sent'
+  | 'failed'
+  | 'canceled';
+export type EmailCampaignSendStatus =
+  | 'pending'
+  | 'sent'
+  | 'delivered'
+  | 'opened'
+  | 'clicked'
+  | 'bounced'
+  | 'failed'
+  | 'unsubscribed';
 
 export interface EmailCampaign {
   id: string;
@@ -12,6 +26,7 @@ export interface EmailCampaign {
   textContent?: string;
   status: EmailCampaignStatus;
   segmentId?: string;
+  contactIds?: string[];
   recipientCount: number;
   sentCount: number;
   openCount: number;
@@ -43,6 +58,7 @@ export interface EmailCampaignRecord {
   text_content?: string;
   status: EmailCampaignStatus;
   segment_id?: string;
+  contact_ids?: string[] | string;
   recipient_count: number;
   sent_count: number;
   open_count: number;
@@ -78,6 +94,17 @@ export function mapEmailCampaign(r: EmailCampaignRecord & Record<string, any>): 
     textContent: r.textContent ?? r.text_content,
     status: r.status,
     segmentId: r.segmentId ?? r.segment_id,
+    contactIds: (() => {
+      const raw = r.contactIds ?? r.contact_ids;
+      if (Array.isArray(raw)) return raw;
+      if (typeof raw === 'string')
+        try {
+          return JSON.parse(raw);
+        } catch {
+          return undefined;
+        }
+      return undefined;
+    })(),
     recipientCount: Number(r.recipientCount ?? r.recipient_count ?? 0),
     sentCount: Number(r.sentCount ?? r.sent_count ?? 0),
     openCount: Number(r.openCount ?? r.open_count ?? 0),
@@ -142,6 +169,7 @@ export interface CreateEmailCampaignInput {
   html_content: string;
   text_content?: string;
   segment_id?: string;
+  contact_ids?: string[];
 }
 
 export interface UpdateEmailCampaignInput {
@@ -152,12 +180,21 @@ export interface UpdateEmailCampaignInput {
   html_content?: string;
   text_content?: string;
   segment_id?: string | null;
+  contact_ids?: string[] | null;
   scheduled_at?: string | null;
   schedule_timezone?: string;
 }
 
 // Templates
-export type EmailTemplateCategory = 'general' | 'newsletter' | 'announcement' | 'fundraising' | 'event' | 'receipt' | 'onboarding' | 'follow-up';
+export type EmailTemplateCategory =
+  | 'general'
+  | 'newsletter'
+  | 'announcement'
+  | 'fundraising'
+  | 'event'
+  | 'receipt'
+  | 'onboarding'
+  | 'follow-up';
 
 export interface EmailTemplate {
   id: string;
@@ -241,7 +278,13 @@ export interface CommunicationAnalytics {
   avgClickRate: number;
   avgBounceRate: number;
   campaignsByMonth: Array<{ month: string; count: number; sent: number }>;
-  topCampaigns: Array<{ id: string; name: string; openRate: number; clickRate: number; sentCount: number }>;
+  topCampaigns: Array<{
+    id: string;
+    name: string;
+    openRate: number;
+    clickRate: number;
+    sentCount: number;
+  }>;
 }
 
 // Recipients
@@ -260,7 +303,12 @@ export interface CampaignRecipient {
 }
 
 // Suppression
-export type SuppressionReason = 'hard_bounce' | 'soft_bounce' | 'spam_complaint' | 'manual' | 'unsubscribe';
+export type SuppressionReason =
+  | 'hard_bounce'
+  | 'soft_bounce'
+  | 'spam_complaint'
+  | 'manual'
+  | 'unsubscribe';
 
 export interface SuppressionEntry {
   id: string;

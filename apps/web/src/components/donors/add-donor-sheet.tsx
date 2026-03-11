@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -21,9 +21,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@dl/ui/components/ui/select';
-import { Button } from '@dl/ui/components/ui/button';
 import { toast } from 'sonner';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, CheckCircle2, AlertCircle } from 'lucide-react';
 import { EntityFormSheet } from '@/components/ui/entity-form-sheet';
 import { SmartInput } from '@/components/ui/smart-input';
 import { useDonorMutations, type Donor } from '@dl/api';
@@ -85,21 +84,72 @@ const US_STATES = [
   'DC',
 ];
 
+const COUNTRY_CODES = [
+  { id: 'US', code: '+1', flag: '🇺🇸' },
+  { id: 'CA', code: '+1', flag: '🇨🇦' },
+  { id: 'GB', code: '+44', flag: '🇬🇧' },
+  { id: 'AU', code: '+61', flag: '🇦🇺' },
+  { id: 'DE', code: '+49', flag: '🇩🇪' },
+  { id: 'FR', code: '+33', flag: '🇫🇷' },
+  { id: 'JP', code: '+81', flag: '🇯🇵' },
+  { id: 'IN', code: '+91', flag: '🇮🇳' },
+  { id: 'BR', code: '+55', flag: '🇧🇷' },
+  { id: 'MX', code: '+52', flag: '🇲🇽' },
+  { id: 'AE', code: '+971', flag: '🇦🇪' },
+  { id: 'SA', code: '+966', flag: '🇸🇦' },
+  { id: 'CN', code: '+86', flag: '🇨🇳' },
+  { id: 'KR', code: '+82', flag: '🇰🇷' },
+];
+
+function getCountryCode(selectValue: string): string {
+  const cc = COUNTRY_CODES.find((c) => c.id === selectValue);
+  return cc?.code ?? '+1';
+}
+
+function getCountryId(dialCode: string): string {
+  const cc = COUNTRY_CODES.find((c) => c.code === dialCode);
+  return cc?.id ?? 'US';
+}
+
+// Format digits into (XXX) XXX-XXXX
+function formatPhoneDisplay(digits: string): string {
+  const d = digits.replace(/\D/g, '').slice(0, 10);
+  if (d.length <= 3) return d;
+  if (d.length <= 6) return `(${d.slice(0, 3)}) ${d.slice(3)}`;
+  return `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;
+}
+
+// Strip a stored phone like "+1 (555) 123-4567" into { countryId, digits }
+function parseStoredPhone(phone: string): { countryId: string; digits: string } {
+  const stripped = phone.replace(/[\s()-]/g, '');
+  // Sort by code length descending so +971 matches before +9
+  const sorted = [...COUNTRY_CODES].sort((a, b) => b.code.length - a.code.length);
+  for (const cc of sorted) {
+    if (stripped.startsWith(cc.code)) {
+      return { countryId: cc.id, digits: stripped.slice(cc.code.length) };
+    }
+  }
+  return { countryId: 'US', digits: stripped.replace(/\D/g, '') };
+}
+
 // ─── Schema ───────────────────────────────────────────────────────────────────
 
 const donorFormSchema = z.object({
-  firstName: z.string().min(1, 'First name is required'),
-  lastName: z.string().min(1, 'Last name is required'),
-  email: z.string().email('Invalid email').optional().or(z.literal('')),
-  phone: z.string().optional(),
+  firstName: z.string().min(1, 'First name is required').max(50, 'Too long'),
+  lastName: z.string().min(1, 'Last name is required').max(50, 'Too long'),
+  email: z.union([z.literal(''), z.string().email('Enter a valid email address')]),
+  phoneDigits: z.union([z.literal(''), z.string().regex(/^\d{10}$/, 'Phone must be 10 digits')]),
+  phoneCountryId: z.string().default('US'),
   donorStatus: z.enum(['active', 'lapsed', 'prospect', 'inactive']).default('prospect'),
-  notes: z.string().optional(),
-  addressLine1: z.string().optional(),
-  addressLine2: z.string().optional(),
-  city: z.string().optional(),
-  state: z.string().optional(),
-  postalCode: z.string().optional(),
-  country: z.string().optional(),
+  notes: z.string().max(2000, 'Notes too long').optional(),
+  addressLine1: z.string().max(200).optional(),
+  addressLine2: z.string().max(200).optional(),
+  city: z.string().max(100).optional(),
+  state: z.string().max(50).optional(),
+  postalCode: z
+    .union([z.literal(''), z.string().regex(/^\d{5}(-\d{4})?$/, 'Enter a valid ZIP (e.g. 10001)')])
+    .optional(),
+  country: z.string().max(50).optional(),
   tags: z.string().optional(),
 });
 
@@ -121,11 +171,13 @@ export function AddDonorSheet({ open, onClose, onSuccess, donor }: AddDonorSheet
 
   const form = useForm<DonorFormValues>({
     resolver: zodResolver(donorFormSchema),
+    mode: 'onChange',
     defaultValues: {
       firstName: '',
       lastName: '',
       email: '',
-      phone: '',
+      phoneDigits: '',
+      phoneCountryId: 'US',
       donorStatus: 'prospect',
       notes: '',
       addressLine1: '',
@@ -140,11 +192,13 @@ export function AddDonorSheet({ open, onClose, onSuccess, donor }: AddDonorSheet
 
   useEffect(() => {
     if (donor && open) {
+      const parsed = donor.phone ? parseStoredPhone(donor.phone) : { countryId: 'US', digits: '' };
       form.reset({
         firstName: donor.firstName ?? '',
         lastName: donor.lastName ?? '',
         email: donor.email ?? '',
-        phone: donor.phone ?? '',
+        phoneDigits: parsed.digits,
+        phoneCountryId: parsed.countryId,
         donorStatus: donor.donorStatus ?? 'prospect',
         notes: donor.notes ?? '',
         addressLine1: donor.addressLine1 ?? '',
@@ -153,7 +207,11 @@ export function AddDonorSheet({ open, onClose, onSuccess, donor }: AddDonorSheet
         state: donor.state ?? '',
         postalCode: donor.postalCode ?? '',
         country: donor.country ?? '',
-        tags: Array.isArray(donor.tags) ? donor.tags.join(', ') : (donor.tags ?? ''),
+        tags: Array.isArray(donor.tags)
+          ? donor.tags.join(', ')
+          : typeof donor.tags === 'string'
+            ? donor.tags
+            : '',
       });
       const hasAddress = donor.addressLine1 || donor.city || donor.state || donor.postalCode;
       if (hasAddress) setShowAddress(true);
@@ -163,14 +221,26 @@ export function AddDonorSheet({ open, onClose, onSuccess, donor }: AddDonorSheet
     }
   }, [donor, open, form]);
 
-  const { isSubmitting } = form.formState;
+  const { isSubmitting, errors, dirtyFields } = form.formState;
+
+  const handlePhoneInput = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const raw = e.target.value.replace(/\D/g, '').slice(0, 10);
+      form.setValue('phoneDigits', raw, { shouldValidate: true, shouldDirty: true });
+    },
+    [form]
+  );
 
   const handleSubmit = form.handleSubmit(async (values) => {
+    const phone = values.phoneDigits
+      ? `${getCountryCode(values.phoneCountryId)} ${formatPhoneDisplay(values.phoneDigits)}`
+      : undefined;
+
     const payload = {
       firstName: values.firstName,
       lastName: values.lastName,
       email: values.email || undefined,
-      phone: values.phone || undefined,
+      phone,
       donorStatus: values.donorStatus,
       notes: values.notes || undefined,
       addressLine1: values.addressLine1 || undefined,
@@ -230,6 +300,25 @@ export function AddDonorSheet({ open, onClose, onSuccess, donor }: AddDonorSheet
     }
   });
 
+  // Live validation indicator helper
+  const fieldStatus = (name: keyof DonorFormValues) => {
+    const value = form.watch(name);
+    const hasError = !!errors[name];
+    const isDirty = !!dirtyFields[name];
+    const hasValue = typeof value === 'string' && value.length > 0;
+    if (!isDirty && !hasValue) return null;
+    if (hasError) return 'error';
+    if (hasValue) return 'valid';
+    return null;
+  };
+
+  const StatusIcon = ({ name }: { name: keyof DonorFormValues }) => {
+    const status = fieldStatus(name);
+    if (!status) return null;
+    if (status === 'valid') return <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />;
+    return <AlertCircle className="h-3.5 w-3.5 text-red-500" />;
+  };
+
   return (
     <EntityFormSheet
       open={open}
@@ -255,7 +344,12 @@ export function AddDonorSheet({ open, onClose, onSuccess, donor }: AddDonorSheet
               <FormItem>
                 <FormLabel className="text-[12px]">First Name *</FormLabel>
                 <FormControl>
-                  <Input placeholder="Sarah" className="h-8 text-[13px]" {...field} />
+                  <div className="relative">
+                    <Input placeholder="Sarah" className="h-8 text-[13px] pr-7" {...field} />
+                    <div className="absolute right-2 top-1/2 -translate-y-1/2">
+                      <StatusIcon name="firstName" />
+                    </div>
+                  </div>
                 </FormControl>
                 <FormMessage className="text-[11px]" />
               </FormItem>
@@ -268,7 +362,12 @@ export function AddDonorSheet({ open, onClose, onSuccess, donor }: AddDonorSheet
               <FormItem>
                 <FormLabel className="text-[12px]">Last Name *</FormLabel>
                 <FormControl>
-                  <Input placeholder="Johnson" className="h-8 text-[13px]" {...field} />
+                  <div className="relative">
+                    <Input placeholder="Johnson" className="h-8 text-[13px] pr-7" {...field} />
+                    <div className="absolute right-2 top-1/2 -translate-y-1/2">
+                      <StatusIcon name="lastName" />
+                    </div>
+                  </div>
                 </FormControl>
                 <FormMessage className="text-[11px]" />
               </FormItem>
@@ -283,26 +382,68 @@ export function AddDonorSheet({ open, onClose, onSuccess, donor }: AddDonorSheet
             <FormItem>
               <FormLabel className="text-[12px]">Email</FormLabel>
               <FormControl>
-                <Input
-                  type="email"
-                  placeholder="sarah@example.com"
-                  className="h-8 text-[13px]"
-                  {...field}
-                />
+                <div className="relative">
+                  <Input
+                    type="email"
+                    placeholder="sarah@example.com"
+                    className={cn(
+                      'h-8 text-[13px] pr-7',
+                      errors.email &&
+                        field.value &&
+                        'border-red-500/50 focus-visible:ring-red-500/30'
+                    )}
+                    {...field}
+                  />
+                  <div className="absolute right-2 top-1/2 -translate-y-1/2">
+                    <StatusIcon name="email" />
+                  </div>
+                </div>
               </FormControl>
               <FormMessage className="text-[11px]" />
             </FormItem>
           )}
         />
 
+        {/* Phone with country code */}
         <FormField
           control={form.control}
-          name="phone"
+          name="phoneDigits"
           render={({ field }) => (
             <FormItem>
               <FormLabel className="text-[12px]">Phone</FormLabel>
               <FormControl>
-                <Input placeholder="(555) 000-0000" className="h-8 text-[13px]" {...field} />
+                <div className="flex gap-2">
+                  <Select
+                    value={form.watch('phoneCountryId')}
+                    onValueChange={(v) => form.setValue('phoneCountryId', v)}
+                  >
+                    <SelectTrigger className="h-8 text-[12px] w-[90px] shrink-0">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {COUNTRY_CODES.map((cc) => (
+                        <SelectItem key={cc.id} value={cc.id} className="text-[12px]">
+                          {cc.flag} {cc.code}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <div className="relative flex-1">
+                    <Input
+                      placeholder="(555) 000-0000"
+                      className={cn(
+                        'h-8 text-[13px] pr-7 tabular-nums',
+                        errors.phoneDigits && field.value && 'border-red-500/50'
+                      )}
+                      value={formatPhoneDisplay(field.value ?? '')}
+                      onChange={handlePhoneInput}
+                      inputMode="numeric"
+                    />
+                    <div className="absolute right-2 top-1/2 -translate-y-1/2">
+                      <StatusIcon name="phoneDigits" />
+                    </div>
+                  </div>
+                </div>
               </FormControl>
               <FormMessage className="text-[11px]" />
             </FormItem>
@@ -416,10 +557,25 @@ export function AddDonorSheet({ open, onClose, onSuccess, donor }: AddDonorSheet
                   name="postalCode"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel className="text-[12px]">Postal Code</FormLabel>
+                      <FormLabel className="text-[12px]">ZIP Code</FormLabel>
                       <FormControl>
-                        <Input placeholder="10001" className="h-8 text-[13px]" {...field} />
+                        <div className="relative">
+                          <Input
+                            placeholder="10001"
+                            className={cn(
+                              'h-8 text-[13px] pr-7 tabular-nums',
+                              errors.postalCode && field.value && 'border-red-500/50'
+                            )}
+                            inputMode="numeric"
+                            maxLength={10}
+                            {...field}
+                          />
+                          <div className="absolute right-2 top-1/2 -translate-y-1/2">
+                            <StatusIcon name="postalCode" />
+                          </div>
+                        </div>
                       </FormControl>
+                      <FormMessage className="text-[11px]" />
                     </FormItem>
                   )}
                 />
@@ -471,6 +627,7 @@ export function AddDonorSheet({ open, onClose, onSuccess, donor }: AddDonorSheet
                   className="h-8 text-[13px]"
                   onSuggestionSelect={(v) => field.onChange(v)}
                   {...field}
+                  value={typeof field.value === 'string' ? field.value : ''}
                 />
               </FormControl>
               <p className="text-[10px] text-muted-foreground">Comma-separated</p>
@@ -499,7 +656,7 @@ export function AddDonorSheet({ open, onClose, onSuccess, donor }: AddDonorSheet
               </div>
               <FormControl>
                 <Textarea
-                  placeholder="Any additional notes about this donor…"
+                  placeholder="Any additional notes about this donor..."
                   className="min-h-[80px] resize-none text-[13px]"
                   {...field}
                 />

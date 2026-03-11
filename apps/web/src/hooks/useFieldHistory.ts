@@ -41,8 +41,9 @@ function getSnapshot() {
   return getStore();
 }
 
+const EMPTY_STORE: FieldHistoryStore = {};
 function getServerSnapshot(): FieldHistoryStore {
-  return {};
+  return EMPTY_STORE;
 }
 
 export function useFieldHistory(fieldKey: string) {

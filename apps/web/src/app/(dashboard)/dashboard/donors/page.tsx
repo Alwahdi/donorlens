@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useRef } from 'react';
 import { DataTable, Button, type ColumnDef, type SavedView } from '@dl/ui/components/ui';
 import { Plus, Users } from 'lucide-react';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -8,6 +8,7 @@ import { formatCurrency, formatDate } from '@/lib/format';
 import { cn } from '@dl/ui/lib/utils';
 import { AddDonorSheet } from '@/components/donors/add-donor-sheet';
 import { DonorProfilePanel } from '@/components/donors/donor-profile-panel';
+import { LogInteractionSheet } from '@/components/donors/log-interaction-sheet';
 import { useDonorListQuery, useDonorMutations, type Donor } from '@dl/api';
 import { usePermissions } from '@/hooks/usePermissions';
 import { Permission } from '@/lib/permissions';
@@ -136,6 +137,7 @@ const DONOR_PRESET_VIEWS: SavedView[] = [
 export default function DonorsPage() {
   const [globalFilter, setGlobalFilter] = useState('');
   const [peekDonor, setPeekDonor] = useState<Donor | null>(null);
+  const [panelOpen, setPanelOpen] = useState(false);
   const [activeViewId, setActiveViewId] = useState<string | null>(null);
   const [userViews, setUserViews] = useState<SavedView[]>([]);
 
@@ -389,56 +391,70 @@ export default function DonorsPage() {
   ];
 
   return (
-    <div className="space-y-5">
-      <div className="flex items-start justify-between">
-        <div>
-          <h1 className="text-[18px] font-semibold tracking-tight text-foreground">Donors</h1>
-          <p className="mt-0.5 text-[13px] text-muted-foreground">{portfolio.headline}</p>
-        </div>
-        {canCreate && (
-          <Button size="sm" onClick={() => sheetState.openSheet('add-donor')}>
-            <Plus className="mr-1.5 h-3.5 w-3.5" />
-            Add Donor
-          </Button>
+    <div className="flex -mx-5 -my-5 lg:-mx-7 h-[calc(100vh-7rem)] overflow-hidden">
+      <div
+        className={cn(
+          'flex-1 min-w-0 px-5 py-5 lg:px-7 flex flex-col gap-5 transition-all overflow-hidden',
+          panelOpen && 'pr-5 lg:pr-5'
         )}
+      >
+        <div className="flex items-start justify-between">
+          <div>
+            <h1 className="text-[18px] font-semibold tracking-tight text-foreground">Donors</h1>
+            <p className="mt-0.5 text-[13px] text-muted-foreground">{portfolio.headline}</p>
+          </div>
+          {canCreate && (
+            <Button size="sm" onClick={() => sheetState.openSheet('add-donor')}>
+              <Plus className="mr-1.5 h-3.5 w-3.5" />
+              Add Donor
+            </Button>
+          )}
+        </div>
+
+        <div className="flex-1 min-h-0 overflow-y-auto">
+          <DataTable
+            columns={columns}
+            data={filteredDonors}
+            globalFilter={globalFilter}
+            onGlobalFilterChange={setGlobalFilter}
+            enableRowSelection
+            actions={rowActions}
+            bulkActions={bulkActions}
+            enableContextMenu
+            enableColumnManager
+            enableExport
+            exportFilename="donors"
+            savedViews={allViews}
+            activeViewId={activeViewId}
+            onSelectView={handleSelectView}
+            onSaveView={handleSaveView}
+            onDeleteView={handleDeleteView}
+            onRenameView={handleRenameView}
+            pagination={{ pageIndex: 0, pageSize: 10, pageSizeOptions: [10, 20, 50] }}
+            onRowClick={(d) => {
+              setPeekDonor(d);
+              setPanelOpen(true);
+            }}
+            loading={isLoading}
+            emptyState={
+              <EmptyState
+                icon={Users}
+                title="No donors yet"
+                description="Add your first donor to get started"
+                action={
+                  <Button size="sm" onClick={() => sheetState.openSheet('add-donor')}>
+                    <Plus className="mr-1.5 h-3.5 w-3.5" />
+                    Add Donor
+                  </Button>
+                }
+              />
+            }
+            density="normal"
+          />
+        </div>
       </div>
 
-      <DataTable
-        columns={columns}
-        data={filteredDonors}
-        globalFilter={globalFilter}
-        onGlobalFilterChange={setGlobalFilter}
-        enableRowSelection
-        actions={rowActions}
-        bulkActions={bulkActions}
-        enableContextMenu
-        enableColumnManager
-        enableExport
-        exportFilename="donors"
-        savedViews={allViews}
-        activeViewId={activeViewId}
-        onSelectView={handleSelectView}
-        onSaveView={handleSaveView}
-        onDeleteView={handleDeleteView}
-        onRenameView={handleRenameView}
-        pagination={{ pageIndex: 0, pageSize: 10, pageSizeOptions: [10, 20, 50] }}
-        onRowClick={(d) => setPeekDonor(d)}
-        loading={isLoading}
-        emptyState={
-          <EmptyState
-            icon={Users}
-            title="No donors yet"
-            description="Add your first donor to get started"
-            action={
-              <Button size="sm" onClick={() => sheetState.openSheet('add-donor')}>
-                <Plus className="mr-1.5 h-3.5 w-3.5" />
-                Add Donor
-              </Button>
-            }
-          />
-        }
-        density="normal"
-      />
+      <DonorProfilePanel donor={peekDonor} open={panelOpen} onClose={() => setPanelOpen(false)} />
 
       <AddDonorSheet
         open={sheetState.isOpen('add-donor') && !sheetState.getData('add-donor')}
@@ -451,10 +467,11 @@ export default function DonorsPage() {
         donor={sheetState.getData<Donor>('add-donor') ?? undefined}
       />
 
-      <DonorProfilePanel
-        donorId={peekDonor?.id ?? null}
-        open={!!peekDonor}
-        onClose={() => setPeekDonor(null)}
+      <LogInteractionSheet
+        open={sheetState.isOpen('log-interaction')}
+        onClose={() => sheetState.closeSheet('log-interaction')}
+        contactId={sheetState.getData<{ contactId: string }>('log-interaction')?.contactId ?? ''}
+        defaultType={sheetState.getData<{ type?: string }>('log-interaction')?.type as any}
       />
     </div>
   );

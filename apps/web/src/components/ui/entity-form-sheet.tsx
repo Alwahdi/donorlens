@@ -1,15 +1,9 @@
 'use client';
 
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-  SheetFooter,
-} from '@dl/ui/components/ui/sheet';
+import { useId } from 'react';
+import { Loader2 } from 'lucide-react';
 import { Button } from '@dl/ui/components/ui/button';
-import { ScrollArea } from '@dl/ui/components/ui/scroll-area';
+import { SidePanel } from '@/components/ui/side-panel';
 import type { FormEvent } from 'react';
 
 interface EntityFormSheetProps {
@@ -33,38 +27,45 @@ export function EntityFormSheet({
   children,
   submitLabel = 'Save',
 }: EntityFormSheetProps) {
+  const formId = useId();
+
   return (
-    <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="flex flex-col p-0 sm:max-w-md gap-0">
-        {/* Fixed header */}
-        <SheetHeader className="shrink-0 border-b border-border/60 px-6 py-4">
-          <SheetTitle className="text-[15px] font-semibold">{title}</SheetTitle>
-          {subtitle && <SheetDescription className="text-[12px]">{subtitle}</SheetDescription>}
-        </SheetHeader>
+    <SidePanel open={open} onClose={onClose} width={340} showToggle>
+      {/* Header */}
+      <div className="shrink-0 border-b border-border/60 px-5 py-4">
+        <h2 className="text-[15px] font-semibold">{title}</h2>
+        {subtitle && <p className="text-[12px] text-muted-foreground mt-0.5">{subtitle}</p>}
+      </div>
 
-        {/* Scrollable body */}
-        <ScrollArea className="flex-1">
-          <form id="entity-form" onSubmit={onSubmit} className="space-y-4 px-6 py-5">
-            {children}
-          </form>
-        </ScrollArea>
+      {/* Scrollable body */}
+      <div className="flex-1 min-h-0 overflow-y-auto">
+        <form id={formId} onSubmit={onSubmit} className="space-y-4 px-5 py-5">
+          {children}
+        </form>
+      </div>
 
-        {/* Fixed footer */}
-        <SheetFooter className="shrink-0 border-t border-border/60 px-6 py-4">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onClose}
-            disabled={isSubmitting}
-          >
-            Cancel
-          </Button>
-          <Button type="submit" form="entity-form" size="sm" disabled={isSubmitting}>
-            {isSubmitting ? 'Saving…' : submitLabel}
-          </Button>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+      {/* Footer */}
+      <div className="shrink-0 border-t border-border/60 px-5 py-4 pb-16 flex items-center justify-end gap-2">
+        <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={isSubmitting}>
+          Cancel
+        </Button>
+        <Button
+          type="submit"
+          form={formId}
+          size="sm"
+          disabled={isSubmitting}
+          className="min-w-[100px]"
+        >
+          {isSubmitting ? (
+            <>
+              <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+              Saving...
+            </>
+          ) : (
+            submitLabel
+          )}
+        </Button>
+      </div>
+    </SidePanel>
   );
 }

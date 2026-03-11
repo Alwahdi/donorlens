@@ -8,6 +8,7 @@ export const createCampaignSchema = z.object({
   html_content: z.string().min(1),
   text_content: z.string().optional(),
   segment_id: z.string().uuid().optional(),
+  contact_ids: z.array(z.string().uuid()).max(500).optional(),
 });
 
 export const updateCampaignSchema = z.object({
@@ -18,6 +19,7 @@ export const updateCampaignSchema = z.object({
   html_content: z.string().min(1).optional(),
   text_content: z.string().optional(),
   segment_id: z.string().uuid().nullable().optional(),
+  contact_ids: z.array(z.string().uuid()).max(500).nullable().optional(),
   scheduled_at: z.coerce.date().nullable().optional(),
   schedule_timezone: z.string().max(100).optional(),
 });
@@ -36,8 +38,14 @@ export const campaignFiltersSchema = z.object({
 // ── Template Schemas ──────────────────────────────────────────────────────────
 
 const templateCategoryEnum = z.enum([
-  'general', 'newsletter', 'announcement', 'fundraising',
-  'event', 'receipt', 'onboarding', 'follow-up',
+  'general',
+  'newsletter',
+  'announcement',
+  'fundraising',
+  'event',
+  'receipt',
+  'onboarding',
+  'follow-up',
 ]);
 
 export const createTemplateSchema = z.object({
@@ -94,12 +102,29 @@ export const analyticsFiltersSchema = z.object({
 export const recipientFiltersSchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
-  status: z.enum(['pending', 'sent', 'delivered', 'opened', 'clicked', 'bounced', 'failed', 'unsubscribed']).optional(),
+  status: z
+    .enum([
+      'pending',
+      'sent',
+      'delivered',
+      'opened',
+      'clicked',
+      'bounced',
+      'failed',
+      'unsubscribed',
+    ])
+    .optional(),
 });
 
 // ── Suppression Schemas ─────────────────────────────────────────────────────
 
-const suppressionReasonEnum = z.enum(['hard_bounce', 'soft_bounce', 'spam_complaint', 'manual', 'unsubscribe']);
+const suppressionReasonEnum = z.enum([
+  'hard_bounce',
+  'soft_bounce',
+  'spam_complaint',
+  'manual',
+  'unsubscribe',
+]);
 
 export const suppressionFiltersSchema = z.object({
   page: z.coerce.number().int().min(1).default(1),

@@ -103,17 +103,14 @@ const SelectContent = React.forwardRef<
         // Styling - rounded-lg for consistency
         'rounded-lg border border-border/50 bg-popover p-1 text-popover-foreground',
         'shadow-lg shadow-black/20 backdrop-blur-sm',
-        // Animations - fade only, no zoom
+        // Animations - clean fade, no positional shift
         'data-[state=open]:animate-in data-[state=closed]:animate-out',
         'data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
-        'data-[side=bottom]:slide-in-from-top-1 data-[side=left]:slide-in-from-right-1',
-        'data-[side=right]:slide-in-from-left-1 data-[side=top]:slide-in-from-bottom-1',
-        // Position adjustments
-        position === 'popper' &&
-          'data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1',
+        'duration-150',
         className
       )}
       position={position}
+      sideOffset={4}
       {...props}
     >
       <SelectScrollUpButton />

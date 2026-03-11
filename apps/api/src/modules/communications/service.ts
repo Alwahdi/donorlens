@@ -80,9 +80,10 @@ export class CommunicationService {
   ): Promise<any> {
     const campaign = await this.campaignRepo.create({
       ...data,
+      contact_ids: data.contact_ids ? JSON.stringify(data.contact_ids) : undefined,
       organization_id: organizationId,
       created_by: userId,
-    });
+    } as any);
 
     await eventBus.publish('communication.campaign_created', {
       campaignId: campaign.id,
@@ -109,6 +110,9 @@ export class CommunicationService {
 
     // Handle scheduled_at: set status accordingly
     const updatePayload: Record<string, any> = { ...data };
+    if (updatePayload.contact_ids) {
+      updatePayload.contact_ids = JSON.stringify(updatePayload.contact_ids);
+    }
     if ('scheduled_at' in data) {
       if (data.scheduled_at) {
         updatePayload.status = 'scheduled';
@@ -176,20 +180,40 @@ export class CommunicationService {
     }
 
     const segmentId = campaign.segmentId ?? campaign.segment_id;
-    if (!segmentId) {
-      throw new BadRequestError('Campaign must have a segment assigned', 'NO_SEGMENT');
+    const rawContactIds = campaign.contactIds ?? campaign.contact_ids;
+    const contactIds: string[] | null = Array.isArray(rawContactIds)
+      ? rawContactIds
+      : typeof rawContactIds === 'string'
+        ? JSON.parse(rawContactIds)
+        : null;
+
+    if (!segmentId && (!contactIds || contactIds.length === 0)) {
+      throw new BadRequestError(
+        'Campaign must have a segment or contacts assigned',
+        'NO_RECIPIENTS'
+      );
     }
 
-    // Load segment contacts
-    const members = await (
-      db
-        .selectFrom('segment_members' as any)
-        .innerJoin('contacts' as any, 'contacts.id', 'segment_members.contact_id') as any
-    )
-      .where('segment_members.segment_id', '=', segmentId)
-      .where('contacts.deleted_at', 'is', null)
-      .select(['contacts.id', 'contacts.email'])
-      .execute();
+    // Load recipients: from segment OR direct contact IDs
+    let members: Array<{ id: string; email: string }>;
+    if (segmentId) {
+      members = await (
+        db
+          .selectFrom('segment_members' as any)
+          .innerJoin('contacts' as any, 'contacts.id', 'segment_members.contact_id') as any
+      )
+        .where('segment_members.segment_id', '=', segmentId)
+        .where('contacts.deleted_at', 'is', null)
+        .select(['contacts.id', 'contacts.email'])
+        .execute();
+    } else {
+      members = await (db.selectFrom('contacts' as any) as any)
+        .where('contacts.id', 'in', contactIds!)
+        .where('contacts.organization_id', '=', organizationId)
+        .where('contacts.deleted_at', 'is', null)
+        .select(['contacts.id', 'contacts.email'])
+        .execute();
+    }
 
     // Filter opted-out contacts and suppressed emails
     const [optedOutIds, suppressedEmails] = await Promise.all([
@@ -204,7 +228,7 @@ export class CommunicationService {
     );
 
     if (eligible.length === 0) {
-      throw new BadRequestError('No eligible recipients in the selected segment', 'NO_RECIPIENTS');
+      throw new BadRequestError('No eligible recipients found', 'NO_RECIPIENTS');
     }
 
     // Create send records

@@ -38,10 +38,10 @@ export type DonorTier = 'champion' | 'major' | 'growing' | 'steady' | 'at-risk' 
 export type GivingTrend = 'accelerating' | 'stable' | 'decelerating' | 'irregular';
 
 export interface RFMScore {
-  recency: number;    // 1-5
-  frequency: number;  // 1-5
-  monetary: number;   // 1-5
-  composite: number;  // 0-100
+  recency: number; // 1-5
+  frequency: number; // 1-5
+  monetary: number; // 1-5
+  composite: number; // 0-100
 }
 
 export interface DonorVelocity {
@@ -164,10 +164,30 @@ const V = {
   consistent: ['consistent', 'reliable', 'steady', 'regular'] as const,
   risk_verb: ['showing signs of', 'at risk of', 'trending toward', 'beginning to show'] as const,
   lapsing: ['lapsing', 'disengaging', 'pulling back', 'going quiet'] as const,
-  reactivate: ['reactivate', 're-engage', 'reconnect with', 'revive the relationship with'] as const,
-  outreach: ['personal outreach', 'a direct call', 'a personalized message', 'a thoughtful touchpoint'] as const,
-  upgrade: ['a modest ask increase', 'a step-up ask', 'an elevated gift request', 'an upgrade conversation'] as const,
-  thank: ['a thank-you call', 'a personal note of gratitude', 'a recognition touchpoint', 'an appreciation call'] as const,
+  reactivate: [
+    'reactivate',
+    're-engage',
+    'reconnect with',
+    'revive the relationship with',
+  ] as const,
+  outreach: [
+    'personal outreach',
+    'a direct call',
+    'a personalized message',
+    'a thoughtful touchpoint',
+  ] as const,
+  upgrade: [
+    'a modest ask increase',
+    'a step-up ask',
+    'an elevated gift request',
+    'an upgrade conversation',
+  ] as const,
+  thank: [
+    'a thank-you call',
+    'a personal note of gratitude',
+    'a recognition touchpoint',
+    'an appreciation call',
+  ] as const,
   impact: ['impact report', 'stewardship update', 'impact summary', 'outcomes report'] as const,
 } as const;
 
@@ -189,22 +209,24 @@ function computeRFM(donor: DonorInput, donations: DonorDonationInput[]): RFMScor
   }
 
   // Frequency (1-5): number of gifts
-  if (totalGifts >= 12) recency >= 1 && (undefined); // just for clarity
-  const frequency = totalGifts >= 20 ? 5
-    : totalGifts >= 10 ? 4
-    : totalGifts >= 5 ? 3
-    : totalGifts >= 2 ? 2
-    : 1;
+  if (totalGifts >= 12) recency >= 1 && undefined; // just for clarity
+  const frequency =
+    totalGifts >= 20 ? 5 : totalGifts >= 10 ? 4 : totalGifts >= 5 ? 3 : totalGifts >= 2 ? 2 : 1;
 
   // Monetary (1-5): total lifetime value
-  const monetary = totalGiven >= 10000 ? 5
-    : totalGiven >= 5000 ? 4
-    : totalGiven >= 1000 ? 3
-    : totalGiven >= 250 ? 2
-    : 1;
+  const monetary =
+    totalGiven >= 10000
+      ? 5
+      : totalGiven >= 5000
+        ? 4
+        : totalGiven >= 1000
+          ? 3
+          : totalGiven >= 250
+            ? 2
+            : 1;
 
   // Composite: weighted (recency 40%, frequency 30%, monetary 30%)
-  const composite = Math.round((recency * 8 + frequency * 6 + monetary * 6));
+  const composite = Math.round(recency * 8 + frequency * 6 + monetary * 6);
 
   return { recency, frequency, monetary, composite };
 }
@@ -232,17 +254,21 @@ function computeVelocity(donor: DonorInput, donations: DonorDonationInput[]): Do
   // Calculate gaps between consecutive gifts
   const gaps: number[] = [];
   for (let i = 1; i < completed.length; i++) {
-    const gap = (new Date(completed[i]!.date).getTime() - new Date(completed[i - 1]!.date).getTime()) / DAY_MS;
+    const gap =
+      (new Date(completed[i]!.date).getTime() - new Date(completed[i - 1]!.date).getTime()) /
+      DAY_MS;
     gaps.push(gap);
   }
 
   const avgGap = gaps.reduce((s, g) => s + g, 0) / gaps.length;
-  const daysSince = (Date.now() - new Date(completed[completed.length - 1]!.date).getTime()) / DAY_MS;
+  const daysSince =
+    (Date.now() - new Date(completed[completed.length - 1]!.date).getTime()) / DAY_MS;
   const cadenceRatio = avgGap > 0 ? daysSince / avgGap : 0;
 
-  const expectedNext = avgGap > 0
-    ? new Date(new Date(completed[completed.length - 1]!.date).getTime() + avgGap * DAY_MS)
-    : null;
+  const expectedNext =
+    avgGap > 0
+      ? new Date(new Date(completed[completed.length - 1]!.date).getTime() + avgGap * DAY_MS)
+      : null;
 
   return {
     avgDaysBetweenGifts: Math.round(avgGap),
@@ -279,9 +305,8 @@ function computeTrajectory(donations: DonorDonationInput[]): GivingTrajectory {
   const historicAvg = historic.reduce((s, d) => s + num(d.amount), 0) / historic.length;
   const recentAvg = recent.reduce((s, d) => s + num(d.amount), 0) / recent.length;
 
-  const changePct = historicAvg > 0
-    ? Math.round(((recentAvg - historicAvg) / historicAvg) * 100)
-    : 0;
+  const changePct =
+    historicAvg > 0 ? Math.round(((recentAvg - historicAvg) / historicAvg) * 100) : 0;
 
   // Check variance for irregularity
   const amounts = completed.map((d) => num(d.amount));
@@ -313,14 +338,38 @@ function computeRisk(
   trajectory: GivingTrajectory,
   rfm: RFMScore
 ): DonorRisk {
+  const totalGifts = num(donor.totalGifts);
   const signals: string[] = [];
   let score = 0;
 
-  // Recency signals
-  if (velocity.daysSinceLastGift > 365) {
+  // No risk signals for donors with zero gifts (prospects)
+  if (totalGifts === 0) {
+    if (donor.donorStatus === 'lapsed') {
+      signals.push('Marked as lapsed');
+      score += 25;
+    } else if (donor.donorStatus === 'inactive') {
+      signals.push('Marked as inactive');
+      score += 30;
+    }
+    score = Math.min(100, score);
+    const level =
+      score >= 70
+        ? 'critical'
+        : score >= 50
+          ? 'high'
+          : score >= 30
+            ? 'medium'
+            : score >= 10
+              ? 'low'
+              : 'none';
+    return { level, score, signals };
+  }
+
+  // Recency signals (only when there's a gift history)
+  if (donor.lastGiftDate && velocity.daysSinceLastGift > 365) {
     signals.push(`No gift in ${Math.round(velocity.daysSinceLastGift / 30)} months`);
     score += 35;
-  } else if (velocity.daysSinceLastGift > 180) {
+  } else if (donor.lastGiftDate && velocity.daysSinceLastGift > 180) {
     signals.push(`No gift in ${Math.round(velocity.daysSinceLastGift / 30)} months`);
     score += 20;
   } else if (velocity.isOverdue) {
@@ -334,8 +383,8 @@ function computeRisk(
     score += 15;
   }
 
-  // Frequency signals
-  if (rfm.frequency <= 1 && donor.donorStatus === 'active') {
+  // Frequency signals — only when they actually have exactly 1 gift
+  if (totalGifts === 1 && donor.donorStatus === 'active') {
     signals.push('Only 1 gift recorded — retention uncertain');
     score += 10;
   }
@@ -357,11 +406,16 @@ function computeRisk(
 
   score = Math.min(100, score);
 
-  const level = score >= 70 ? 'critical'
-    : score >= 50 ? 'high'
-    : score >= 30 ? 'medium'
-    : score >= 10 ? 'low'
-    : 'none';
+  const level =
+    score >= 70
+      ? 'critical'
+      : score >= 50
+        ? 'high'
+        : score >= 30
+          ? 'medium'
+          : score >= 10
+            ? 'low'
+            : 'none';
 
   return { level, score, signals };
 }
@@ -378,12 +432,15 @@ const TIER_LABELS: Record<DonorTier, string> = {
   new: 'New',
 };
 
-const TIER_CONFIG: Record<DonorTier, {
-  label: string;
-  color: string;
-  dot: string;
-  badge: string;
-}> = {
+const TIER_CONFIG: Record<
+  DonorTier,
+  {
+    label: string;
+    color: string;
+    dot: string;
+    badge: string;
+  }
+> = {
   champion: {
     label: 'Champion',
     color: 'text-amber-600 dark:text-amber-400',
@@ -524,7 +581,7 @@ function computeNextActions(
 
   if (tier === 'lapsed') {
     actions.push({
-      action: `${pick(seed, V.reactivate)} ${(donor.firstName ?? 'this donor')}`,
+      action: `${pick(seed, V.reactivate)} ${donor.firstName ?? 'this donor'}`,
       reason: `${fmtDays(velocity.daysSinceLastGift)} since last gift`,
       priority: 'high',
       type: 'call',
@@ -573,7 +630,7 @@ function computeNextActions(
     });
     actions.push({
       action: `Send ${pick(seed, V.impact, 2)}`,
-      reason: 'Show the org\'s impact before first ask',
+      reason: "Show the org's impact before first ask",
       priority: 'low',
       type: 'report',
     });
@@ -645,7 +702,9 @@ function generateBriefing(
       `Gift amounts are ${pick(seed, V.declining)} — recent average ${fmtCurrency(trajectory.recentAvg)} is ${Math.abs(trajectory.changePct)}% below their historic ${fmtCurrency(trajectory.historicAvg)}.`
     );
   } else if (totalGifts >= 3 && trajectory.trend === 'stable') {
-    parts.push(`A ${pick(seed, V.consistent)} ${pick(seed, V.supporter)} with stable giving patterns.`);
+    parts.push(
+      `A ${pick(seed, V.consistent)} ${pick(seed, V.supporter)} with stable giving patterns.`
+    );
   }
 
   // Risk/action callout
@@ -654,11 +713,15 @@ function generateBriefing(
       `${risk.signals[0]}. ${pick(seed, V.outreach)} could prevent this relationship from lapsing.`
     );
   } else if (tier === 'champion') {
-    parts.push(`Suggested next ask: ${fmtCurrency(suggestedAskAmt)}. Prioritize stewardship to retain this ${pick(seed, V.strong)} relationship.`);
+    parts.push(
+      `Suggested next ask: ${fmtCurrency(suggestedAskAmt)}. Prioritize stewardship to retain this ${pick(seed, V.strong)} relationship.`
+    );
   } else if (trajectory.isUpgrading) {
     parts.push(`Momentum supports ${pick(seed, V.upgrade)} to ${fmtCurrency(suggestedAskAmt)}.`);
   } else if (velocity.isOverdue && donor.donorStatus === 'active') {
-    parts.push(`They're ${fmtDays(velocity.daysSinceLastGift)} since their last gift — past their usual ${velocity.avgDaysBetweenGifts}-day cadence.`);
+    parts.push(
+      `They're ${fmtDays(velocity.daysSinceLastGift)} since their last gift — past their usual ${velocity.avgDaysBetweenGifts}-day cadence.`
+    );
   }
 
   return parts.join(' ');
@@ -674,7 +737,8 @@ function generateSubtitle(
   seed: number
 ): string {
   if (tier === 'new') return 'New prospect — no giving history';
-  if (tier === 'lapsed') return `Lapsed ${fmtDays(velocity.daysSinceLastGift)} · ${risk.signals[0] ?? 'needs re-engagement'}`;
+  if (tier === 'lapsed')
+    return `Lapsed ${fmtDays(velocity.daysSinceLastGift)} · ${risk.signals[0] ?? 'needs re-engagement'}`;
 
   const parts: string[] = [];
 
@@ -764,23 +828,35 @@ function generateReport(
     sections.push({
       label: 'Trajectory',
       narrative: trajNarrative,
-      sentiment: trajectory.isUpgrading ? 'positive' : trajectory.isDowngrading ? 'warning' : 'neutral',
+      sentiment: trajectory.isUpgrading
+        ? 'positive'
+        : trajectory.isDowngrading
+          ? 'warning'
+          : 'neutral',
     });
   }
 
   // ─ Risk Assessment section
   if (risk.level !== 'none') {
-    const riskNarrative = risk.signals.length > 0
-      ? `${risk.signals.join('. ')}. Overall risk score is ${risk.score}/100 (${risk.level}). ${
-          risk.level === 'high' || risk.level === 'critical'
-            ? `Immediate ${pick(seed, V.outreach)} is recommended to prevent this relationship from deteriorating further.`
-            : `Monitor closely and consider proactive ${pick(seed, V.outreach)} to maintain engagement.`
-        }`
-      : `Risk level is ${risk.level} with a score of ${risk.score}/100.`;
+    const riskNarrative =
+      risk.signals.length > 0
+        ? `${risk.signals.join('. ')}. Overall risk score is ${risk.score}/100 (${risk.level}). ${
+            risk.level === 'high' || risk.level === 'critical'
+              ? `Immediate ${pick(seed, V.outreach)} is recommended to prevent this relationship from deteriorating further.`
+              : `Monitor closely and consider proactive ${pick(seed, V.outreach)} to maintain engagement.`
+          }`
+        : `Risk level is ${risk.level} with a score of ${risk.score}/100.`;
     sections.push({
       label: 'Risk Assessment',
       narrative: riskNarrative,
-      sentiment: risk.level === 'critical' ? 'critical' : risk.level === 'high' ? 'critical' : risk.level === 'medium' ? 'warning' : 'neutral',
+      sentiment:
+        risk.level === 'critical'
+          ? 'critical'
+          : risk.level === 'high'
+            ? 'critical'
+            : risk.level === 'medium'
+              ? 'warning'
+              : 'neutral',
     });
   } else if (totalGifts > 0) {
     sections.push({
@@ -843,21 +919,49 @@ export function analyzeDonor(
   const engagement = computeEngagement(donor, rfm, velocity, trajectory, risk);
   const suggestedAskAmt = computeSuggestedAsk(avgGift, trajectory);
   const nextActions = computeNextActions(donor, tier, risk, velocity, trajectory, seed, avgGift);
-  const briefing = generateBriefing(donor, tier, rfm, velocity, trajectory, risk, avgGift, suggestedAskAmt, seed);
+  const briefing = generateBriefing(
+    donor,
+    tier,
+    rfm,
+    velocity,
+    trajectory,
+    risk,
+    avgGift,
+    suggestedAskAmt,
+    seed
+  );
   const subtitle = generateSubtitle(tier, velocity, trajectory, risk, avgGift, totalGifts, seed);
-  const report = generateReport(donor, tier, rfm, velocity, trajectory, risk, avgGift, suggestedAskAmt, engagement, seed);
-  const name = `${donor.firstName ?? ''} ${donor.lastName ?? ''}`.trim() || (donor.email ?? 'Unknown');
+  const report = generateReport(
+    donor,
+    tier,
+    rfm,
+    velocity,
+    trajectory,
+    risk,
+    avgGift,
+    suggestedAskAmt,
+    engagement,
+    seed
+  );
+  const name =
+    `${donor.firstName ?? ''} ${donor.lastName ?? ''}`.trim() || (donor.email ?? 'Unknown');
 
   return {
     name,
     tier,
     tierLabel: TIER_LABELS[tier],
-    sentiment: tier === 'champion' ? 'champion'
-      : tier === 'growing' ? 'growing'
-      : tier === 'steady' ? 'steady'
-      : tier === 'at-risk' ? 'cooling'
-      : tier === 'lapsed' ? 'dormant'
-      : 'steady',
+    sentiment:
+      tier === 'champion'
+        ? 'champion'
+        : tier === 'growing'
+          ? 'growing'
+          : tier === 'steady'
+            ? 'steady'
+            : tier === 'at-risk'
+              ? 'cooling'
+              : tier === 'lapsed'
+                ? 'dormant'
+                : 'steady',
     rfm,
     velocity,
     trajectory,
@@ -881,7 +985,15 @@ export function analyzeDonorPortfolio(donors: DonorInput[]): PortfolioAnalysis {
       headline: 'No donors yet',
       subtitle: 'Add your first donor to start building relationships',
       healthScore: 0,
-      tierDistribution: { champion: 0, major: 0, growing: 0, steady: 0, 'at-risk': 0, lapsed: 0, new: 0 },
+      tierDistribution: {
+        champion: 0,
+        major: 0,
+        growing: 0,
+        steady: 0,
+        'at-risk': 0,
+        lapsed: 0,
+        new: 0,
+      },
       atRiskCount: 0,
       upgradeReadyCount: 0,
       topDonorIds: [],
@@ -893,7 +1005,15 @@ export function analyzeDonorPortfolio(donors: DonorInput[]): PortfolioAnalysis {
   const analyses = donors.map((d) => ({ donor: d, analysis: analyzeDonor(d) }));
 
   // Tier distribution
-  const tierDist: Record<DonorTier, number> = { champion: 0, major: 0, growing: 0, steady: 0, 'at-risk': 0, lapsed: 0, new: 0 };
+  const tierDist: Record<DonorTier, number> = {
+    champion: 0,
+    major: 0,
+    growing: 0,
+    steady: 0,
+    'at-risk': 0,
+    lapsed: 0,
+    new: 0,
+  };
   for (const { analysis } of analyses) {
     tierDist[analysis.tier]++;
   }
@@ -902,9 +1022,10 @@ export function analyzeDonorPortfolio(donors: DonorInput[]): PortfolioAnalysis {
   const upgradeReady = analyses.filter((a) => a.analysis.trajectory.isUpgrading).length;
   const totalGiven = donors.reduce((s, d) => s + num(d.totalGiven), 0);
   const activeDonors = donors.filter((d) => d.donorStatus === 'active');
-  const avgEngagement = analyses.length > 0
-    ? Math.round(analyses.reduce((s, a) => s + a.analysis.engagementScore, 0) / analyses.length)
-    : 0;
+  const avgEngagement =
+    analyses.length > 0
+      ? Math.round(analyses.reduce((s, a) => s + a.analysis.engagementScore, 0) / analyses.length)
+      : 0;
 
   // Top donors by lifetime value
   const topDonorIds = [...analyses]
@@ -917,15 +1038,24 @@ export function analyzeDonorPortfolio(donors: DonorInput[]): PortfolioAnalysis {
   const championRatio = (tierDist.champion + tierDist.major) / Math.max(1, donors.length);
   const riskRatio = atRiskCount / Math.max(1, donors.length);
   const healthScore = Math.round(
-    Math.min(100, avgEngagement * 0.4 + activeRatio * 30 + championRatio * 20 + (1 - riskRatio) * 10)
+    Math.min(
+      100,
+      avgEngagement * 0.4 + activeRatio * 30 + championRatio * 20 + (1 - riskRatio) * 10
+    )
   );
 
   // Signals
   const signals: string[] = [];
-  if (tierDist.champion > 0) signals.push(`${tierDist.champion} champion${tierDist.champion > 1 ? 's' : ''} anchoring your base`);
-  if (upgradeReady > 0) signals.push(`${upgradeReady} donor${upgradeReady > 1 ? 's' : ''} ready for an upgrade ask`);
-  if (atRiskCount > 0) signals.push(`${atRiskCount} need${atRiskCount === 1 ? 's' : ''} attention to prevent lapsing`);
-  if (tierDist.new > 0) signals.push(`${tierDist.new} new prospect${tierDist.new > 1 ? 's' : ''} to cultivate`);
+  if (tierDist.champion > 0)
+    signals.push(
+      `${tierDist.champion} champion${tierDist.champion > 1 ? 's' : ''} anchoring your base`
+    );
+  if (upgradeReady > 0)
+    signals.push(`${upgradeReady} donor${upgradeReady > 1 ? 's' : ''} ready for an upgrade ask`);
+  if (atRiskCount > 0)
+    signals.push(`${atRiskCount} need${atRiskCount === 1 ? 's' : ''} attention to prevent lapsing`);
+  if (tierDist.new > 0)
+    signals.push(`${tierDist.new} new prospect${tierDist.new > 1 ? 's' : ''} to cultivate`);
 
   // Headline
   const given = pick(seed, V.given);

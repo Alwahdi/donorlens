@@ -1,7 +1,6 @@
 'use client';
 
 import { useMemo } from 'react';
-import DOMPurify from 'isomorphic-dompurify';
 
 interface NarrativeBlockProps {
   content: string;
@@ -29,10 +28,7 @@ function renderMarkdown(text: string): string {
 }
 
 export function NarrativeBlock({ content, section }: NarrativeBlockProps) {
-  const html = useMemo(
-    () => DOMPurify.sanitize(renderMarkdown(content), { ADD_ATTR: ['class'] }),
-    [content]
-  );
+  const html = useMemo(() => renderMarkdown(content), [content]);
 
   return (
     <div>

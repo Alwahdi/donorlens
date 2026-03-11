@@ -1,19 +1,11 @@
-import {
-  Plus,
-  Pencil,
-  Eye,
-  ExternalLink,
-  Mail,
-  Phone,
-  Calendar,
-  MessageSquare,
-  CheckSquare,
-  Download,
-  Trash2,
-} from 'lucide-react';
+import { Plus, Pencil, ExternalLink, Mail, MessageSquare, Download, Trash2 } from 'lucide-react';
 import { Permission } from '@/lib/permissions';
 import type { ModuleCapabilities } from '../types';
 import type { Donor } from '@dl/api';
+
+function donorName(d: Donor): string {
+  return [d.firstName, d.lastName].filter(Boolean).join(' ') || 'this donor';
+}
 
 export const donorCapabilities: ModuleCapabilities<Donor> = {
   module: 'donors',
@@ -58,56 +50,40 @@ export const donorCapabilities: ModuleCapabilities<Donor> = {
           intent: 'communication',
           scope: 'single',
           isAvailable: (d) => !!d.email,
-          keywords: ['email', 'send', 'message'],
-          execute: (donor, deps) =>
-            deps.openSheet('log-interaction', { type: 'email', contactId: donor.id }),
+          keywords: ['email', 'send', 'message', 'compose'],
+          execute: (donor, deps) => {
+            const params = new URLSearchParams({
+              contactId: donor.id,
+              to: donor.email ?? '',
+              toName: donorName(donor),
+            });
+            deps.router.push(`/dashboard/communications/new?${params}`);
+          },
         },
-        {
-          id: 'call',
-          label: 'Log Call',
-          icon: Phone,
-          intent: 'communication',
-          scope: 'single',
-          isAvailable: (d) => !!d.phone,
-          keywords: ['call', 'phone', 'ring'],
-          execute: (donor, deps) =>
-            deps.openSheet('log-interaction', { type: 'call', contactId: donor.id }),
-        },
-        {
-          id: 'meeting',
-          label: 'Schedule Meeting',
-          icon: Calendar,
-          intent: 'communication',
-          scope: 'single',
-          keywords: ['meeting', 'schedule', 'calendar'],
-          execute: (donor, deps) =>
-            deps.openSheet('log-interaction', { type: 'meeting', contactId: donor.id }),
-        },
-      ],
-    },
-    {
-      id: 'engagement',
-      label: 'Engage',
-      intent: 'engagement',
-      actions: [
         {
           id: 'log-interaction',
           label: 'Log Interaction',
           icon: MessageSquare,
-          intent: 'engagement',
+          intent: 'communication',
           scope: 'single',
-          keywords: ['log', 'interaction', 'note'],
+          keywords: ['log', 'interaction', 'call', 'meeting', 'note', 'task'],
           execute: (donor, deps) => deps.openSheet('log-interaction', { contactId: donor.id }),
         },
+      ],
+    },
+    {
+      id: 'navigation',
+      label: 'View',
+      intent: 'navigation',
+      actions: [
         {
-          id: 'complete-task',
-          label: 'Log Task',
-          icon: CheckSquare,
-          intent: 'engagement',
+          id: 'view-details',
+          label: 'View Details',
+          icon: ExternalLink,
+          intent: 'navigation',
           scope: 'single',
-          keywords: ['task', 'complete', 'done'],
-          execute: (donor, deps) =>
-            deps.openSheet('log-interaction', { type: 'task', contactId: donor.id }),
+          keywords: ['view', 'open', 'profile', 'detail'],
+          execute: (donor, deps) => deps.router.push(`/dashboard/donors/${donor.id}`),
         },
       ],
     },
@@ -148,21 +124,6 @@ export const donorCapabilities: ModuleCapabilities<Donor> = {
       ],
     },
     {
-      id: 'navigation',
-      label: 'View',
-      intent: 'navigation',
-      actions: [
-        {
-          id: 'view-details',
-          label: 'View Details',
-          icon: Eye,
-          intent: 'navigation',
-          scope: 'single',
-          execute: (donor, deps) => deps.router.push(`/dashboard/donors/${donor.id}`),
-        },
-      ],
-    },
-    {
       id: 'destructive',
       label: 'Delete',
       intent: 'destructive',
@@ -177,14 +138,11 @@ export const donorCapabilities: ModuleCapabilities<Donor> = {
           permission: Permission.CONTACT_DELETE,
           confirm: {
             title: 'Delete donor',
-            description: (d) =>
-              `Delete ${[d.firstName, d.lastName].filter(Boolean).join(' ') || 'this donor'}? This action cannot be undone.`,
+            description: (d) => `Delete ${donorName(d)}? This action cannot be undone.`,
           },
           execute: async (donor, deps) => {
             await deps.mutations.remove.mutateAsync(donor.id);
-            deps.toast.success(
-              `${[donor.firstName, donor.lastName].filter(Boolean).join(' ')} deleted`
-            );
+            deps.toast.success(`${donorName(donor)} deleted`);
           },
         },
       ],
@@ -233,15 +191,15 @@ export const donorCapabilities: ModuleCapabilities<Donor> = {
           intent: 'communication',
           scope: 'bulk',
           execute: (donors, deps) => {
-            const emails = donors
-              .map((d) => d.email)
-              .filter(Boolean)
-              .join(',');
-            if (!emails) {
+            const withEmail = donors.filter((d) => d.email);
+            if (!withEmail.length) {
               deps.toast.error('No email addresses found for selected donors');
               return;
             }
-            window.open(`mailto:${emails}`);
+            const params = new URLSearchParams({
+              contactIds: withEmail.map((d) => d.id).join(','),
+            });
+            deps.router.push(`/dashboard/communications/new?${params}`);
           },
         },
       ],

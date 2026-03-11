@@ -17,12 +17,20 @@ export interface SheetState {
   getData: <T = unknown>(id: string) => T | null;
 }
 
-export function useActionDeps(options?: UseActionDepsOptions): ActionDeps & { sheetState: SheetState } {
+export function useActionDeps(
+  options?: UseActionDepsOptions
+): ActionDeps & { sheetState: SheetState } {
   const router = useRouter();
   const [sheets, setSheets] = useState<Record<string, unknown | null>>({});
 
   const openSheet = useCallback((id: string, data?: unknown) => {
-    setSheets((s) => ({ ...s, [id]: data ?? true }));
+    // Close all other sheets so only one panel is open at a time
+    setSheets((s) => {
+      const next: Record<string, unknown | null> = {};
+      for (const key of Object.keys(s)) next[key] = null;
+      next[id] = data ?? true;
+      return next;
+    });
   }, []);
 
   const closeSheet = useCallback((id: string) => {
@@ -37,12 +45,12 @@ export function useActionDeps(options?: UseActionDepsOptions): ActionDeps & { sh
       if (val == null || val === true) return null;
       return val as T;
     },
-    [sheets],
+    [sheets]
   );
 
   const sheetState: SheetState = useMemo(
     () => ({ sheets, openSheet, closeSheet, isOpen, getData }),
-    [sheets, openSheet, closeSheet, isOpen, getData],
+    [sheets, openSheet, closeSheet, isOpen, getData]
   );
 
   const deps: ActionDeps = useMemo(
@@ -53,7 +61,7 @@ export function useActionDeps(options?: UseActionDepsOptions): ActionDeps & { sh
       closeSheet,
       mutations: options?.mutations ?? {},
     }),
-    [router, openSheet, closeSheet, options?.mutations],
+    [router, openSheet, closeSheet, options?.mutations]
   );
 
   return { ...deps, sheetState };

@@ -109,7 +109,7 @@ export function RecordDonationSheet({
   const [newDonorLastName, setNewDonorLastName] = useState('');
   const [newDonorEmail, setNewDonorEmail] = useState('');
 
-  const { data: donors = [], isLoading: donorsLoading } = useDonorListQuery({ limit: 200 });
+  const { data: donors = [], isLoading: donorsLoading } = useDonorListQuery({ limit: 100 });
   const { data: campaigns = [] } = useCampaignListQuery({ status: 'active', limit: 100 });
   const { create: createDonorMutation } = useDonorMutations();
 

@@ -56,8 +56,8 @@ export class ContactService {
       country: data.country ?? null,
       donor_status: data.donorStatus,
       notes: data.notes ?? null,
-      tags: data.tags ?? [],
-      custom_fields: data.customFields ?? {},
+      tags: JSON.stringify(data.tags ?? []),
+      custom_fields: JSON.stringify(data.customFields ?? {}),
     } as any;
 
     const contact = await this.repository.create(dbData, userId);
@@ -95,8 +95,8 @@ export class ContactService {
     if (data.country !== undefined) dbData.country = data.country;
     if (data.donorStatus !== undefined) dbData.donor_status = data.donorStatus;
     if (data.notes !== undefined) dbData.notes = data.notes;
-    if (data.tags !== undefined) dbData.tags = data.tags;
-    if (data.customFields !== undefined) dbData.custom_fields = data.customFields;
+    if (data.tags !== undefined) dbData.tags = JSON.stringify(data.tags);
+    if (data.customFields !== undefined) dbData.custom_fields = JSON.stringify(data.customFields);
     if (data.totalGiven !== undefined) dbData.total_given = data.totalGiven;
     if (data.totalGifts !== undefined) dbData.total_gifts = data.totalGifts;
     if (data.lastGiftDate !== undefined) dbData.last_gift_date = data.lastGiftDate;
