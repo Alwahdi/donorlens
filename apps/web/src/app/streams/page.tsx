@@ -1,5 +1,7 @@
 'use client';
 
+export const dynamic = 'force-dynamic';
+
 import { StreamContent } from '@/components/streams/StreamContent';
 import { StreamInputBar } from '@/components/streams/StreamInputBar';
 
