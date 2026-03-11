@@ -28,6 +28,10 @@ export const createWorkflowSchema = z.object({
   approval_required: z.boolean().optional(),
   category: z.string().max(50).optional(),
   success_metric: z.string().max(200).optional(),
+  max_runs_per_day: z.number().int().min(1).max(10000).optional(),
+  max_concurrent_runs: z.number().int().min(1).max(100).optional(),
+  max_steps: z.number().int().min(1).max(200).optional(),
+  step_timeout_seconds: z.number().int().min(10).max(3600).optional(),
 });
 
 export const updateWorkflowSchema = z.object({
@@ -39,6 +43,10 @@ export const updateWorkflowSchema = z.object({
   approval_required: z.boolean().optional(),
   category: z.string().max(50).optional(),
   success_metric: z.string().max(200).optional(),
+  max_runs_per_day: z.number().int().min(1).max(10000).nullable().optional(),
+  max_concurrent_runs: z.number().int().min(1).max(100).nullable().optional(),
+  max_steps: z.number().int().min(1).max(200).nullable().optional(),
+  step_timeout_seconds: z.number().int().min(10).max(3600).nullable().optional(),
 });
 
 export const workflowFiltersSchema = z.object({
@@ -47,6 +55,11 @@ export const workflowFiltersSchema = z.object({
   status: z.enum(['draft', 'active', 'paused', 'archived']).optional(),
   trigger_type: z.enum(['event', 'schedule', 'segment_enter', 'manual']).optional(),
   search: z.string().optional(),
+});
+
+export const triggerWorkflowSchema = z.object({
+  contactId: z.string().uuid(),
+  contactIds: z.array(z.string().uuid()).max(100).optional(),
 });
 
 export type CreateWorkflowDto = z.infer<typeof createWorkflowSchema>;

@@ -37,6 +37,7 @@ import {
   type TriggerType,
   type WorkflowRun,
 } from '@dl/api';
+import { Copy } from 'lucide-react';
 
 const PAGE_SIZE = 10;
 
@@ -88,7 +89,7 @@ export default function AutomationsPage() {
   } = useWorkflowListQuery({ limit: 100 });
   const { data: templates = [] } = useWorkflowTemplatesQuery();
   const { data: pendingRuns = [] } = usePendingRunsQuery();
-  const { create, activate, pause, approveRun, rejectRun } = useWorkflowMutations();
+  const { create, activate, pause, duplicate, approveRun, rejectRun } = useWorkflowMutations();
 
   const activeCount = workflows.filter((w) => w.status === 'active').length;
 
@@ -311,6 +312,25 @@ export default function AutomationsPage() {
                       <span className={cn('h-1.5 w-1.5 rounded-full', statusCfg.dot)} />
                       {statusCfg.label}
                     </span>
+
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 w-7 p-0 shrink-0"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        duplicate.mutate(w.id, {
+                          onSuccess: (dup) => {
+                            toast.success('Workflow duplicated');
+                            router.push(`/dashboard/automations/${dup.id}`);
+                          },
+                          onError: (err: any) => toast.error(err?.message || 'Failed to duplicate'),
+                        });
+                      }}
+                      title="Duplicate"
+                    >
+                      <Copy className="h-3.5 w-3.5 text-muted-foreground" />
+                    </Button>
 
                     {w.status === 'draft' || w.status === 'paused' ? (
                       <Button

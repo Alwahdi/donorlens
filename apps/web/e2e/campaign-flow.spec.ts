@@ -2,7 +2,22 @@ import { test, expect, type Page } from '@playwright/test';
 
 const API_ORIGIN = process.env.PLAYWRIGHT_API_URL ?? 'http://localhost:4000';
 
-async function mockAuthenticatedUser(page: Page): Promise<void> {
+const FAKE_JWT =
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.' +
+  btoa(
+    JSON.stringify({
+      sub: 'test-user-id',
+      exp: Math.floor(Date.now() / 1000) + 86400,
+      aud: 'authenticated',
+    })
+  ).replace(/=/g, '') +
+  '.fake-signature';
+
+async function setupMocks(page: Page): Promise<void> {
+  await page
+    .context()
+    .addCookies([{ name: 'dl_access_token', value: FAKE_JWT, domain: 'localhost', path: '/' }]);
+
   await page.route(`${API_ORIGIN}/api/auth/me`, (route) =>
     route.fulfill({
       status: 200,
@@ -21,6 +36,65 @@ async function mockAuthenticatedUser(page: Page): Promise<void> {
       }),
     })
   );
+
+  await page.route(`${API_ORIGIN}/api/campaigns*`, (route) => {
+    const url = route.request().url();
+    const method = route.request().method();
+
+    if (method === 'POST') {
+      route.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: {
+            id: 'camp-new',
+            name: 'New Campaign',
+            slug: 'new-campaign',
+            status: 'draft',
+            goalAmount: 10000,
+            raisedAmount: 0,
+            createdAt: new Date().toISOString(),
+          },
+        }),
+      });
+      return;
+    }
+
+    if (url.match(/\/api\/campaigns\/[^?/]+$/)) {
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: mockCampaigns[0] }),
+      });
+      return;
+    }
+
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        data: mockCampaigns,
+        meta: { total: mockCampaigns.length, page: 1, limit: 20 },
+      }),
+    });
+  });
+
+  await page.route(`${API_ORIGIN}/api/**`, (route) => {
+    const url = route.request().url();
+    if (url.includes('/api/auth/me') || url.includes('/api/campaigns')) {
+      route.fallback();
+      return;
+    }
+    if (url.includes('/socket.io')) {
+      route.abort();
+      return;
+    }
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ data: null }),
+    });
+  });
 }
 
 const mockCampaigns = [
@@ -48,118 +122,46 @@ const mockCampaigns = [
   },
 ];
 
-async function mockCampaignEndpoints(page: Page): Promise<void> {
-  await page.route(`${API_ORIGIN}/api/campaigns*`, (route) => {
-    const url = route.request().url();
-    const method = route.request().method();
-
-    // POST - create campaign
-    if (method === 'POST') {
-      route.fulfill({
-        status: 201,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          data: {
-            id: 'camp-new',
-            name: 'New Campaign',
-            slug: 'new-campaign',
-            status: 'draft',
-            goalAmount: 10000,
-            raisedAmount: 0,
-            createdAt: new Date().toISOString(),
-          },
-        }),
-      });
-      return;
-    }
-
-    // GET single campaign
-    if (url.match(/\/api\/campaigns\/[^?/]+$/)) {
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ data: mockCampaigns[0] }),
-      });
-      return;
-    }
-
-    // GET list
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        data: mockCampaigns,
-        meta: { total: mockCampaigns.length, page: 1, limit: 20 },
-      }),
-    });
-  });
-}
-
-async function mockAllEndpoints(page: Page): Promise<void> {
-  await page.route(`${API_ORIGIN}/api/**`, (route) => {
-    const url = route.request().url();
-    if (url.includes('/api/auth/me') || url.includes('/api/campaigns')) {
-      route.fallback();
-      return;
-    }
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ data: [], meta: { total: 0, page: 1, limit: 20 } }),
-    });
-  });
-}
-
 test.describe('Campaign flow', () => {
   test.beforeEach(async ({ page }) => {
-    await mockAuthenticatedUser(page);
-    await mockCampaignEndpoints(page);
-    await mockAllEndpoints(page);
+    await setupMocks(page);
   });
 
   test('can navigate to campaigns list page', async ({ page }) => {
-    await page.goto('/dashboard/campaigns');
+    await page.goto('/dashboard/campaigns', { waitUntil: 'load', timeout: 45000 });
     await expect(page).toHaveURL(/\/dashboard\/campaigns/);
   });
 
   test('campaigns list shows campaign data', async ({ page }) => {
-    await page.goto('/dashboard/campaigns');
-
-    // Should show at least one campaign name
-    await expect(
-      page.getByText('Annual Gala 2026').or(page.getByText('Spring Fundraiser'))
-    ).toBeVisible();
+    await page.goto('/dashboard/campaigns', { waitUntil: 'load', timeout: 45000 });
+    await expect(page.getByText('Annual Gala 2026').first()).toBeVisible({ timeout: 10000 });
   });
 
   test('can open new campaign form', async ({ page }) => {
-    await page.goto('/dashboard/campaigns');
+    await page.goto('/dashboard/campaigns', { waitUntil: 'load', timeout: 45000 });
 
     const createBtn = page
       .getByRole('button', { name: /create campaign|new campaign/i })
       .or(page.getByRole('link', { name: /create campaign|new campaign/i }));
 
     await createBtn.first().click();
+    await page.waitForTimeout(1000);
 
-    // Should navigate to create page or show a form/modal
     const hasForm = await page
-      .getByLabel(/name|title/i)
+      .locator('input[name="name"], input[name="title"]')
       .first()
       .isVisible()
       .catch(() => false);
     const hasUrl = /\/campaigns\/new|\/campaigns\/create/.test(page.url());
-
     expect(hasForm || hasUrl).toBeTruthy();
   });
 
   test('new campaign form validates required fields', async ({ page }) => {
-    await page.goto('/dashboard/campaigns/new');
+    await page.goto('/dashboard/campaigns/new', { waitUntil: 'load', timeout: 45000 });
 
-    // Try to submit empty form
     const submitBtn = page.getByRole('button', { name: /create|save|submit/i });
     if (await submitBtn.isVisible().catch(() => false)) {
       await submitBtn.click();
-
-      // Should show validation errors
       const hasErrors = await page
         .getByText(/required|name/i)
         .isVisible()
@@ -169,15 +171,13 @@ test.describe('Campaign flow', () => {
   });
 
   test('can create a campaign with valid data', async ({ page }) => {
-    await page.goto('/dashboard/campaigns/new');
+    await page.goto('/dashboard/campaigns/new', { waitUntil: 'load', timeout: 45000 });
 
-    // Fill in name field
-    const nameField = page.getByLabel(/name|title/i).first();
+    const nameField = page.locator('input[name="name"]').first();
     if (await nameField.isVisible().catch(() => false)) {
       await nameField.fill('Test Campaign 2026');
 
-      // Fill goal amount if present
-      const goalField = page.getByLabel(/goal|target/i).first();
+      const goalField = page.locator('input[name="goalAmount"], input[name="goal"]').first();
       if (await goalField.isVisible().catch(() => false)) {
         await goalField.fill('10000');
       }
@@ -185,14 +185,12 @@ test.describe('Campaign flow', () => {
       const submitBtn = page.getByRole('button', { name: /create|save|submit|next/i }).first();
       if (await submitBtn.isVisible().catch(() => false)) {
         await submitBtn.click();
-        // Should succeed (either redirect or show success)
         await page.waitForTimeout(500);
       }
     }
   });
 
   test('created campaign appears in list after creation', async ({ page }) => {
-    // Mock with updated list including new campaign
     await page.route(`${API_ORIGIN}/api/campaigns*`, (route) => {
       if (
         route.request().method() === 'GET' &&
@@ -225,7 +223,7 @@ test.describe('Campaign flow', () => {
       route.fallback();
     });
 
-    await page.goto('/dashboard/campaigns');
-    await expect(page.getByText('Newly Created Campaign')).toBeVisible();
+    await page.goto('/dashboard/campaigns', { waitUntil: 'load', timeout: 45000 });
+    await expect(page.getByText('Newly Created Campaign')).toBeVisible({ timeout: 10000 });
   });
 });

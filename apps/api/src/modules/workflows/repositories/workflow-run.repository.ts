@@ -95,7 +95,7 @@ export class WorkflowRunRepository {
     return result || null;
   }
 
-  async setNextStepAt(id: string, nextStepAt: Date): Promise<void> {
+  async setNextStepAt(id: string, nextStepAt: Date | null): Promise<void> {
     await db
       .updateTable('workflow_runs')
       .set({ next_step_at: nextStepAt } as any)
@@ -147,6 +147,55 @@ export class WorkflowRunRepository {
       .where('workflow_runs.status', '=', 'pending_approval')
       .orderBy('workflow_runs.created_at', 'desc')
       .execute();
+  }
+
+  // ── New methods for hardening ───────────────────────────────────────────────
+
+  async countRunsToday(workflowId: string): Promise<number> {
+    const result = await db
+      .selectFrom('workflow_runs')
+      .where('workflow_id', '=', workflowId)
+      .where('created_at', '>=', sql`now() - interval '24 hours'`)
+      .select((eb: any) => eb.fn.countAll().as('count'))
+      .executeTakeFirst();
+    return Number((result as any)?.count || 0);
+  }
+
+  async countActiveRuns(workflowId: string): Promise<number> {
+    const result = await db
+      .selectFrom('workflow_runs')
+      .where('workflow_id', '=', workflowId)
+      .where('status', 'in', ['running', 'pending_approval', 'approved'])
+      .select((eb: any) => eb.fn.countAll().as('count'))
+      .executeTakeFirst();
+    return Number((result as any)?.count || 0);
+  }
+
+  async cancelRun(id: string, userId: string): Promise<any | null> {
+    const result = await db
+      .updateTable('workflow_runs')
+      .set({
+        status: 'canceled',
+        completed_at: new Date(),
+        canceled_at: new Date(),
+        canceled_by: userId,
+      } as any)
+      .where('id', '=', id)
+      .where('status', 'in', ['running', 'pending_approval', 'approved'])
+      .returningAll()
+      .executeTakeFirst();
+    return result || null;
+  }
+
+  async claimDelayedRun(id: string): Promise<boolean> {
+    const result = await db
+      .updateTable('workflow_runs')
+      .set({ next_step_at: null } as any)
+      .where('id', '=', id)
+      .where('status', '=', 'running')
+      .where('next_step_at', 'is not', null)
+      .executeTakeFirst();
+    return Number(result.numUpdatedRows) > 0;
   }
 }
 

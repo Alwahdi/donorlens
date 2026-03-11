@@ -79,6 +79,7 @@ import { ContextualInsightBar } from '@/components/ai/ContextualInsightBar';
 import { useDonationsByCampaign, type Donation } from '@/hooks/use-donations';
 import { useActionDeps } from '@/lib/actions';
 import { useStreamPanel } from '@/providers/StreamPanelProvider';
+import { PresenceAvatars } from '@/components/collaboration/PresenceAvatars';
 import {
   useCampaignAnalysis,
   computeNudges,
@@ -365,7 +366,8 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-3 shrink-0">
+            <PresenceAvatars entityType="campaign" entityId={id} />
             <Button size="sm" variant="outline" onClick={() => setRecordDonationOpen(true)}>
               <Plus className="mr-1.5 h-3.5 w-3.5" />
               Record Donation

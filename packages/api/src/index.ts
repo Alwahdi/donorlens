@@ -47,6 +47,7 @@ export { aiAnalyticsApi } from './api/ai-analytics';
 export { aiIntelligenceApi } from './api/ai-intelligence';
 export { dataExplorerApi } from './api/data-explorer';
 export { goalApi } from './api/goals';
+export { tourApi } from './api/tour';
 
 // Query Hooks
 export * from './hooks/useDashboardQuery';
@@ -116,6 +117,8 @@ export * from './hooks/useDataExplorerQuery';
 export * from './hooks/useDataExplorerMutations';
 export * from './hooks/useGoalQuery';
 export * from './hooks/useGoalMutations';
+export * from './hooks/useTourQuery';
+export * from './hooks/useTourMutations';
 
 // Types
 export * from './types/dashboard';
@@ -151,3 +154,4 @@ export * from './types/ai-analytics';
 export * from './types/ai-intelligence';
 export * from './types/data-explorer';
 export * from './types/goals';
+export * from './types/tour';

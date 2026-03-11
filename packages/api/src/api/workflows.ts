@@ -55,11 +55,28 @@ export const workflowApi = {
     return apiClient.post<WorkflowRecord>(`${BASE}/${id}/pause`, {}).then(mapWorkflow);
   },
 
-  trigger(id: string, contactId: string, idempotencyKey?: string): Promise<WorkflowRun> {
+  duplicate(id: string, idempotencyKey?: string): Promise<Workflow> {
+    return apiClient
+      .post<WorkflowRecord>(
+        `${BASE}/${id}/duplicate`,
+        {},
+        {
+          headers: { 'Idempotency-Key': idempotencyKey ?? crypto.randomUUID() },
+        }
+      )
+      .then(mapWorkflow);
+  },
+
+  trigger(
+    id: string,
+    contactId: string,
+    contactIds?: string[],
+    idempotencyKey?: string
+  ): Promise<WorkflowRun> {
     return apiClient
       .post<WorkflowRunRecord>(
         `${BASE}/${id}/trigger`,
-        { contactId },
+        { contactId, ...(contactIds?.length ? { contactIds } : {}) },
         {
           headers: { 'Idempotency-Key': idempotencyKey ?? crypto.randomUUID() },
         }
@@ -81,6 +98,11 @@ export const workflowApi = {
     return Array.isArray(records) ? records.map(mapWorkflowRun) : [];
   },
 
+  async getRun(runId: string): Promise<WorkflowRun> {
+    const record = await apiClient.get<WorkflowRunRecord>(`${BASE}/runs/${runId}`);
+    return mapWorkflowRun(record);
+  },
+
   async getTemplates(): Promise<WorkflowTemplate[]> {
     return apiClient.get<WorkflowTemplate[]>(`${BASE}/templates`);
   },
@@ -88,6 +110,10 @@ export const workflowApi = {
   async listPendingRuns(): Promise<WorkflowRun[]> {
     const records = await apiClient.get<WorkflowRunRecord[]>(`${BASE}/runs/pending`);
     return Array.isArray(records) ? records.map(mapWorkflowRun) : [];
+  },
+
+  cancelRun(runId: string): Promise<WorkflowRun> {
+    return apiClient.patch<WorkflowRunRecord>(`${BASE}/runs/${runId}/cancel`).then(mapWorkflowRun);
   },
 
   approveRun(runId: string): Promise<WorkflowRun> {

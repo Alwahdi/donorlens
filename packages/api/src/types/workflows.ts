@@ -32,7 +32,12 @@ export interface Workflow {
   category?: string;
   successMetric?: string;
   runCount: number;
+  successCount?: number;
   lastRunAt?: string;
+  maxRunsPerDay?: number | null;
+  maxConcurrentRuns?: number | null;
+  maxSteps?: number | null;
+  stepTimeoutSeconds?: number | null;
   createdBy?: string;
   createdAt: string;
   updatedAt: string;
@@ -76,7 +81,12 @@ export function mapWorkflow(r: WorkflowRecord & Record<string, any>): Workflow {
     category: r.category,
     successMetric: r.successMetric ?? r.success_metric,
     runCount: r.runCount ?? r.run_count ?? 0,
+    successCount: r.successCount ?? r.success_count ?? 0,
     lastRunAt: r.lastRunAt ?? r.last_run_at,
+    maxRunsPerDay: r.maxRunsPerDay ?? r.max_runs_per_day ?? null,
+    maxConcurrentRuns: r.maxConcurrentRuns ?? r.max_concurrent_runs ?? null,
+    maxSteps: r.maxSteps ?? r.max_steps ?? null,
+    stepTimeoutSeconds: r.stepTimeoutSeconds ?? r.step_timeout_seconds ?? null,
     createdBy: r.createdBy ?? r.created_by,
     createdAt: r.createdAt ?? r.created_at,
     updatedAt: r.updatedAt ?? r.updated_at,
@@ -96,6 +106,7 @@ export type RunStatus =
 export interface WorkflowRun {
   id: string;
   workflowId: string;
+  organizationId?: string;
   contactId?: string;
   contactIds?: string[];
   triggeredBy?: string;
@@ -106,11 +117,14 @@ export interface WorkflowRun {
   completedAt?: string;
   nextStepAt?: string;
   errorMessage?: string;
+  canceledAt?: string;
+  canceledBy?: string;
 }
 
 export interface WorkflowRunRecord {
   id: string;
   workflow_id: string;
+  organization_id?: string;
   contact_id?: string;
   contact_ids?: string[];
   triggered_by?: string;
@@ -121,6 +135,8 @@ export interface WorkflowRunRecord {
   completed_at?: string;
   next_step_at?: string;
   error_message?: string;
+  canceled_at?: string;
+  canceled_by?: string;
 }
 
 export function mapWorkflowRun(r: WorkflowRunRecord & Record<string, any>): WorkflowRun {
@@ -128,6 +144,7 @@ export function mapWorkflowRun(r: WorkflowRunRecord & Record<string, any>): Work
   return {
     id: r.id,
     workflowId: r.workflowId ?? r.workflow_id,
+    organizationId: r.organizationId ?? r.organization_id,
     contactId: r.contactId ?? r.contact_id,
     contactIds: r.contactIds ?? r.contact_ids,
     triggeredBy: r.triggeredBy ?? r.triggered_by,
@@ -139,6 +156,8 @@ export function mapWorkflowRun(r: WorkflowRunRecord & Record<string, any>): Work
     completedAt: r.completedAt ?? r.completed_at,
     nextStepAt: r.nextStepAt ?? r.next_step_at,
     errorMessage: r.errorMessage ?? r.error_message,
+    canceledAt: r.canceledAt ?? r.canceled_at,
+    canceledBy: r.canceledBy ?? r.canceled_by,
   };
 }
 
@@ -162,6 +181,10 @@ export interface CreateWorkflowInput {
   approval_required?: boolean;
   category?: string;
   success_metric?: string;
+  max_runs_per_day?: number;
+  max_concurrent_runs?: number;
+  max_steps?: number;
+  step_timeout_seconds?: number;
 }
 
 export interface UpdateWorkflowInput {
@@ -173,6 +196,10 @@ export interface UpdateWorkflowInput {
   approval_required?: boolean;
   category?: string;
   success_metric?: string;
+  max_runs_per_day?: number | null;
+  max_concurrent_runs?: number | null;
+  max_steps?: number | null;
+  step_timeout_seconds?: number | null;
 }
 
 export interface WorkflowListFilters {

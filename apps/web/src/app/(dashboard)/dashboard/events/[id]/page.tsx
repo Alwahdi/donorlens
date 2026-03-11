@@ -68,6 +68,7 @@ import { AddAttendeeSheet } from '@/components/events/add-attendee-sheet';
 import { SendInvitationsSheet } from '@/components/events/send-invitations-sheet';
 import { useInvitationListQuery, useInvitationStatsQuery, useInvitationMutations } from '@dl/api';
 import type { EventInvitation, InvitationStatus } from '@dl/api';
+import { PresenceAvatars } from '@/components/collaboration/PresenceAvatars';
 
 // ── Status config ─────────────────────────────────────────────────────────────
 
@@ -1024,7 +1025,8 @@ export default function EventDetailPage({ params }: { params: Promise<{ id: stri
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-3 shrink-0">
+            <PresenceAvatars entityType="event" entityId={id} />
             <Link href={`/dashboard/events/${event.id}/ai`}>
               <Button size="sm" variant="outline" className="gap-1.5">
                 <Sparkles className="h-3.5 w-3.5" />

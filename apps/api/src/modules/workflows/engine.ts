@@ -1,31 +1,84 @@
 import { workflowRunRepository } from './repositories/workflow-run.repository.js';
 import { workflowRepository } from './repositories/workflow.repository.js';
+import { logger } from '../../infrastructure/observability/logger.js';
 import type { WorkflowStep } from './types.js';
+
+const DEFAULT_STEP_TIMEOUT_MS = 5 * 60 * 1000;
+
+const REQUIRED_CONFIG: Record<string, string[]> = {
+  send_email: ['subject'],
+  create_task: ['title'],
+  delay: [],
+  condition: ['field', 'operator'],
+  update_contact: ['fields'],
+  log_interaction: [],
+};
+
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`Step timed out after ${ms}ms: ${label}`)), ms);
+    promise.then(
+      (v) => {
+        clearTimeout(timer);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(timer);
+        reject(e);
+      }
+    );
+  });
+}
+
+function validateStepConfig(step: WorkflowStep): string | null {
+  const required = REQUIRED_CONFIG[step.type];
+  if (!required) return null;
+  for (const field of required) {
+    if (step.config[field] == null || step.config[field] === '') {
+      return `Step "${step.label}" (${step.type}) missing required config: ${field}`;
+    }
+  }
+  return null;
+}
 
 export class WorkflowEngine {
   async executeStep(
     run: any,
     step: WorkflowStep,
-    contact: any
+    contact: any,
+    timeoutMs: number = DEFAULT_STEP_TIMEOUT_MS
   ): Promise<{ success: boolean; result?: any; error?: string }> {
+    const configError = validateStepConfig(step);
+    if (configError) return { success: false, error: configError };
+
     try {
-      switch (step.type) {
-        case 'send_email':
-          return await this.executeSendEmail(step, contact);
-        case 'create_task':
-          return await this.executeCreateTask(step, run, contact);
-        case 'delay':
-          return await this.executeDelay(step, run);
-        case 'condition':
-          return await this.executeCondition(step, run, contact);
-        case 'update_contact':
-          return await this.executeUpdateContact(step, contact);
-        case 'log_interaction':
-          return await this.executeLogInteraction(step, run, contact);
-        default:
-          return { success: false, error: `Unknown step type: ${step.type}` };
-      }
+      const exec = async (): Promise<{ success: boolean; result?: any; error?: string }> => {
+        switch (step.type) {
+          case 'send_email':
+            return await this.executeSendEmail(step, contact);
+          case 'create_task':
+            return await this.executeCreateTask(step, run, contact);
+          case 'delay':
+            return await this.executeDelay(step, run);
+          case 'condition':
+            return await this.executeCondition(step, contact);
+          case 'update_contact':
+            return await this.executeUpdateContact(step, run, contact);
+          case 'log_interaction':
+            return await this.executeLogInteraction(step, run, contact);
+          default:
+            return { success: false, error: `Unknown step type: ${step.type}` };
+        }
+      };
+
+      // Don't timeout delay steps — they just set a future timestamp
+      if (step.type === 'delay') return await exec();
+      return await withTimeout(exec(), timeoutMs, step.label);
     } catch (err: any) {
+      logger.error(
+        { err, stepId: step.id, stepType: step.type, runId: run.id },
+        'Step execution failed'
+      );
       return { success: false, error: err.message };
     }
   }
@@ -58,9 +111,17 @@ export class WorkflowEngine {
 
     const step = steps[currentStep]!;
     const contactId = run.contactId ?? run.contact_id;
+    const orgId =
+      run.organizationId ??
+      run.organization_id ??
+      workflow.organizationId ??
+      workflow.organization_id;
 
-    const contact = contactId ? { id: contactId } : null;
-    const result = await this.executeStep(run, step, contact);
+    // Load full contact record so conditions can evaluate real fields
+    const contact = contactId ? await this.loadContact(orgId, contactId) : null;
+    const timeoutMs =
+      ((workflow.stepTimeoutSeconds ?? workflow.step_timeout_seconds) || 300) * 1000;
+    const result = await this.executeStep(run, step, contact, timeoutMs);
 
     const stepResults =
       typeof run.stepResults === 'string'
@@ -83,6 +144,39 @@ export class WorkflowEngine {
       await workflowRunRepository.updateStep(runId, currentStep, stepResults);
       await workflowRunRepository.markFailed(runId, result.error || 'Step execution failed');
       return;
+    }
+
+    // Handle condition branching — execute trueBranch or falseBranch inline
+    if (step.type === 'condition' && result.result) {
+      const conditionMet = result.result.conditionMet;
+      const branch = conditionMet ? step.trueBranch : step.falseBranch;
+
+      if (branch && branch.length > 0) {
+        for (const branchStep of branch) {
+          const branchResult = await this.executeStep(run, branchStep, contact, timeoutMs);
+          stepResults.push({
+            stepId: branchStep.id,
+            type: branchStep.type,
+            ...branchResult,
+            executedAt: new Date().toISOString(),
+            branch: conditionMet ? 'true' : 'false',
+          });
+
+          if (branchStep.type === 'delay' && branchResult.success) {
+            await workflowRunRepository.updateStep(runId, currentStep, stepResults);
+            return;
+          }
+
+          if (!branchResult.success) {
+            await workflowRunRepository.updateStep(runId, currentStep, stepResults);
+            await workflowRunRepository.markFailed(
+              runId,
+              branchResult.error || 'Branch step failed'
+            );
+            return;
+          }
+        }
+      }
     }
 
     const nextStep = currentStep + 1;
@@ -121,6 +215,16 @@ export class WorkflowEngine {
     }
   }
 
+  private async loadContact(orgId: string, contactId: string): Promise<any> {
+    try {
+      const { contactService } = await import('../contacts/service.js');
+      return await (contactService as any).getContact(orgId, contactId);
+    } catch (err) {
+      logger.warn({ err, orgId, contactId }, 'Failed to load contact for workflow — using stub');
+      return { id: contactId };
+    }
+  }
+
   private async executeSendEmail(
     step: WorkflowStep,
     contact: any
@@ -144,7 +248,7 @@ export class WorkflowEngine {
   ): Promise<{ success: boolean; result?: any; error?: string }> {
     const { taskService } = await import('../tasks/service.js');
     const orgId = run.organizationId ?? run.organization_id;
-    const userId = run.createdBy ?? run.created_by;
+    const userId = run.createdBy ?? run.created_by ?? run.triggeredBy ?? run.triggered_by;
 
     const dueDate = step.config.dueInDays
       ? new Date(Date.now() + step.config.dueInDays * 86400000).toISOString()
@@ -188,7 +292,6 @@ export class WorkflowEngine {
 
   private async executeCondition(
     step: WorkflowStep,
-    run: any,
     contact: any
   ): Promise<{ success: boolean; result?: any }> {
     const conditionMet = this.evaluateCondition(step.config as any, contact);
@@ -197,12 +300,14 @@ export class WorkflowEngine {
 
   private async executeUpdateContact(
     step: WorkflowStep,
+    run: any,
     contact: any
   ): Promise<{ success: boolean; result?: any; error?: string }> {
     if (!contact?.id) return { success: false, error: 'No contact to update' };
     const { contactService } = await import('../contacts/service.js');
+    const orgId = run.organizationId ?? run.organization_id;
     const fields = step.config.fields || {};
-    await (contactService as any).updateContact(contact.organizationId, contact.id, fields);
+    await (contactService as any).updateContact(orgId, contact.id, fields);
     return { success: true, result: { updatedFields: Object.keys(fields) } };
   }
 

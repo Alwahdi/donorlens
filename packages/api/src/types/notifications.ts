@@ -10,6 +10,8 @@ export interface Notification {
   data?: Record<string, unknown>;
   actionUrl?: string | null;
   read: boolean;
+  groupKey?: string | null;
+  groupCount?: number;
   createdAt: string;
 }
 
@@ -69,3 +71,15 @@ export interface UpdatePreferenceInput {
   inApp?: boolean;
   email?: boolean;
 }
+
+export interface NotificationSettings {
+  soundEnabled: boolean;
+  desktopEnabled: boolean;
+  quietHoursEnabled: boolean;
+  quietStart: string;
+  quietEnd: string;
+  digestFrequency: 'off' | 'daily' | 'weekly';
+  frequencyCapPerHour: number;
+}
+
+export type UpdateSettingsInput = Partial<NotificationSettings>;

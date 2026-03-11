@@ -123,6 +123,31 @@ export const donationRateLimit = {
  * Email rate limiting (prevent spam)
  * 200 emails per hour per org
  */
+/**
+ * Workflow trigger rate limiting
+ * 50 triggers per hour per org
+ */
+export const workflowTriggerRateLimit = {
+  max: 50,
+  timeWindow: '1 hour',
+  keyGenerator: (request: FastifyRequest) => {
+    const tenant = (request as any).tenant;
+    if (tenant?.organizationId) {
+      return `workflow:trigger:org:${tenant.organizationId}`;
+    }
+    return `workflow:trigger:ip:${request.ip}`;
+  },
+  errorResponseBuilder: (_request: FastifyRequest, context: any) => ({
+    success: false,
+    error: {
+      message: 'Workflow trigger rate limit exceeded',
+      code: 'WORKFLOW_TRIGGER_RATE_LIMIT_EXCEEDED',
+      statusCode: 429,
+      retryAfter: context.after,
+    },
+  }),
+};
+
 export const emailRateLimit = {
   max: 200,
   timeWindow: '1 hour',

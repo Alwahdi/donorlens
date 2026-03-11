@@ -2,6 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import { DailyBriefing } from '@/components/ai/DailyBriefing';
+import { LiveActivityFeed } from '@/components/collaboration/LiveActivityFeed';
 
 const DashboardBuilder = dynamic(
   () =>
@@ -27,11 +28,21 @@ const DashboardBuilder = dynamic(
 
 export default function DashboardPage() {
   return (
-    <div className="flex-1 flex flex-col min-h-0">
-      <div className="px-6 pt-6 pb-0">
-        <DailyBriefing />
+    <div className="flex-1 flex min-h-0">
+      <div className="flex-1 flex flex-col min-h-0">
+        <div className="px-6 pt-6 pb-0">
+          <DailyBriefing />
+        </div>
+        <DashboardBuilder />
       </div>
-      <DashboardBuilder />
+      <aside className="hidden xl:flex w-72 shrink-0 flex-col border-l border-border/40 bg-card/30">
+        <div className="px-4 py-4 border-b border-border/40">
+          <h3 className="text-sm font-semibold text-foreground">Live Activity</h3>
+        </div>
+        <div className="flex-1 min-h-0 overflow-y-auto">
+          <LiveActivityFeed maxItems={30} />
+        </div>
+      </aside>
     </div>
   );
 }

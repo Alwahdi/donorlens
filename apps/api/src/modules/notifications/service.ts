@@ -1,7 +1,9 @@
 import { emitToOrg } from '../../infrastructure/socket.js';
 import { logger } from '../../infrastructure/observability/index.js';
 import { notificationRepository, type CreateNotificationRow } from './repository.js';
-import type { NotificationCategory } from './validation.js';
+import { enqueueNotificationEmail } from '../../infrastructure/events/handlers/notification-email-handler.js';
+import { fanOutToChannels } from './channels.js';
+import type { NotificationCategory, UpdateSettingsDto } from './validation.js';
 
 function mapRow(n: any) {
   return {
@@ -16,7 +18,33 @@ function mapRow(n: any) {
     data: n.data,
     actionUrl: n.actionUrl ?? n.action_url ?? null,
     read: n.read,
+    readAt: n.readAt ?? n.read_at ?? null,
+    groupKey: n.groupKey ?? n.group_key ?? null,
+    groupCount: n.groupCount ?? n.group_count ?? 1,
     createdAt: (n.createdAt ?? n.created_at)?.toISOString?.() ?? n.createdAt ?? n.created_at,
+  };
+}
+
+function mapSettings(s: any) {
+  if (!s) {
+    return {
+      soundEnabled: true,
+      desktopEnabled: false,
+      quietHoursEnabled: false,
+      quietStart: '21:00',
+      quietEnd: '08:00',
+      digestFrequency: 'off' as const,
+      frequencyCapPerHour: 50,
+    };
+  }
+  return {
+    soundEnabled: s.soundEnabled ?? s.sound_enabled ?? true,
+    desktopEnabled: s.desktopEnabled ?? s.desktop_enabled ?? false,
+    quietHoursEnabled: s.quietHoursEnabled ?? s.quiet_hours_enabled ?? false,
+    quietStart: s.quietStart ?? s.quiet_start ?? '21:00',
+    quietEnd: s.quietEnd ?? s.quiet_end ?? '08:00',
+    digestFrequency: s.digestFrequency ?? s.digest_frequency ?? 'off',
+    frequencyCapPerHour: s.frequencyCapPerHour ?? s.frequency_cap_per_hour ?? 50,
   };
 }
 
@@ -78,6 +106,38 @@ export const notificationService = {
     }));
   },
 
+  // ─── Settings ────────────────────────────────────────────────────────
+
+  async getSettings(userId: string, organizationId: string) {
+    const row = await notificationRepository.getSettings(userId, organizationId);
+    return mapSettings(row);
+  },
+
+  async updateSettings(userId: string, organizationId: string, updates: UpdateSettingsDto) {
+    const row = await notificationRepository.upsertSettings(userId, organizationId, updates);
+    return mapSettings(row);
+  },
+
+  // ─── Quiet Hours ─────────────────────────────────────────────────────
+
+  isInQuietHours(settings: { quietHoursEnabled: boolean; quietStart: string; quietEnd: string }) {
+    if (!settings.quietHoursEnabled) return false;
+
+    const now = new Date();
+    const currentMinutes = now.getHours() * 60 + now.getMinutes();
+
+    const [startH, startM] = settings.quietStart.split(':').map(Number);
+    const [endH, endM] = settings.quietEnd.split(':').map(Number);
+    const startMinutes = startH * 60 + startM;
+    const endMinutes = endH * 60 + endM;
+
+    if (startMinutes <= endMinutes) {
+      return currentMinutes >= startMinutes && currentMinutes < endMinutes;
+    }
+    // Wraps midnight (e.g. 21:00 - 08:00)
+    return currentMinutes >= startMinutes || currentMinutes < endMinutes;
+  },
+
   async cleanup() {
     await notificationRepository.deleteExpired();
     await notificationRepository.deleteOlderThan(90);
@@ -95,6 +155,7 @@ export interface CreateNotificationInput {
   data?: Record<string, unknown>;
   actionUrl?: string;
   expiresAt?: Date;
+  groupKey?: string;
 }
 
 export async function createNotification(input: CreateNotificationInput) {
@@ -110,6 +171,7 @@ export async function createNotification(input: CreateNotificationInput) {
       data: input.data,
       actionUrl: input.actionUrl,
       expiresAt: input.expiresAt,
+      groupKey: input.groupKey,
     };
 
     const notification = await notificationRepository.create(row);
@@ -117,10 +179,34 @@ export async function createNotification(input: CreateNotificationInput) {
     if (notification) {
       const mapped = mapRow(notification);
       emitToOrg(input.organizationId, 'notification', mapped);
+
+      // Fan out to external channels (Slack, Teams, webhooks)
+      fanOutToChannels({
+        id: mapped.id,
+        organizationId: input.organizationId,
+        title: input.title,
+        message: input.message,
+        category: input.category,
+        actionUrl: input.actionUrl,
+      }).catch(() => {});
+
+      // Enqueue email if user has email enabled for this category
+      enqueueNotificationEmail({
+        organizationId: input.organizationId,
+        userId: input.userId ?? undefined,
+        type: input.type,
+        category: input.category,
+        title: input.title,
+        message: input.message,
+        actionUrl: input.actionUrl,
+      }).catch(() => {});
     }
 
     return notification;
   } catch (error) {
-    logger.error({ error, input: { type: input.type, orgId: input.organizationId } }, 'Failed to create notification');
+    logger.error(
+      { error, input: { type: input.type, orgId: input.organizationId } },
+      'Failed to create notification'
+    );
   }
 }

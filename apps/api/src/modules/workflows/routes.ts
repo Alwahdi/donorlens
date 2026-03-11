@@ -5,8 +5,14 @@ import { Permission } from '../../infrastructure/auth/permissions.js';
 import { sendSuccess, sendPaginated, sendCreated } from '../../infrastructure/http/response.js';
 import { auditLog } from '../../infrastructure/audit/middleware.js';
 import { requireIdempotencyKey } from '../../infrastructure/http/idempotency.js';
+import { workflowTriggerRateLimit } from '../../infrastructure/http/rate-limit-enhanced.js';
 import { workflowService } from './service.js';
-import { createWorkflowSchema, updateWorkflowSchema, workflowFiltersSchema } from './validation.js';
+import {
+  createWorkflowSchema,
+  updateWorkflowSchema,
+  workflowFiltersSchema,
+  triggerWorkflowSchema,
+} from './validation.js';
 
 export async function workflowRoutes(app: FastifyInstance) {
   const BASE = '/api/workflows';
@@ -161,9 +167,9 @@ export async function workflowRoutes(app: FastifyInstance) {
     }
   );
 
-  // ── Trigger Workflow (manual) ───────────────────────────────────────────────
+  // ── Duplicate Workflow ──────────────────────────────────────────────────────
   app.post(
-    `${BASE}/:id/trigger`,
+    `${BASE}/:id/duplicate`,
     {
       preHandler: [
         requireAuth,
@@ -176,8 +182,32 @@ export async function workflowRoutes(app: FastifyInstance) {
     async (request, reply) => {
       const { organizationId, userId } = request.tenant!;
       const { id } = request.params as { id: string };
-      const { contactId } = request.body as { contactId: string };
-      const run = await workflowService.triggerWorkflow(organizationId, id, contactId, userId);
+      const workflow = await workflowService.duplicateWorkflow(organizationId, id, userId);
+      reply.header('Location', `${BASE}/${workflow.id}`);
+      return sendCreated(reply, workflow);
+    }
+  );
+
+  // ── Trigger Workflow (manual) ───────────────────────────────────────────────
+  app.post(
+    `${BASE}/:id/trigger`,
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.WORKFLOW_CREATE),
+        requireIdempotencyKey(),
+        auditLog('workflow', 'create'),
+      ],
+      config: { rateLimit: workflowTriggerRateLimit },
+    },
+    async (request, reply) => {
+      const { organizationId, userId } = request.tenant!;
+      const { id } = request.params as { id: string };
+      const { contactId, contactIds } = triggerWorkflowSchema.parse(request.body);
+      const run = await workflowService.triggerWorkflow(organizationId, id, contactId, userId, {
+        contactIds,
+      });
       reply.header('Location', `${BASE}/${id}/runs/${run.id}`);
       return sendCreated(reply, run);
     }
@@ -205,6 +235,24 @@ export async function workflowRoutes(app: FastifyInstance) {
     }
   );
 
+  // ── Get Single Run ────────────────────────────────────────────────────────
+  app.get(
+    `${BASE}/runs/:runId`,
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.WORKFLOW_READ),
+      ],
+    },
+    async (request, reply) => {
+      const { organizationId } = request.tenant!;
+      const { runId } = request.params as { runId: string };
+      const run = await workflowService.getRun(organizationId, runId);
+      return sendSuccess(reply, run);
+    }
+  );
+
   // ── Pending Approval Runs ─────────────────────────────────────────────────
   app.get(
     `${BASE}/runs/pending`,
@@ -219,6 +267,25 @@ export async function workflowRoutes(app: FastifyInstance) {
       const { organizationId } = request.tenant!;
       const runs = await workflowService.listPendingRuns(organizationId);
       return sendSuccess(reply, runs);
+    }
+  );
+
+  // ── Cancel Run ────────────────────────────────────────────────────────────
+  app.patch(
+    `${BASE}/runs/:runId/cancel`,
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.WORKFLOW_UPDATE),
+        auditLog('workflow', 'update'),
+      ],
+    },
+    async (request, reply) => {
+      const { organizationId, userId } = request.tenant!;
+      const { runId } = request.params as { runId: string };
+      const run = await workflowService.cancelRun(organizationId, runId, userId);
+      return sendSuccess(reply, run);
     }
   );
 

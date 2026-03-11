@@ -77,6 +77,25 @@ export const revenueQuerySchema = z.object({
   period: z.enum(['3m', '6m', '12m', '24m']).default('12m'),
 });
 
+export const campaignListSchema = paginationSchema.extend({
+  organizationId: z.string().optional(),
+  status: z.enum(['draft', 'active', 'paused', 'completed']).optional(),
+  search: z.string().max(200).optional(),
+});
+
+export const workflowListSchema = paginationSchema.extend({
+  organizationId: z.string().optional(),
+  status: z.enum(['draft', 'active', 'paused', 'archived']).optional(),
+  triggerType: z.enum(['event', 'schedule', 'segment_enter', 'manual']).optional(),
+});
+
+export const formListSchema = paginationSchema.extend({
+  organizationId: z.string().optional(),
+  status: z.enum(['draft', 'active', 'archived']).optional(),
+  type: z.enum(['donation', 'event_registration', 'contact']).optional(),
+  search: z.string().max(200).optional(),
+});
+
 export type OrgListDto = z.infer<typeof orgListSchema>;
 export type UserListDto = z.infer<typeof userListSchema>;
 export type DonationListDto = z.infer<typeof donationListSchema>;
@@ -86,3 +105,6 @@ export type AuditLogListDto = z.infer<typeof auditLogListSchema>;
 export type ReviewVerificationDto = z.infer<typeof reviewVerificationSchema>;
 export type UpdateOrgDto = z.infer<typeof updateOrgSchema>;
 export type UpdateMemberRoleDto = z.infer<typeof updateMemberRoleSchema>;
+export type CampaignListDto = z.infer<typeof campaignListSchema>;
+export type WorkflowListDto = z.infer<typeof workflowListSchema>;
+export type FormListDto = z.infer<typeof formListSchema>;

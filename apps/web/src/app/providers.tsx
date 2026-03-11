@@ -70,7 +70,16 @@ export function Providers({ children }: ProvidersProps) {
               {children}
               <CommandPalette />
               <KeyboardShortcutsInitializer />
-              <Toaster position="top-right" richColors />
+              <Toaster
+                position="top-right"
+                richColors
+                toastOptions={{
+                  className: 'text-[13px]',
+                  duration: 5000,
+                }}
+                visibleToasts={3}
+                gap={8}
+              />
             </SocketProvider>
           </AuthProvider>
         </CommandPaletteProvider>

@@ -1,0 +1,20 @@
+{
+  "cookies": [
+    {
+      "name": "dl_access_token",
+      "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ0ZXN0LXVzZXItaWQiLCJleHAiOjE3NzMzNDI4MDUsImF1ZCI6ImF1dGhlbnRpY2F0ZWQifQ.fake-signature",
+      "domain": "localhost",
+      "path": "/",
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax",
+      "expires": 1773342805
+    }
+  ],
+  "origins": [
+    {
+      "origin": "http://localhost:3000",
+      "localStorage": [{ "name": "dl_last_seen_update_version", "value": "99.99.99" }]
+    }
+  ]
+}

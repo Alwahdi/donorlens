@@ -1,11 +1,22 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState, useCallback, ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useCallback,
+  useRef,
+  ReactNode,
+} from 'react';
 import { io, Socket } from 'socket.io-client';
+import { toast } from 'sonner';
 import { useAuth } from '@/providers/AuthProvider';
 import { useQueryClient } from '@tanstack/react-query';
 import { notificationApi } from '@dl/api';
 import type { Notification } from '@dl/api';
+import { useNotificationSound } from '@/hooks/useNotificationSound';
+import { useDesktopNotifications } from '@/hooks/useDesktopNotifications';
 
 const SOCKET_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
 
@@ -44,6 +55,69 @@ interface SocketContextType {
 
 const SocketContext = createContext<SocketContextType | undefined>(undefined);
 
+const TOAST_CATEGORY_ICONS: Record<string, string> = {
+  donations: '\uD83D\uDCB0',
+  campaigns: '\uD83C\uDFAF',
+  events: '\uD83C\uDF89',
+  tasks: '\u2705',
+  payments: '\uD83D\uDCB3',
+  members: '\uD83D\uDC65',
+  onboarding: '\uD83C\uDF1F',
+  ai: '\uD83E\uDD16',
+  workflows: '\u26A1',
+  system: '\uD83D\uDD14',
+  contacts: '\uD83D\uDC64',
+  imports: '\uD83D\uDCE5',
+  communications: '\uD83D\uDCE7',
+};
+
+const URGENT_TYPES = new Set([
+  'donation_failed',
+  'donation_refunded',
+  'task_overdue',
+  'subscription_payment_failed',
+  'verification_rejected',
+  'workflow_failed',
+]);
+
+const SUCCESS_TYPES = new Set([
+  'goal_reached',
+  'verification_approved',
+  'stripe_connected',
+  'task_completed',
+]);
+
+function showNotificationToast(notification: Notification) {
+  const icon = TOAST_CATEGORY_ICONS[notification.category] || '\uD83D\uDD14';
+  const description = notification.message;
+
+  if (URGENT_TYPES.has(notification.type)) {
+    toast.error(`${icon} ${notification.title}`, {
+      description,
+      duration: 6000,
+      action: notification.actionUrl
+        ? { label: 'View', onClick: () => (window.location.href = notification.actionUrl!) }
+        : undefined,
+    });
+  } else if (SUCCESS_TYPES.has(notification.type)) {
+    toast.success(`${icon} ${notification.title}`, {
+      description,
+      duration: 5000,
+      action: notification.actionUrl
+        ? { label: 'View', onClick: () => (window.location.href = notification.actionUrl!) }
+        : undefined,
+    });
+  } else {
+    toast(`${icon} ${notification.title}`, {
+      description,
+      duration: 5000,
+      action: notification.actionUrl
+        ? { label: 'View', onClick: () => (window.location.href = notification.actionUrl!) }
+        : undefined,
+    });
+  }
+}
+
 export function SocketProvider({ children }: { children: ReactNode }) {
   const [socket, setSocket] = useState<Socket | null>(null);
   const [connected, setConnected] = useState(false);
@@ -52,6 +126,9 @@ export function SocketProvider({ children }: { children: ReactNode }) {
   const [activityFeed, setActivityFeed] = useState<ActivityEvent[]>([]);
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const { play } = useNotificationSound();
+  const { show: showDesktopNotification } = useDesktopNotifications();
+  const toastQueueRef = useRef<number>(0);
 
   const organizationId = user?.organizationId;
 
@@ -70,6 +147,25 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     newSocket.on('notification', (notification: Notification) => {
       setNotifications((prev) => [notification, ...prev].slice(0, 100));
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
+
+      // Sound
+      play(notification.type as any);
+
+      // Toast (cap at 3 visible)
+      if (toastQueueRef.current < 3) {
+        toastQueueRef.current++;
+        showNotificationToast(notification);
+        setTimeout(() => {
+          toastQueueRef.current = Math.max(0, toastQueueRef.current - 1);
+        }, 5000);
+      }
+
+      // Desktop notification (when tab not focused)
+      showDesktopNotification(notification.title, {
+        body: notification.message,
+        tag: notification.id,
+        actionUrl: notification.actionUrl ?? undefined,
+      });
     });
 
     newSocket.on('presence:update', (data: PresenceMap) => {
@@ -102,7 +198,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     return () => {
       newSocket.disconnect();
     };
-  }, [user, queryClient]);
+  }, [user, queryClient, play, showDesktopNotification]);
 
   useEffect(() => {
     if (!socket || !organizationId) return;

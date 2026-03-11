@@ -92,6 +92,7 @@ import {
   type DonorDonationInput,
 } from '@/lib/donor-nlp';
 import { DonorNarrative } from '@/components/donors/detail';
+import { PresenceAvatars } from '@/components/collaboration/PresenceAvatars';
 
 // ─── Status config ──────────────────────────────────────────────────────────────
 
@@ -553,8 +554,9 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
             </div>
           </div>
 
-          {/* Actions */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Presence + Actions */}
+          <div className="flex items-center gap-3 shrink-0">
+            <PresenceAvatars entityType="contact" entityId={id} />
             <Button
               variant="outline"
               size="sm"

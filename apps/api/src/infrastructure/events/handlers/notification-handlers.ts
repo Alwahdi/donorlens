@@ -20,6 +20,7 @@ eventBus.subscribe(DomainEvents.DONATION_CREATED, async (e) => {
       : `New donation of ${fmt(e.data?.amountCents ?? 0)}`,
     data: { donationId: e.donationId, ...e.data },
     actionUrl: `/dashboard/donations`,
+    groupKey: `donations:${e.organizationId}`,
   });
 });
 
@@ -32,6 +33,7 @@ eventBus.subscribe(DomainEvents.DONATION_FAILED, async (e) => {
     message: e.failureMessage || 'A donation payment has failed',
     data: { donationId: e.donationId, ...e.data },
     actionUrl: `/dashboard/donations`,
+    groupKey: `donations:failed:${e.organizationId}`,
   });
 });
 
@@ -44,6 +46,7 @@ eventBus.subscribe(DomainEvents.DONATION_REFUNDED, async (e) => {
     message: `A donation of ${fmt(e.amountCents ?? 0)} was refunded`,
     data: { donationId: e.donationId, ...e.data },
     actionUrl: `/dashboard/donations`,
+    groupKey: `donations:refunded:${e.organizationId}`,
   });
 });
 
@@ -58,6 +61,7 @@ eventBus.subscribe(DomainEvents.CAMPAIGN_GOAL_REACHED, async (e) => {
     message: `"${e.data?.name ?? 'Campaign'}" has reached its fundraising goal`,
     data: { campaignId: e.campaignId, ...e.data },
     actionUrl: `/dashboard/campaigns/${e.campaignId}`,
+    groupKey: `campaign:${e.campaignId}`,
   });
 });
 
@@ -70,6 +74,7 @@ eventBus.subscribe(DomainEvents.CAMPAIGN_COMPLETED, async (e) => {
     message: `"${e.data?.name ?? 'Campaign'}" has been completed`,
     data: { campaignId: e.campaignId, ...e.data },
     actionUrl: `/dashboard/campaigns/${e.campaignId}`,
+    groupKey: `campaign:${e.campaignId}`,
   });
 });
 
@@ -81,9 +86,11 @@ eventBus.subscribe(DomainEvents.EVENT_ATTENDEE_REGISTERED, async (e) => {
     type: 'attendee_registered',
     category: 'events',
     title: 'New event registration',
-    message: `${e.data?.firstName ?? ''} ${e.data?.lastName ?? ''} registered for "${e.data?.eventName ?? 'event'}"`.trim(),
+    message:
+      `${e.data?.firstName ?? ''} ${e.data?.lastName ?? ''} registered for "${e.data?.eventName ?? 'event'}"`.trim(),
     data: { eventId: e.eventId, attendeeId: e.attendeeId, ...e.data },
     actionUrl: `/dashboard/events/${e.eventId}`,
+    groupKey: `event:${e.eventId}:registrations`,
   });
 });
 

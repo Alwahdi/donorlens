@@ -1,7 +1,14 @@
 import { pool } from '../../infrastructure/database/client.js';
 import type {
-  OrgListDto, UserListDto, DonationListDto, EventListDto,
-  ContactListDto, AuditLogListDto,
+  OrgListDto,
+  UserListDto,
+  DonationListDto,
+  EventListDto,
+  ContactListDto,
+  AuditLogListDto,
+  CampaignListDto,
+  WorkflowListDto,
+  FormListDto,
 } from './validation.js';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -278,10 +285,10 @@ async function updateMemberRole(orgId: string, userId: string, role: string) {
 }
 
 async function removeMember(orgId: string, userId: string) {
-  await pool.query(
-    'DELETE FROM organization_members WHERE organization_id = $1 AND user_id = $2',
-    [orgId, userId]
-  );
+  await pool.query('DELETE FROM organization_members WHERE organization_id = $1 AND user_id = $2', [
+    orgId,
+    userId,
+  ]);
 }
 
 // ── Revenue ──────────────────────────────────────────────────────────────────
@@ -383,11 +390,17 @@ async function getSystemHealth() {
 
 // ── Verifications ────────────────────────────────────────────────────────────
 
-async function listVerifications(status: string, page: number, limit: number): Promise<PaginatedResult> {
+async function listVerifications(
+  status: string,
+  page: number,
+  limit: number
+): Promise<PaginatedResult> {
   const offset = (page - 1) * limit;
 
   const [countRes, dataRes] = await Promise.all([
-    pool.query(`SELECT COUNT(*) as total FROM organization_verifications WHERE status = $1`, [status]),
+    pool.query(`SELECT COUNT(*) as total FROM organization_verifications WHERE status = $1`, [
+      status,
+    ]),
     pool.query(
       `SELECT
         ov.id, ov.organization_id, ov.status, ov.submitted_at, ov.reviewed_at,
@@ -537,7 +550,11 @@ async function listContacts(dto: ContactListDto): Promise<PaginatedResult> {
   const { clause, params, idx } = buildWhere('WHERE c.deleted_at IS NULL', [
     [!!dto.organizationId, `c.organization_id = $?`, dto.organizationId],
     [!!dto.donorStatus, `c.donor_status = $?`, dto.donorStatus],
-    [!!dto.search, `(c.first_name ILIKE $? OR c.last_name ILIKE $? OR c.email ILIKE $?)`, `%${dto.search}%`],
+    [
+      !!dto.search,
+      `(c.first_name ILIKE $? OR c.last_name ILIKE $? OR c.email ILIKE $?)`,
+      `%${dto.search}%`,
+    ],
   ]);
 
   const offset = (dto.page - 1) * dto.limit;
@@ -558,6 +575,152 @@ async function listContacts(dto: ContactListDto): Promise<PaginatedResult> {
   ]);
 
   return { data: dataRes.rows, total: Number((countRes.rows[0] as any).total) };
+}
+
+// ── Campaigns (cross-org) ────────────────────────────────────────────────────
+
+async function listCampaigns(dto: CampaignListDto): Promise<PaginatedResult> {
+  const { clause, params, idx } = buildWhere('WHERE c.deleted_at IS NULL', [
+    [!!dto.organizationId, `c.organization_id = $?`, dto.organizationId],
+    [!!dto.status, `c.status = $?`, dto.status],
+    [!!dto.search, `c.name ILIKE $?`, `%${dto.search}%`],
+  ]);
+
+  const offset = (dto.page - 1) * dto.limit;
+
+  const [countRes, dataRes] = await Promise.all([
+    pool.query(`SELECT COUNT(*) as total FROM campaigns c ${clause}`, params),
+    pool.query(
+      `SELECT
+        c.id, c.name, c.status, c.goal_amount, c.start_date, c.end_date, c.created_at,
+        COALESCE(c.raised_amount, 0) AS raised_amount,
+        o.name AS org_name,
+        (SELECT COUNT(*) FROM donations d WHERE d.campaign_id = c.id AND d.deleted_at IS NULL) AS donor_count
+      FROM campaigns c
+      LEFT JOIN organizations o ON o.id = c.organization_id
+      ${clause}
+      ORDER BY c.created_at DESC
+      LIMIT $${idx} OFFSET $${idx + 1}`,
+      [...params, dto.limit, offset]
+    ),
+  ]);
+
+  return { data: dataRes.rows, total: Number((countRes.rows[0] as any).total) };
+}
+
+async function getCampaignDetail(id: string) {
+  const result = await pool.query(
+    `SELECT
+      c.*,
+      o.name AS org_name,
+      COALESCE(c.raised_amount, 0) AS raised_amount,
+      (SELECT COUNT(*) FROM donations d WHERE d.campaign_id = c.id AND d.deleted_at IS NULL) AS donor_count
+    FROM campaigns c
+    LEFT JOIN organizations o ON o.id = c.organization_id
+    WHERE c.id = $1 AND c.deleted_at IS NULL`,
+    [id]
+  );
+  return result.rows[0] || null;
+}
+
+// ── Workflows (cross-org) ───────────────────────────────────────────────────
+
+async function listWorkflows(dto: WorkflowListDto): Promise<PaginatedResult> {
+  const { clause, params, idx } = buildWhere('WHERE w.deleted_at IS NULL', [
+    [!!dto.organizationId, `w.organization_id = $?`, dto.organizationId],
+    [!!dto.status, `w.status = $?`, dto.status],
+    [!!dto.triggerType, `w.trigger_type = $?`, dto.triggerType],
+  ]);
+
+  const offset = (dto.page - 1) * dto.limit;
+
+  const [countRes, dataRes] = await Promise.all([
+    pool.query(`SELECT COUNT(*) as total FROM workflows w ${clause}`, params),
+    pool.query(
+      `SELECT
+        w.id, w.name, w.status, w.trigger_type, w.run_count, w.last_run_at, w.created_at,
+        o.name AS org_name,
+        (SELECT COUNT(*) FROM workflow_runs wr WHERE wr.workflow_id = w.id AND wr.status = 'failed') AS error_count
+      FROM workflows w
+      LEFT JOIN organizations o ON o.id = w.organization_id
+      ${clause}
+      ORDER BY w.created_at DESC
+      LIMIT $${idx} OFFSET $${idx + 1}`,
+      [...params, dto.limit, offset]
+    ),
+  ]);
+
+  return { data: dataRes.rows, total: Number((countRes.rows[0] as any).total) };
+}
+
+async function getWorkflowDetail(id: string) {
+  const result = await pool.query(
+    `SELECT
+      w.*,
+      o.name AS org_name,
+      (SELECT COUNT(*) FROM workflow_runs wr WHERE wr.workflow_id = w.id) AS total_runs,
+      (SELECT COUNT(*) FROM workflow_runs wr WHERE wr.workflow_id = w.id AND wr.status = 'failed') AS failed_runs
+    FROM workflows w
+    LEFT JOIN organizations o ON o.id = w.organization_id
+    WHERE w.id = $1 AND w.deleted_at IS NULL`,
+    [id]
+  );
+  return result.rows[0] || null;
+}
+
+async function disableWorkflow(id: string) {
+  await pool.query(`UPDATE workflows SET status = 'paused', updated_at = NOW() WHERE id = $1`, [
+    id,
+  ]);
+}
+
+async function enableWorkflow(id: string) {
+  await pool.query(`UPDATE workflows SET status = 'active', updated_at = NOW() WHERE id = $1`, [
+    id,
+  ]);
+}
+
+// ── Forms (cross-org) ───────────────────────────────────────────────────────
+
+async function listForms(dto: FormListDto): Promise<PaginatedResult> {
+  const { clause, params, idx } = buildWhere('WHERE f.deleted_at IS NULL', [
+    [!!dto.organizationId, `f.organization_id = $?`, dto.organizationId],
+    [!!dto.status, `f.status = $?`, dto.status],
+    [!!dto.type, `f.type = $?`, dto.type],
+    [!!dto.search, `f.name ILIKE $?`, `%${dto.search}%`],
+  ]);
+
+  const offset = (dto.page - 1) * dto.limit;
+
+  const [countRes, dataRes] = await Promise.all([
+    pool.query(`SELECT COUNT(*) as total FROM forms f ${clause}`, params),
+    pool.query(
+      `SELECT
+        f.id, f.name, f.type, f.status, f.view_count, f.submission_count, f.created_at,
+        o.name AS org_name
+      FROM forms f
+      LEFT JOIN organizations o ON o.id = f.organization_id
+      ${clause}
+      ORDER BY f.created_at DESC
+      LIMIT $${idx} OFFSET $${idx + 1}`,
+      [...params, dto.limit, offset]
+    ),
+  ]);
+
+  return { data: dataRes.rows, total: Number((countRes.rows[0] as any).total) };
+}
+
+async function getFormDetail(id: string) {
+  const result = await pool.query(
+    `SELECT
+      f.*,
+      o.name AS org_name
+    FROM forms f
+    LEFT JOIN organizations o ON o.id = f.organization_id
+    WHERE f.id = $1 AND f.deleted_at IS NULL`,
+    [id]
+  );
+  return result.rows[0] || null;
 }
 
 // ── Export ────────────────────────────────────────────────────────────────────
@@ -587,4 +750,12 @@ export const adminRepository = {
   listEvents,
   getEventDetail,
   listContacts,
+  listCampaigns,
+  getCampaignDetail,
+  listWorkflows,
+  getWorkflowDetail,
+  disableWorkflow,
+  enableWorkflow,
+  listForms,
+  getFormDetail,
 };

@@ -8,6 +8,7 @@ export const notificationKeys = {
     [...notificationKeys.all, 'list', filters] as const,
   unreadCount: () => [...notificationKeys.all, 'unread-count'] as const,
   preferences: () => [...notificationKeys.all, 'preferences'] as const,
+  settings: () => [...notificationKeys.all, 'settings'] as const,
 };
 
 export function useNotificationListQuery(
@@ -34,6 +35,14 @@ export function useNotificationPreferencesQuery() {
   return useQuery({
     queryKey: notificationKeys.preferences(),
     queryFn: () => notificationApi.getPreferences(),
+    staleTime: Infinity,
+  });
+}
+
+export function useNotificationSettingsQuery() {
+  return useQuery({
+    queryKey: notificationKeys.settings(),
+    queryFn: () => notificationApi.getSettings(),
     staleTime: Infinity,
   });
 }

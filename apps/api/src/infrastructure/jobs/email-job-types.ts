@@ -281,6 +281,26 @@ export interface EventInvitationEmailPayload {
   unsubscribeUrl?: string;
 }
 
+export interface NotificationEmailPayload {
+  to: string;
+  userName: string;
+  title: string;
+  message: string;
+  category: string;
+  actionUrl?: string;
+  organizationName?: string;
+  unsubscribeUrl?: string;
+}
+
+export interface NotificationDigestEmailPayload {
+  to: string;
+  userName: string;
+  organizationName: string;
+  notifications: Array<{ title: string; message: string; category: string; createdAt: string }>;
+  period: 'daily' | 'weekly';
+  unsubscribeUrl?: string;
+}
+
 export interface PledgeReminderEmailPayload {
   to: string;
   donorName: string;
@@ -334,4 +354,6 @@ export type EmailJob =
   | { type: 'year-end-tax-receipt'; payload: YearEndTaxReceiptEmailPayload }
   | { type: 'overdue-tasks'; payload: OverdueTasksEmailPayload }
   | { type: 'pledge-reminder'; payload: PledgeReminderEmailPayload }
-  | { type: 'event-invitation'; payload: EventInvitationEmailPayload };
+  | { type: 'event-invitation'; payload: EventInvitationEmailPayload }
+  | { type: 'notification'; payload: NotificationEmailPayload }
+  | { type: 'notification-digest'; payload: NotificationDigestEmailPayload };

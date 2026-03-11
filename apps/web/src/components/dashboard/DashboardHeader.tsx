@@ -11,14 +11,13 @@ import {
   DropdownMenuTrigger,
 } from '@dl/ui/components/ui/dropdown-menu';
 import { Separator } from '@dl/ui/components/ui/separator';
-import { Bell, LogOut, User, Settings, Search, Moon, Sun, Check, X, Trash2 } from 'lucide-react';
+import { Bell, LogOut, User, Settings, Search, Moon, Sun } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 import { usePathname } from 'next/navigation';
 import { useSocket } from '@/providers/SocketProvider';
 import { useCommandPalette } from '@/components/command-palette/command-palette-provider';
-import { formatDistanceToNow } from 'date-fns';
-import { ScrollArea } from '@dl/ui/components/ui/scroll-area';
+import { NotificationPanel } from '@/components/notifications/NotificationPanel';
 import Avatar from 'boring-avatars';
 
 const PAGE_LABELS: Record<string, string> = {
@@ -81,7 +80,8 @@ export function DashboardHeader() {
   const pathname = usePathname();
   const { toggle: toggleCommandPalette } = useCommandPalette();
   const [isDark, setIsDark] = useState(false);
-  const { notifications, unreadCount, markAsRead, markAllAsRead, clearNotification } = useSocket();
+  const { unreadCount } = useSocket();
+  const [notifPanelOpen, setNotifPanelOpen] = useState(false);
 
   useEffect(() => {
     setIsDark(document.documentElement.classList.contains('dark'));
@@ -134,105 +134,24 @@ export function DashboardHeader() {
         </Button>
 
         {/* Notifications */}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="relative h-8 w-8 text-muted-foreground hover:text-foreground"
-              aria-label={
-                unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'
-              }
-              aria-haspopup="true"
+        <Button
+          variant="ghost"
+          size="icon"
+          className="relative h-8 w-8 text-muted-foreground hover:text-foreground"
+          aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+          onClick={() => setNotifPanelOpen(true)}
+        >
+          <Bell className="h-3.5 w-3.5" />
+          {unreadCount > 0 && (
+            <span
+              aria-hidden="true"
+              className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-destructive text-[10px] font-medium text-white ring-1 ring-background animate-subtle-pulse"
             >
-              <Bell className="h-3.5 w-3.5" />
-              {unreadCount > 0 && (
-                <span
-                  aria-hidden="true"
-                  className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-destructive text-[10px] font-medium text-white ring-1 ring-background animate-subtle-pulse"
-                >
-                  {unreadCount > 9 ? '9+' : unreadCount}
-                </span>
-              )}
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-80">
-            <div className="flex items-center justify-between px-3 py-2">
-              <span className="text-sm font-semibold">Notifications</span>
-              {unreadCount > 0 && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-6 text-xs text-muted-foreground"
-                  onClick={markAllAsRead}
-                >
-                  Mark all read
-                </Button>
-              )}
-            </div>
-            <DropdownMenuSeparator />
-            {notifications.length === 0 ? (
-              <div className="flex flex-col items-center gap-2 p-6 text-center">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-muted/50">
-                  <Bell className="h-5 w-5 text-muted-foreground/50 float" />
-                </div>
-                <p className="text-[12px] text-muted-foreground">No notifications yet</p>
-              </div>
-            ) : (
-              <ScrollArea className="h-72">
-                {notifications.slice(0, 10).map((notification, i) => (
-                  <div
-                    key={notification.id}
-                    className={cn(
-                      'relative border-b px-3 py-2.5 hover:bg-muted/50 transition-colors',
-                      !notification.read && 'bg-muted/30'
-                    )}
-                    style={{ animationDelay: `${i * 50}ms` }}
-                  >
-                    <div className="flex items-start gap-2">
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium truncate">{notification.title}</p>
-                        <p className="text-xs text-muted-foreground line-clamp-2">
-                          {notification.message}
-                        </p>
-                        <p className="text-[10px] text-muted-foreground mt-1">
-                          {formatDistanceToNow(new Date(notification.createdAt), {
-                            addSuffix: true,
-                          })}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-1">
-                        {!notification.read && (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-6 w-6"
-                            onClick={() => markAsRead(notification.id)}
-                            aria-label="Mark as read"
-                          >
-                            <Check className="h-3 w-3" />
-                          </Button>
-                        )}
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-6 w-6 text-muted-foreground hover:text-destructive"
-                          onClick={() => clearNotification(notification.id)}
-                          aria-label="Dismiss notification"
-                        >
-                          <X className="h-3 w-3" />
-                        </Button>
-                      </div>
-                    </div>
-                    {!notification.read && (
-                      <span className="absolute left-1 top-1/2 -translate-y-1/2 h-1.5 w-1.5 rounded-full bg-primary animate-subtle-pulse" />
-                    )}
-                  </div>
-                ))}
-              </ScrollArea>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
+              {unreadCount > 9 ? '9+' : unreadCount}
+            </span>
+          )}
+        </Button>
+        <NotificationPanel open={notifPanelOpen} onOpenChange={setNotifPanelOpen} />
 
         <Separator orientation="vertical" className="mx-1 h-4" />
 

@@ -51,11 +51,33 @@ export function useWorkflowMutations() {
     },
   });
 
+  const duplicate = useMutation({
+    mutationFn: (id: string) => workflowApi.duplicate(id),
+    onSuccess: () => {
+      invalidateList();
+    },
+  });
+
   const trigger = useMutation({
-    mutationFn: ({ workflowId, contactId }: { workflowId: string; contactId: string }) =>
-      workflowApi.trigger(workflowId, contactId),
+    mutationFn: ({
+      workflowId,
+      contactId,
+      contactIds,
+    }: {
+      workflowId: string;
+      contactId: string;
+      contactIds?: string[];
+    }) => workflowApi.trigger(workflowId, contactId, contactIds),
     onSuccess: (_, vars) => {
       invalidateWorkflow(vars.workflowId);
+    },
+  });
+
+  const cancelRun = useMutation({
+    mutationFn: (runId: string) => workflowApi.cancelRun(runId),
+    onSuccess: () => {
+      invalidateList();
+      queryClient.invalidateQueries({ queryKey: ['workflows', 'pending-runs'] });
     },
   });
 
@@ -75,5 +97,16 @@ export function useWorkflowMutations() {
     },
   });
 
-  return { create, update, remove, activate, pause, trigger, approveRun, rejectRun };
+  return {
+    create,
+    update,
+    remove,
+    activate,
+    pause,
+    duplicate,
+    trigger,
+    cancelRun,
+    approveRun,
+    rejectRun,
+  };
 }

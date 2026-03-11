@@ -4,6 +4,8 @@ import type {
   NotificationPreference,
   NotificationFilters,
   UpdatePreferenceInput,
+  NotificationSettings,
+  UpdateSettingsInput,
 } from '../types/notifications';
 
 export const notificationApi = {
@@ -39,5 +41,13 @@ export const notificationApi = {
 
   async updatePreferences(updates: UpdatePreferenceInput[]): Promise<NotificationPreference[]> {
     return apiClient.put('/api/notifications/preferences', updates);
+  },
+
+  async getSettings(): Promise<NotificationSettings> {
+    return apiClient.get('/api/notifications/settings');
+  },
+
+  async updateSettings(updates: UpdateSettingsInput): Promise<NotificationSettings> {
+    return apiClient.put('/api/notifications/settings', updates);
   },
 };

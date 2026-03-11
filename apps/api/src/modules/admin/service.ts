@@ -2,8 +2,17 @@ import { logAdminAction } from '../../infrastructure/audit/admin-audit.js';
 import { adminRepository } from './repository.js';
 import type { FastifyRequest } from 'fastify';
 import type {
-  OrgListDto, UserListDto, DonationListDto, EventListDto,
-  ContactListDto, AuditLogListDto, UpdateOrgDto, ReviewVerificationDto,
+  OrgListDto,
+  UserListDto,
+  DonationListDto,
+  EventListDto,
+  ContactListDto,
+  AuditLogListDto,
+  UpdateOrgDto,
+  ReviewVerificationDto,
+  CampaignListDto,
+  WorkflowListDto,
+  FormListDto,
 } from './validation.js';
 
 function getAdminId(request: FastifyRequest): string {
@@ -140,7 +149,8 @@ export const adminService = {
     const adminId = getAdminId(request);
     const currentRole = await adminRepository.getMemberRole(orgId, userId);
     if (!currentRole) throw new AdminError('Member not found', 'NOT_FOUND', 404);
-    if (currentRole === 'owner') throw new AdminError('Cannot change the owner role', 'OWNER_PROTECTED');
+    if (currentRole === 'owner')
+      throw new AdminError('Cannot change the owner role', 'OWNER_PROTECTED');
 
     await adminRepository.updateMemberRole(orgId, userId, role);
     await logAdminAction({
@@ -157,7 +167,8 @@ export const adminService = {
     const adminId = getAdminId(request);
     const currentRole = await adminRepository.getMemberRole(orgId, userId);
     if (!currentRole) throw new AdminError('Member not found', 'NOT_FOUND', 404);
-    if (currentRole === 'owner') throw new AdminError('Cannot remove the organization owner', 'OWNER_PROTECTED');
+    if (currentRole === 'owner')
+      throw new AdminError('Cannot remove the organization owner', 'OWNER_PROTECTED');
 
     await adminRepository.removeMember(orgId, userId);
     await logAdminAction({
@@ -238,7 +249,12 @@ export const adminService = {
       request,
     });
 
-    const pastTense = dto.action === 'approve' ? 'approved' : dto.action === 'reject' ? 'rejected' : 'request_info sent';
+    const pastTense =
+      dto.action === 'approve'
+        ? 'approved'
+        : dto.action === 'reject'
+          ? 'rejected'
+          : 'request_info sent';
     return { message: `Verification ${pastTense} successfully` };
   },
 
@@ -266,6 +282,60 @@ export const adminService = {
 
   async listAuditLogs(dto: AuditLogListDto) {
     return adminRepository.listAuditLogs(dto);
+  },
+
+  // ── Campaigns ─────────────────────────────────────────────────────────────
+
+  async listCampaigns(dto: CampaignListDto) {
+    return adminRepository.listCampaigns(dto);
+  },
+
+  async getCampaignDetail(id: string) {
+    return adminRepository.getCampaignDetail(id);
+  },
+
+  // ── Workflows ─────────────────────────────────────────────────────────────
+
+  async listWorkflows(dto: WorkflowListDto) {
+    return adminRepository.listWorkflows(dto);
+  },
+
+  async getWorkflowDetail(id: string) {
+    return adminRepository.getWorkflowDetail(id);
+  },
+
+  async disableWorkflow(id: string, request: FastifyRequest) {
+    const adminId = getAdminId(request);
+    await adminRepository.disableWorkflow(id);
+    await logAdminAction({
+      adminUserId: adminId,
+      action: 'disable_workflow',
+      targetType: 'system',
+      targetId: id,
+      request,
+    });
+  },
+
+  async enableWorkflow(id: string, request: FastifyRequest) {
+    const adminId = getAdminId(request);
+    await adminRepository.enableWorkflow(id);
+    await logAdminAction({
+      adminUserId: adminId,
+      action: 'enable_workflow',
+      targetType: 'system',
+      targetId: id,
+      request,
+    });
+  },
+
+  // ── Forms ─────────────────────────────────────────────────────────────────
+
+  async listForms(dto: FormListDto) {
+    return adminRepository.listForms(dto);
+  },
+
+  async getFormDetail(id: string) {
+    return adminRepository.getFormDetail(id);
   },
 };
 

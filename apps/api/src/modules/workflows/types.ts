@@ -43,6 +43,10 @@ export interface Workflow {
   runCount: number;
   successCount?: number;
   lastRunAt?: string;
+  maxRunsPerDay?: number | null;
+  maxConcurrentRuns?: number | null;
+  maxSteps?: number | null;
+  stepTimeoutSeconds?: number | null;
   createdBy?: string;
   createdAt: string;
   updatedAt: string;
@@ -51,6 +55,7 @@ export interface Workflow {
 export interface WorkflowRun {
   id: string;
   workflowId: string;
+  organizationId?: string;
   contactId?: string;
   contactIds?: string[];
   triggeredBy?: string;
@@ -61,6 +66,8 @@ export interface WorkflowRun {
   completedAt?: string;
   nextStepAt?: string;
   errorMessage?: string;
+  canceledAt?: string;
+  canceledBy?: string;
 }
 
 export interface WorkflowTemplate {

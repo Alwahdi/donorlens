@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { notificationApi } from '../api/notifications';
 import { notificationKeys } from './useNotificationQuery';
-import type { UpdatePreferenceInput } from '../types/notifications';
+import type { UpdatePreferenceInput, UpdateSettingsInput } from '../types/notifications';
 
 export function useNotificationMutations() {
   const queryClient = useQueryClient();
@@ -32,5 +32,12 @@ export function useNotificationMutations() {
     },
   });
 
-  return { markRead, markAllRead, deleteNotification, updatePreferences };
+  const updateSettings = useMutation({
+    mutationFn: (updates: UpdateSettingsInput) => notificationApi.updateSettings(updates),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: notificationKeys.settings() });
+    },
+  });
+
+  return { markRead, markAllRead, deleteNotification, updatePreferences, updateSettings };
 }

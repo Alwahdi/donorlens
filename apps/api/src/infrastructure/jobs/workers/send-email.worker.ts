@@ -432,6 +432,34 @@ queues.emails.process('send-email', async (job: Job<EmailJob>) => {
         break;
       }
 
+      case 'notification': {
+        const { NotificationEmail } = await import('../../email/templates/NotificationEmail.js');
+        const { to, ...data } = payload;
+        const html = await render(NotificationEmail(data));
+        await emailService.send({
+          to,
+          subject: data.title,
+          html,
+          listUnsubscribe: data.unsubscribeUrl,
+        });
+        break;
+      }
+
+      case 'notification-digest': {
+        const { NotificationDigestEmail } =
+          await import('../../email/templates/NotificationDigestEmail.js');
+        const { to, ...data } = payload;
+        const html = await render(NotificationDigestEmail(data));
+        const periodLabel = data.period === 'daily' ? 'Daily' : 'Weekly';
+        await emailService.send({
+          to,
+          subject: `${periodLabel} Notification Digest — ${data.notifications.length} updates`,
+          html,
+          listUnsubscribe: data.unsubscribeUrl,
+        });
+        break;
+      }
+
       default: {
         const _exhaustive: never = type;
         logger.warn({ type: _exhaustive }, 'Unknown email job type');

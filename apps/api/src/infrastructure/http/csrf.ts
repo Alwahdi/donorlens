@@ -25,6 +25,7 @@ const DEFAULT_EXCLUDE = [
   '/api/auth/login',
   '/api/auth/register',
   '/api/auth/refresh',
+  '/api/early-access',
   '/health',
   '/stats',
   '/metrics',

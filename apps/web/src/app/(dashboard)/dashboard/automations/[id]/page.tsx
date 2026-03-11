@@ -28,6 +28,8 @@ import {
   XCircle,
   AlertCircle,
   Loader2,
+  Copy,
+  Ban,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@dl/ui/lib/utils';
@@ -81,21 +83,17 @@ const TRIGGER_LABELS: Record<TriggerType, string> = {
   manual: 'Manual',
 };
 
-const RUN_STATUS_CONFIG: Record<
-  string,
-  { label: string; icon: React.ElementType; cls: string }
-> = {
+const RUN_STATUS_CONFIG: Record<string, { label: string; icon: React.ElementType; cls: string }> = {
+  pending_approval: { label: 'Pending', icon: Clock, cls: 'text-amber-500' },
+  approved: { label: 'Approved', icon: CheckCircle2, cls: 'text-blue-400' },
   running: { label: 'Running', icon: Loader2, cls: 'text-blue-500' },
   completed: { label: 'Completed', icon: CheckCircle2, cls: 'text-emerald-500' },
   failed: { label: 'Failed', icon: XCircle, cls: 'text-red-500' },
-  canceled: { label: 'Canceled', icon: AlertCircle, cls: 'text-slate-400' },
+  canceled: { label: 'Canceled', icon: Ban, cls: 'text-slate-400' },
+  rejected: { label: 'Rejected', icon: XCircle, cls: 'text-red-400' },
 };
 
-export default function WorkflowDetailPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default function WorkflowDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
   const [tab, setTab] = useState<'steps' | 'runs'>('steps');
@@ -103,7 +101,7 @@ export default function WorkflowDetailPage({
 
   const { data: workflow, isLoading } = useWorkflowQuery(id);
   const { data: runs = [] } = useWorkflowRunsQuery(id);
-  const { update, remove, activate, pause } = useWorkflowMutations();
+  const { update, remove, activate, pause, duplicate, cancelRun } = useWorkflowMutations();
 
   if (isLoading || !workflow) {
     return (
@@ -212,7 +210,28 @@ export default function WorkflowDetailPage({
                 Pause
               </Button>
             )}
-            <Button size="sm" variant="outline" className="text-destructive" onClick={() => setDeleteOpen(true)}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                duplicate.mutate(id, {
+                  onSuccess: (dup) => {
+                    toast.success('Workflow duplicated');
+                    router.push(`/dashboard/automations/${dup.id}`);
+                  },
+                  onError: (err: any) => toast.error(err?.message || 'Failed to duplicate'),
+                })
+              }
+            >
+              <Copy className="mr-1.5 h-3.5 w-3.5" />
+              Duplicate
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="text-destructive"
+              onClick={() => setDeleteOpen(true)}
+            >
               <Trash2 className="mr-1.5 h-3.5 w-3.5" />
               Delete
             </Button>
@@ -233,9 +252,7 @@ export default function WorkflowDetailPage({
         </div>
         <div className="rounded-lg border border-border/60 bg-card px-4 py-3">
           <p className="text-[11px] font-medium text-muted-foreground mb-1">Total Runs</p>
-          <p className="text-[22px] font-bold tabular-nums text-foreground">
-            {workflow.runCount}
-          </p>
+          <p className="text-[22px] font-bold tabular-nums text-foreground">{workflow.runCount}</p>
         </div>
         <div className="rounded-lg border border-border/60 bg-card px-4 py-3">
           <p className="text-[11px] font-medium text-muted-foreground mb-1">Last Run</p>
@@ -244,6 +261,36 @@ export default function WorkflowDetailPage({
           </p>
         </div>
       </motion.div>
+
+      {/* Execution Limits */}
+      {(workflow.maxRunsPerDay || workflow.maxConcurrentRuns || workflow.stepTimeoutSeconds) && (
+        <motion.div variants={itemVariants} className="grid gap-3 sm:grid-cols-3">
+          {workflow.maxRunsPerDay && (
+            <div className="rounded-lg border border-border/60 bg-card px-4 py-3">
+              <p className="text-[11px] font-medium text-muted-foreground mb-1">Daily Limit</p>
+              <p className="text-[14px] font-semibold text-foreground tabular-nums">
+                {workflow.maxRunsPerDay} runs/day
+              </p>
+            </div>
+          )}
+          {workflow.maxConcurrentRuns && (
+            <div className="rounded-lg border border-border/60 bg-card px-4 py-3">
+              <p className="text-[11px] font-medium text-muted-foreground mb-1">Concurrent Limit</p>
+              <p className="text-[14px] font-semibold text-foreground tabular-nums">
+                {workflow.maxConcurrentRuns} concurrent
+              </p>
+            </div>
+          )}
+          {workflow.stepTimeoutSeconds && (
+            <div className="rounded-lg border border-border/60 bg-card px-4 py-3">
+              <p className="text-[11px] font-medium text-muted-foreground mb-1">Step Timeout</p>
+              <p className="text-[14px] font-semibold text-foreground tabular-nums">
+                {workflow.stepTimeoutSeconds}s
+              </p>
+            </div>
+          )}
+        </motion.div>
+      )}
 
       {/* Tabs */}
       <motion.div variants={itemVariants}>
@@ -313,6 +360,9 @@ export default function WorkflowDetailPage({
                       <th className="px-4 py-2 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                         Error
                       </th>
+                      <th className="px-4 py-2 text-right text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        Actions
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -322,8 +372,18 @@ export default function WorkflowDetailPage({
                       return (
                         <tr key={run.id} className="border-b border-border/30 last:border-0">
                           <td className="px-4 py-2.5">
-                            <span className={cn('flex items-center gap-1.5 text-[12px] font-medium', runCfg.cls)}>
-                              <RunIcon className={cn('h-3.5 w-3.5', run.status === 'running' && 'animate-spin')} />
+                            <span
+                              className={cn(
+                                'flex items-center gap-1.5 text-[12px] font-medium',
+                                runCfg.cls
+                              )}
+                            >
+                              <RunIcon
+                                className={cn(
+                                  'h-3.5 w-3.5',
+                                  run.status === 'running' && 'animate-spin'
+                                )}
+                              />
                               {runCfg.label}
                             </span>
                           </td>
@@ -338,6 +398,26 @@ export default function WorkflowDetailPage({
                           </td>
                           <td className="px-4 py-2.5 text-[12px] text-red-500 max-w-[200px] truncate">
                             {run.errorMessage || '--'}
+                          </td>
+                          <td className="px-4 py-2.5 text-right">
+                            {['running', 'pending_approval', 'approved'].includes(run.status) && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-6 text-[11px] text-muted-foreground hover:text-destructive"
+                                onClick={() =>
+                                  cancelRun.mutate(run.id, {
+                                    onSuccess: () => toast.success('Run canceled'),
+                                    onError: (err: any) =>
+                                      toast.error(err?.message || 'Failed to cancel'),
+                                  })
+                                }
+                                disabled={cancelRun.isPending}
+                              >
+                                <Ban className="mr-1 h-3 w-3" />
+                                Cancel
+                              </Button>
+                            )}
                           </td>
                         </tr>
                       );
@@ -355,7 +435,8 @@ export default function WorkflowDetailPage({
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this workflow?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently delete &ldquo;{workflow.name}&rdquo;. This action cannot be undone.
+              This will permanently delete &ldquo;{workflow.name}&rdquo;. This action cannot be
+              undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

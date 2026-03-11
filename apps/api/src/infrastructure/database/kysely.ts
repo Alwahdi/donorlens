@@ -165,6 +165,11 @@ export interface Database {
   // Fundraising Goals
   fundraising_goals: FundraisingGoalRow;
   goal_snapshots: GoalSnapshotRow;
+
+  // Tour System
+  tour_progress: TourProgressRow;
+  tour_events: TourEventRow;
+  setup_checklist: SetupChecklistRow;
 }
 
 export interface NotificationRow {
@@ -749,8 +754,17 @@ export interface WorkflowRow {
   trigger_config: Generated<Record<string, any>>;
   steps: Generated<any[]>;
   template_id: string | null;
+  approval_required: Generated<boolean>;
+  is_template: Generated<boolean>;
+  category: string | null;
+  success_metric: string | null;
   run_count: Generated<number>;
+  success_count: Generated<number>;
   last_run_at: Date | null;
+  max_runs_per_day: number | null;
+  max_concurrent_runs: number | null;
+  max_steps: number | null;
+  step_timeout_seconds: Generated<number | null>;
   created_by: string | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
@@ -760,7 +774,10 @@ export interface WorkflowRow {
 export interface WorkflowRunRow {
   id: Generated<string>;
   workflow_id: string;
+  organization_id: string | null;
   contact_id: string | null;
+  contact_ids: Generated<string[]>;
+  triggered_by: string | null;
   status: Generated<string>;
   current_step: Generated<number>;
   step_results: Generated<any[]>;
@@ -768,6 +785,9 @@ export interface WorkflowRunRow {
   completed_at: Date | null;
   next_step_at: Date | null;
   error_message: string | null;
+  canceled_at: Date | null;
+  canceled_by: string | null;
+  created_at: Generated<Date>;
 }
 
 export interface EmailCampaignRow {
@@ -1308,6 +1328,49 @@ export interface GoalSnapshotRow {
   ai_commentary: string | null;
   snapshot_date: string;
   created_at: Generated<Date>;
+}
+
+// ── Tour System Row Types ─────────────────────────────────────────────────────
+
+export interface TourProgressRow {
+  id: Generated<string>;
+  user_id: string;
+  organization_id: string;
+  track: Generated<string>;
+  current_step: Generated<number>;
+  completed_steps: Generated<any>;
+  skipped_steps: Generated<any>;
+  status: Generated<string>;
+  ai_plan: any | null;
+  device: string | null;
+  completed_at: Date | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface TourEventRow {
+  id: Generated<string>;
+  user_id: string;
+  organization_id: string;
+  track: string;
+  step_index: number | null;
+  step_id: string | null;
+  event_type: string;
+  metadata: Generated<Record<string, any>>;
+  device: string | null;
+  created_at: Generated<Date>;
+}
+
+export interface SetupChecklistRow {
+  id: Generated<string>;
+  organization_id: string;
+  item_key: string;
+  completed: Generated<boolean>;
+  completed_by: string | null;
+  completed_at: Date | null;
+  metadata: Generated<Record<string, any>>;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
 }
 
 // Initialize Kysely with connection pool

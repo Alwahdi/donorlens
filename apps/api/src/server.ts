@@ -52,6 +52,7 @@ import { dashboardRoutes } from './modules/dashboard/routes.js';
 import { dashboardLayoutRoutes } from './modules/dashboard-layout/routes.js';
 import { notificationRoutes } from './modules/notifications/routes.js';
 import { adminRoutes } from './modules/admin/routes.js';
+import { settingsRoutes } from './modules/admin/settings-routes.js';
 import { supportRoutes } from './modules/support/routes.js';
 import { adminSupportRoutes } from './modules/support/admin-routes.js';
 import { initSentry, Sentry } from './infrastructure/observability/sentry.js';
@@ -85,8 +86,21 @@ import { alertRoutes } from './modules/ai-intelligence/alert-routes.js';
 import { dataExplorerRoutes } from './modules/ai-intelligence/data-explorer/routes.js';
 // playbook routes removed — merged into workflow routes
 import { goalRoutes } from './modules/ai-intelligence/goals/routes.js';
+import { tourRoutes } from './modules/tour/routes.js';
+import { earlyAccessRoutes } from './modules/early-access/routes.js';
 import { complianceRoutes } from './modules/compliance/routes.js';
 import { webhookRoutes } from './modules/webhooks/routes.js';
+import { featureFlagRoutes } from './modules/admin/feature-flags-routes.js';
+import { financeRoutes } from './modules/admin/finance-routes.js';
+import { monitoringRoutes } from './modules/admin/monitoring-routes.js';
+import { userManagementRoutes } from './modules/admin/user-management-routes.js';
+import { emailTemplateRoutes } from './modules/admin/email-template-routes.js';
+import { announcementRoutes } from './modules/admin/announcement-routes.js';
+import { securityRoutes } from './modules/admin/security-routes.js';
+import { analyticsRoutes } from './modules/admin/analytics-routes.js';
+import { quotaRoutes } from './modules/admin/quota-routes.js';
+import { migrationRoutes } from './modules/admin/migration-routes.js';
+import { adminNotificationRoutes } from './modules/admin/notification-routes.js';
 
 await initSentry();
 
@@ -301,6 +315,7 @@ server.addHook(
       '/public/forms',
       '/public/matching-gifts',
       '/public/pledge-portal',
+      '/api/early-access',
     ],
   })
 );
@@ -347,8 +362,15 @@ await server.register(dashboardLayoutRoutes);
 await server.register(notificationRoutes);
 await server.register(bullBoardRoutes);
 await server.register(adminRoutes);
+await server.register(settingsRoutes);
+await server.register(featureFlagRoutes);
+await server.register(financeRoutes);
+await server.register(emailTemplateRoutes);
+await server.register(announcementRoutes);
+await server.register(securityRoutes);
 await server.register(supportRoutes);
 await server.register(adminSupportRoutes);
+await server.register(adminNotificationRoutes);
 await server.register(segmentRoutes);
 await server.register(taskRoutes);
 await server.register(insightRoutes);
@@ -377,8 +399,15 @@ await server.register(alertRoutes);
 await server.register(dataExplorerRoutes);
 // playbook routes removed — merged into workflow routes
 await server.register(goalRoutes);
+await server.register(tourRoutes);
+await server.register(earlyAccessRoutes);
 await server.register(complianceRoutes);
 await server.register(webhookRoutes);
+await server.register(monitoringRoutes);
+await server.register(userManagementRoutes);
+await server.register(analyticsRoutes);
+await server.register(quotaRoutes);
+await server.register(migrationRoutes);
 
 // Global error handler for DomainError
 server.setErrorHandler((error, request, reply) => {

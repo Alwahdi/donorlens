@@ -1,7 +1,8 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { requireTenantContext } from '../../infrastructure/auth/middleware.js';
-import { requirePermission } from '../../infrastructure/auth/middleware.js';
-import { sendOk, sendCreated } from '../../infrastructure/http/responses.js';
+import { requireAuth } from '../../infrastructure/auth/index.js';
+import { requireTenantContext } from '../../infrastructure/tenant/context.js';
+import { requirePermission } from '../../infrastructure/auth/rbac.js';
+import { sendSuccess, sendCreated } from '../../infrastructure/http/response.js';
 import { complianceService } from './service.js';
 import {
   createDataRequestSchema,
@@ -17,7 +18,7 @@ export async function complianceRoutes(server: FastifyInstance) {
     { preHandler: [requireTenantContext(), requirePermission('CONTACT_DELETE')] },
     async (request: FastifyRequest, reply) => {
       const { contactId, type } = createDataRequestSchema.parse(request.body);
-      const orgId = request.user!.organizationId!;
+      const orgId = request.tenant!.organizationId;
 
       const { request: dataRequest, data } = await complianceService.requestDataExport(
         orgId,
@@ -26,9 +27,13 @@ export async function complianceRoutes(server: FastifyInstance) {
         request.user!.id
       );
 
-      await auditLog(request, 'create', 'data_request', dataRequest.id, {
-        type: 'export',
-        contactId,
+      await auditLog.log({
+        organizationId: orgId,
+        userId: request.user!.id,
+        action: 'create',
+        resourceType: 'data_request',
+        resourceId: dataRequest.id,
+        metadata: { type: 'export', contactId },
       });
       return sendCreated(reply, { request: dataRequest, data });
     }
@@ -40,7 +45,7 @@ export async function complianceRoutes(server: FastifyInstance) {
     { preHandler: [requireTenantContext(), requirePermission('CONTACT_DELETE')] },
     async (request: FastifyRequest, reply) => {
       const { contactId } = createDataRequestSchema.parse(request.body);
-      const orgId = request.user!.organizationId!;
+      const orgId = request.tenant!.organizationId;
 
       const dataRequest = await complianceService.requestDataErasure(
         orgId,
@@ -49,9 +54,13 @@ export async function complianceRoutes(server: FastifyInstance) {
         request.user!.id
       );
 
-      await auditLog(request, 'delete', 'data_request', dataRequest.id, {
-        type: 'erasure',
-        contactId,
+      await auditLog.log({
+        organizationId: orgId,
+        userId: request.user!.id,
+        action: 'delete',
+        resourceType: 'data_request',
+        resourceId: dataRequest.id,
+        metadata: { type: 'erasure', contactId },
       });
       return sendCreated(reply, dataRequest);
     }
@@ -62,14 +71,14 @@ export async function complianceRoutes(server: FastifyInstance) {
     '/api/compliance/data-requests',
     { preHandler: [requireTenantContext(), requirePermission('CONTACT_READ')] },
     async (request: FastifyRequest, reply) => {
-      const orgId = request.user!.organizationId!;
+      const orgId = request.tenant!.organizationId;
       const query = request.query as { limit?: string; offset?: string };
       const result = await complianceService.listDataRequests(
         orgId,
         Number(query.limit) || 50,
         Number(query.offset) || 0
       );
-      return sendOk(reply, result.data, { total: result.total });
+      return sendSuccess(reply, result.data, { total: result.total });
     }
   );
 
@@ -79,9 +88,9 @@ export async function complianceRoutes(server: FastifyInstance) {
     { preHandler: [requireTenantContext(), requirePermission('CONTACT_READ')] },
     async (request: FastifyRequest, reply) => {
       const { id } = request.params as { id: string };
-      const orgId = request.user!.organizationId!;
+      const orgId = request.tenant!.organizationId;
       const result = await complianceService.getDataRequest(orgId, id);
-      return sendOk(reply, result);
+      return sendSuccess(reply, result);
     }
   );
 
@@ -91,7 +100,7 @@ export async function complianceRoutes(server: FastifyInstance) {
     { preHandler: [requireTenantContext(), requirePermission('CONTACT_UPDATE')] },
     async (request: FastifyRequest, reply) => {
       const { contactId, consentType, granted, source } = updateConsentSchema.parse(request.body);
-      const orgId = request.user!.organizationId!;
+      const orgId = request.tenant!.organizationId;
       const ip = request.ip;
 
       const result = await complianceService.updateConsent(
@@ -102,12 +111,15 @@ export async function complianceRoutes(server: FastifyInstance) {
         ip,
         source
       );
-      await auditLog(request, granted ? 'create' : 'delete', 'consent', result.id, {
-        contactId,
-        consentType,
-        granted,
+      await auditLog.log({
+        organizationId: orgId,
+        userId: request.user!.id,
+        action: granted ? 'create' : 'delete',
+        resourceType: 'consent',
+        resourceId: result.id,
+        metadata: { contactId, consentType, granted },
       });
-      return sendOk(reply, result);
+      return sendSuccess(reply, result);
     }
   );
 
@@ -116,9 +128,9 @@ export async function complianceRoutes(server: FastifyInstance) {
     { preHandler: [requireTenantContext(), requirePermission('CONTACT_READ')] },
     async (request: FastifyRequest, reply) => {
       const { contactId } = request.params as { contactId: string };
-      const orgId = request.user!.organizationId!;
+      const orgId = request.tenant!.organizationId;
       const result = await complianceService.getConsentsForContact(orgId, contactId);
-      return sendOk(reply, result);
+      return sendSuccess(reply, result);
     }
   );
 
@@ -127,9 +139,9 @@ export async function complianceRoutes(server: FastifyInstance) {
     '/api/compliance/retention-policies',
     { preHandler: [requireTenantContext(), requirePermission('ORG_MANAGE')] },
     async (request: FastifyRequest, reply) => {
-      const orgId = request.user!.organizationId!;
+      const orgId = request.tenant!.organizationId;
       const result = await complianceService.getRetentionPolicies(orgId);
-      return sendOk(reply, result);
+      return sendSuccess(reply, result);
     }
   );
 
@@ -140,7 +152,7 @@ export async function complianceRoutes(server: FastifyInstance) {
       const { entityType, retentionDays, action, enabled } = dataRetentionPolicySchema.parse(
         request.body
       );
-      const orgId = request.user!.organizationId!;
+      const orgId = request.tenant!.organizationId;
 
       const result = await complianceService.upsertRetentionPolicy(
         orgId,
@@ -149,13 +161,15 @@ export async function complianceRoutes(server: FastifyInstance) {
         action,
         enabled
       );
-      await auditLog(request, 'update', 'retention_policy', result.id, {
-        entityType,
-        retentionDays,
-        action,
-        enabled,
+      await auditLog.log({
+        organizationId: orgId,
+        userId: request.user!.id,
+        action: 'update',
+        resourceType: 'retention_policy',
+        resourceId: result.id,
+        metadata: { entityType, retentionDays, action: action, enabled },
       });
-      return sendOk(reply, result);
+      return sendSuccess(reply, result);
     }
   );
 }

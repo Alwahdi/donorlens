@@ -25,38 +25,55 @@ for (const eventName of TRIGGERABLE_EVENTS) {
       const workflows = await workflowRepository.findActiveByTriggerType('event');
 
       for (const workflow of workflows) {
-        const triggerConfig =
-          typeof workflow.triggerConfig === 'string'
-            ? JSON.parse(workflow.triggerConfig)
-            : (workflow.triggerConfig ?? workflow.trigger_config);
+        try {
+          const triggerConfig =
+            typeof workflow.triggerConfig === 'string'
+              ? JSON.parse(workflow.triggerConfig)
+              : (workflow.triggerConfig ?? workflow.trigger_config);
 
-        const configEvent = triggerConfig?.event;
-        if (configEvent !== eventName) continue;
+          const configEvent = triggerConfig?.event;
+          if (configEvent !== eventName) continue;
 
-        const contactId = payload.contactId ?? payload.contact_id;
-        if (!contactId) {
-          logger.debug({ eventName, workflowId: workflow.id }, 'Skipping workflow — no contactId in event payload');
-          continue;
+          const contactId = payload.contactId ?? payload.contact_id;
+          if (!contactId) {
+            logger.debug(
+              { eventName, workflowId: workflow.id },
+              'Skipping workflow — no contactId in event payload'
+            );
+            continue;
+          }
+
+          const orgId = workflow.organizationId ?? workflow.organization_id;
+
+          const run = await workflowRunRepository.create({
+            workflow_id: workflow.id,
+            organization_id: orgId,
+            contact_id: contactId,
+            triggered_by: payload.userId ?? payload.user_id ?? null,
+            status: 'running',
+            current_step: 0,
+            step_results: JSON.stringify([]),
+          });
+
+          await workflowRepository.incrementRunCount(workflow.id);
+
+          logger.info(
+            { workflowId: workflow.id, runId: run.id, contactId, event: eventName, orgId },
+            'Workflow triggered by event'
+          );
+
+          workflowEngine.advanceRun(run.id).catch((err: Error) => {
+            logger.error(
+              { err, runId: run.id, workflowId: workflow.id },
+              'Workflow run advancement failed'
+            );
+          });
+        } catch (err) {
+          logger.error(
+            { err, workflowId: workflow.id, eventName },
+            'Error triggering individual workflow'
+          );
         }
-
-        const run = await workflowRunRepository.create({
-          workflow_id: workflow.id,
-          contact_id: contactId,
-          status: 'running',
-          current_step: 0,
-          step_results: JSON.stringify([]),
-        });
-
-        await workflowRepository.incrementRunCount(workflow.id);
-
-        logger.info(
-          { workflowId: workflow.id, runId: run.id, contactId, event: eventName },
-          'Workflow triggered by event'
-        );
-
-        workflowEngine.advanceRun(run.id).catch((err: Error) => {
-          logger.error({ err, runId: run.id }, 'Workflow run failed');
-        });
       }
     } catch (err) {
       logger.error({ err, event: eventName }, 'Error processing workflow triggers');

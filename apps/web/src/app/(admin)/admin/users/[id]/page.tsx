@@ -18,6 +18,7 @@ import {
   ShieldOff,
   UserX,
   UserCheck,
+  UserCog,
   Mail,
   Calendar,
   Clock,
@@ -25,7 +26,12 @@ import {
 import { AgentDots } from '@/components/ui/agent-loader';
 import { containerVariants, itemVariants } from '@/lib/motion';
 import { formatRelativeDate } from '@/lib/format';
-import { useAdminUser, useAdminAuditLogs, adminKeys } from '@/hooks/useAdminQuery';
+import {
+  useAdminUser,
+  useAdminAuditLogs,
+  adminKeys,
+  useImpersonateUser,
+} from '@/hooks/useAdminQuery';
 import { adminApi } from '@/api/admin';
 
 export default function AdminUserDetailPage() {
@@ -75,6 +81,8 @@ export default function AdminUserDetailPage() {
     onError: (err: Error) => toast.error(err.message),
   });
 
+  const impersonate = useImpersonateUser();
+
   if (isLoading) {
     return (
       <div className="space-y-6">
@@ -93,7 +101,12 @@ export default function AdminUserDetailPage() {
       <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
         <User className="mb-3 h-8 w-8" />
         <p className="text-sm">User not found</p>
-        <Button variant="outline" size="sm" className="mt-4" onClick={() => router.push('/admin/users')}>
+        <Button
+          variant="outline"
+          size="sm"
+          className="mt-4"
+          onClick={() => router.push('/admin/users')}
+        >
           Back to Users
         </Button>
       </div>
@@ -128,7 +141,10 @@ export default function AdminUserDetailPage() {
                 {user.email}
               </h1>
               {user.isPlatformAdmin && (
-                <Badge variant="outline" className="border-amber-500/30 bg-amber-500/10 text-amber-600 text-[10px] px-1.5 py-0">
+                <Badge
+                  variant="outline"
+                  className="border-amber-500/30 bg-amber-500/10 text-amber-600 text-[10px] px-1.5 py-0"
+                >
                   Platform Admin
                 </Badge>
               )}
@@ -153,12 +169,7 @@ export default function AdminUserDetailPage() {
           icon={Clock}
           delay={0.12}
         />
-        <StatCard
-          title="Organizations"
-          value={orgs.length}
-          icon={Building2}
-          delay={0.18}
-        />
+        <StatCard title="Organizations" value={orgs.length} icon={Building2} delay={0.18} />
       </motion.div>
 
       <motion.div variants={itemVariants} className="grid gap-3 lg:grid-cols-2">
@@ -172,40 +183,73 @@ export default function AdminUserDetailPage() {
           </CardHeader>
           <CardContent className="pt-0">
             <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => impersonate.mutate(params.id)}
+                disabled={impersonate.isPending}
+              >
+                {impersonate.isPending ? (
+                  <AgentDots size="sm" />
+                ) : (
+                  <UserCog className="mr-1.5 h-3.5 w-3.5" />
+                )}
+                Impersonate
+              </Button>
               {user.isPlatformAdmin ? (
                 <Button
-                  variant="outline" size="sm"
+                  variant="outline"
+                  size="sm"
                   onClick={() => revokeAdmin.mutate()}
                   disabled={revokeAdmin.isPending}
                 >
-                  {revokeAdmin.isPending ? <AgentDots size="sm" /> : <ShieldOff className="mr-1.5 h-3.5 w-3.5" />}
+                  {revokeAdmin.isPending ? (
+                    <AgentDots size="sm" />
+                  ) : (
+                    <ShieldOff className="mr-1.5 h-3.5 w-3.5" />
+                  )}
                   Revoke Admin
                 </Button>
               ) : (
                 <Button
-                  variant="outline" size="sm"
+                  variant="outline"
+                  size="sm"
                   onClick={() => grantAdmin.mutate()}
                   disabled={grantAdmin.isPending}
                 >
-                  {grantAdmin.isPending ? <AgentDots size="sm" /> : <Shield className="mr-1.5 h-3.5 w-3.5" />}
+                  {grantAdmin.isPending ? (
+                    <AgentDots size="sm" />
+                  ) : (
+                    <Shield className="mr-1.5 h-3.5 w-3.5" />
+                  )}
                   Grant Admin
                 </Button>
               )}
               <Button
-                variant="outline" size="sm"
+                variant="outline"
+                size="sm"
                 className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                 onClick={() => disableUser.mutate()}
                 disabled={disableUser.isPending}
               >
-                {disableUser.isPending ? <AgentDots size="sm" /> : <UserX className="mr-1.5 h-3.5 w-3.5" />}
+                {disableUser.isPending ? (
+                  <AgentDots size="sm" />
+                ) : (
+                  <UserX className="mr-1.5 h-3.5 w-3.5" />
+                )}
                 Disable User
               </Button>
               <Button
-                variant="outline" size="sm"
+                variant="outline"
+                size="sm"
                 onClick={() => enableUser.mutate()}
                 disabled={enableUser.isPending}
               >
-                {enableUser.isPending ? <AgentDots size="sm" /> : <UserCheck className="mr-1.5 h-3.5 w-3.5" />}
+                {enableUser.isPending ? (
+                  <AgentDots size="sm" />
+                ) : (
+                  <UserCheck className="mr-1.5 h-3.5 w-3.5" />
+                )}
                 Enable User
               </Button>
             </div>
@@ -222,29 +266,35 @@ export default function AdminUserDetailPage() {
           </CardHeader>
           <CardContent className="p-0 pt-0">
             <DataTable
-              columns={[
-                {
-                  accessorKey: 'name',
-                  header: 'Organization',
-                  cell: ({ row }: any) => (
-                    <span className="text-[13px] text-foreground">{row.original.name}</span>
-                  ),
-                },
-                {
-                  accessorKey: 'role',
-                  header: 'Role',
-                  cell: ({ row }: any) => (
-                    <Badge variant="secondary" size="sm">{row.original.role}</Badge>
-                  ),
-                },
-              ] as ColumnDef<any>[]}
+              columns={
+                [
+                  {
+                    accessorKey: 'name',
+                    header: 'Organization',
+                    cell: ({ row }: any) => (
+                      <span className="text-[13px] text-foreground">{row.original.name}</span>
+                    ),
+                  },
+                  {
+                    accessorKey: 'role',
+                    header: 'Role',
+                    cell: ({ row }: any) => (
+                      <Badge variant="secondary" size="sm">
+                        {row.original.role}
+                      </Badge>
+                    ),
+                  },
+                ] as ColumnDef<any>[]
+              }
               data={orgs}
               globalFilter={orgFilter}
               onGlobalFilterChange={setOrgFilter}
               onRowClick={(row: any) => router.push(`/admin/organizations/${row.id}`)}
               pagination={{ pageIndex: 0, pageSize: 10, pageSizeOptions: [10, 20] }}
               emptyState={
-                <p className="py-6 text-center text-[12px] text-muted-foreground">No organization memberships</p>
+                <p className="py-6 text-center text-[12px] text-muted-foreground">
+                  No organization memberships
+                </p>
               }
               density="normal"
             />
@@ -261,31 +311,35 @@ export default function AdminUserDetailPage() {
             </CardHeader>
             <CardContent className="p-0 pt-0">
               <DataTable
-                columns={[
-                  {
-                    accessorKey: 'action',
-                    header: 'Action',
-                    cell: ({ row }: any) => (
-                      <span className="text-[12px] text-foreground">{row.original.action}</span>
-                    ),
-                  },
-                  {
-                    accessorKey: 'admin_email',
-                    header: 'Admin',
-                    cell: ({ row }: any) => (
-                      <span className="text-[12px] text-muted-foreground">{row.original.admin_email}</span>
-                    ),
-                  },
-                  {
-                    accessorKey: 'created_at',
-                    header: 'Date',
-                    cell: ({ row }: any) => (
-                      <span className="text-[12px] text-muted-foreground">
-                        {formatRelativeDate(row.original.created_at)}
-                      </span>
-                    ),
-                  },
-                ] as ColumnDef<any>[]}
+                columns={
+                  [
+                    {
+                      accessorKey: 'action',
+                      header: 'Action',
+                      cell: ({ row }: any) => (
+                        <span className="text-[12px] text-foreground">{row.original.action}</span>
+                      ),
+                    },
+                    {
+                      accessorKey: 'admin_email',
+                      header: 'Admin',
+                      cell: ({ row }: any) => (
+                        <span className="text-[12px] text-muted-foreground">
+                          {row.original.admin_email}
+                        </span>
+                      ),
+                    },
+                    {
+                      accessorKey: 'created_at',
+                      header: 'Date',
+                      cell: ({ row }: any) => (
+                        <span className="text-[12px] text-muted-foreground">
+                          {formatRelativeDate(row.original.created_at)}
+                        </span>
+                      ),
+                    },
+                  ] as ColumnDef<any>[]
+                }
                 data={auditLogs}
                 globalFilter={activityFilter}
                 onGlobalFilterChange={setActivityFilter}

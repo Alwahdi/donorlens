@@ -5,10 +5,7 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterAll } from 'vitest';
 import { FastifyInstance } from 'fastify';
 import { createTestToken, createExpiredToken } from '../helpers/auth.helper.js';
-import {
-  NotFoundError,
-  BadRequestError,
-} from '../../src/infrastructure/errors/index.js';
+import { NotFoundError, BadRequestError } from '../../src/infrastructure/errors/index.js';
 
 vi.mock('../../src/modules/workflows/service.js', () => ({
   workflowService: {
@@ -53,7 +50,7 @@ const mockService = workflowService as Record<string, ReturnType<typeof vi.fn>>;
 const ORG_ID = 'test-org-id';
 const WORKFLOW_ID = 'workflow-uuid-123';
 const RUN_ID = 'run-uuid-456';
-const CONTACT_ID = 'contact-uuid-789';
+const CONTACT_ID = '00000000-0000-4000-a000-000000000789';
 
 const mockWorkflow = {
   id: WORKFLOW_ID,

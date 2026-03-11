@@ -69,7 +69,7 @@ const TOUR_STEPS: TourStep[] = [
 
 const STORAGE_KEY = 'dl-product-tour-completed';
 
-export function ProductTour() {
+export function ProductTour({ sidebarCollapsed = false }: { sidebarCollapsed?: boolean }) {
   const [active, setActive] = useState(false);
   const [step, setStep] = useState(0);
   const [targetRect, setTargetRect] = useState<DOMRect | null>(null);
@@ -145,7 +145,10 @@ export function ProductTour() {
           setStep(0);
           setActive(true);
         }}
-        className="fixed bottom-20 right-4 z-50 flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-lg hover:bg-primary/90 transition-colors md:bottom-4"
+        className={cn(
+          'fixed bottom-20 left-4 z-50 flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-lg hover:bg-primary/90 transition-all duration-200 md:bottom-4',
+          sidebarCollapsed ? 'md:left-[64px]' : 'md:left-[232px]'
+        )}
         title="Start product tour"
       >
         <Sparkles className="h-4 w-4" />

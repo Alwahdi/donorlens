@@ -24,6 +24,11 @@ vi.mock('../repositories/workflow-run.repository.js', () => ({
     markCompleted: vi.fn(),
     markFailed: vi.fn(),
     setNextStepAt: vi.fn(),
+    countRunsToday: vi.fn(),
+    countActiveRuns: vi.fn(),
+    cancelRun: vi.fn(),
+    findPendingApproval: vi.fn(),
+    updateStatus: vi.fn(),
   },
   WorkflowRunRepository: class {},
 }));
@@ -36,9 +41,7 @@ vi.mock('../engine.js', () => ({
 }));
 
 vi.mock('../templates.js', () => ({
-  workflowTemplates: [
-    { id: 'welcome-series', name: 'Welcome Series', category: 'engagement' },
-  ],
+  workflowTemplates: [{ id: 'welcome-series', name: 'Welcome Series', category: 'engagement' }],
 }));
 
 vi.mock('../../../infrastructure/cache/redis.js', () => ({
@@ -54,6 +57,10 @@ vi.mock('../../../infrastructure/cache/redis.js', () => ({
 
 vi.mock('../../../infrastructure/events/bus.js', () => ({
   eventBus: { publish: vi.fn() },
+}));
+
+vi.mock('../../../infrastructure/observability/logger.js', () => ({
+  logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
 import { workflowRepository } from '../repositories/workflow.repository.js';
@@ -204,7 +211,10 @@ describe('WorkflowService', () => {
       mockCache.deletePattern.mockResolvedValue(undefined);
 
       const result = await service.updateWorkflow(
-        ORG_ID, WORKFLOW_ID, { name: 'New Name' } as any, USER_ID
+        ORG_ID,
+        WORKFLOW_ID,
+        { name: 'New Name' } as any,
+        USER_ID
       );
 
       expect(result.name).toBe('New Name');
@@ -256,7 +266,9 @@ describe('WorkflowService', () => {
       mockRepo.findById.mockResolvedValueOnce(mockWorkflow);
       mockRepo.softDelete.mockResolvedValueOnce(false);
 
-      await expect(service.deleteWorkflow(ORG_ID, WORKFLOW_ID, USER_ID)).rejects.toThrow(NotFoundError);
+      await expect(service.deleteWorkflow(ORG_ID, WORKFLOW_ID, USER_ID)).rejects.toThrow(
+        NotFoundError
+      );
     });
   });
 
@@ -287,9 +299,9 @@ describe('WorkflowService', () => {
     it('throws BadRequestError for archived workflow', async () => {
       mockRepo.findById.mockResolvedValueOnce({ ...mockWorkflow, status: 'archived' });
 
-      await expect(
-        service.activateWorkflow(ORG_ID, WORKFLOW_ID, USER_ID)
-      ).rejects.toThrow(BadRequestError);
+      await expect(service.activateWorkflow(ORG_ID, WORKFLOW_ID, USER_ID)).rejects.toThrow(
+        BadRequestError
+      );
     });
   });
 
@@ -311,9 +323,9 @@ describe('WorkflowService', () => {
     it('throws BadRequestError if workflow is not active', async () => {
       mockRepo.findById.mockResolvedValueOnce(mockWorkflow); // status: 'draft'
 
-      await expect(
-        service.pauseWorkflow(ORG_ID, WORKFLOW_ID, USER_ID)
-      ).rejects.toThrow(BadRequestError);
+      await expect(service.pauseWorkflow(ORG_ID, WORKFLOW_ID, USER_ID)).rejects.toThrow(
+        BadRequestError
+      );
     });
   });
 
@@ -369,6 +381,131 @@ describe('WorkflowService', () => {
       expect(Array.isArray(templates)).toBe(true);
       expect(templates).toHaveLength(1);
       expect(templates[0].id).toBe('welcome-series');
+    });
+  });
+
+  describe('triggerWorkflow — execution limits', () => {
+    it('rejects when daily limit is reached', async () => {
+      const activeWorkflow = { ...mockWorkflow, status: 'active', maxRunsPerDay: 5 };
+      mockRepo.findById.mockResolvedValueOnce(activeWorkflow);
+      mockRunRepo.countRunsToday.mockResolvedValueOnce(5);
+
+      await expect(
+        service.triggerWorkflow(ORG_ID, WORKFLOW_ID, CONTACT_ID, USER_ID)
+      ).rejects.toMatchObject({ code: 'WORKFLOW_DAILY_LIMIT' });
+    });
+
+    it('rejects when concurrent limit is reached', async () => {
+      const activeWorkflow = { ...mockWorkflow, status: 'active', maxConcurrentRuns: 3 };
+      mockRepo.findById.mockResolvedValueOnce(activeWorkflow);
+      mockRunRepo.countActiveRuns.mockResolvedValueOnce(3);
+
+      await expect(
+        service.triggerWorkflow(ORG_ID, WORKFLOW_ID, CONTACT_ID, USER_ID)
+      ).rejects.toMatchObject({ code: 'WORKFLOW_CONCURRENT_LIMIT' });
+    });
+
+    it('passes contact_ids as array, not JSON string', async () => {
+      const activeWorkflow = { ...mockWorkflow, status: 'active' };
+      mockRepo.findById.mockResolvedValueOnce(activeWorkflow);
+      mockRunRepo.create.mockResolvedValueOnce(mockRun);
+      mockRepo.incrementRunCount.mockResolvedValueOnce(undefined);
+      mockBus.publish.mockResolvedValueOnce(undefined);
+      mockCache.deletePattern.mockResolvedValue(undefined);
+
+      const contactIds = ['c1', 'c2', 'c3'];
+      await service.triggerWorkflow(ORG_ID, WORKFLOW_ID, CONTACT_ID, USER_ID, { contactIds });
+
+      expect(mockRunRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          contact_ids: contactIds,
+          organization_id: ORG_ID,
+        })
+      );
+    });
+  });
+
+  describe('cancelRun', () => {
+    it('cancels a running run', async () => {
+      const run = { ...mockRun, organizationId: ORG_ID, status: 'running' };
+      mockRunRepo.findById.mockResolvedValueOnce(run);
+      mockRunRepo.cancelRun.mockResolvedValueOnce({ ...run, status: 'canceled' });
+
+      const result = await service.cancelRun(ORG_ID, RUN_ID, USER_ID);
+      expect(result.status).toBe('canceled');
+      expect(mockRunRepo.cancelRun).toHaveBeenCalledWith(RUN_ID, USER_ID);
+    });
+
+    it('throws NotFoundError for wrong org', async () => {
+      const run = { ...mockRun, organizationId: 'other-org', status: 'running' };
+      mockRunRepo.findById.mockResolvedValueOnce(run);
+
+      await expect(service.cancelRun(ORG_ID, RUN_ID, USER_ID)).rejects.toThrow(NotFoundError);
+    });
+
+    it('throws BadRequestError for completed run', async () => {
+      const run = { ...mockRun, organizationId: ORG_ID, status: 'completed' };
+      mockRunRepo.findById.mockResolvedValueOnce(run);
+
+      await expect(service.cancelRun(ORG_ID, RUN_ID, USER_ID)).rejects.toThrow(BadRequestError);
+    });
+
+    it('throws NotFoundError for missing run', async () => {
+      mockRunRepo.findById.mockResolvedValueOnce(null);
+
+      await expect(service.cancelRun(ORG_ID, RUN_ID, USER_ID)).rejects.toThrow(NotFoundError);
+    });
+  });
+
+  describe('duplicateWorkflow', () => {
+    it('creates a draft copy with "(copy)" suffix', async () => {
+      const original = {
+        ...mockWorkflow,
+        triggerType: 'event',
+        triggerConfig: { event: 'donation.created' },
+        steps: [{ id: 's1', type: 'send_email', label: 'Send', config: {} }],
+        category: 'engagement',
+        maxRunsPerDay: 100,
+      };
+      mockRepo.findById.mockResolvedValueOnce(original);
+      const dup = { ...original, id: 'wf-copy', name: 'Welcome Series (copy)', status: 'draft' };
+      mockRepo.create.mockResolvedValueOnce(dup);
+      mockCache.deletePattern.mockResolvedValue(undefined);
+
+      const result = await service.duplicateWorkflow(ORG_ID, WORKFLOW_ID, USER_ID);
+
+      expect(result.name).toBe('Welcome Series (copy)');
+      expect(result.status).toBe('draft');
+      expect(mockRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'Welcome Series (copy)',
+          status: 'draft',
+          organization_id: ORG_ID,
+        }),
+        USER_ID
+      );
+    });
+  });
+
+  describe('getRun', () => {
+    it('returns run for correct org', async () => {
+      const run = { ...mockRun, organizationId: ORG_ID };
+      mockRunRepo.findById.mockResolvedValueOnce(run);
+
+      const result = await service.getRun(ORG_ID, RUN_ID);
+      expect(result.id).toBe(RUN_ID);
+    });
+
+    it('throws NotFoundError for wrong org', async () => {
+      mockRunRepo.findById.mockResolvedValueOnce({ ...mockRun, organizationId: 'other-org' });
+
+      await expect(service.getRun(ORG_ID, RUN_ID)).rejects.toThrow(NotFoundError);
+    });
+
+    it('throws NotFoundError for missing run', async () => {
+      mockRunRepo.findById.mockResolvedValueOnce(null);
+
+      await expect(service.getRun(ORG_ID, RUN_ID)).rejects.toThrow(NotFoundError);
     });
   });
 });
