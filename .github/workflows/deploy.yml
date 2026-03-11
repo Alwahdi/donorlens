@@ -2,7 +2,7 @@ name: Deploy
 
 on:
   push:
-    branches: [main, v2-streams]
+    branches: [main, develop]
   workflow_dispatch:
     inputs:
       confirm:
