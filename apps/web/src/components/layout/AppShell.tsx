@@ -2,10 +2,13 @@
 
 import type { ReactNode } from 'react';
 import { useState, useCallback, useEffect } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Menu, X } from 'lucide-react';
+import { usePathname } from 'next/navigation';
 import { CommandSidebar } from './CommandSidebar';
 import { DashboardHeader } from '../dashboard/DashboardHeader';
 import { TabBar } from './TabBar';
+import { MobileBottomNav } from './MobileBottomNav';
+import { ProductTour } from '../onboarding/ProductTour';
 import { TabsProvider } from '@/providers/TabsProvider';
 import { StreamPanelProvider } from '@/providers/StreamPanelProvider';
 import { StreamOrb } from '@/components/streams/StreamOrb';
@@ -22,6 +25,8 @@ interface AppShellProps {
 
 export function AppShell({ children, verificationBanner }: AppShellProps) {
   const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const pathname = usePathname();
 
   useEffect(() => {
     try {
@@ -29,6 +34,11 @@ export function AppShell({ children, verificationBanner }: AppShellProps) {
       if (stored === 'true') setCollapsed(true);
     } catch {}
   }, []);
+
+  // Close mobile sidebar on navigation
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [pathname]);
 
   const toggle = useCallback(() => {
     setCollapsed((prev) => {
@@ -56,16 +66,44 @@ export function AppShell({ children, verificationBanner }: AppShellProps) {
           <div className="dot-grid-bg" aria-hidden="true" />
 
           {/* Header — glass layer above dot grid */}
-          <div className="relative z-30">
-            <DashboardHeader />
+          <div className="relative z-30 flex items-center">
+            {/* Mobile hamburger */}
+            <button
+              onClick={() => setMobileOpen((p) => !p)}
+              className="ml-3 flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent md:hidden"
+              aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
+            >
+              {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
+            <div className="flex-1">
+              <DashboardHeader />
+            </div>
           </div>
 
           <div className="relative z-10 flex min-h-0 flex-1 overflow-hidden">
-            {/* Sidebar wrapper */}
-            <div className="relative flex-shrink-0">
-              <CommandSidebar collapsed={collapsed} onToggle={toggle} />
+            {/* Mobile sidebar overlay */}
+            {mobileOpen && (
+              <div
+                className="fixed inset-0 z-40 bg-black/50 md:hidden"
+                onClick={() => setMobileOpen(false)}
+              />
+            )}
 
-              {/* Edge toggle button */}
+            {/* Sidebar wrapper — hidden on mobile unless open */}
+            <div
+              className={cn(
+                'relative flex-shrink-0',
+                'max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-50 max-md:pt-12',
+                'max-md:transition-transform max-md:duration-200',
+                mobileOpen ? 'max-md:translate-x-0' : 'max-md:-translate-x-full'
+              )}
+            >
+              <CommandSidebar collapsed={false} onToggle={toggle} />
+            </div>
+
+            {/* Desktop sidebar toggle — hidden on mobile */}
+            <div className="relative hidden flex-shrink-0 md:block">
+              <CommandSidebar collapsed={collapsed} onToggle={toggle} />
               <button
                 onClick={toggle}
                 aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
@@ -88,19 +126,28 @@ export function AppShell({ children, verificationBanner }: AppShellProps) {
 
             {/* Content area — transparent so dot grid shows through */}
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-              <TabBar />
+              <div className="hidden md:block">
+                <TabBar />
+              </div>
               {/* Verification banner rendered here when org is unverified */}
               {verificationBanner}
               <main
                 id="main-content"
                 className="min-h-0 flex-1 overflow-y-auto bg-transparent scrollbar-thin"
               >
-                <div className="mx-auto max-w-[1680px] px-5 py-5 lg:px-7">
+                <div className="mx-auto max-w-[1680px] px-4 py-4 sm:px-5 sm:py-5 lg:px-7">
                   <ErrorBoundary onError={reportError}>{children}</ErrorBoundary>
                 </div>
               </main>
             </div>
           </div>
+
+          {/* Mobile bottom navigation */}
+          <MobileBottomNav />
+
+          {/* Product tour for new users */}
+          <ProductTour />
+
           {/* Stream — fixed-positioned orb + panel */}
           <StreamOrb />
         </div>

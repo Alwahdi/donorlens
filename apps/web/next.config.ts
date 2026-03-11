@@ -1,5 +1,10 @@
 import type { NextConfig } from 'next';
 import { withSentryConfig } from '@sentry/nextjs';
+import bundleAnalyzer from '@next/bundle-analyzer';
+
+const withBundleAnalyzer = bundleAnalyzer({
+  enabled: process.env.ANALYZE === 'true',
+});
 
 const config: NextConfig = {
   reactStrictMode: true,
@@ -16,7 +21,7 @@ const config: NextConfig = {
   },
 };
 
-export default withSentryConfig(config, {
+export default withSentryConfig(withBundleAnalyzer(config), {
   org: process.env.SENTRY_ORG || 'donorlens',
   project: process.env.SENTRY_PROJECT || 'donorlens-web',
   silent: !process.env.CI,

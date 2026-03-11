@@ -41,6 +41,7 @@ interface NavItem {
   label: string;
   href: string;
   icon: React.ElementType;
+  tour?: string;
 }
 
 interface NavGroup {
@@ -56,13 +57,13 @@ function isGroup(entry: NavEntry): entry is NavGroup {
 }
 
 const MAIN_NAV: NavEntry[] = [
-  { label: 'Donix', href: '/dashboard/streams', icon: Sparkles },
-  { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
+  { label: 'Donix', href: '/dashboard/streams', icon: Sparkles, tour: 'donix' },
+  { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, tour: 'dashboard' },
   {
     label: 'Donors',
     icon: Users,
     children: [
-      { label: 'All Donors', href: '/dashboard/donors', icon: Users },
+      { label: 'All Donors', href: '/dashboard/donors', icon: Users, tour: 'donors' },
       { label: 'Segments', href: '/dashboard/segments', icon: Layers2 },
     ],
   },
@@ -70,9 +71,9 @@ const MAIN_NAV: NavEntry[] = [
     label: 'Fundraising',
     icon: HandCoins,
     children: [
-      { label: 'Donations', href: '/dashboard/donations', icon: CreditCard },
+      { label: 'Donations', href: '/dashboard/donations', icon: CreditCard, tour: 'donations' },
       { label: 'Pledges', href: '/dashboard/pledges', icon: HandCoins },
-      { label: 'Campaigns', href: '/dashboard/campaigns', icon: Megaphone },
+      { label: 'Campaigns', href: '/dashboard/campaigns', icon: Megaphone, tour: 'campaigns' },
       { label: 'Goals', href: '/dashboard/goals', icon: Target },
     ],
   },
@@ -80,13 +81,18 @@ const MAIN_NAV: NavEntry[] = [
     label: 'Engage',
     icon: Send,
     children: [
-      { label: 'Communications', href: '/dashboard/communications', icon: Mail },
+      {
+        label: 'Communications',
+        href: '/dashboard/communications',
+        icon: Mail,
+        tour: 'communications',
+      },
       { label: 'Events', href: '/dashboard/events', icon: Calendar },
       { label: 'Forms', href: '/dashboard/forms', icon: FileText },
       { label: 'Automations', href: '/dashboard/automations', icon: Workflow },
     ],
   },
-  { label: 'Reports', href: '/dashboard/reports', icon: BarChart3 },
+  { label: 'Reports', href: '/dashboard/reports', icon: BarChart3, tour: 'reports' },
   { label: 'AI Analytics', href: '/dashboard/ai-analytics', icon: Sparkles },
   { label: 'Data Explorer', href: '/dashboard/data-explorer', icon: Database },
   { label: 'Command Center', href: '/dashboard/command-center', icon: Terminal },
@@ -186,6 +192,7 @@ export function CommandSidebar({ collapsed, onToggle }: CommandSidebarProps) {
     const el = (
       <Link
         href={item.href}
+        data-tour={item.tour}
         className={cn(
           'group relative flex items-center rounded-lg text-[13px] font-medium transition-all duration-100',
           collapsed ? 'h-9 w-9 justify-center' : 'h-8 gap-2.5 px-2.5',

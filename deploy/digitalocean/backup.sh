@@ -46,6 +46,12 @@ find "$BACKUP_DIR/daily" -name "*.sql.gz" -mtime +7 -delete 2>/dev/null || true
 find "$BACKUP_DIR/weekly" -name "*.sql.gz" -mtime +28 -delete 2>/dev/null || true
 rm -f "$BACKUP_FILE"
 
+# ---- Redis backup (trigger BGSAVE and copy RDB) ----------------------------
+log "Backing up Redis..."
+docker compose -f "$COMPOSE_FILE" exec -T redis redis-cli BGSAVE >/dev/null 2>&1 || true
+sleep 2
+docker compose -f "$COMPOSE_FILE" cp redis:/data/dump.rdb "$BACKUP_DIR/daily/redis_${DATE}.rdb" 2>/dev/null || log "Redis backup skipped (no dump.rdb)"
+
 # ---- Optional: Upload to DO Spaces ------------------------------------------
 if [ -n "${DO_SPACES_BUCKET:-}" ] && command -v aws &>/dev/null; then
   SPACES_ENDPOINT="${DO_SPACES_ENDPOINT:-https://nyc3.digitaloceanspaces.com}"

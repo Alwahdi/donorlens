@@ -2,6 +2,18 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Mobile safe area for bottom nav */
+.safe-area-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Add bottom padding on mobile to account for fixed bottom nav */
+@media (max-width: 767px) {
+  #main-content {
+    padding-bottom: 4.5rem;
+  }
+}
+
 /* Tippy.js — transparent wrapper so our React component handles all styling */
 .tippy-box {
   background: transparent !important;

@@ -5,6 +5,41 @@ import { verifyTokenAsync, mapPayloadToUser } from '../infrastructure/auth/jwt.j
 
 let io: Server | null = null;
 
+// ── Presence tracking ─────────────────────────────────────────────
+interface PresenceEntry {
+  userId: string;
+  userName: string;
+  entityType: string;
+  entityId: string;
+  joinedAt: number;
+}
+
+// orgId → Map<socketId, PresenceEntry>
+const presenceByOrg = new Map<string, Map<string, PresenceEntry>>();
+
+function getOrgPresence(orgId: string): Map<string, PresenceEntry> {
+  let map = presenceByOrg.get(orgId);
+  if (!map) {
+    map = new Map();
+    presenceByOrg.set(orgId, map);
+  }
+  return map;
+}
+
+function broadcastPresence(orgId: string) {
+  if (!io) return;
+  const map = getOrgPresence(orgId);
+  const viewers: Record<string, { userId: string; userName: string }[]> = {};
+
+  for (const entry of map.values()) {
+    const key = `${entry.entityType}:${entry.entityId}`;
+    if (!viewers[key]) viewers[key] = [];
+    viewers[key].push({ userId: entry.userId, userName: entry.userName });
+  }
+
+  io.to(`org:${orgId}`).emit('presence:update', viewers);
+}
+
 // Reuse the same origins the HTTP server trusts
 function getAllowedOrigins(): string[] {
   const env = process.env;
@@ -87,7 +122,38 @@ export async function initSocketIO(fastify: FastifyInstance) {
       logger.info({ socketId: socket.id, orgId }, 'Client left org room');
     });
 
+    // ── Presence: "I'm viewing this entity" ───────────────────────
+    socket.on('presence:view', (data: { entityType: string; entityId: string }) => {
+      const orgId = user?.organizationId;
+      if (!orgId || !data.entityType || !data.entityId) return;
+
+      const map = getOrgPresence(orgId);
+      map.set(socket.id, {
+        userId: user.id,
+        userName: user.name || user.email || 'Unknown',
+        entityType: data.entityType,
+        entityId: data.entityId,
+        joinedAt: Date.now(),
+      });
+      broadcastPresence(orgId);
+    });
+
+    socket.on('presence:leave', () => {
+      const orgId = user?.organizationId;
+      if (!orgId) return;
+      const map = getOrgPresence(orgId);
+      map.delete(socket.id);
+      broadcastPresence(orgId);
+    });
+
     socket.on('disconnect', () => {
+      // Clean up presence on disconnect
+      const orgId = user?.organizationId;
+      if (orgId) {
+        const map = getOrgPresence(orgId);
+        map.delete(socket.id);
+        broadcastPresence(orgId);
+      }
       logger.info({ socketId: socket.id }, 'Client disconnected');
     });
   });
@@ -119,4 +185,47 @@ export function emitToAll(event: string, data: unknown) {
   if (io) {
     io.emit(event, data);
   }
+}
+
+export interface ActivityEvent {
+  type: 'donation' | 'contact' | 'campaign' | 'event' | 'task' | 'workflow' | 'form' | 'import';
+  action: 'created' | 'updated' | 'deleted';
+  entityId: string;
+  summary: string;
+  userId: string;
+  userName: string;
+  timestamp: string;
+}
+
+export function emitActivity(orgId: string, activity: ActivityEvent) {
+  if (io) {
+    io.to(`org:${orgId}`).emit('activity:new', activity);
+  }
+}
+
+export function emitEntityChange(
+  orgId: string,
+  entityType: string,
+  entityId: string,
+  action: 'created' | 'updated' | 'deleted'
+) {
+  if (io) {
+    io.to(`org:${orgId}`).emit('entity:change', {
+      entityType,
+      entityId,
+      action,
+      timestamp: new Date().toISOString(),
+    });
+  }
+}
+
+export function getPresenceForEntity(orgId: string, entityType: string, entityId: string) {
+  const map = getOrgPresence(orgId);
+  const viewers: { userId: string; userName: string }[] = [];
+  for (const entry of map.values()) {
+    if (entry.entityType === entityType && entry.entityId === entityId) {
+      viewers.push({ userId: entry.userId, userName: entry.userName });
+    }
+  }
+  return viewers;
 }

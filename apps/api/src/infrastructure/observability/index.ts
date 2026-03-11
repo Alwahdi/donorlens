@@ -18,6 +18,29 @@ export {
   type LogLevel,
 } from './logger.js';
 
+// Metrics
+export {
+  httpRequestDuration,
+  httpRequestsTotal,
+  httpActiveConnections,
+  dbPoolTotal,
+  dbPoolIdle,
+  dbPoolWaiting,
+  cacheHits,
+  cacheMisses,
+  jobsProcessed,
+  jobsActive,
+  jobsWaiting,
+  stripeWebhookLatency,
+  stripeWebhooksTotal,
+  aiTokensUsed,
+  aiRequestDuration,
+  emailsSent,
+  registerMetricsHooks,
+  startPoolMetricsCollection,
+  metricsHandler,
+} from './metrics.js';
+
 // Context
 export {
   createContext,

@@ -1,4 +1,9 @@
 import { shutdownTracing } from './infrastructure/observability/tracing.js';
+import {
+  registerMetricsHooks,
+  startPoolMetricsCollection,
+  metricsHandler,
+} from './infrastructure/observability/metrics.js';
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import compress from '@fastify/compress';
@@ -80,6 +85,8 @@ import { alertRoutes } from './modules/ai-intelligence/alert-routes.js';
 import { dataExplorerRoutes } from './modules/ai-intelligence/data-explorer/routes.js';
 // playbook routes removed — merged into workflow routes
 import { goalRoutes } from './modules/ai-intelligence/goals/routes.js';
+import { complianceRoutes } from './modules/compliance/routes.js';
+import { webhookRoutes } from './modules/webhooks/routes.js';
 
 await initSentry();
 
@@ -275,6 +282,8 @@ server.addHook(
     publicPaths: [
       '/health/live',
       '/health/ready',
+      '/health/deep',
+      '/metrics',
       '/docs',
       '/swagger',
       '/api/auth/register',
@@ -299,6 +308,17 @@ server.addHook(
 // CSRF protection (double-submit cookie pattern)
 // Excluded paths (webhooks, public routes, auth login/register) are handled internally
 server.addHook('onRequest', createCsrfMiddleware());
+
+// CDN-friendly cache headers for public routes
+server.addHook('onSend', async (request, reply) => {
+  if (request.url.startsWith('/public/')) {
+    reply.header('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=600');
+    reply.header('Vary', 'Accept-Encoding');
+  }
+});
+
+// Prometheus metrics hooks (request duration, active connections, etc.)
+registerMetricsHooks(server);
 
 // Register routes
 await server.register(authRoutes);
@@ -357,6 +377,8 @@ await server.register(alertRoutes);
 await server.register(dataExplorerRoutes);
 // playbook routes removed — merged into workflow routes
 await server.register(goalRoutes);
+await server.register(complianceRoutes);
+await server.register(webhookRoutes);
 
 // Global error handler for DomainError
 server.setErrorHandler((error, request, reply) => {
@@ -451,21 +473,45 @@ server.get('/health/ready', async (request, reply) => {
   });
 });
 
-// Simple Prometheus-compatible metrics endpoint
-const requestCount = { total: 0, success: 0, error: 0 };
-
-server.get('/metrics', async () => {
+// Deep health check — comprehensive system status for monitoring dashboards
+server.get('/health/deep', async (_request, reply) => {
+  const dbHealth = await checkDatabaseHealth();
   const poolStats = getPoolStats();
-  return {
-    process_uptime_seconds: process.uptime(),
-    http_requests_total: requestCount.total,
-    http_requests_success: requestCount.success,
-    http_requests_error: requestCount.error,
-    db_pool_connections: poolStats.totalCount,
-    db_pool_idle: poolStats.idleCount,
-    db_pool_waiting: poolStats.waitingCount,
+  const redisConnected = redis ? redis.status === 'ready' : false;
+  const memUsage = process.memoryUsage();
+
+  const checks = {
+    database: dbHealth.healthy,
+    dbPool: poolStats.healthy,
+    redis: redis ? redisConnected : true, // true if Redis not configured (optional)
+    memory: memUsage.heapUsed < 1.5 * 1024 * 1024 * 1024, // < 1.5GB
   };
+
+  const allHealthy = Object.values(checks).every(Boolean);
+
+  return reply.status(allHealthy ? 200 : 503).send({
+    status: allHealthy ? 'healthy' : 'degraded',
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime(),
+    version: env.APP_VERSION || '1.0.0',
+    checks,
+    details: {
+      database: { latency: `${dbHealth.latency}ms`, error: dbHealth.error },
+      pool: poolStats,
+      redis: { connected: redisConnected, status: redis?.status ?? 'not_configured' },
+      memory: {
+        heapUsed: `${Math.round(memUsage.heapUsed / 1024 / 1024)}MB`,
+        heapTotal: `${Math.round(memUsage.heapTotal / 1024 / 1024)}MB`,
+        rss: `${Math.round(memUsage.rss / 1024 / 1024)}MB`,
+        external: `${Math.round(memUsage.external / 1024 / 1024)}MB`,
+      },
+      node: process.version,
+    },
+  });
 });
+
+// Prometheus metrics endpoint
+server.get('/metrics', metricsHandler);
 
 // Database stats endpoint (useful for monitoring) — auth-protected
 server.get('/stats', async () => {
@@ -517,6 +563,7 @@ const start = async () => {
     }
 
     await initSocketIO(server);
+    startPoolMetricsCollection(getPoolStats);
     const port = Number(env.PORT);
     await server.listen({ port, host: '0.0.0.0' });
     logger.info(`API Server running on http://localhost:${port}`);
