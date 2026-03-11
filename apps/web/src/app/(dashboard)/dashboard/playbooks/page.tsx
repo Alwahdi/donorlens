@@ -51,12 +51,12 @@ export default function PlaybooksPage() {
 
   const { data: playbooksRes } = useQuery({
     queryKey: ['playbooks'],
-    queryFn: () => apiClient.get('/api/ai/playbooks?includeTemplates=true').then((r) => r.data),
+    queryFn: () => apiClient.get<Playbook[]>('/api/ai/playbooks?includeTemplates=true'),
   });
 
   const { data: pendingRes } = useQuery({
     queryKey: ['playbook-runs-pending'],
-    queryFn: () => apiClient.get('/api/ai/playbooks/runs/pending').then((r) => r.data),
+    queryFn: () => apiClient.get<PlaybookRun[]>('/api/ai/playbooks/runs/pending'),
     refetchInterval: 15000,
   });
 
@@ -79,8 +79,8 @@ export default function PlaybooksPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['playbook-runs-pending'] }),
   });
 
-  const playbooks: Playbook[] = playbooksRes?.data ?? [];
-  const pendingRuns: PlaybookRun[] = pendingRes?.data ?? [];
+  const playbooks: Playbook[] = playbooksRes ?? [];
+  const pendingRuns: PlaybookRun[] = pendingRes ?? [];
 
   return (
     <div className="flex flex-col gap-6 p-6">

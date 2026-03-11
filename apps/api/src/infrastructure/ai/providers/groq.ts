@@ -60,6 +60,33 @@ class GroqProvider {
     });
   }
 
+  get isAvailable(): boolean {
+    return !!env.GROQ_API_KEY && !env.GROQ_API_KEY.includes('your-');
+  }
+
+  async complete(options: AICompletionOptions): Promise<string> {
+    const { messages, system, maxTokens = 4096, temperature = 0 } = options;
+
+    const openaiMessages: OpenAI.Chat.ChatCompletionMessageParam[] = [
+      ...(system ? [{ role: 'system' as const, content: system }] : []),
+      ...messages.map(toOpenAIMessage),
+    ];
+
+    try {
+      const response = await this.client.chat.completions.create({
+        model: GROQ_MODEL,
+        max_tokens: maxTokens,
+        temperature,
+        messages: openaiMessages,
+      });
+
+      return response.choices[0]?.message?.content ?? '';
+    } catch (error) {
+      logger.error({ err: error }, 'Groq completion failed');
+      throw error;
+    }
+  }
+
   /**
    * Stream with tool-use support — yields StreamEvents.
    * Mirrors the Anthropic provider interface exactly.
@@ -77,7 +104,9 @@ class GroqProvider {
         model: GROQ_MODEL,
         max_tokens: maxTokens,
         messages: openaiMessages,
-        ...(tools && tools.length > 0 ? { tools: toOpenAITools(tools), tool_choice: 'auto' as const } : {}),
+        ...(tools && tools.length > 0
+          ? { tools: toOpenAITools(tools), tool_choice: 'auto' as const }
+          : {}),
         stream: true,
         stream_options: { include_usage: true },
       });
@@ -175,7 +204,9 @@ class GroqProvider {
    * <function=tool_name{"key": "value"}</function>
    * or <function=tool_name {"key": "value"}</function>
    */
-  private parseFailedGeneration(gen: string): { id: string; name: string; input: Record<string, unknown> } | null {
+  private parseFailedGeneration(
+    gen: string
+  ): { id: string; name: string; input: Record<string, unknown> } | null {
     try {
       const match = gen.match(/<function=(\w+)\s*(\{[\s\S]*\})\s*>?\s*<\/function>/);
       if (!match) return null;

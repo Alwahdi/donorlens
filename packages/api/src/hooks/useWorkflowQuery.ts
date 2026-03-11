@@ -1,6 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { workflowApi } from '../api/workflows';
-import type { Workflow, WorkflowRun, WorkflowTemplate, WorkflowListFilters } from '../types/workflows';
+import type {
+  Workflow,
+  WorkflowRun,
+  WorkflowTemplate,
+  WorkflowListFilters,
+} from '../types/workflows';
 
 export function useWorkflowListQuery(filters: WorkflowListFilters = {}) {
   return useQuery<Workflow[]>({
@@ -19,7 +24,10 @@ export function useWorkflowQuery(id: string) {
   });
 }
 
-export function useWorkflowRunsQuery(workflowId: string, params: { page?: number; limit?: number } = {}) {
+export function useWorkflowRunsQuery(
+  workflowId: string,
+  params: { page?: number; limit?: number } = {}
+) {
   return useQuery<WorkflowRun[]>({
     queryKey: ['workflows', 'runs', workflowId, params],
     queryFn: () => workflowApi.getRuns(workflowId, params),
@@ -33,5 +41,13 @@ export function useWorkflowTemplatesQuery() {
     queryKey: ['workflows', 'templates'],
     queryFn: () => workflowApi.getTemplates(),
     staleTime: 5 * 60 * 1000,
+  });
+}
+
+export function usePendingRunsQuery() {
+  return useQuery<WorkflowRun[]>({
+    queryKey: ['workflows', 'pending-runs'],
+    queryFn: () => workflowApi.listPendingRuns(),
+    refetchInterval: 15000,
   });
 }

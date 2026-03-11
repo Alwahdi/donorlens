@@ -9,6 +9,7 @@ import type {
   PledgeStats,
   PledgeReport,
   PortalPledge,
+  PortalPaymentIntent,
 } from '../types/pledges.js';
 
 const BASE = '/api/pledges';
@@ -67,6 +68,24 @@ export const pledgeApi = {
 export const pledgePortalApi = {
   getByToken(token: string): Promise<PortalPledge> {
     return apiClient.get<PortalPledge>(`/public/pledge-portal/${token}`);
+  },
+
+  createPaymentIntent(token: string, installmentId: string): Promise<PortalPaymentIntent> {
+    return apiClient.post<PortalPaymentIntent>(
+      `/public/pledge-portal/${token}/create-payment-intent`,
+      { installmentId }
+    );
+  },
+
+  confirmPayment(
+    token: string,
+    installmentId: string,
+    stripePaymentIntentId: string
+  ): Promise<PortalPledge> {
+    return apiClient.post<PortalPledge>(`/public/pledge-portal/${token}/confirm-payment`, {
+      installmentId,
+      stripePaymentIntentId,
+    });
   },
 
   recordPayment(token: string, installmentId: string, amount: number): Promise<PortalPledge> {

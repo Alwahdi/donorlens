@@ -1,9 +1,13 @@
 import { WorkflowRepository, workflowRepository } from './repositories/workflow.repository.js';
-import { WorkflowRunRepository, workflowRunRepository } from './repositories/workflow-run.repository.js';
+import {
+  WorkflowRunRepository,
+  workflowRunRepository,
+} from './repositories/workflow-run.repository.js';
 import { WorkflowEngine, workflowEngine } from './engine.js';
 import { workflowTemplates } from './templates.js';
 import { cache } from '../../infrastructure/cache/redis.js';
 import { eventBus } from '../../infrastructure/events/bus.js';
+import { queues } from '../../infrastructure/jobs/queues.js';
 import { NotFoundError, BadRequestError } from '../../infrastructure/errors/index.js';
 import type { CreateWorkflowDto, UpdateWorkflowDto, WorkflowFiltersDto } from './validation.js';
 import type { PaginationResult } from '../../infrastructure/database/base-repository.js';
@@ -83,11 +87,7 @@ export class WorkflowService {
     return updated;
   }
 
-  async deleteWorkflow(
-    organizationId: string,
-    workflowId: string,
-    userId: string
-  ): Promise<void> {
+  async deleteWorkflow(organizationId: string, workflowId: string, userId: string): Promise<void> {
     await this.getWorkflow(organizationId, workflowId);
     const success = await this.repository.softDelete(workflowId);
     if (!success) throw new NotFoundError('Workflow not found', 'WORKFLOW_NOT_FOUND');
@@ -96,11 +96,7 @@ export class WorkflowService {
     await this.invalidateListCache(organizationId);
   }
 
-  async activateWorkflow(
-    organizationId: string,
-    workflowId: string,
-    userId: string
-  ): Promise<any> {
+  async activateWorkflow(organizationId: string, workflowId: string, userId: string): Promise<any> {
     const workflow = await this.getWorkflow(organizationId, workflowId);
     const status = workflow.status ?? workflow.status;
     if (status === 'active') return workflow;
@@ -114,11 +110,7 @@ export class WorkflowService {
     return updated;
   }
 
-  async pauseWorkflow(
-    organizationId: string,
-    workflowId: string,
-    userId: string
-  ): Promise<any> {
+  async pauseWorkflow(organizationId: string, workflowId: string, userId: string): Promise<any> {
     const workflow = await this.getWorkflow(organizationId, workflowId);
     const status = workflow.status ?? workflow.status;
     if (status !== 'active') {
@@ -135,7 +127,8 @@ export class WorkflowService {
     organizationId: string,
     workflowId: string,
     contactId: string,
-    userId: string
+    userId: string,
+    opts?: { contactIds?: string[] }
   ): Promise<any> {
     const workflow = await this.getWorkflow(organizationId, workflowId);
     const status = workflow.status ?? workflow.status;
@@ -143,10 +136,16 @@ export class WorkflowService {
       throw new BadRequestError('Workflow must be active to trigger', 'WORKFLOW_NOT_ACTIVE');
     }
 
+    const approvalRequired =
+      (workflow as any).approvalRequired ?? (workflow as any).approval_required ?? false;
+    const runStatus = approvalRequired ? 'pending_approval' : 'running';
+
     const run = await this.runRepository.create({
       workflow_id: workflowId,
       contact_id: contactId,
-      status: 'running',
+      triggered_by: userId,
+      contact_ids: opts?.contactIds ? JSON.stringify(opts.contactIds) : '[]',
+      status: runStatus,
       current_step: 0,
       step_results: JSON.stringify([]),
     });
@@ -161,10 +160,42 @@ export class WorkflowService {
       userId,
     });
 
-    this.engine.advanceRun(run.id).catch(() => {});
+    if (!approvalRequired) {
+      this.engine.advanceRun(run.id).catch(() => {});
+    }
 
     await this.invalidateListCache(organizationId);
     return run;
+  }
+
+  async approveRun(organizationId: string, runId: string): Promise<any> {
+    const run = await this.runRepository.findById(runId);
+    if (!run) throw new NotFoundError('Run not found', 'RUN_NOT_FOUND');
+
+    const runStatus = run.status ?? (run as any).status;
+    if (runStatus !== 'pending_approval') {
+      throw new BadRequestError('Run is not pending approval', 'RUN_NOT_PENDING');
+    }
+
+    const updated = await this.runRepository.updateStatus(runId, 'approved');
+    this.engine.advanceRun(runId).catch(() => {});
+    return updated;
+  }
+
+  async rejectRun(organizationId: string, runId: string): Promise<any> {
+    const run = await this.runRepository.findById(runId);
+    if (!run) throw new NotFoundError('Run not found', 'RUN_NOT_FOUND');
+
+    const runStatus = run.status ?? (run as any).status;
+    if (runStatus !== 'pending_approval') {
+      throw new BadRequestError('Run is not pending approval', 'RUN_NOT_PENDING');
+    }
+
+    return this.runRepository.updateStatus(runId, 'rejected');
+  }
+
+  async listPendingRuns(organizationId: string): Promise<any[]> {
+    return this.runRepository.findPendingApproval(organizationId);
   }
 
   async getWorkflowRuns(

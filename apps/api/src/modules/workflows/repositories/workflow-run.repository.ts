@@ -112,6 +112,40 @@ export class WorkflowRunRepository {
       .selectAll()
       .execute();
   }
+
+  async updateStatus(id: string, status: string): Promise<any | null> {
+    const result = await db
+      .updateTable('workflow_runs')
+      .set({
+        status,
+        ...(status === 'approved' ? { started_at: new Date() } : {}),
+      } as any)
+      .where('id', '=', id)
+      .returningAll()
+      .executeTakeFirst();
+    return result || null;
+  }
+
+  async findPendingApproval(organizationId: string): Promise<any[]> {
+    return db
+      .selectFrom('workflow_runs')
+      .innerJoin('workflows', 'workflows.id', 'workflow_runs.workflow_id')
+      .select([
+        'workflow_runs.id',
+        'workflow_runs.workflow_id',
+        'workflow_runs.status',
+        'workflow_runs.contact_ids',
+        'workflow_runs.current_step',
+        'workflow_runs.created_at',
+        'workflows.name as workflow_name',
+        'workflows.description as workflow_description',
+        'workflows.category',
+      ])
+      .where('workflows.organization_id', '=', organizationId)
+      .where('workflow_runs.status', '=', 'pending_approval')
+      .orderBy('workflow_runs.created_at', 'desc')
+      .execute();
+  }
 }
 
 export const workflowRunRepository = new WorkflowRunRepository();

@@ -6,7 +6,10 @@ const config: NextConfig = {
   output: 'standalone',
   transpilePackages: ['@dl/shared', '@dl/ui', '@dl/api'],
   images: {
-    remotePatterns: [{ protocol: 'https', hostname: '**' }],
+    remotePatterns: [
+      { protocol: 'https', hostname: '**' },
+      { protocol: 'http', hostname: 'localhost' },
+    ],
   },
   eslint: {
     ignoreDuringBuilds: true,

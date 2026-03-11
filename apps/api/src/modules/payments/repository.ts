@@ -100,6 +100,14 @@ export const paymentRepository = {
       .execute();
   },
 
+  async markSucceeded(stripePaymentIntentId: string): Promise<void> {
+    await db
+      .updateTable('payment_records')
+      .set({ status: 'succeeded' })
+      .where('stripe_payment_intent_id', '=', stripePaymentIntentId)
+      .execute();
+  },
+
   async markRefunded(
     id: string,
     organizationId: string,

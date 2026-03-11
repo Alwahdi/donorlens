@@ -59,5 +59,21 @@ export function useWorkflowMutations() {
     },
   });
 
-  return { create, update, remove, activate, pause, trigger };
+  const approveRun = useMutation({
+    mutationFn: (runId: string) => workflowApi.approveRun(runId),
+    onSuccess: () => {
+      invalidateList();
+      queryClient.invalidateQueries({ queryKey: ['workflows', 'pending-runs'] });
+    },
+  });
+
+  const rejectRun = useMutation({
+    mutationFn: (runId: string) => workflowApi.rejectRun(runId),
+    onSuccess: () => {
+      invalidateList();
+      queryClient.invalidateQueries({ queryKey: ['workflows', 'pending-runs'] });
+    },
+  });
+
+  return { create, update, remove, activate, pause, trigger, approveRun, rejectRun };
 }

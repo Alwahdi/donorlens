@@ -42,6 +42,15 @@ export const portalRecordPaymentSchema = z.object({
   amount: z.coerce.number().positive(),
 });
 
+export const portalCreatePaymentIntentSchema = z.object({
+  installmentId: z.string().uuid(),
+});
+
+export const portalConfirmPaymentSchema = z.object({
+  installmentId: z.string().uuid(),
+  stripePaymentIntentId: z.string().min(1),
+});
+
 export type CreatePledgeDto = z.infer<typeof createPledgeSchema>;
 export type UpdatePledgeDto = z.infer<typeof updatePledgeSchema>;
 export type RecordPledgePaymentDto = z.infer<typeof recordPledgePaymentSchema>;

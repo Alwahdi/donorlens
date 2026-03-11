@@ -30,7 +30,6 @@ import { containerVariants, itemVariants } from '@/lib/motion';
 import { DetailInfoList, DetailInfoRow } from '@/components/ui/detail-info-list';
 import { EntityMetadataPanel } from '@/components/ui/entity-metadata-panel';
 import { usePledgeQuery, usePledgeMutations, type PledgeInstallment } from '@dl/api';
-import { StreamContextBar } from '@/components/streams/StreamContextBar';
 
 type PledgeStatus = 'active' | 'fulfilled' | 'overdue' | 'cancelled' | 'written_off';
 type InstallmentStatus = 'pending' | 'paid' | 'overdue' | 'waived';
@@ -335,15 +334,6 @@ export default function PledgeDetailPage({ params }: { params: Promise<{ id: str
               {formatCurrency(Number(pledge.totalAmount) - Number(pledge.paidAmount))} remaining
             </p>
           </div>
-        </motion.div>
-
-        {/* AI Context Bar */}
-        <motion.div variants={itemVariants}>
-          <StreamContextBar
-            entityType="pledge"
-            entityId={id}
-            entityName={`${fullName} - ${formatCurrency(Number(pledge.totalAmount))}`}
-          />
         </motion.div>
 
         {/* Two-column layout */}

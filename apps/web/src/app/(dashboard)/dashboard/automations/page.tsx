@@ -17,6 +17,9 @@ import {
   ChevronLeft,
   RefreshCw,
   AlertTriangle,
+  CheckCircle,
+  XCircle,
+  Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@dl/ui/lib/utils';
@@ -28,18 +31,17 @@ import {
   useWorkflowListQuery,
   useWorkflowTemplatesQuery,
   useWorkflowMutations,
+  usePendingRunsQuery,
   type Workflow,
   type WorkflowTemplate,
   type WorkflowStatus,
   type TriggerType,
+  type WorkflowRun,
 } from '@dl/api';
 
 const PAGE_SIZE = 10;
 
-const STATUS_CONFIG: Record<
-  WorkflowStatus,
-  { label: string; dot: string; badge: string }
-> = {
+const STATUS_CONFIG: Record<WorkflowStatus, { label: string; dot: string; badge: string }> = {
   draft: {
     label: 'Draft',
     dot: 'bg-slate-400',
@@ -79,7 +81,12 @@ const TRIGGER_LABELS: Record<TriggerType, string> = {
 export default function AutomationsPage() {
   const router = useRouter();
   const [page, setPage] = useState(1);
-  const { data: workflows = [], isLoading, isError, refetch } = useWorkflowListQuery({ limit: 100 });
+  const {
+    data: workflows = [],
+    isLoading,
+    isError,
+    refetch,
+  } = useWorkflowListQuery({ limit: 100 });
   const { data: templates = [] } = useWorkflowTemplatesQuery();
   const { create, activate, pause } = useWorkflowMutations();
 
@@ -137,9 +144,7 @@ export default function AutomationsPage() {
     >
       <motion.div variants={itemVariants} className="flex items-start justify-between">
         <div>
-          <h1 className="text-[18px] font-semibold tracking-tight text-foreground">
-            Automations
-          </h1>
+          <h1 className="text-[18px] font-semibold tracking-tight text-foreground">Automations</h1>
           <p className="mt-0.5 text-[13px] text-muted-foreground">
             {activeCount} active · {workflows.length} total
           </p>
@@ -164,7 +169,12 @@ export default function AutomationsPage() {
       <motion.div variants={itemVariants} className="grid gap-3 sm:grid-cols-3">
         <StatCard title="Active Workflows" value={activeCount} icon={Zap} delay={0} />
         <StatCard title="Total Workflows" value={workflows.length} icon={ListChecks} delay={0.05} />
-        <StatCard title="Total Runs" value={totalRuns.toLocaleString()} icon={BarChart3} delay={0.1} />
+        <StatCard
+          title="Total Runs"
+          value={totalRuns.toLocaleString()}
+          icon={BarChart3}
+          delay={0.1}
+        />
       </motion.div>
 
       {templates.length > 0 && (
@@ -235,12 +245,9 @@ export default function AutomationsPage() {
                     </div>
 
                     <div className="flex-1 min-w-0">
-                      <p className="text-[13px] font-semibold text-foreground truncate">
-                        {w.name}
-                      </p>
+                      <p className="text-[13px] font-semibold text-foreground truncate">{w.name}</p>
                       <p className="text-[11px] text-muted-foreground">
-                        {TRIGGER_LABELS[w.triggerType]} · {w.steps.length} steps ·{' '}
-                        {w.runCount} runs
+                        {TRIGGER_LABELS[w.triggerType]} · {w.steps.length} steps · {w.runCount} runs
                       </p>
                     </div>
 
@@ -285,8 +292,8 @@ export default function AutomationsPage() {
             {totalPages > 1 && (
               <div className="mt-4 flex items-center justify-between border-t border-border/40 pt-4">
                 <p className="text-[12px] text-muted-foreground">
-                  Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, workflows.length)} of{' '}
-                  {workflows.length}
+                  Showing {(page - 1) * PAGE_SIZE + 1}–
+                  {Math.min(page * PAGE_SIZE, workflows.length)} of {workflows.length}
                 </p>
                 <div className="flex items-center gap-1">
                   <Button

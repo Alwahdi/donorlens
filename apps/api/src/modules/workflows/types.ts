@@ -1,6 +1,21 @@
 export type WorkflowStatus = 'draft' | 'active' | 'paused' | 'archived';
 export type TriggerType = 'event' | 'schedule' | 'segment_enter' | 'manual';
-export type StepType = 'send_email' | 'create_task' | 'delay' | 'condition' | 'update_contact' | 'log_interaction';
+export type StepType =
+  | 'send_email'
+  | 'create_task'
+  | 'delay'
+  | 'condition'
+  | 'update_contact'
+  | 'log_interaction';
+export type RunStatus =
+  | 'pending_approval'
+  | 'approved'
+  | 'running'
+  | 'paused'
+  | 'completed'
+  | 'failed'
+  | 'canceled'
+  | 'rejected';
 
 export interface WorkflowStep {
   id: string;
@@ -21,7 +36,12 @@ export interface Workflow {
   triggerConfig: Record<string, any>;
   steps: WorkflowStep[];
   templateId?: string;
+  approvalRequired?: boolean;
+  isTemplate?: boolean;
+  category?: string;
+  successMetric?: string;
   runCount: number;
+  successCount?: number;
   lastRunAt?: string;
   createdBy?: string;
   createdAt: string;
@@ -32,7 +52,9 @@ export interface WorkflowRun {
   id: string;
   workflowId: string;
   contactId?: string;
-  status: 'running' | 'completed' | 'failed' | 'canceled';
+  contactIds?: string[];
+  triggeredBy?: string;
+  status: RunStatus;
   currentStep: number;
   stepResults: Record<string, any>[];
   startedAt: string;
@@ -49,4 +71,6 @@ export interface WorkflowTemplate {
   triggerConfig: Record<string, any>;
   steps: WorkflowStep[];
   category: string;
+  approvalRequired?: boolean;
+  successMetric?: string;
 }

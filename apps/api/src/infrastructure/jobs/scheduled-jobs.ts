@@ -175,16 +175,7 @@ export async function initializeScheduledJobs(): Promise<void> {
     }
   );
 
-  // Resume paused playbook runs — every 5 minutes
-  await queues.workflows.add(
-    'resume-playbook-runs',
-    {},
-    {
-      repeat: { cron: '*/5 * * * *' },
-      jobId: 'resume-playbook-runs',
-      removeOnComplete: true,
-    }
-  );
+  // resume-playbook-runs removed — playbooks merged into workflows (uses resume-delayed-runs)
 
   // Nightly signal computation — 3:00 AM UTC
   const existingAnalyticsJobs = await queues.analytics.getRepeatableJobs();

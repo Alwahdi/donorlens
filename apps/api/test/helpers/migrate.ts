@@ -9,14 +9,32 @@ const __dirname = dirname(__filename);
 const MIGRATIONS_DIR = join(__dirname, '../../src/infrastructure/database/migrations');
 
 /**
+ * Migrations that depend on pgvector / Supabase-only extensions / AI tables
+ * created by 005_ai_native_features.sql (which requires pgvector).
+ * These are safe to skip in the plain Alpine test Postgres.
+ */
+const SKIPPABLE_MIGRATIONS = new Set([
+  '005_ai_native_features.sql',
+  '064_ai_message_feedback.sql',
+  '065_ai_experiments.sql',
+  '066_ai_tool_telemetry_and_attribution.sql',
+  '067_ai_proactive_platform.sql',
+  '068_agent_runs.sql',
+  '071_semantic_memory.sql',
+]);
+
+/**
  * Sanitize SQL for the test Docker PostgreSQL (plain Alpine, no Supabase).
- * Removes: extensions, vector types, GRANT/REVOKE, RLS, and Supabase-specific statements.
+ * Removes: extensions (except uuid-ossp, pg_trgm), vector types, GRANT/REVOKE, RLS, policies.
  */
 function sanitizeForTestDb(sql: string): string {
   return (
     sql
-      // Remove CREATE EXTENSION lines EXCEPT uuid-ossp (needed for uuid_generate_v4)
-      .replace(/^CREATE EXTENSION(?!.*uuid-ossp).*$/gm, '-- [test] skipped: CREATE EXTENSION')
+      // Remove CREATE EXTENSION lines EXCEPT uuid-ossp and pg_trgm (available in Alpine)
+      .replace(
+        /^CREATE EXTENSION(?!.*(uuid-ossp|pg_trgm)).*$/gm,
+        '-- [test] skipped: CREATE EXTENSION'
+      )
       // Replace vector(N) column type with JSONB
       .replace(/\bvector\(\d+\)/gi, 'JSONB')
       // Remove GRANT/REVOKE statements (Supabase roles: authenticated, service_role, anon)
@@ -52,6 +70,15 @@ export async function runTestMigrations(connectionString: string): Promise<void>
     for (const file of sqlFiles) {
       if (executed.has(file)) continue;
 
+      // Skip known AI/vector-dependent migrations entirely
+      if (SKIPPABLE_MIGRATIONS.has(file)) {
+        console.warn(`⚠️  Skipping migration ${file}: depends on pgvector/AI tables`);
+        await pool.query('INSERT INTO migrations (name) VALUES ($1) ON CONFLICT DO NOTHING', [
+          file,
+        ]);
+        continue;
+      }
+
       let sql = await readFile(join(MIGRATIONS_DIR, file), 'utf-8');
       sql = sanitizeForTestDb(sql);
 
@@ -64,18 +91,16 @@ export async function runTestMigrations(connectionString: string): Promise<void>
       } catch (error) {
         await client.query('ROLLBACK');
 
-        // Log but don't fail for non-critical migrations (AI features, materialized views)
         const msg = (error as Error).message;
         const isNonCritical =
           msg.includes('extension') ||
           msg.includes('vector') ||
+          msg.includes('ivfflat') ||
           msg.includes('materialized view') ||
-          file.includes('ai_native') ||
           file.includes('materialized_views');
 
         if (isNonCritical) {
           console.warn(`⚠️  Skipping migration ${file}: ${msg}`);
-          // Mark as executed so we don't retry
           try {
             await pool.query('INSERT INTO migrations (name) VALUES ($1) ON CONFLICT DO NOTHING', [
               file,

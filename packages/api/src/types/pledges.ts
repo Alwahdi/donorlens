@@ -96,6 +96,7 @@ export interface PledgeReport {
 
 export interface PortalPledge {
   id: string;
+  organizationId: string;
   totalAmount: number;
   paidAmount: number;
   currency: string;
@@ -110,4 +111,10 @@ export interface PortalPledge {
   campaignName: string | null;
   fulfillmentPct: number;
   installments: PledgeInstallment[];
+}
+
+export interface PortalPaymentIntent {
+  clientSecret: string;
+  stripeAccountId: string;
+  amountCents: number;
 }

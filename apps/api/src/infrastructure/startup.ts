@@ -55,7 +55,7 @@ export async function initializeJobWorkers(): Promise<void> {
   await import('./jobs/workers/pledge-overdue.worker.js');
   await import('./jobs/workers/pledge-reminder.worker.js');
   await import('./jobs/workers/proactive-alerts.worker.js');
-  await import('./jobs/workers/run-playbook.worker.js');
+  // run-playbook worker removed — playbooks merged into workflows
   await import('./jobs/workers/compute-goal-snapshots.worker.js');
   await import('./jobs/workers/summarize-conversation.worker.js');
   await import('./jobs/workers/summarize-stale-conversations.worker.js');

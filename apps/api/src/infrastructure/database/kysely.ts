@@ -165,10 +165,6 @@ export interface Database {
   // Fundraising Goals
   fundraising_goals: FundraisingGoalRow;
   goal_snapshots: GoalSnapshotRow;
-
-  // Playbooks
-  playbooks: PlaybookRow;
-  playbook_runs: PlaybookRunRow;
 }
 
 export interface NotificationRow {
@@ -1311,39 +1307,6 @@ export interface GoalSnapshotRow {
   projected_value: Generated<number>;
   ai_commentary: string | null;
   snapshot_date: string;
-  created_at: Generated<Date>;
-}
-
-// ── Playbook Row Types ────────────────────────────────────────────────────────
-
-export interface PlaybookRow {
-  id: Generated<string>;
-  organization_id: string | null;
-  name: string;
-  description: string | null;
-  category: string;
-  trigger_conditions: Generated<Record<string, any>>;
-  steps: Generated<any[]>;
-  is_template: Generated<boolean>;
-  approval_required: Generated<boolean>;
-  success_metric: string | null;
-  run_count: Generated<number>;
-  success_count: Generated<number>;
-  created_at: Generated<Date>;
-  updated_at: Generated<Date>;
-}
-
-export interface PlaybookRunRow {
-  id: Generated<string>;
-  organization_id: string;
-  playbook_id: string;
-  status: Generated<string>;
-  triggered_by: string | null;
-  contact_ids: Generated<string[]>;
-  current_step: Generated<number>;
-  step_results: Generated<any[]>;
-  started_at: Date | null;
-  completed_at: Date | null;
   created_at: Generated<Date>;
 }
 

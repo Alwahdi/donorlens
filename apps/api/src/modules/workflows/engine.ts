@@ -32,7 +32,14 @@ export class WorkflowEngine {
 
   async advanceRun(runId: string): Promise<void> {
     const run = await workflowRunRepository.findById(runId);
-    if (!run || run.status !== 'running') return;
+    if (!run) return;
+
+    const status = run.status ?? (run as any).status;
+    if (status !== 'running' && status !== 'approved') return;
+
+    if (status === 'approved') {
+      await workflowRunRepository.updateStatus(runId, 'running');
+    }
 
     const workflow = await workflowRepository.findById(run.workflowId ?? run.workflow_id);
     if (!workflow) {

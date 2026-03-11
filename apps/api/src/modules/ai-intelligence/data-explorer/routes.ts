@@ -28,12 +28,38 @@ export async function dataExplorerRoutes(app: FastifyInstance) {
     const { question } = querySchema.parse(request.body);
     const { organizationId } = request.tenant!;
 
-    const generated = await generateSQL(question, organizationId);
-    const sanitizedSql = validateAndSanitize(generated.sql, organizationId);
+    let generated;
+    try {
+      generated = await generateSQL(question, organizationId);
+    } catch (err: any) {
+      logger.error({ err, question }, 'Data explorer SQL generation failed');
+      return reply.status(502).send({
+        success: false,
+        error: {
+          message: 'AI service is temporarily unavailable. Please try again.',
+          code: 'AI_UNAVAILABLE',
+        },
+      });
+    }
+
+    let sanitizedSql: string;
+    try {
+      sanitizedSql = validateAndSanitize(generated.sql, organizationId);
+    } catch (err: any) {
+      logger.warn({ err, question, sql: generated.sql }, 'Generated SQL failed validation');
+      return reply.status(400).send({
+        success: false,
+        error: {
+          message: 'The AI generated an invalid query. Please rephrase your question.',
+          code: 'INVALID_GENERATED_SQL',
+        },
+      });
+    }
 
     const client = await pool.connect();
     try {
-      await client.query('BEGIN READ ONLY');
+      await client.query('BEGIN');
+      await client.query('SET TRANSACTION READ ONLY');
       await client.query("SET LOCAL statement_timeout = '10000'");
       const result = await client.query(sanitizedSql, [organizationId]);
       await client.query('COMMIT');

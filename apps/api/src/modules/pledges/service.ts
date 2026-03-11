@@ -1,9 +1,12 @@
 import { pledgeRepository, PledgeRepository } from './repository.js';
 import { cache } from '../../infrastructure/cache/redis.js';
-import { NotFoundError, badRequest } from '../../infrastructure/errors/index.js';
+import { NotFoundError, badRequest, forbidden } from '../../infrastructure/errors/index.js';
 import { withTransaction } from '../../infrastructure/database/kysely.js';
 import { addMonths } from 'date-fns';
 import { randomBytes, createHash } from 'crypto';
+import { stripe } from '../../infrastructure/stripe/client.js';
+import { stripeAccountRepository, paymentRepository } from '../payments/repository.js';
+import { PLATFORM_FEE_PERCENT } from '../payments/types.js';
 import type {
   CreatePledgeDto,
   UpdatePledgeDto,
@@ -219,6 +222,131 @@ export class PledgeService {
     if (totalPaid >= totalAmount) {
       await this.repo.update(pledgeId, organizationId, { status: 'fulfilled' });
     }
+
+    cache.delete(`pledges:stats:${organizationId}`);
+    return this.repo.findByPortalTokenHash(tokenHash);
+  }
+
+  async createPortalPaymentIntent(token: string, installmentId: string) {
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+    const pledge = await this.repo.findByPortalTokenHash(tokenHash);
+    if (!pledge) throw new NotFoundError('Invalid or expired portal link');
+
+    const p = pledge as any;
+    const pledgeId = p.id;
+    const organizationId = p.organizationId ?? p.organization_id;
+
+    const installment = await this.repo.getInstallment(installmentId, organizationId);
+    if (!installment) throw new NotFoundError('Installment not found');
+    const inst = installment as any;
+    if ((inst.pledgeId ?? inst.pledge_id) !== pledgeId)
+      throw badRequest('Installment does not belong to this pledge');
+
+    const status = inst.status;
+    if (status !== 'pending' && status !== 'overdue')
+      throw badRequest('This installment is not payable');
+
+    const connectedAccount = await stripeAccountRepository.findByOrg(organizationId);
+    if (!connectedAccount?.chargesEnabled) {
+      throw forbidden('Organization is not set up to receive payments');
+    }
+
+    const remainingAmount = Number(inst.amount) - Number(inst.paidAmount ?? inst.paid_amount ?? 0);
+    const amountCents = Math.round(remainingAmount * 100);
+    if (amountCents < 50) throw badRequest('Amount too small for card payment');
+
+    const platformFeeCents = Math.round(amountCents * PLATFORM_FEE_PERCENT);
+    const donorEmail = p.email ?? undefined;
+    const donorName =
+      [p.firstName ?? p.first_name, p.lastName ?? p.last_name].filter(Boolean).join(' ') ||
+      undefined;
+
+    const intent = await stripe.paymentIntents.create(
+      {
+        amount: amountCents,
+        currency: 'usd',
+        application_fee_amount: platformFeeCents,
+        ...(donorEmail ? { receipt_email: donorEmail } : {}),
+        description: `Pledge installment payment`,
+        metadata: {
+          organizationId,
+          pledgeId,
+          installmentId,
+          referenceType: 'pledge_installment',
+        },
+      },
+      { stripeAccount: connectedAccount.stripeAccountId }
+    );
+
+    await paymentRepository.create({
+      organizationId,
+      referenceType: 'donation',
+      referenceId: pledgeId,
+      stripePaymentIntentId: intent.id,
+      stripeAccountId: connectedAccount.stripeAccountId,
+      amountCents,
+      currency: 'usd',
+      platformFeeCents,
+      status: 'pending',
+      metadata: {
+        pledgeId,
+        installmentId,
+        donorEmail,
+        donorName,
+        source: 'pledge_portal',
+      },
+    });
+
+    return {
+      clientSecret: intent.client_secret!,
+      stripeAccountId: connectedAccount.stripeAccountId,
+      amountCents,
+    };
+  }
+
+  async confirmPortalPayment(token: string, installmentId: string, stripePaymentIntentId: string) {
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+    const pledge = await this.repo.findByPortalTokenHash(tokenHash);
+    if (!pledge) throw new NotFoundError('Invalid or expired portal link');
+
+    const p = pledge as any;
+    const pledgeId = p.id;
+    const organizationId = p.organizationId ?? p.organization_id;
+
+    const installment = await this.repo.getInstallment(installmentId, organizationId);
+    if (!installment) throw new NotFoundError('Installment not found');
+    const inst = installment as any;
+    if ((inst.pledgeId ?? inst.pledge_id) !== pledgeId)
+      throw badRequest('Installment does not belong to this pledge');
+
+    // Verify payment intent succeeded via Stripe
+    const connectedAccount = await stripeAccountRepository.findByOrg(organizationId);
+    const pi = await stripe.paymentIntents.retrieve(
+      stripePaymentIntentId,
+      connectedAccount ? { stripeAccount: connectedAccount.stripeAccountId } : undefined
+    );
+    if (pi.status !== 'succeeded') throw badRequest('Payment has not been confirmed');
+
+    const paidAmount = pi.amount / 100;
+    const newPaidAmount = Number(inst.paidAmount ?? inst.paid_amount ?? 0) + paidAmount;
+    const instAmount = Number(inst.amount);
+    const newStatus =
+      newPaidAmount >= instAmount ? 'paid' : inst.status === 'overdue' ? 'overdue' : 'pending';
+
+    await this.repo.updateInstallment(installmentId, {
+      paid_amount: newPaidAmount,
+      paid_date: new Date().toISOString().split('T')[0],
+      status: newStatus,
+    });
+
+    const totalPaid = await this.repo.recalcPaidAmount(pledgeId);
+    const totalAmount = Number(p.totalAmount ?? p.total_amount);
+    if (totalPaid >= totalAmount) {
+      await this.repo.update(pledgeId, organizationId, { status: 'fulfilled' });
+    }
+
+    // Mark payment record as succeeded
+    await paymentRepository.markSucceeded(stripePaymentIntentId);
 
     cache.delete(`pledges:stats:${organizationId}`);
     return this.repo.findByPortalTokenHash(tokenHash);

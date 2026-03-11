@@ -1,4 +1,5 @@
 import { anthropic } from '../../../infrastructure/ai/providers/anthropic.js';
+import { groq } from '../../../infrastructure/ai/providers/groq.js';
 import { getSchemaDescription } from './schema-descriptor.js';
 
 export type VisualizationHint = 'table' | 'bar' | 'line' | 'pie' | 'number';
@@ -67,7 +68,8 @@ export async function generateSQL(
   naturalLanguage: string,
   _orgId: string
 ): Promise<GeneratedQuery> {
-  const response = await anthropic.complete({
+  const provider = groq.isAvailable ? groq : anthropic;
+  const response = await provider.complete({
     messages: [{ role: 'user', content: naturalLanguage }],
     system: SYSTEM_PROMPT,
     maxTokens: 1024,

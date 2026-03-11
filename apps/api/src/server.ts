@@ -78,7 +78,7 @@ import { aiIntelligenceRoutes } from './modules/ai-intelligence/routes.js';
 import { scoringRoutes } from './modules/ai-intelligence/scoring/routes.js';
 import { alertRoutes } from './modules/ai-intelligence/alert-routes.js';
 import { dataExplorerRoutes } from './modules/ai-intelligence/data-explorer/routes.js';
-import { playbookRoutes } from './modules/ai-intelligence/playbook-routes.js';
+// playbook routes removed — merged into workflow routes
 import { goalRoutes } from './modules/ai-intelligence/goals/routes.js';
 
 await initSentry();
@@ -355,7 +355,7 @@ await server.register(aiIntelligenceRoutes);
 await server.register(scoringRoutes);
 await server.register(alertRoutes);
 await server.register(dataExplorerRoutes);
-await server.register(playbookRoutes);
+// playbook routes removed — merged into workflow routes
 await server.register(goalRoutes);
 
 // Global error handler for DomainError

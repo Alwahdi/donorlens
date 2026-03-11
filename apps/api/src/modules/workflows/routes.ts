@@ -15,7 +15,11 @@ export async function workflowRoutes(app: FastifyInstance) {
   app.get(
     `${BASE}/templates`,
     {
-      preHandler: [requireAuth, requireTenantContext(), requirePermission(Permission.WORKFLOW_READ)],
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.WORKFLOW_READ),
+      ],
     },
     async (request, reply) => {
       const templates = workflowService.getTemplates();
@@ -27,7 +31,11 @@ export async function workflowRoutes(app: FastifyInstance) {
   app.get(
     BASE,
     {
-      preHandler: [requireAuth, requireTenantContext(), requirePermission(Permission.WORKFLOW_READ)],
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.WORKFLOW_READ),
+      ],
     },
     async (request, reply) => {
       const { organizationId } = request.tenant!;
@@ -41,7 +49,11 @@ export async function workflowRoutes(app: FastifyInstance) {
   app.get(
     `${BASE}/:id`,
     {
-      preHandler: [requireAuth, requireTenantContext(), requirePermission(Permission.WORKFLOW_READ)],
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.WORKFLOW_READ),
+      ],
     },
     async (request, reply) => {
       const { organizationId } = request.tenant!;
@@ -175,7 +187,11 @@ export async function workflowRoutes(app: FastifyInstance) {
   app.get(
     `${BASE}/:id/runs`,
     {
-      preHandler: [requireAuth, requireTenantContext(), requirePermission(Permission.WORKFLOW_READ)],
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.WORKFLOW_READ),
+      ],
     },
     async (request, reply) => {
       const { organizationId } = request.tenant!;
@@ -186,6 +202,61 @@ export async function workflowRoutes(app: FastifyInstance) {
         limit: limit ? Number(limit) : undefined,
       });
       return sendPaginated(reply, result.data, result.pagination);
+    }
+  );
+
+  // ── Pending Approval Runs ─────────────────────────────────────────────────
+  app.get(
+    `${BASE}/runs/pending`,
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.WORKFLOW_READ),
+      ],
+    },
+    async (request, reply) => {
+      const { organizationId } = request.tenant!;
+      const runs = await workflowService.listPendingRuns(organizationId);
+      return sendSuccess(reply, runs);
+    }
+  );
+
+  // ── Approve Run ───────────────────────────────────────────────────────────
+  app.patch(
+    `${BASE}/runs/:runId/approve`,
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.WORKFLOW_UPDATE),
+        auditLog('workflow', 'update'),
+      ],
+    },
+    async (request, reply) => {
+      const { organizationId } = request.tenant!;
+      const { runId } = request.params as { runId: string };
+      const run = await workflowService.approveRun(organizationId, runId);
+      return sendSuccess(reply, run);
+    }
+  );
+
+  // ── Reject Run ────────────────────────────────────────────────────────────
+  app.patch(
+    `${BASE}/runs/:runId/reject`,
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.WORKFLOW_UPDATE),
+        auditLog('workflow', 'update'),
+      ],
+    },
+    async (request, reply) => {
+      const { organizationId } = request.tenant!;
+      const { runId } = request.params as { runId: string };
+      const run = await workflowService.rejectRun(organizationId, runId);
+      return sendSuccess(reply, run);
     }
   );
 }

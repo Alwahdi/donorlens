@@ -57,13 +57,20 @@ export const workflowApi = {
 
   trigger(id: string, contactId: string, idempotencyKey?: string): Promise<WorkflowRun> {
     return apiClient
-      .post<WorkflowRunRecord>(`${BASE}/${id}/trigger`, { contactId }, {
-        headers: { 'Idempotency-Key': idempotencyKey ?? crypto.randomUUID() },
-      })
+      .post<WorkflowRunRecord>(
+        `${BASE}/${id}/trigger`,
+        { contactId },
+        {
+          headers: { 'Idempotency-Key': idempotencyKey ?? crypto.randomUUID() },
+        }
+      )
       .then(mapWorkflowRun);
   },
 
-  async getRuns(id: string, params: { page?: number; limit?: number } = {}): Promise<WorkflowRun[]> {
+  async getRuns(
+    id: string,
+    params: { page?: number; limit?: number } = {}
+  ): Promise<WorkflowRun[]> {
     const searchParams = new URLSearchParams();
     if (params.page) searchParams.set('page', String(params.page));
     if (params.limit) searchParams.set('limit', String(params.limit));
@@ -76,5 +83,18 @@ export const workflowApi = {
 
   async getTemplates(): Promise<WorkflowTemplate[]> {
     return apiClient.get<WorkflowTemplate[]>(`${BASE}/templates`);
+  },
+
+  async listPendingRuns(): Promise<WorkflowRun[]> {
+    const records = await apiClient.get<WorkflowRunRecord[]>(`${BASE}/runs/pending`);
+    return Array.isArray(records) ? records.map(mapWorkflowRun) : [];
+  },
+
+  approveRun(runId: string): Promise<WorkflowRun> {
+    return apiClient.patch<WorkflowRunRecord>(`${BASE}/runs/${runId}/approve`).then(mapWorkflowRun);
+  },
+
+  rejectRun(runId: string): Promise<WorkflowRun> {
+    return apiClient.patch<WorkflowRunRecord>(`${BASE}/runs/${runId}/reject`).then(mapWorkflowRun);
   },
 };

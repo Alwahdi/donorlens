@@ -1,6 +1,12 @@
 export type WorkflowStatus = 'draft' | 'active' | 'paused' | 'archived';
 export type TriggerType = 'event' | 'schedule' | 'segment_enter' | 'manual';
-export type StepType = 'send_email' | 'create_task' | 'delay' | 'condition' | 'update_contact' | 'log_interaction';
+export type StepType =
+  | 'send_email'
+  | 'create_task'
+  | 'delay'
+  | 'condition'
+  | 'update_contact'
+  | 'log_interaction';
 
 export interface WorkflowStep {
   id: string;
@@ -21,6 +27,10 @@ export interface Workflow {
   triggerConfig: Record<string, any>;
   steps: WorkflowStep[];
   templateId?: string;
+  approvalRequired?: boolean;
+  isTemplate?: boolean;
+  category?: string;
+  successMetric?: string;
   runCount: number;
   lastRunAt?: string;
   createdBy?: string;
@@ -55,9 +65,16 @@ export function mapWorkflow(r: WorkflowRecord & Record<string, any>): Workflow {
     description: r.description,
     status: r.status,
     triggerType: r.triggerType ?? r.trigger_type,
-    triggerConfig: typeof rawTriggerConfig === 'string' ? JSON.parse(rawTriggerConfig) : (rawTriggerConfig ?? {}),
+    triggerConfig:
+      typeof rawTriggerConfig === 'string'
+        ? JSON.parse(rawTriggerConfig)
+        : (rawTriggerConfig ?? {}),
     steps: typeof rawSteps === 'string' ? JSON.parse(rawSteps) : (rawSteps ?? []),
     templateId: r.templateId ?? r.template_id,
+    approvalRequired: r.approvalRequired ?? r.approval_required ?? false,
+    isTemplate: r.isTemplate ?? r.is_template ?? false,
+    category: r.category,
+    successMetric: r.successMetric ?? r.success_metric,
     runCount: r.runCount ?? r.run_count ?? 0,
     lastRunAt: r.lastRunAt ?? r.last_run_at,
     createdBy: r.createdBy ?? r.created_by,
@@ -66,11 +83,23 @@ export function mapWorkflow(r: WorkflowRecord & Record<string, any>): Workflow {
   };
 }
 
+export type RunStatus =
+  | 'pending_approval'
+  | 'approved'
+  | 'running'
+  | 'paused'
+  | 'completed'
+  | 'failed'
+  | 'canceled'
+  | 'rejected';
+
 export interface WorkflowRun {
   id: string;
   workflowId: string;
   contactId?: string;
-  status: 'running' | 'completed' | 'failed' | 'canceled';
+  contactIds?: string[];
+  triggeredBy?: string;
+  status: RunStatus;
   currentStep: number;
   stepResults: Record<string, any>[];
   startedAt: string;
@@ -83,7 +112,9 @@ export interface WorkflowRunRecord {
   id: string;
   workflow_id: string;
   contact_id?: string;
-  status: 'running' | 'completed' | 'failed' | 'canceled';
+  contact_ids?: string[];
+  triggered_by?: string;
+  status: RunStatus;
   current_step: number;
   step_results: any;
   started_at: string;
@@ -98,9 +129,12 @@ export function mapWorkflowRun(r: WorkflowRunRecord & Record<string, any>): Work
     id: r.id,
     workflowId: r.workflowId ?? r.workflow_id,
     contactId: r.contactId ?? r.contact_id,
+    contactIds: r.contactIds ?? r.contact_ids,
+    triggeredBy: r.triggeredBy ?? r.triggered_by,
     status: r.status,
     currentStep: r.currentStep ?? r.current_step ?? 0,
-    stepResults: typeof rawStepResults === 'string' ? JSON.parse(rawStepResults) : (rawStepResults ?? []),
+    stepResults:
+      typeof rawStepResults === 'string' ? JSON.parse(rawStepResults) : (rawStepResults ?? []),
     startedAt: r.startedAt ?? r.started_at,
     completedAt: r.completedAt ?? r.completed_at,
     nextStepAt: r.nextStepAt ?? r.next_step_at,
@@ -125,6 +159,9 @@ export interface CreateWorkflowInput {
   trigger_config?: Record<string, any>;
   steps?: WorkflowStep[];
   template_id?: string;
+  approval_required?: boolean;
+  category?: string;
+  success_metric?: string;
 }
 
 export interface UpdateWorkflowInput {
@@ -133,6 +170,9 @@ export interface UpdateWorkflowInput {
   trigger_type?: TriggerType;
   trigger_config?: Record<string, any>;
   steps?: WorkflowStep[];
+  approval_required?: boolean;
+  category?: string;
+  success_metric?: string;
 }
 
 export interface WorkflowListFilters {
