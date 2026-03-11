@@ -70,4 +70,32 @@ if [ "$TABLE_COUNT" -lt 10 ]; then
   exit 1
 fi
 
+ORG_COUNT=$(echo "$ORGS" | tr -d ' ')
+if [ "$ORG_COUNT" -lt 1 ]; then
+  log "ERROR: No organizations found — backup may be empty or corrupt"
+  exit 1
+fi
+
+# Verify Redis backup integrity (if exists)
+LATEST_REDIS=$(ls -t "$BACKUP_DIR/daily/"*redis*.rdb.gz 2>/dev/null | head -1)
+if [ -n "$LATEST_REDIS" ]; then
+  log "Verifying Redis backup: $LATEST_REDIS"
+  if gunzip -t "$LATEST_REDIS" 2>/dev/null; then
+    log "Redis backup integrity verified."
+  else
+    log "WARNING: Redis backup integrity check failed."
+  fi
+fi
+
 log "Backup verification PASSED"
+
+# Push verification metric (for Prometheus alerting)
+PUSHGATEWAY="${PUSHGATEWAY_URL:-}"
+if [ -n "$PUSHGATEWAY" ]; then
+  cat <<METRICS | curl -sf --data-binary @- "$PUSHGATEWAY/metrics/job/donorlens-backup-verify" || true
+backup_verification_success 1
+backup_verification_timestamp_seconds $(date +%s)
+backup_verification_table_count $TABLE_COUNT
+METRICS
+  log "Pushed verification metrics to Pushgateway."
+fi

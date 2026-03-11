@@ -63,6 +63,22 @@ export { searchApi } from './api/search';
 export { ssoApi } from './api/sso';
 export type { SSOConfig, SSOConfigInput, SSOTestResult } from './api/sso';
 export type { SSOProviderType, SSOProvider } from './types/sso';
+export { webhookApi } from './api/webhooks';
+export { complianceApi } from './api/compliance';
+export { emailPreferencesApi, publicEmailPreferencesApi } from './api/email-preferences';
+export { apiKeyApi } from './api/api-keys';
+export { bulkOperationsApi } from './api/bulk-operations';
+export type {
+  BulkOperation,
+  BulkContactUpdateInput,
+  BulkDeleteInput,
+  BulkTagInput,
+  BulkDonationUpdateInput,
+} from './api/bulk-operations';
+export { aiScoringApi } from './api/ai-scoring';
+export type { DonorScore, DonorScoreListParams } from './api/ai-scoring';
+export { sessionApi } from './api/sessions';
+export { auditApi } from './api/audit';
 
 // Query Hooks
 export * from './hooks/useDashboardQuery';
@@ -137,6 +153,20 @@ export * from './hooks/useTourMutations';
 export * from './hooks/useSearchQuery';
 export * from './hooks/useSSOQuery';
 export * from './hooks/useSSOmutations';
+export * from './hooks/useWebhookQuery';
+export * from './hooks/useWebhookMutations';
+export * from './hooks/useComplianceQuery';
+export * from './hooks/useComplianceMutations';
+export * from './hooks/useEmailPreferencesQuery';
+export * from './hooks/useEmailPreferencesMutations';
+export * from './hooks/useApiKeyQuery';
+export * from './hooks/useApiKeyMutations';
+export * from './hooks/useBulkOperationQuery';
+export * from './hooks/useBulkOperationMutations';
+export * from './hooks/useAIScoringQuery';
+export * from './hooks/useSessionQuery';
+export * from './hooks/useSessionMutations';
+export * from './hooks/useAuditQuery';
 
 // Types
 export * from './types/dashboard';
@@ -174,3 +204,17 @@ export * from './types/data-explorer';
 export * from './types/goals';
 export * from './types/tour';
 export * from './types/search';
+export * from './types/webhooks';
+export * from './types/compliance';
+export {
+  type EmailSuppression,
+  type EmailPreference,
+  type UpdateEmailPreferenceInput,
+  type PublicEmailPreference,
+  type PublicUpdateEmailPreferenceInput,
+  type PreferenceFrequency,
+  type SuppressionReason as EmailSuppressionReason,
+} from './types/email-preferences';
+export * from './types/api-keys';
+export * from './types/sessions';
+export * from './types/audit';

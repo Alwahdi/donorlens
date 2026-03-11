@@ -117,3 +117,14 @@ DAILY_COUNT=$(find "$BACKUP_DIR/daily" -name "donorlens_db_*.sql.gz" 2>/dev/null
 WEEKLY_COUNT=$(find "$BACKUP_DIR/weekly" -name "donorlens_db_*.sql.gz" 2>/dev/null | wc -l)
 TOTAL_SIZE=$(du -sh "$BACKUP_DIR" 2>/dev/null | cut -f1)
 log "Backup complete. Daily: $DAILY_COUNT, Weekly: $WEEKLY_COUNT, Total size: $TOTAL_SIZE"
+
+# ── 8. Push success metric (for Prometheus alerting) ─────────────────────
+PUSHGATEWAY="${PUSHGATEWAY_URL:-}"
+if [ -n "$PUSHGATEWAY" ]; then
+  cat <<METRICS | curl -sf --data-binary @- "$PUSHGATEWAY/metrics/job/donorlens-backup" || true
+backup_last_success_timestamp_seconds $(date +%s)
+backup_daily_count $DAILY_COUNT
+backup_weekly_count $WEEKLY_COUNT
+METRICS
+  log "Pushed backup metrics to Pushgateway."
+fi

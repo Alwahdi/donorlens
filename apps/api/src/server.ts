@@ -114,6 +114,7 @@ import { emailPreferenceRoutes } from './modules/email-preferences/routes.js';
 import { auditLogRoutes } from './modules/audit/routes.js';
 import { activeSessionRoutes } from './modules/sessions/routes.js';
 import { ssoRoutes } from './modules/sso/routes.js';
+import { apiKeyRoutes } from './modules/api-keys/routes.js';
 
 await initSentry();
 
@@ -534,6 +535,7 @@ await server.register(emailPreferenceRoutes);
 await server.register(auditLogRoutes);
 await server.register(activeSessionRoutes);
 await server.register(ssoRoutes);
+await server.register(apiKeyRoutes);
 
 // Global error handler for DomainError
 server.setErrorHandler((error, request, reply) => {

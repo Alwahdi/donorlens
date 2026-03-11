@@ -1,35 +1,57 @@
 'use client';
 
+export const dynamic = 'force-dynamic';
+
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import {
-  DataTable,
-  type ColumnDef,
-} from '@dl/ui/components/ui';
-import {
-  ScrollText,
-  Shield,
-  UserCog,
-  Building2,
-  CreditCard,
-  Settings,
-} from 'lucide-react';
+import { DataTable, type ColumnDef } from '@dl/ui/components/ui';
+import { ScrollText, Shield, UserCog, Building2, CreditCard, Settings } from 'lucide-react';
 import { containerVariants, itemVariants } from '@/lib/motion';
 import { formatRelativeDate } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useAdminAuditLogs } from '@/hooks/useAdminQuery';
 
 const ACTION_CONFIG: Record<string, { label: string; color: string }> = {
-  create: { label: 'Create', color: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20' },
-  update: { label: 'Update', color: 'bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-500/20' },
-  delete: { label: 'Delete', color: 'bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/20' },
-  read: { label: 'Read', color: 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/20' },
-  grant_admin: { label: 'Grant Admin', color: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20' },
-  revoke_admin: { label: 'Revoke Admin', color: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20' },
-  suspend: { label: 'Suspend', color: 'bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/20' },
-  unsuspend: { label: 'Unsuspend', color: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20' },
-  approve: { label: 'Approve', color: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20' },
-  reject: { label: 'Reject', color: 'bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/20' },
+  create: {
+    label: 'Create',
+    color: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20',
+  },
+  update: {
+    label: 'Update',
+    color: 'bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-500/20',
+  },
+  delete: {
+    label: 'Delete',
+    color: 'bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/20',
+  },
+  read: {
+    label: 'Read',
+    color: 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/20',
+  },
+  grant_admin: {
+    label: 'Grant Admin',
+    color: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20',
+  },
+  revoke_admin: {
+    label: 'Revoke Admin',
+    color: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20',
+  },
+  suspend: {
+    label: 'Suspend',
+    color: 'bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/20',
+  },
+  unsuspend: {
+    label: 'Unsuspend',
+    color: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20',
+  },
+  approve: {
+    label: 'Approve',
+    color: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20',
+  },
+  reject: {
+    label: 'Reject',
+    color: 'bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/20',
+  },
 };
 
 const TARGET_ICONS: Record<string, typeof Shield> = {
@@ -41,10 +63,12 @@ const TARGET_ICONS: Record<string, typeof Shield> = {
 };
 
 function getActionConfig(action: string) {
-  return ACTION_CONFIG[action] ?? {
-    label: action,
-    color: 'bg-muted text-muted-foreground border-border',
-  };
+  return (
+    ACTION_CONFIG[action] ?? {
+      label: action,
+      color: 'bg-muted text-muted-foreground border-border',
+    }
+  );
 }
 
 type AuditLog = {
@@ -75,7 +99,12 @@ const columns: ColumnDef<AuditLog>[] = [
     cell: ({ row }) => {
       const cfg = getActionConfig(row.original.action);
       return (
-        <span className={cn('inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-medium', cfg.color)}>
+        <span
+          className={cn(
+            'inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-medium',
+            cfg.color
+          )}
+        >
           {cfg.label}
         </span>
       );
@@ -99,7 +128,9 @@ const columns: ColumnDef<AuditLog>[] = [
       return (
         <div className="flex items-center gap-1.5">
           <TargetIcon className="h-3 w-3 text-muted-foreground" />
-          <span className="text-[12px] capitalize text-muted-foreground">{row.original.targetType}</span>
+          <span className="text-[12px] capitalize text-muted-foreground">
+            {row.original.targetType}
+          </span>
         </div>
       );
     },
@@ -115,7 +146,7 @@ const columns: ColumnDef<AuditLog>[] = [
   },
   {
     id: 'details',
-    accessorFn: (row) => row.details ? JSON.stringify(row.details) : '',
+    accessorFn: (row) => (row.details ? JSON.stringify(row.details) : ''),
     header: 'Details',
     cell: ({ row }) =>
       row.original.details && Object.keys(row.original.details).length > 0 ? (
@@ -154,9 +185,7 @@ export default function AdminAuditPage() {
       <motion.div variants={itemVariants} className="flex items-center justify-between">
         <div>
           <h1 className="text-[18px] font-semibold tracking-tight text-foreground">Audit Logs</h1>
-          <p className="mt-0.5 text-[13px] text-muted-foreground">
-            {logs.length} entries
-          </p>
+          <p className="mt-0.5 text-[13px] text-muted-foreground">{logs.length} entries</p>
         </div>
       </motion.div>
 

@@ -29,6 +29,8 @@ import {
   X as XIcon,
   Palette,
   Fingerprint,
+  Monitor,
+  FileText,
 } from 'lucide-react';
 import Link from 'next/link';
 import { toast } from 'sonner';
@@ -1316,6 +1318,92 @@ export default function SettingsPage() {
                 </Link>
               </motion.div>
             )}
+
+            {canManageSettings && (
+              <motion.div variants={itemVariants}>
+                <Link
+                  href="/dashboard/settings/webhooks"
+                  className="group flex items-center justify-between border rounded-xl p-6 bg-card hover:border-primary/50 transition-colors"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
+                      <Zap className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <p className="font-medium">Webhooks</p>
+                      <p className="text-sm text-muted-foreground">
+                        Configure HTTP endpoints to receive real-time event notifications
+                      </p>
+                    </div>
+                  </div>
+                  <ArrowRight className="h-5 w-5 text-muted-foreground group-hover:text-primary transition-colors" />
+                </Link>
+              </motion.div>
+            )}
+
+            {canManageSettings && (
+              <motion.div variants={itemVariants}>
+                <Link
+                  href="/dashboard/settings/compliance"
+                  className="group flex items-center justify-between border rounded-xl p-6 bg-card hover:border-primary/50 transition-colors"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
+                      <Shield className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <p className="font-medium">Compliance &amp; GDPR</p>
+                      <p className="text-sm text-muted-foreground">
+                        Manage data requests, consent records, and retention policies
+                      </p>
+                    </div>
+                  </div>
+                  <ArrowRight className="h-5 w-5 text-muted-foreground group-hover:text-primary transition-colors" />
+                </Link>
+              </motion.div>
+            )}
+
+            {canManageSettings && (
+              <motion.div variants={itemVariants}>
+                <Link
+                  href="/dashboard/settings/audit-log"
+                  className="group flex items-center justify-between border rounded-xl p-6 bg-card hover:border-primary/50 transition-colors"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
+                      <FileText className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <p className="font-medium">Audit Log</p>
+                      <p className="text-sm text-muted-foreground">
+                        Track all actions performed within your organization
+                      </p>
+                    </div>
+                  </div>
+                  <ArrowRight className="h-5 w-5 text-muted-foreground group-hover:text-primary transition-colors" />
+                </Link>
+              </motion.div>
+            )}
+
+            <motion.div variants={itemVariants}>
+              <Link
+                href="/dashboard/settings/sessions"
+                className="group flex items-center justify-between border rounded-xl p-6 bg-card hover:border-primary/50 transition-colors"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
+                    <Monitor className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <p className="font-medium">Active Sessions</p>
+                    <p className="text-sm text-muted-foreground">
+                      View and manage your active sessions across devices
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight className="h-5 w-5 text-muted-foreground group-hover:text-primary transition-colors" />
+              </Link>
+            </motion.div>
           </TabsContent>
 
           <TabsContent value="billing">

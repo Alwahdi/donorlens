@@ -1,11 +1,10 @@
 'use client';
 
+export const dynamic = 'force-dynamic';
+
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import {
-  DataTable,
-  type ColumnDef,
-} from '@dl/ui/components/ui';
+import { DataTable, type ColumnDef } from '@dl/ui/components/ui';
 import { Badge } from '@dl/ui/components/ui/badge';
 import { Users } from 'lucide-react';
 import { containerVariants, itemVariants } from '@/lib/motion';
@@ -58,9 +57,7 @@ const columns: ColumnDef<AdminContact>[] = [
   {
     accessorKey: 'org_name',
     header: 'Organization',
-    cell: ({ row }) => (
-      <span className="text-[13px] text-foreground">{row.original.org_name}</span>
-    ),
+    cell: ({ row }) => <span className="text-[13px] text-foreground">{row.original.org_name}</span>,
   },
   {
     accessorKey: 'donor_status',
@@ -121,9 +118,7 @@ export default function AdminContactsPage() {
     >
       <motion.div variants={itemVariants}>
         <h1 className="text-[18px] font-semibold tracking-tight text-foreground">Contacts</h1>
-        <p className="mt-0.5 text-[13px] text-muted-foreground">
-          {contacts.length} total contacts
-        </p>
+        <p className="mt-0.5 text-[13px] text-muted-foreground">{contacts.length} total contacts</p>
       </motion.div>
 
       <motion.div variants={itemVariants}>

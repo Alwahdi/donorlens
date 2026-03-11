@@ -1,6 +1,6 @@
-import { Plus, Eye, Download, Mail, RefreshCcw, CheckCheck, Ban } from 'lucide-react';
+import { Plus, Eye, Download, Mail, RefreshCcw, CheckCheck, Ban, Trash2 } from 'lucide-react';
 import { Permission } from '@/lib/permissions';
-import { donationApi, recurringDonationApi } from '@dl/api';
+import { donationApi, recurringDonationApi, bulkOperationsApi } from '@dl/api';
 import type { ModuleCapabilities } from '../types';
 import type { Donation } from '@/hooks/use-donations';
 
@@ -243,6 +243,33 @@ export const donationCapabilities: ModuleCapabilities<Donation> = {
             a.click();
             URL.revokeObjectURL(url);
             deps.toast.success(`Exported ${donations.length} donations`);
+          },
+        },
+      ],
+    },
+    {
+      id: 'bulk-destructive',
+      label: 'Delete',
+      intent: 'destructive',
+      actions: [
+        {
+          id: 'delete-selected',
+          label: 'Delete Selected',
+          icon: Trash2,
+          intent: 'destructive',
+          scope: 'bulk',
+          variant: 'destructive',
+          permission: Permission.DONATION_DELETE,
+          confirm: {
+            title: 'Delete donations',
+            description: (donations) =>
+              `Delete ${donations.length} donations? This action cannot be undone.`,
+          },
+          execute: async (donations, deps) => {
+            await bulkOperationsApi.deleteDonations({
+              ids: donations.map((d) => d.id),
+            });
+            deps.toast.success(`Deleted ${donations.length} donations`);
           },
         },
       ],

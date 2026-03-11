@@ -1,5 +1,7 @@
 'use client';
 
+export const dynamic = 'force-dynamic';
+
 import { motion } from 'framer-motion';
 import {
   CreditCard,
@@ -274,9 +276,7 @@ export default function BillingPage() {
               onClick={handlePortal}
               disabled={openBillingPortal.isPending}
             >
-              {openBillingPortal.isPending ? (
-                <AgentDots size="sm" />
-              ) : null}
+              {openBillingPortal.isPending ? <AgentDots size="sm" /> : null}
               Manage Billing
             </Button>
           )}

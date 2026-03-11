@@ -1,18 +1,12 @@
 'use client';
 
+export const dynamic = 'force-dynamic';
+
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Card, CardHeader, CardTitle, CardContent } from '@dl/ui/components/ui/card';
 import { DataTable, type ColumnDef } from '@dl/ui/components/ui';
-import {
-  Database,
-  Cpu,
-  Clock,
-  Server,
-  CheckCircle2,
-  XCircle,
-  Table2,
-} from 'lucide-react';
+import { Database, Cpu, Clock, Server, CheckCircle2, XCircle, Table2 } from 'lucide-react';
 import { StatCard } from '@/components/ui/stat-card';
 import { containerVariants, itemVariants } from '@/lib/motion';
 import { cn } from '@/lib/utils';
@@ -38,7 +32,9 @@ function HealthIndicator({ healthy }: { healthy: boolean }) {
   return healthy ? (
     <div className="flex items-center gap-1.5">
       <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-      <span className="text-[12px] font-medium text-emerald-600 dark:text-emerald-400">Healthy</span>
+      <span className="text-[12px] font-medium text-emerald-600 dark:text-emerald-400">
+        Healthy
+      </span>
     </div>
   ) : (
     <div className="flex items-center gap-1.5">
@@ -95,7 +91,9 @@ export default function AdminSystemPage() {
       {/* Page header */}
       <motion.div variants={itemVariants} className="flex items-center justify-between">
         <div>
-          <h1 className="text-[18px] font-semibold tracking-tight text-foreground">System Health</h1>
+          <h1 className="text-[18px] font-semibold tracking-tight text-foreground">
+            System Health
+          </h1>
           <p className="mt-0.5 text-[13px] text-muted-foreground">
             Infrastructure monitoring and diagnostics
           </p>
@@ -119,20 +117,12 @@ export default function AdminSystemPage() {
         {isLoading ? (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {Array.from({ length: 4 }).map((_, i) => (
-              <div
-                key={i}
-                className="h-24 agent-shimmer rounded-lg border border-border/40"
-              />
+              <div key={i} className="h-24 agent-shimmer rounded-lg border border-border/40" />
             ))}
           </div>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <StatCard
-              title="Uptime"
-              value={formatUptime(uptime)}
-              icon={Clock}
-              delay={0}
-            />
+            <StatCard title="Uptime" value={formatUptime(uptime)} icon={Clock} delay={0} />
             <StatCard
               title="DB Latency"
               value={`${db?.latencyMs ?? 0}ms`}
@@ -146,12 +136,7 @@ export default function AdminSystemPage() {
               subtitle={memory ? `of ${formatBytes(memory.heapTotal)}` : undefined}
               delay={0.1}
             />
-            <StatCard
-              title="Node Version"
-              value={nodeVersion}
-              icon={Server}
-              delay={0.15}
-            />
+            <StatCard title="Node Version" value={nodeVersion} icon={Server} delay={0.15} />
           </div>
         )}
       </motion.div>
@@ -178,10 +163,16 @@ export default function AdminSystemPage() {
               <div className="space-y-3">
                 <div className="flex items-center justify-between rounded-md bg-muted/50 px-3 py-2.5">
                   <span className="text-[12px] text-muted-foreground">Latency</span>
-                  <span className={cn(
-                    'text-[13px] font-semibold tabular-nums',
-                    db.latencyMs > 100 ? 'text-red-600' : db.latencyMs > 50 ? 'text-amber-600' : 'text-foreground'
-                  )}>
+                  <span
+                    className={cn(
+                      'text-[13px] font-semibold tabular-nums',
+                      db.latencyMs > 100
+                        ? 'text-red-600'
+                        : db.latencyMs > 50
+                          ? 'text-amber-600'
+                          : 'text-foreground'
+                    )}
+                  >
                     {db.latencyMs}ms
                   </span>
                 </div>
@@ -199,10 +190,12 @@ export default function AdminSystemPage() {
                 </div>
                 <div className="flex items-center justify-between rounded-md bg-muted/50 px-3 py-2.5">
                   <span className="text-[12px] text-muted-foreground">Pool Waiting</span>
-                  <span className={cn(
-                    'text-[13px] font-semibold tabular-nums',
-                    (db.pool?.waitingCount ?? 0) > 0 ? 'text-amber-600' : 'text-foreground'
-                  )}>
+                  <span
+                    className={cn(
+                      'text-[13px] font-semibold tabular-nums',
+                      (db.pool?.waitingCount ?? 0) > 0 ? 'text-amber-600' : 'text-foreground'
+                    )}
+                  >
                     {db.pool?.waitingCount ?? 0}
                   </span>
                 </div>
@@ -274,24 +267,28 @@ export default function AdminSystemPage() {
               <p className="py-6 text-center text-[12px] text-muted-foreground">No table data</p>
             ) : (
               <DataTable
-                columns={[
-                  {
-                    accessorKey: 'table_name',
-                    header: 'Table Name',
-                    cell: ({ row }) => (
-                      <span className="font-mono text-[12px] text-foreground">{row.original.table_name}</span>
-                    ),
-                  },
-                  {
-                    accessorKey: 'row_count',
-                    header: 'Row Count',
-                    cell: ({ row }) => (
-                      <span className="text-[12px] font-semibold tabular-nums text-foreground">
-                        {(row.original.row_count ?? 0).toLocaleString()}
-                      </span>
-                    ),
-                  },
-                ] as ColumnDef<any>[]}
+                columns={
+                  [
+                    {
+                      accessorKey: 'table_name',
+                      header: 'Table Name',
+                      cell: ({ row }) => (
+                        <span className="font-mono text-[12px] text-foreground">
+                          {row.original.table_name}
+                        </span>
+                      ),
+                    },
+                    {
+                      accessorKey: 'row_count',
+                      header: 'Row Count',
+                      cell: ({ row }) => (
+                        <span className="text-[12px] font-semibold tabular-nums text-foreground">
+                          {(row.original.row_count ?? 0).toLocaleString()}
+                        </span>
+                      ),
+                    },
+                  ] as ColumnDef<any>[]
+                }
                 data={tables}
                 globalFilter={tableFilter}
                 onGlobalFilterChange={setTableFilter}

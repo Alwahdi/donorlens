@@ -1,5 +1,7 @@
 'use client';
 
+export const dynamic = 'force-dynamic';
+
 import { motion } from 'framer-motion';
 import { containerVariants, itemVariants } from '@/lib/motion';
 import { StatCard } from '@/components/ui/stat-card';
@@ -35,10 +37,19 @@ export default function AdminOverviewPage() {
   const revenue = revenueRes as Record<string, any> | undefined;
 
   return (
-    <motion.div className="space-y-6" variants={containerVariants} initial="hidden" animate="visible">
+    <motion.div
+      className="space-y-6"
+      variants={containerVariants}
+      initial="hidden"
+      animate="visible"
+    >
       <motion.div variants={itemVariants}>
-        <h1 className="text-[18px] font-semibold tracking-tight text-foreground">Platform Overview</h1>
-        <p className="mt-0.5 text-[13px] text-muted-foreground">Monitor your entire DonorLens platform</p>
+        <h1 className="text-[18px] font-semibold tracking-tight text-foreground">
+          Platform Overview
+        </h1>
+        <p className="mt-0.5 text-[13px] text-muted-foreground">
+          Monitor your entire DonorLens platform
+        </p>
       </motion.div>
 
       {statsLoading ? (
@@ -52,12 +63,7 @@ export default function AdminOverviewPage() {
             subtitle={`${stats?.activeOrganizations ?? 0} active`}
             delay={0}
           />
-          <StatCard
-            title="Total Users"
-            value={stats?.totalUsers ?? 0}
-            icon={Users}
-            delay={0.06}
-          />
+          <StatCard title="Total Users" value={stats?.totalUsers ?? 0} icon={Users} delay={0.06} />
           <StatCard
             title="MTD Donations"
             value={formatCurrency(stats?.donationVolume ?? 0)}
@@ -88,7 +94,9 @@ export default function AdminOverviewPage() {
                   {stats?.pendingVerifications ?? 0}
                 </p>
               </div>
-              <Badge variant="warning" size="sm">Review</Badge>
+              <Badge variant="warning" size="sm">
+                Review
+              </Badge>
             </CardContent>
           </Card>
         </Link>
@@ -154,9 +162,7 @@ export default function AdminOverviewPage() {
                 height={256}
                 showGrid
                 showLegend
-                formatter={(value: number) =>
-                  `$${Intl.NumberFormat('en-US').format(value)}`
-                }
+                formatter={(value: number) => `$${Intl.NumberFormat('en-US').format(value)}`}
               />
             )}
           </CardContent>

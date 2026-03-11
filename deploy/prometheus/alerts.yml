@@ -263,3 +263,29 @@ groups:
         annotations:
           summary: "Queue backlog exceeds 1000 messages"
           description: "{{ $value }} messages pending in queue {{ $labels.queue }}"
+
+  - name: donorlens-backups
+    rules:
+      - alert: BackupNotRunning
+        expr: time() - backup_last_success_timestamp_seconds > 90000
+        for: 5m
+        labels:
+          severity: critical
+          team: platform
+          service: donorlens-backup
+        annotations:
+          summary: "Database backup has not completed in >25 hours"
+          description: "Last successful backup was {{ $value | humanizeDuration }} ago. Expected: daily at 02:00 UTC."
+          runbook: "https://github.com/your-org/donorlens/blob/main/docs/runbooks/data-recovery.md"
+
+      - alert: BackupVerificationFailed
+        expr: backup_verification_success == 0
+        for: 5m
+        labels:
+          severity: warning
+          team: platform
+          service: donorlens-backup
+        annotations:
+          summary: "Weekly backup verification failed"
+          description: "verify-backup.sh reported a failure. Backup integrity cannot be confirmed."
+          runbook: "https://github.com/your-org/donorlens/blob/main/docs/runbooks/data-recovery.md"

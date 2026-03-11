@@ -93,6 +93,7 @@ import {
 } from '@/lib/donor-nlp';
 import { DonorNarrative } from '@/components/donors/detail';
 import { PresenceAvatars } from '@/components/collaboration/PresenceAvatars';
+import { DonorScoreCard } from '@/components/donors/DonorScoreCard';
 
 // ─── Status config ──────────────────────────────────────────────────────────────
 
@@ -1267,6 +1268,9 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
 
         {/* ── Right Sidebar ── */}
         <div className="space-y-5">
+          {/* AI Donor Score */}
+          <DonorScoreCard contactId={id} />
+
           {/* Next Best Actions */}
           {nlp && nlp.nextActions.length > 0 && (
             <div className="space-y-3">

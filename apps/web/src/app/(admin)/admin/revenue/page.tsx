@@ -1,17 +1,13 @@
 'use client';
 
+export const dynamic = 'force-dynamic';
+
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Card, CardHeader, CardTitle, CardContent } from '@dl/ui/components/ui/card';
 import { DataTable, type ColumnDef } from '@dl/ui/components/ui';
 import { AreaChart } from '@dl/ui/components/ui/chart';
-import {
-  DollarSign,
-  TrendingUp,
-  CreditCard,
-  Building2,
-  AlertCircle,
-} from 'lucide-react';
+import { DollarSign, TrendingUp, CreditCard, Building2, AlertCircle } from 'lucide-react';
 import { StatCard } from '@/components/ui/stat-card';
 import { containerVariants, itemVariants } from '@/lib/motion';
 import { formatCurrency } from '@/lib/format';
@@ -38,10 +34,12 @@ const SUBSCRIPTION_COLORS: Record<string, { dot: string; badge: string }> = {
 };
 
 function getSubColor(status: string) {
-  return SUBSCRIPTION_COLORS[status] ?? {
-    dot: 'bg-slate-400',
-    badge: 'bg-slate-500/10 text-slate-600 border-slate-500/20',
-  };
+  return (
+    SUBSCRIPTION_COLORS[status] ?? {
+      dot: 'bg-slate-400',
+      badge: 'bg-slate-500/10 text-slate-600 border-slate-500/20',
+    }
+  );
 }
 
 export default function AdminRevenuePage() {
@@ -91,10 +89,7 @@ export default function AdminRevenuePage() {
         {isLoading ? (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {Array.from({ length: 4 }).map((_, i) => (
-              <div
-                key={i}
-                className="h-24 agent-shimmer rounded-lg border border-border/40"
-              />
+              <div key={i} className="h-24 agent-shimmer rounded-lg border border-border/40" />
             ))}
           </div>
         ) : (
@@ -152,7 +147,11 @@ export default function AdminRevenuePage() {
                 }))}
                 xAxisKey="date"
                 areas={[
-                  { dataKey: 'Donation Volume', name: 'Donation Volume', color: 'hsl(213 65% 55%)' },
+                  {
+                    dataKey: 'Donation Volume',
+                    name: 'Donation Volume',
+                    color: 'hsl(213 65% 55%)',
+                  },
                   { dataKey: 'Platform Fees', name: 'Platform Fees', color: 'hsl(160 60% 45%)' },
                 ]}
                 height={280}
@@ -182,45 +181,47 @@ export default function AdminRevenuePage() {
               <p className="py-8 text-center text-[12px] text-muted-foreground">No data yet</p>
             ) : (
               <DataTable
-                columns={[
-                  {
-                    id: 'rank',
-                    header: '#',
-                    cell: ({ row }) => (
-                      <span className="w-4 text-[11px] font-bold tabular-nums text-muted-foreground">
-                        {row.index + 1}
-                      </span>
-                    ),
-                  },
-                  {
-                    accessorKey: 'name',
-                    header: 'Organization',
-                    cell: ({ row }) => (
-                      <span className="text-[12px] font-medium text-foreground truncate">
-                        {row.original.name}
-                      </span>
-                    ),
-                  },
-                  {
-                    accessorKey: 'donation_count',
-                    header: 'Donations',
-                    cell: ({ row }) => (
-                      <span className="text-[12px] tabular-nums text-muted-foreground">
-                        {(row.original.donation_count ?? 0).toLocaleString()}
-                      </span>
-                    ),
-                  },
-                  {
-                    accessorKey: 'donation_volume',
-                    header: 'Volume',
-                    meta: { type: 'currency' as const },
-                    cell: ({ row }) => (
-                      <span className="text-[12px] font-semibold tabular-nums text-foreground">
-                        {formatCurrency(row.original.donation_volume ?? 0)}
-                      </span>
-                    ),
-                  },
-                ] as ColumnDef<any>[]}
+                columns={
+                  [
+                    {
+                      id: 'rank',
+                      header: '#',
+                      cell: ({ row }) => (
+                        <span className="w-4 text-[11px] font-bold tabular-nums text-muted-foreground">
+                          {row.index + 1}
+                        </span>
+                      ),
+                    },
+                    {
+                      accessorKey: 'name',
+                      header: 'Organization',
+                      cell: ({ row }) => (
+                        <span className="text-[12px] font-medium text-foreground truncate">
+                          {row.original.name}
+                        </span>
+                      ),
+                    },
+                    {
+                      accessorKey: 'donation_count',
+                      header: 'Donations',
+                      cell: ({ row }) => (
+                        <span className="text-[12px] tabular-nums text-muted-foreground">
+                          {(row.original.donation_count ?? 0).toLocaleString()}
+                        </span>
+                      ),
+                    },
+                    {
+                      accessorKey: 'donation_volume',
+                      header: 'Volume',
+                      meta: { type: 'currency' as const },
+                      cell: ({ row }) => (
+                        <span className="text-[12px] font-semibold tabular-nums text-foreground">
+                          {formatCurrency(row.original.donation_volume ?? 0)}
+                        </span>
+                      ),
+                    },
+                  ] as ColumnDef<any>[]
+                }
                 data={topOrganizations}
                 globalFilter={topOrgFilter}
                 onGlobalFilterChange={setTopOrgFilter}
@@ -244,7 +245,9 @@ export default function AdminRevenuePage() {
                 ))}
               </div>
             ) : subscriptions.length === 0 ? (
-              <p className="py-8 text-center text-[12px] text-muted-foreground">No subscriptions yet</p>
+              <p className="py-8 text-center text-[12px] text-muted-foreground">
+                No subscriptions yet
+              </p>
             ) : (
               <div className="space-y-3">
                 {subscriptions.map((sub: any) => {

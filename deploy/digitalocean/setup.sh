@@ -200,6 +200,14 @@ fi
 CRON_LINE="0 2 * * * $APP_DIR/backup.sh >> /var/log/donorlens-backup.log 2>&1"
 (crontab -u $DEPLOY_USER -l 2>/dev/null | grep -v "donorlens.*backup" || true; echo "$CRON_LINE") | crontab -u $DEPLOY_USER -
 
+# Weekly backup verification — Sundays at 3:00 AM
+VERIFY_SCRIPT="$APP_DIR/verify-backup.sh"
+if [ -f "$VERIFY_SCRIPT" ]; then
+  chmod +x "$VERIFY_SCRIPT"
+fi
+VERIFY_CRON="0 3 * * 0 $APP_DIR/verify-backup.sh >> /var/log/donorlens-backup-verify.log 2>&1"
+(crontab -u $DEPLOY_USER -l 2>/dev/null | grep -v "verify-backup" || true; echo "$VERIFY_CRON") | crontab -u $DEPLOY_USER -
+
 # ---- Certbot auto-renew cron ------------------------------------------------
 # Certbot installs its own systemd timer, but verify it's active
 systemctl enable --now certbot.timer 2>/dev/null || true

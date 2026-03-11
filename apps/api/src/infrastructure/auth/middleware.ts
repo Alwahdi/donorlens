@@ -185,10 +185,35 @@ export function createAuthMiddleware(
       return;
     }
 
+    // Check for API key auth first (Bearer dlk_...)
+    const headerToken = extractBearerToken(request.headers.authorization);
+    if (headerToken && headerToken.startsWith('dlk_')) {
+      try {
+        const { verifyApiKey } = await import('../../modules/api-keys/service.js');
+        const result = await verifyApiKey(headerToken);
+        if (result) {
+          request.user = {
+            id: `apikey:${result.keyId}`,
+            role: 'api_key',
+            organizationId: result.organizationId,
+            metadata: { scopes: result.scopes, keyId: result.keyId },
+          };
+          request.organizationId = result.organizationId;
+          return;
+        }
+      } catch {
+        // API key verification failed — fall through to reject
+      }
+      return reply.status(401).send({
+        error: 'Unauthorized',
+        message: 'Invalid or expired API key',
+        statusCode: 401,
+      });
+    }
+
     // Extract token from cookie first (preferred), then fall back to Authorization header
     // Cookie takes precedence as it's more secure (httpOnly, not accessible to JS)
     const cookieToken = extractTokenFromCookie(request.headers.cookie);
-    const headerToken = extractBearerToken(request.headers.authorization);
     const token = cookieToken || headerToken;
 
     if (!token) {

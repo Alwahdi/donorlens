@@ -83,3 +83,28 @@ export interface NotificationSettings {
 }
 
 export type UpdateSettingsInput = Partial<NotificationSettings>;
+
+export type NotificationChannelType = 'slack' | 'teams' | 'webhook' | 'email';
+
+export interface NotificationChannel {
+  id: string;
+  name: string;
+  type: NotificationChannelType;
+  config: Record<string, string>;
+  enabled: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateChannelInput {
+  name: string;
+  type: NotificationChannelType;
+  config: Record<string, string>;
+  enabled?: boolean;
+}
+
+export interface UpdateChannelInput {
+  name?: string;
+  config?: Record<string, string>;
+  enabled?: boolean;
+}

@@ -1,5 +1,7 @@
 'use client';
 
+export const dynamic = 'force-dynamic';
+
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { ToggleLeft, ChevronDown, ChevronRight, Building2, Trash2, X } from 'lucide-react';

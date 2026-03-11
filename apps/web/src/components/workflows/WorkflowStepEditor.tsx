@@ -1,7 +1,15 @@
 'use client';
 
 import { useState } from 'react';
-import { Button, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@dl/ui/components/ui';
+import {
+  Button,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@dl/ui/components/ui';
 import { cn } from '@dl/ui/lib/utils';
 import {
   Mail,
@@ -13,6 +21,9 @@ import {
   Plus,
   Trash2,
   GripVertical,
+  Timer,
+  Layers,
+  Workflow,
 } from 'lucide-react';
 import type { WorkflowStep, StepType } from '@dl/api';
 
@@ -21,11 +32,22 @@ const STEP_TYPE_CONFIG: Record<
   { label: string; icon: React.ElementType; color: string }
 > = {
   send_email: { label: 'Send Email', icon: Mail, color: 'text-blue-500 bg-blue-500/10' },
-  create_task: { label: 'Create Task', icon: ListChecks, color: 'text-emerald-500 bg-emerald-500/10' },
+  create_task: {
+    label: 'Create Task',
+    icon: ListChecks,
+    color: 'text-emerald-500 bg-emerald-500/10',
+  },
   delay: { label: 'Delay', icon: Clock, color: 'text-amber-500 bg-amber-500/10' },
   condition: { label: 'Condition', icon: GitBranch, color: 'text-violet-500 bg-violet-500/10' },
   update_contact: { label: 'Update Contact', icon: UserCog, color: 'text-sky-500 bg-sky-500/10' },
-  log_interaction: { label: 'Log Interaction', icon: FileText, color: 'text-rose-500 bg-rose-500/10' },
+  log_interaction: {
+    label: 'Log Interaction',
+    icon: FileText,
+    color: 'text-rose-500 bg-rose-500/10',
+  },
+  wait_until: { label: 'Wait Until', icon: Timer, color: 'text-orange-500 bg-orange-500/10' },
+  parallel: { label: 'Parallel', icon: Layers, color: 'text-indigo-500 bg-indigo-500/10' },
+  run_workflow: { label: 'Run Workflow', icon: Workflow, color: 'text-teal-500 bg-teal-500/10' },
 };
 
 const STEP_TYPES: StepType[] = [
@@ -35,6 +57,9 @@ const STEP_TYPES: StepType[] = [
   'condition',
   'update_contact',
   'log_interaction',
+  'wait_until',
+  'parallel',
+  'run_workflow',
 ];
 
 interface WorkflowStepEditorProps {
@@ -178,7 +203,7 @@ function StepConfigFields({
           />
           <Input
             placeholder="New value"
-            value={Object.values(config.fields || {})[0] as string || ''}
+            value={(Object.values(config.fields || {})[0] as string) || ''}
             onChange={(e) => {
               const key = Object.keys(config.fields || {})[0] || 'field';
               onChange({ ...config, fields: { [key]: e.target.value } });
@@ -251,7 +276,10 @@ export function WorkflowStepEditor({ steps, onChange, readOnly }: WorkflowStepEd
       {!readOnly && (
         <div className="flex justify-center py-2">
           {addingAtIndex === 0 ? (
-            <StepTypePicker onSelect={(type) => addStep(0, type)} onCancel={() => setAddingAtIndex(null)} />
+            <StepTypePicker
+              onSelect={(type) => addStep(0, type)}
+              onCancel={() => setAddingAtIndex(null)}
+            />
           ) : (
             <button
               className="flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
@@ -283,7 +311,9 @@ export function WorkflowStepEditor({ steps, onChange, readOnly }: WorkflowStepEd
                   {!readOnly && (
                     <GripVertical className="h-3.5 w-3.5 text-muted-foreground/50 cursor-grab" />
                   )}
-                  <div className={cn('flex h-7 w-7 items-center justify-center rounded-md', cfg.color)}>
+                  <div
+                    className={cn('flex h-7 w-7 items-center justify-center rounded-md', cfg.color)}
+                  >
                     <Icon className="h-3.5 w-3.5" />
                   </div>
                 </div>
@@ -291,7 +321,9 @@ export function WorkflowStepEditor({ steps, onChange, readOnly }: WorkflowStepEd
                 <div className="flex-1 min-w-0 space-y-2">
                   <div className="flex items-center justify-between">
                     {readOnly ? (
-                      <span className="text-[13px] font-semibold text-foreground">{step.label}</span>
+                      <span className="text-[13px] font-semibold text-foreground">
+                        {step.label}
+                      </span>
                     ) : (
                       <Input
                         value={step.label}

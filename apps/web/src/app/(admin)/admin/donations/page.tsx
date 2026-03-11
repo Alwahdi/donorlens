@@ -1,12 +1,10 @@
 'use client';
 
+export const dynamic = 'force-dynamic';
+
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import {
-  DataTable,
-  Button,
-  type ColumnDef,
-} from '@dl/ui/components/ui';
+import { DataTable, Button, type ColumnDef } from '@dl/ui/components/ui';
 import { Badge } from '@dl/ui/components/ui/badge';
 import { DollarSign, Download } from 'lucide-react';
 import { containerVariants, itemVariants } from '@/lib/motion';
@@ -70,9 +68,7 @@ const columns: ColumnDef<AdminDonation>[] = [
   {
     accessorKey: 'org_name',
     header: 'Organization',
-    cell: ({ row }) => (
-      <span className="text-[13px] text-foreground">{row.original.org_name}</span>
-    ),
+    cell: ({ row }) => <span className="text-[13px] text-foreground">{row.original.org_name}</span>,
   },
   {
     accessorKey: 'amount',
@@ -121,7 +117,15 @@ export default function AdminDonationsPage() {
 
   function exportCsv() {
     if (!donations.length) return;
-    const headers = ['Date', 'Donor', 'Email', 'Organization', 'Amount', 'Status', 'Payment Method'];
+    const headers = [
+      'Date',
+      'Donor',
+      'Email',
+      'Organization',
+      'Amount',
+      'Status',
+      'Payment Method',
+    ];
     const rows = donations.map((d) => [
       d.created_at || d.date,
       d.donor_name,
@@ -131,7 +135,9 @@ export default function AdminDonationsPage() {
       d.status,
       d.payment_method,
     ]);
-    const csv = [headers, ...rows].map((r) => r.map((c: any) => `"${c ?? ''}"`).join(',')).join('\n');
+    const csv = [headers, ...rows]
+      .map((r) => r.map((c: any) => `"${c ?? ''}"`).join(','))
+      .join('\n');
     const blob = new Blob([csv], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

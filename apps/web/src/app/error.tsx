@@ -3,7 +3,6 @@
 import { useEffect } from 'react';
 import { Button } from '@dl/ui/components/ui/button';
 import { AlertTriangle, Home, RefreshCw } from 'lucide-react';
-import * as Sentry from '@sentry/nextjs';
 
 export default function Error({
   error,
@@ -13,7 +12,7 @@ export default function Error({
   reset: () => void;
 }) {
   useEffect(() => {
-    Sentry.captureException(error);
+    console.error(error);
   }, [error]);
 
   return (
@@ -29,7 +28,8 @@ export default function Error({
         <div className="space-y-2">
           <h1 className="text-2xl font-bold tracking-tight">Something went wrong</h1>
           <p className="text-muted-foreground">
-            We're sorry, but something unexpected happened. Please try again or return to the home page.
+            We're sorry, but something unexpected happened. Please try again or return to the home
+            page.
           </p>
         </div>
 
@@ -40,7 +40,7 @@ export default function Error({
         )}
 
         <div className="flex gap-3 justify-center">
-          <Button variant="outline" onClick={() => window.location.href = '/'}>
+          <Button variant="outline" onClick={() => (window.location.href = '/')}>
             <Home className="h-4 w-4 mr-2" />
             Go Home
           </Button>

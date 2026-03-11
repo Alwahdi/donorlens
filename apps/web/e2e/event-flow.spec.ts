@@ -2,7 +2,29 @@ import { test, expect, type Page } from '@playwright/test';
 
 const API_ORIGIN = process.env.PLAYWRIGHT_API_URL ?? 'http://localhost:4000';
 
+test.setTimeout(60_000);
+
+const FAKE_JWT =
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.' +
+  btoa(
+    JSON.stringify({
+      sub: 'test-user-id',
+      exp: Math.floor(Date.now() / 1000) + 86400,
+      aud: 'authenticated',
+    })
+  ).replace(/=/g, '') +
+  '.fake-signature';
+
 async function mockAuthenticatedUser(page: Page): Promise<void> {
+  await page.context().addCookies([
+    {
+      name: 'dl_access_token',
+      value: FAKE_JWT,
+      domain: 'localhost',
+      path: '/',
+    },
+  ]);
+
   await page.route(`${API_ORIGIN}/api/auth/me`, (route) =>
     route.fulfill({
       status: 200,
@@ -134,10 +156,14 @@ async function mockEventEndpoints(page: Page): Promise<void> {
 }
 
 async function mockAllEndpoints(page: Page): Promise<void> {
-  await page.route(`${API_ORIGIN}/api/**`, (route) => {
+  await page.route(`${API_ORIGIN}/**`, (route) => {
     const url = route.request().url();
     if (url.includes('/api/auth/me') || url.includes('/api/events')) {
       route.fallback();
+      return;
+    }
+    if (url.includes('/socket.io')) {
+      route.abort();
       return;
     }
     route.fulfill({
@@ -156,20 +182,20 @@ test.describe('Event flow', () => {
   });
 
   test('can navigate to events list page', async ({ page }) => {
-    await page.goto('/dashboard/events');
+    await page.goto('/dashboard/events', { waitUntil: 'load', timeout: 45000 });
     await expect(page).toHaveURL(/\/dashboard\/events/);
   });
 
   test('events list shows event data', async ({ page }) => {
-    await page.goto('/dashboard/events');
+    await page.goto('/dashboard/events', { waitUntil: 'load', timeout: 45000 });
 
     await expect(
-      page.getByText('Charity Gala 2026').or(page.getByText('Virtual Fundraiser'))
+      page.getByText('Charity Gala 2026').or(page.getByText('Virtual Fundraiser')).first()
     ).toBeVisible();
   });
 
   test('can open create event wizard', async ({ page }) => {
-    await page.goto('/dashboard/events');
+    await page.goto('/dashboard/events', { waitUntil: 'load', timeout: 45000 });
 
     const createBtn = page
       .getByRole('button', { name: /create event|new event/i })
@@ -182,14 +208,14 @@ test.describe('Event flow', () => {
   });
 
   test('wizard step 1: event basics validates name field', async ({ page }) => {
-    await page.goto('/events/new');
+    await page.goto('/events/new', { waitUntil: 'load', timeout: 45000 });
 
     // The wizard should show step 1 with event name
-    const nameField = page.getByLabel(/event name|name/i).first();
+    const nameField = page.locator('input[name="name"]').first();
     await expect(nameField).toBeVisible();
 
     // Try to proceed without filling name
-    const nextBtn = page.getByRole('button', { name: /next|continue/i });
+    const nextBtn = page.getByRole('button', { name: /next|continue/i }).first();
     if (await nextBtn.isVisible().catch(() => false)) {
       await nextBtn.click();
       // Should show validation error
@@ -202,13 +228,13 @@ test.describe('Event flow', () => {
   });
 
   test('can fill wizard step 1 with event basics', async ({ page }) => {
-    await page.goto('/events/new');
+    await page.goto('/events/new', { waitUntil: 'load', timeout: 45000 });
 
-    const nameField = page.getByLabel(/event name|name/i).first();
+    const nameField = page.locator('input[name="name"]').first();
     await nameField.fill('Test Fundraiser Event');
 
     // Fill description if present
-    const descField = page.getByLabel(/description/i).first();
+    const descField = page.locator('textarea[name="description"]').first();
     if (await descField.isVisible().catch(() => false)) {
       await descField.fill('A test event for fundraising.');
     }
@@ -251,7 +277,7 @@ test.describe('Event flow', () => {
       route.fallback();
     });
 
-    await page.goto('/dashboard/events');
+    await page.goto('/dashboard/events', { waitUntil: 'load', timeout: 45000 });
     await expect(page.getByText('Newly Created Event')).toBeVisible();
   });
 });

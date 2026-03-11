@@ -1,7 +1,17 @@
-import { Plus, Pencil, ExternalLink, Mail, MessageSquare, Download, Trash2 } from 'lucide-react';
+import {
+  Plus,
+  Pencil,
+  ExternalLink,
+  Mail,
+  MessageSquare,
+  Download,
+  Trash2,
+  Tag,
+} from 'lucide-react';
 import { Permission } from '@/lib/permissions';
 import type { ModuleCapabilities } from '../types';
 import type { Donor } from '@dl/api';
+import { bulkOperationsApi } from '@dl/api';
 
 function donorName(d: Donor): string {
   return [d.firstName, d.lastName].filter(Boolean).join(' ') || 'this donor';
@@ -205,6 +215,31 @@ export const donorCapabilities: ModuleCapabilities<Donor> = {
       ],
     },
     {
+      id: 'bulk-tag',
+      label: 'Tag',
+      intent: 'lifecycle',
+      actions: [
+        {
+          id: 'tag-selected',
+          label: 'Add Tag',
+          icon: Tag,
+          intent: 'lifecycle',
+          scope: 'bulk',
+          permission: Permission.CONTACT_UPDATE,
+          execute: async (donors, deps) => {
+            const tag = prompt('Enter tag name:');
+            if (!tag?.trim()) return;
+            await bulkOperationsApi.tagContacts({
+              contactIds: donors.map((d) => d.id),
+              tags: [tag.trim()],
+              action: 'add',
+            });
+            deps.toast.success(`Tagged ${donors.length} donors with "${tag.trim()}"`);
+          },
+        },
+      ],
+    },
+    {
       id: 'bulk-destructive',
       label: 'Delete',
       intent: 'destructive',
@@ -223,9 +258,9 @@ export const donorCapabilities: ModuleCapabilities<Donor> = {
               `Delete ${donors.length} donors? This action cannot be undone.`,
           },
           execute: async (donors, deps) => {
-            for (const d of donors) {
-              await deps.mutations.remove.mutateAsync(d.id);
-            }
+            await bulkOperationsApi.deleteContacts({
+              ids: donors.map((d) => d.id),
+            });
             deps.toast.success(`Deleted ${donors.length} donors`);
           },
         },

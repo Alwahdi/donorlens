@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { notificationApi } from '../api/notifications';
-import type { NotificationCategory } from '../types/notifications';
+import type { NotificationCategory, NotificationChannel } from '../types/notifications';
 
 export const notificationKeys = {
   all: ['notifications'] as const,
@@ -9,6 +9,7 @@ export const notificationKeys = {
   unreadCount: () => [...notificationKeys.all, 'unread-count'] as const,
   preferences: () => [...notificationKeys.all, 'preferences'] as const,
   settings: () => [...notificationKeys.all, 'settings'] as const,
+  channels: () => [...notificationKeys.all, 'channels'] as const,
 };
 
 export function useNotificationListQuery(
@@ -44,5 +45,13 @@ export function useNotificationSettingsQuery() {
     queryKey: notificationKeys.settings(),
     queryFn: () => notificationApi.getSettings(),
     staleTime: Infinity,
+  });
+}
+
+export function useNotificationChannelsQuery() {
+  return useQuery<NotificationChannel[]>({
+    queryKey: notificationKeys.channels(),
+    queryFn: () => notificationApi.listChannels(),
+    staleTime: 60_000,
   });
 }

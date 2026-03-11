@@ -1,5 +1,7 @@
 'use client';
 
+export const dynamic = 'force-dynamic';
+
 import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
@@ -24,7 +26,11 @@ import {
   Trash2,
   Crown,
 } from 'lucide-react';
-import { useAdminOrganization, useUpdateOrgMemberRole, useRemoveOrgMember } from '@/hooks/useAdminQuery';
+import {
+  useAdminOrganization,
+  useUpdateOrgMemberRole,
+  useRemoveOrgMember,
+} from '@/hooks/useAdminQuery';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { adminApi } from '@/api/admin';
 import { adminKeys } from '@/hooks/useAdminQuery';
@@ -180,9 +186,7 @@ export default function AdminOrganizationDetailPage() {
               </h1>
               <StatusBadge status={org.verificationStatus} />
             </div>
-            <p className="mt-0.5 text-[12px] text-muted-foreground">
-              ID: {org.id}
-            </p>
+            <p className="mt-0.5 text-[12px] text-muted-foreground">ID: {org.id}</p>
           </div>
           <Button
             variant="outline"
@@ -206,12 +210,7 @@ export default function AdminOrganizationDetailPage() {
 
       {/* Stat Cards */}
       <motion.div variants={itemVariants} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          title="Members"
-          value={org.memberCount ?? 0}
-          icon={Users}
-          delay={0}
-        />
+        <StatCard title="Members" value={org.memberCount ?? 0} icon={Users} delay={0} />
         <StatCard
           title="Total Donations"
           value={org.totalDonations ?? 0}
@@ -320,9 +319,7 @@ export default function AdminOrganizationDetailPage() {
             ) : (
               <div className="space-y-3">
                 <div className="rounded-lg border border-border/50 bg-muted/20 p-3">
-                  <p className="text-[13px] font-medium text-foreground">
-                    Organization is active
-                  </p>
+                  <p className="text-[13px] font-medium text-foreground">Organization is active</p>
                   <p className="mt-0.5 text-[12px] text-muted-foreground">
                     Suspending will block all member access and disable donations.
                   </p>
@@ -353,116 +350,130 @@ export default function AdminOrganizationDetailPage() {
           </CardHeader>
           <CardContent className="p-0 pt-0">
             <DataTable
-              columns={[
-                {
-                  accessorKey: 'email',
-                  header: 'Email',
-                  cell: ({ row }: any) => {
-                    const m = row.original;
-                    const name = [m.firstName, m.lastName].filter(Boolean).join(' ') || m.email;
-                    return (
-                      <div className="flex flex-col">
-                        <span className="text-[13px] font-medium text-foreground">{name}</span>
-                        {name !== m.email && (
-                          <span className="text-[11px] text-muted-foreground">{m.email}</span>
-                        )}
-                      </div>
-                    );
-                  },
-                },
-                {
-                  accessorKey: 'role',
-                  header: 'Role',
-                  meta: {
-                    type: 'enum' as const,
-                    filterOptions: [
-                      { label: 'Owner', value: 'owner' },
-                      { label: 'Admin', value: 'admin' },
-                      { label: 'Member', value: 'member' },
-                      { label: 'Viewer', value: 'viewer' },
-                    ],
-                  },
-                  cell: ({ row }: any) => {
-                    const m = row.original;
-                    if (m.role === 'owner') {
+              columns={
+                [
+                  {
+                    accessorKey: 'email',
+                    header: 'Email',
+                    cell: ({ row }: any) => {
+                      const m = row.original;
+                      const name = [m.firstName, m.lastName].filter(Boolean).join(' ') || m.email;
                       return (
-                        <Badge variant="secondary" size="sm" className="gap-1">
-                          <Crown className="h-3 w-3" />
-                          Owner
-                        </Badge>
+                        <div className="flex flex-col">
+                          <span className="text-[13px] font-medium text-foreground">{name}</span>
+                          {name !== m.email && (
+                            <span className="text-[11px] text-muted-foreground">{m.email}</span>
+                          )}
+                        </div>
                       );
-                    }
-                    return (
-                      <Select
-                        value={m.role}
-                        onValueChange={(role) =>
-                          updateMemberRole.mutate({ userId: m.userId, role })
-                        }
-                      >
-                        <SelectTrigger className="w-[110px] h-8 text-xs">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="admin">Admin</SelectItem>
-                          <SelectItem value="member">Member</SelectItem>
-                          <SelectItem value="viewer">Viewer</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    );
+                    },
                   },
-                },
-                {
-                  accessorKey: 'createdAt',
-                  header: 'Joined',
-                  meta: { type: 'date' as const },
-                  cell: ({ row }: any) => (
-                    <span className="text-[12px] text-muted-foreground">
-                      {row.original.joinedAt ? new Date(row.original.joinedAt).toLocaleDateString() : row.original.createdAt ? new Date(row.original.createdAt).toLocaleDateString() : '-'}
-                    </span>
-                  ),
-                },
-                {
-                  id: 'actions',
-                  header: '',
-                  cell: ({ row }: any) => {
-                    const m = row.original;
-                    if (m.role === 'owner') return null;
-                    const displayName = [m.firstName, m.lastName].filter(Boolean).join(' ') || m.email;
-                    return (
-                      <AlertDialog>
-                        <AlertDialogTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive">
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent>
-                          <AlertDialogHeader>
-                            <AlertDialogTitle>Remove member?</AlertDialogTitle>
-                            <AlertDialogDescription>
-                              {displayName} will be removed from this organization. This action can be undone by re-inviting them.
-                            </AlertDialogDescription>
-                          </AlertDialogHeader>
-                          <AlertDialogFooter>
-                            <AlertDialogCancel>Cancel</AlertDialogCancel>
-                            <AlertDialogAction
-                              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                              onClick={() => removeMember.mutate(m.userId)}
+                  {
+                    accessorKey: 'role',
+                    header: 'Role',
+                    meta: {
+                      type: 'enum' as const,
+                      filterOptions: [
+                        { label: 'Owner', value: 'owner' },
+                        { label: 'Admin', value: 'admin' },
+                        { label: 'Member', value: 'member' },
+                        { label: 'Viewer', value: 'viewer' },
+                      ],
+                    },
+                    cell: ({ row }: any) => {
+                      const m = row.original;
+                      if (m.role === 'owner') {
+                        return (
+                          <Badge variant="secondary" size="sm" className="gap-1">
+                            <Crown className="h-3 w-3" />
+                            Owner
+                          </Badge>
+                        );
+                      }
+                      return (
+                        <Select
+                          value={m.role}
+                          onValueChange={(role) =>
+                            updateMemberRole.mutate({ userId: m.userId, role })
+                          }
+                        >
+                          <SelectTrigger className="w-[110px] h-8 text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="admin">Admin</SelectItem>
+                            <SelectItem value="member">Member</SelectItem>
+                            <SelectItem value="viewer">Viewer</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      );
+                    },
+                  },
+                  {
+                    accessorKey: 'createdAt',
+                    header: 'Joined',
+                    meta: { type: 'date' as const },
+                    cell: ({ row }: any) => (
+                      <span className="text-[12px] text-muted-foreground">
+                        {row.original.joinedAt
+                          ? new Date(row.original.joinedAt).toLocaleDateString()
+                          : row.original.createdAt
+                            ? new Date(row.original.createdAt).toLocaleDateString()
+                            : '-'}
+                      </span>
+                    ),
+                  },
+                  {
+                    id: 'actions',
+                    header: '',
+                    cell: ({ row }: any) => {
+                      const m = row.original;
+                      if (m.role === 'owner') return null;
+                      const displayName =
+                        [m.firstName, m.lastName].filter(Boolean).join(' ') || m.email;
+                      return (
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-muted-foreground hover:text-destructive"
                             >
-                              Remove
-                            </AlertDialogAction>
-                          </AlertDialogFooter>
-                        </AlertDialogContent>
-                      </AlertDialog>
-                    );
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>Remove member?</AlertDialogTitle>
+                              <AlertDialogDescription>
+                                {displayName} will be removed from this organization. This action
+                                can be undone by re-inviting them.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Cancel</AlertDialogCancel>
+                              <AlertDialogAction
+                                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                onClick={() => removeMember.mutate(m.userId)}
+                              >
+                                Remove
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      );
+                    },
                   },
-                },
-              ] as ColumnDef<any>[]}
+                ] as ColumnDef<any>[]
+              }
               data={members}
               globalFilter={memberFilter}
               onGlobalFilterChange={setMemberFilter}
               pagination={{ pageIndex: 0, pageSize: 10, pageSizeOptions: [10, 20] }}
               emptyState={
-                <p className="py-8 text-center text-[13px] text-muted-foreground">No member data available</p>
+                <p className="py-8 text-center text-[13px] text-muted-foreground">
+                  No member data available
+                </p>
               }
               density="normal"
             />
@@ -476,7 +487,10 @@ export default function AdminOrganizationDetailPage() {
           <div className="w-full max-w-md rounded-lg border border-border bg-card p-6 shadow-lg">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-[15px] font-semibold text-foreground">Edit Organization</h2>
-              <button onClick={() => setShowEditModal(false)} className="text-muted-foreground hover:text-foreground">
+              <button
+                onClick={() => setShowEditModal(false)}
+                className="text-muted-foreground hover:text-foreground"
+              >
                 <X className="h-4 w-4" />
               </button>
             </div>

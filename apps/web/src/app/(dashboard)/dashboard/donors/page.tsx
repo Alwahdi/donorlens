@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useCallback, useRef } from 'react';
+import { useState, useMemo } from 'react';
 import { DataTable, Button, type ColumnDef, type SavedView } from '@dl/ui/components/ui';
 import { Plus, Users } from 'lucide-react';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -14,6 +14,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { Permission } from '@/lib/permissions';
 import { useActions, useActionDeps } from '@/lib/actions';
 import { donorCapabilities } from '@/lib/actions/modules/donors';
+import { useSavedViews } from '@/hooks/useSavedViews';
 import {
   analyzeDonor,
   analyzeDonorPortfolio,
@@ -138,8 +139,6 @@ export default function DonorsPage() {
   const [globalFilter, setGlobalFilter] = useState('');
   const [peekDonor, setPeekDonor] = useState<Donor | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
-  const [activeViewId, setActiveViewId] = useState<string | null>(null);
-  const [userViews, setUserViews] = useState<SavedView[]>([]);
 
   const { data: donors = [], isLoading } = useDonorListQuery({ limit: 100 });
   const { remove } = useDonorMutations();
@@ -176,54 +175,21 @@ export default function DonorsPage() {
 
   const portfolio = useMemo<PortfolioAnalysis>(() => analyzeDonorPortfolio(donors), [donors]);
 
-  const allViews = useMemo(() => [...userViews, ...DONOR_PRESET_VIEWS], [userViews]);
+  const savedViews = useSavedViews('donors', () => ({
+    sorting: [],
+    columnFilters: [],
+    globalFilter,
+    columnVisibility: {},
+    columnOrder: [],
+    pagination: { pageIndex: 0, pageSize: 10 },
+  }));
 
-  const handleSelectView = useCallback((viewId: string | null) => {
-    setActiveViewId(viewId);
-    setGlobalFilter('');
-  }, []);
-
-  const handleSaveView = useCallback(
-    (name: string) => {
-      const id = `user-${Date.now()}`;
-      // Snapshot the current filtered state — since we filter at page level,
-      // save the active preset's filters or empty for "all"
-      const activePreset = DONOR_PRESET_VIEWS.find((v) => v.id === activeViewId);
-      const newView: SavedView = {
-        id,
-        name,
-        createdAt: new Date().toISOString(),
-        state: activePreset?.state ?? {
-          sorting: [],
-          columnFilters: [],
-          globalFilter,
-          columnVisibility: {},
-          columnOrder: [],
-          pagination: { pageIndex: 0, pageSize: 10 },
-        },
-      };
-      setUserViews((prev) => [...prev, newView]);
-      setActiveViewId(id);
-    },
-    [activeViewId, globalFilter]
-  );
-
-  const handleDeleteView = useCallback(
-    (viewId: string) => {
-      setUserViews((prev) => prev.filter((v) => v.id !== viewId));
-      if (activeViewId === viewId) setActiveViewId(null);
-    },
-    [activeViewId]
-  );
-
-  const handleRenameView = useCallback((viewId: string, name: string) => {
-    setUserViews((prev) => prev.map((v) => (v.id === viewId ? { ...v, name } : v)));
-  }, []);
+  const allViews = useMemo(() => [...savedViews.views, ...DONOR_PRESET_VIEWS], [savedViews.views]);
 
   // Filter donors based on active view (preset or user-created)
   const filteredDonors = useMemo(() => {
-    if (!activeViewId) return donors;
-    const view = allViews.find((v) => v.id === activeViewId);
+    if (!savedViews.activeViewId) return donors;
+    const view = allViews.find((v) => v.id === savedViews.activeViewId);
     if (!view) return donors;
 
     let result = [...donors];
@@ -267,7 +233,7 @@ export default function DonorsPage() {
     }
 
     return result;
-  }, [activeViewId, donors, analysisMap]);
+  }, [savedViews.activeViewId, donors, analysisMap, allViews]);
 
   const columns: ColumnDef<Donor>[] = [
     {
@@ -415,18 +381,20 @@ export default function DonorsPage() {
             <h1 className="text-[18px] font-semibold tracking-tight text-foreground">Donors</h1>
             <p className="mt-0.5 text-[13px] text-muted-foreground">{portfolio.headline}</p>
           </div>
-          {canCreate && (
-            <Button
-              size="sm"
-              onClick={() => {
-                setPanelOpen(false);
-                sheetState.openSheet('add-donor');
-              }}
-            >
-              <Plus className="mr-1.5 h-3.5 w-3.5" />
-              Add Donor
-            </Button>
-          )}
+          <div className="flex items-center gap-2">
+            {canCreate && (
+              <Button
+                size="sm"
+                onClick={() => {
+                  setPanelOpen(false);
+                  sheetState.openSheet('add-donor');
+                }}
+              >
+                <Plus className="mr-1.5 h-3.5 w-3.5" />
+                Add Donor
+              </Button>
+            )}
+          </div>
         </div>
 
         <div className="flex-1 min-h-0 overflow-y-auto">
@@ -443,11 +411,11 @@ export default function DonorsPage() {
             enableExport
             exportFilename="donors"
             savedViews={allViews}
-            activeViewId={activeViewId}
-            onSelectView={handleSelectView}
-            onSaveView={handleSaveView}
-            onDeleteView={handleDeleteView}
-            onRenameView={handleRenameView}
+            activeViewId={savedViews.activeViewId}
+            onSelectView={savedViews.onSelectView}
+            onSaveView={savedViews.onSaveView}
+            onDeleteView={savedViews.onDeleteView}
+            onRenameView={savedViews.onRenameView}
             pagination={{ pageIndex: 0, pageSize: 10, pageSizeOptions: [10, 20, 50] }}
             onRowClick={(d) => {
               sheetState.closeSheet('add-donor');

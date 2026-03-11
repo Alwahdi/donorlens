@@ -71,7 +71,7 @@ export interface Database {
 
   // Other tables
   sessions: Session;
-  api_keys: ApiKey;
+  api_keys: ApiKeyRow;
   webhooks: Webhook;
   webhook_deliveries: WebhookDelivery;
 
@@ -386,18 +386,18 @@ export interface Session {
   last_activity_at: Date;
 }
 
-export interface ApiKey {
+export interface ApiKeyRow {
   id: string;
   organization_id: string;
   name: string;
+  key_prefix: string;
   key_hash: string;
   scopes: string[];
   last_used_at: Date | null;
   expires_at: Date | null;
-  is_active: boolean;
   created_by: string | null;
   created_at: Date;
-  updated_at: Date;
+  revoked_at: Date | null;
 }
 
 export interface Webhook {

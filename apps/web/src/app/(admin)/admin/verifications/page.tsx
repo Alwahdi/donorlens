@@ -1,5 +1,7 @@
 'use client';
 
+export const dynamic = 'force-dynamic';
+
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -31,7 +33,10 @@ import { adminApi } from '@/api/admin';
 
 type VerificationStatus = 'pending' | 'verified' | 'rejected';
 
-const STATUS_CONFIG: Record<VerificationStatus, { label: string; icon: typeof Clock; color: string; badge: string }> = {
+const STATUS_CONFIG: Record<
+  VerificationStatus,
+  { label: string; icon: typeof Clock; color: string; badge: string }
+> = {
   pending: {
     label: 'Pending',
     icon: Clock,
@@ -52,7 +57,15 @@ const STATUS_CONFIG: Record<VerificationStatus, { label: string; icon: typeof Cl
   },
 };
 
-function DetailItem({ icon: Icon, label, value }: { icon: typeof Building2; label: string; value?: string | null }) {
+function DetailItem({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: typeof Building2;
+  label: string;
+  value?: string | null;
+}) {
   if (!value) return null;
   return (
     <div className="flex items-start gap-2 py-1">
@@ -83,7 +96,13 @@ function VerificationRow({
   const StatusIcon = cfg.icon;
   const { orgProfile, nonprofitDetails, address, leadership } = verification;
 
-  const fullAddress = [address?.addressLine1, address?.addressLine2, address?.city, address?.state, address?.postalCode]
+  const fullAddress = [
+    address?.addressLine1,
+    address?.addressLine2,
+    address?.city,
+    address?.state,
+    address?.postalCode,
+  ]
     .filter(Boolean)
     .join(', ');
 
@@ -104,7 +123,9 @@ function VerificationRow({
         />
         <div className="min-w-0 flex-1 grid grid-cols-[1.5fr_1fr_1fr_0.7fr] gap-4 items-center">
           <div className="truncate">
-            <p className="text-[13px] font-semibold text-foreground truncate">{verification.organizationName}</p>
+            <p className="text-[13px] font-semibold text-foreground truncate">
+              {verification.organizationName}
+            </p>
             <p className="text-[11px] text-muted-foreground truncate">
               {nonprofitDetails?.nonprofitType || 'Nonprofit'}
             </p>
@@ -144,9 +165,21 @@ function VerificationRow({
                   <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-2">
                     Organization
                   </p>
-                  <DetailItem icon={Building2} label="Name" value={orgProfile?.name || verification.organizationName} />
-                  <DetailItem icon={FileText} label="Type" value={nonprofitDetails?.nonprofitType} />
-                  <DetailItem icon={FileText} label="EIN" value={nonprofitDetails?.einNumber || 'Not provided'} />
+                  <DetailItem
+                    icon={Building2}
+                    label="Name"
+                    value={orgProfile?.name || verification.organizationName}
+                  />
+                  <DetailItem
+                    icon={FileText}
+                    label="Type"
+                    value={nonprofitDetails?.nonprofitType}
+                  />
+                  <DetailItem
+                    icon={FileText}
+                    label="EIN"
+                    value={nonprofitDetails?.einNumber || 'Not provided'}
+                  />
                   <DetailItem icon={Phone} label="Phone" value={orgProfile?.phone} />
                   <DetailItem icon={Globe} label="Website" value={orgProfile?.website} />
                   {nonprofitDetails?.missionStatement && (
@@ -175,7 +208,11 @@ function VerificationRow({
                   <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-2">
                     Address
                   </p>
-                  <DetailItem icon={MapPin} label="Full Address" value={fullAddress || 'Not provided'} />
+                  <DetailItem
+                    icon={MapPin}
+                    label="Full Address"
+                    value={fullAddress || 'Not provided'}
+                  />
                   {address?.country && (
                     <DetailItem icon={Globe} label="Country" value={address.country} />
                   )}
@@ -203,7 +240,9 @@ function VerificationRow({
                     size="sm"
                     className="h-8 px-3 text-[12px] border-red-500/30 text-red-600 hover:bg-red-500/10"
                     disabled={isReviewing}
-                    onClick={() => onReview(verification.organizationId, 'reject', 'Does not meet requirements')}
+                    onClick={() =>
+                      onReview(verification.organizationId, 'reject', 'Does not meet requirements')
+                    }
                   >
                     <XCircle className="mr-1.5 h-3.5 w-3.5" />
                     Reject
@@ -213,7 +252,13 @@ function VerificationRow({
                     size="sm"
                     className="h-8 px-3 text-[12px]"
                     disabled={isReviewing}
-                    onClick={() => onReview(verification.organizationId, 'request_info', 'Additional documentation needed')}
+                    onClick={() =>
+                      onReview(
+                        verification.organizationId,
+                        'request_info',
+                        'Additional documentation needed'
+                      )
+                    }
                   >
                     <MessageSquare className="mr-1.5 h-3.5 w-3.5" />
                     Request Info
@@ -224,7 +269,9 @@ function VerificationRow({
               {/* Rejection reason */}
               {verification.status === 'rejected' && verification.rejectionReason && (
                 <div className="mt-4 rounded-md bg-red-500/5 border border-red-500/10 px-3 py-2">
-                  <p className="text-[11px] font-medium text-red-600">Rejection reason: {verification.rejectionReason}</p>
+                  <p className="text-[11px] font-medium text-red-600">
+                    Rejection reason: {verification.rejectionReason}
+                  </p>
                 </div>
               )}
             </div>
@@ -270,7 +317,9 @@ export default function AdminVerificationsPage() {
       {/* Page header */}
       <motion.div variants={itemVariants} className="flex items-center justify-between">
         <div>
-          <h1 className="text-[18px] font-semibold tracking-tight text-foreground">Verifications</h1>
+          <h1 className="text-[18px] font-semibold tracking-tight text-foreground">
+            Verifications
+          </h1>
           <p className="mt-0.5 text-[13px] text-muted-foreground">
             Review organization verification requests
           </p>
@@ -284,7 +333,13 @@ export default function AdminVerificationsPage() {
 
       {/* Tabs */}
       <motion.div variants={itemVariants}>
-        <Tabs value={status} onValueChange={(v) => { setStatus(v as VerificationStatus); setExpandedId(null); }}>
+        <Tabs
+          value={status}
+          onValueChange={(v) => {
+            setStatus(v as VerificationStatus);
+            setExpandedId(null);
+          }}
+        >
           <TabsList variant="underline" className="w-full justify-start">
             <TabsTrigger value="pending" variant="underline">
               <Clock className="mr-1.5 h-3.5 w-3.5" />
@@ -304,10 +359,7 @@ export default function AdminVerificationsPage() {
             {isLoading ? (
               <div className="space-y-1">
                 {Array.from({ length: 3 }).map((_, i) => (
-                  <div
-                    key={i}
-                    className="h-14 agent-shimmer rounded border border-border/40"
-                  />
+                  <div key={i} className="h-14 agent-shimmer rounded border border-border/40" />
                 ))}
               </div>
             ) : verifications.length === 0 ? (
@@ -327,10 +379,18 @@ export default function AdminVerificationsPage() {
                 {/* Table header */}
                 <div className="grid grid-cols-[2rem_1.5fr_1fr_1fr_0.7fr] gap-4 px-4 py-2 bg-muted/40 border-b border-border/40">
                   <div />
-                  <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Organization</p>
-                  <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Contact</p>
-                  <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Submitted</p>
-                  <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Status</p>
+                  <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+                    Organization
+                  </p>
+                  <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+                    Contact
+                  </p>
+                  <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+                    Submitted
+                  </p>
+                  <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+                    Status
+                  </p>
                 </div>
                 {/* Rows */}
                 {verifications.map((v: any) => (

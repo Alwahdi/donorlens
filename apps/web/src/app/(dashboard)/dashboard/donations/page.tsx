@@ -11,6 +11,7 @@ import {
   TabsTrigger,
   TabsContent,
   type ColumnDef,
+  type SavedView,
 } from '@dl/ui/components/ui';
 import {
   Plus,
@@ -44,6 +45,7 @@ import { Permission } from '@/lib/permissions';
 import { useActions } from '@/lib/actions/use-actions';
 import { useActionDeps } from '@/lib/actions/use-action-deps';
 import { donationCapabilities } from '@/lib/actions/modules/donations';
+import { useSavedViews } from '@/hooks/useSavedViews';
 
 type DonationStatus = 'completed' | 'pending' | 'failed' | 'refunded';
 type PaymentMethod =
@@ -110,6 +112,65 @@ const FREQUENCY_LABELS: Record<string, string> = {
   annually: 'Annually',
 };
 
+// ---------------------------------------------------------------------------
+// Preset views for donations table
+// ---------------------------------------------------------------------------
+
+const DONATION_PRESET_VIEWS: SavedView[] = [
+  {
+    id: 'preset-completed',
+    name: 'Completed',
+    isPreset: true,
+    state: {
+      sorting: [{ id: 'date', desc: true }],
+      columnFilters: [{ id: 'status', value: ['completed'] }],
+      globalFilter: '',
+      columnVisibility: {},
+      columnOrder: [],
+      pagination: { pageIndex: 0, pageSize: 10 },
+    },
+  },
+  {
+    id: 'preset-pending',
+    name: 'Pending',
+    isPreset: true,
+    state: {
+      sorting: [{ id: 'date', desc: true }],
+      columnFilters: [{ id: 'status', value: ['pending'] }],
+      globalFilter: '',
+      columnVisibility: {},
+      columnOrder: [],
+      pagination: { pageIndex: 0, pageSize: 10 },
+    },
+  },
+  {
+    id: 'preset-failed',
+    name: 'Failed & Refunded',
+    isPreset: true,
+    state: {
+      sorting: [{ id: 'date', desc: true }],
+      columnFilters: [{ id: 'status', value: ['failed', 'refunded'] }],
+      globalFilter: '',
+      columnVisibility: {},
+      columnOrder: [],
+      pagination: { pageIndex: 0, pageSize: 10 },
+    },
+  },
+  {
+    id: 'preset-high-value',
+    name: 'High Value',
+    isPreset: true,
+    state: {
+      sorting: [{ id: 'amount', desc: true }],
+      columnFilters: [],
+      globalFilter: '',
+      columnVisibility: {},
+      columnOrder: [],
+      pagination: { pageIndex: 0, pageSize: 10 },
+    },
+  },
+];
+
 function computeMrr(donations: Donation[]): number {
   return donations
     .filter((d) => d.isRecurring && d.status === 'completed')
@@ -157,6 +218,20 @@ export default function DonationsPage() {
   const recurringRowActions = useMemo(
     () => forRow(actionDeps).filter((a) => a.id === 'view-details' || a.id === 'cancel-recurring'),
     [forRow, actionDeps]
+  );
+
+  const savedViews = useSavedViews('donations', () => ({
+    sorting: [],
+    columnFilters: [],
+    globalFilter,
+    columnVisibility: {},
+    columnOrder: [],
+    pagination: { pageIndex: 0, pageSize: 10 },
+  }));
+
+  const allViews = useMemo(
+    () => [...savedViews.views, ...DONATION_PRESET_VIEWS],
+    [savedViews.views]
   );
 
   const stats = useMemo(() => {
@@ -458,6 +533,15 @@ export default function DonationsPage() {
               actions={rowActions}
               bulkActions={bulkActions}
               enableContextMenu
+              enableColumnManager
+              enableExport
+              exportFilename="donations"
+              savedViews={allViews}
+              activeViewId={savedViews.activeViewId}
+              onSelectView={savedViews.onSelectView}
+              onSaveView={savedViews.onSaveView}
+              onDeleteView={savedViews.onDeleteView}
+              onRenameView={savedViews.onRenameView}
               pagination={{ pageIndex: 0, pageSize: 10, pageSizeOptions: [10, 20, 50] }}
               loading={isLoading}
               emptyState={

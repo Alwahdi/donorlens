@@ -1,7 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { notificationApi } from '../api/notifications';
 import { notificationKeys } from './useNotificationQuery';
-import type { UpdatePreferenceInput, UpdateSettingsInput } from '../types/notifications';
+import type {
+  UpdatePreferenceInput,
+  UpdateSettingsInput,
+  CreateChannelInput,
+  UpdateChannelInput,
+} from '../types/notifications';
 
 export function useNotificationMutations() {
   const queryClient = useQueryClient();
@@ -39,5 +44,36 @@ export function useNotificationMutations() {
     },
   });
 
-  return { markRead, markAllRead, deleteNotification, updatePreferences, updateSettings };
+  const createChannel = useMutation({
+    mutationFn: (data: CreateChannelInput) => notificationApi.createChannel(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: notificationKeys.channels() });
+    },
+  });
+
+  const updateChannel = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: UpdateChannelInput }) =>
+      notificationApi.updateChannel(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: notificationKeys.channels() });
+    },
+  });
+
+  const deleteChannel = useMutation({
+    mutationFn: (id: string) => notificationApi.deleteChannel(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: notificationKeys.channels() });
+    },
+  });
+
+  return {
+    markRead,
+    markAllRead,
+    deleteNotification,
+    updatePreferences,
+    updateSettings,
+    createChannel,
+    updateChannel,
+    deleteChannel,
+  };
 }

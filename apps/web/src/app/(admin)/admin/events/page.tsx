@@ -1,11 +1,10 @@
 'use client';
 
+export const dynamic = 'force-dynamic';
+
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import {
-  DataTable,
-  type ColumnDef,
-} from '@dl/ui/components/ui';
+import { DataTable, type ColumnDef } from '@dl/ui/components/ui';
 import { Badge } from '@dl/ui/components/ui/badge';
 import { CalendarDays, MapPin, Monitor } from 'lucide-react';
 import { containerVariants, itemVariants } from '@/lib/motion';
@@ -42,9 +41,7 @@ const columns: ColumnDef<AdminEvent>[] = [
   {
     accessorKey: 'org_name',
     header: 'Organization',
-    cell: ({ row }) => (
-      <span className="text-[13px] text-foreground">{row.original.org_name}</span>
-    ),
+    cell: ({ row }) => <span className="text-[13px] text-foreground">{row.original.org_name}</span>,
   },
   {
     id: 'date',
@@ -59,14 +56,18 @@ const columns: ColumnDef<AdminEvent>[] = [
   },
   {
     id: 'venue',
-    accessorFn: (row) => row.is_virtual ? 'Virtual' : row.venue_name || 'TBD',
+    accessorFn: (row) => (row.is_virtual ? 'Virtual' : row.venue_name || 'TBD'),
     header: 'Venue',
     cell: ({ row }) => (
       <div className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
         {row.original.is_virtual ? (
-          <><Monitor className="h-3 w-3" /> Virtual</>
+          <>
+            <Monitor className="h-3 w-3" /> Virtual
+          </>
         ) : (
-          <><MapPin className="h-3 w-3" /> {row.original.venue_name || 'TBD'}</>
+          <>
+            <MapPin className="h-3 w-3" /> {row.original.venue_name || 'TBD'}
+          </>
         )}
       </div>
     ),
@@ -115,9 +116,7 @@ export default function AdminEventsPage() {
     >
       <motion.div variants={itemVariants}>
         <h1 className="text-[18px] font-semibold tracking-tight text-foreground">Events</h1>
-        <p className="mt-0.5 text-[13px] text-muted-foreground">
-          {events.length} total events
-        </p>
+        <p className="mt-0.5 text-[13px] text-muted-foreground">{events.length} total events</p>
       </motion.div>
 
       <motion.div variants={itemVariants}>

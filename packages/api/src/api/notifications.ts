@@ -6,6 +6,9 @@ import type {
   UpdatePreferenceInput,
   NotificationSettings,
   UpdateSettingsInput,
+  NotificationChannel,
+  CreateChannelInput,
+  UpdateChannelInput,
 } from '../types/notifications';
 
 export const notificationApi = {
@@ -49,5 +52,21 @@ export const notificationApi = {
 
   async updateSettings(updates: UpdateSettingsInput): Promise<NotificationSettings> {
     return apiClient.put('/api/notifications/settings', updates);
+  },
+
+  async listChannels(): Promise<NotificationChannel[]> {
+    return apiClient.get('/api/notifications/channels');
+  },
+
+  async createChannel(data: CreateChannelInput): Promise<NotificationChannel> {
+    return apiClient.post('/api/notifications/channels', data);
+  },
+
+  async updateChannel(id: string, data: UpdateChannelInput): Promise<NotificationChannel> {
+    return apiClient.put(`/api/notifications/channels/${id}`, data);
+  },
+
+  async deleteChannel(id: string): Promise<void> {
+    await apiClient.delete(`/api/notifications/channels/${id}`);
   },
 };

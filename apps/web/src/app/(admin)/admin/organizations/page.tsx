@@ -1,12 +1,11 @@
 'use client';
 
+export const dynamic = 'force-dynamic';
+
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
-import {
-  DataTable,
-  type ColumnDef,
-} from '@dl/ui/components/ui';
+import { DataTable, type ColumnDef } from '@dl/ui/components/ui';
 import { Badge } from '@dl/ui/components/ui/badge';
 import { Building2, ExternalLink } from 'lucide-react';
 import { containerVariants, itemVariants } from '@/lib/motion';
@@ -64,14 +63,18 @@ const columns: ColumnDef<AdminOrganization>[] = [
     accessorKey: 'memberCount',
     header: 'Members',
     cell: ({ row }) => (
-      <span className="text-[13px] tabular-nums text-muted-foreground">{row.original.memberCount}</span>
+      <span className="text-[13px] tabular-nums text-muted-foreground">
+        {row.original.memberCount}
+      </span>
     ),
   },
   {
     accessorKey: 'totalDonations',
     header: 'Donations',
     cell: ({ row }) => (
-      <span className="text-[13px] tabular-nums text-muted-foreground">{row.original.totalDonations}</span>
+      <span className="text-[13px] tabular-nums text-muted-foreground">
+        {row.original.totalDonations}
+      </span>
     ),
   },
   {
@@ -124,9 +127,7 @@ export default function AdminOrganizationsPage() {
           <h1 className="text-[18px] font-semibold tracking-tight text-foreground">
             Organizations
           </h1>
-          <p className="mt-0.5 text-[13px] text-muted-foreground">
-            {orgs.length} organizations
-          </p>
+          <p className="mt-0.5 text-[13px] text-muted-foreground">{orgs.length} organizations</p>
         </div>
       </motion.div>
 

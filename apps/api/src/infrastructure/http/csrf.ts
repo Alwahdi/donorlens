@@ -95,6 +95,9 @@ export function createCsrfMiddleware(
 
     if (!cookieToken) {
       const hasAuthCookie = cookieHeader?.includes('dl_access_token=');
+      // Skip CSRF for API key auth (Bearer dlk_...) — no cookies involved
+      const authHeader = request.headers.authorization;
+      if (authHeader && authHeader.startsWith('Bearer dlk_')) return;
       if (!hasAuthCookie) {
         return;
       }
