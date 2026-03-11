@@ -7,7 +7,6 @@ import { WorkflowEngine, workflowEngine } from './engine.js';
 import { workflowTemplates } from './templates.js';
 import { cache } from '../../infrastructure/cache/redis.js';
 import { eventBus } from '../../infrastructure/events/bus.js';
-import { queues } from '../../infrastructure/jobs/queues.js';
 import { NotFoundError, BadRequestError } from '../../infrastructure/errors/index.js';
 import type { CreateWorkflowDto, UpdateWorkflowDto, WorkflowFiltersDto } from './validation.js';
 import type { PaginationResult } from '../../infrastructure/database/base-repository.js';

@@ -32,7 +32,7 @@ import {
   Terminal,
   Database,
   Target,
-  Play,
+  FileText,
 } from 'lucide-react';
 import { useInsightUnreadCountQuery } from '@dl/api';
 
@@ -81,6 +81,7 @@ const MAIN_NAV: NavEntry[] = [
     children: [
       { label: 'Communications', href: '/dashboard/communications', icon: Mail },
       { label: 'Events', href: '/dashboard/events', icon: Calendar },
+      { label: 'Forms', href: '/dashboard/forms', icon: FileText },
     ],
   },
   { label: 'Reports', href: '/dashboard/reports', icon: BarChart3 },

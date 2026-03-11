@@ -42,7 +42,7 @@ import { containerVariants, itemVariants } from '@/lib/motion';
 import { useFormListQuery, useFormMutations } from '@dl/api';
 import type { Form } from '@dl/api';
 
-type FormStatus = 'draft' | 'published' | 'archived';
+type FormStatus = 'draft' | 'active' | 'archived';
 
 const STATUS_CONFIG: Record<FormStatus, { label: string; dot: string; badge: string }> = {
   draft: {
@@ -50,7 +50,7 @@ const STATUS_CONFIG: Record<FormStatus, { label: string; dot: string; badge: str
     dot: 'bg-slate-400',
     badge: 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/20',
   },
-  published: {
+  active: {
     label: 'Published',
     dot: 'bg-emerald-500',
     badge: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20',
@@ -69,11 +69,17 @@ export default function FormsPage() {
   const [deleteTarget, setDeleteTarget] = useState<Form | null>(null);
 
   const stats = useMemo(() => {
-    const published = forms.filter((f) => f.status === 'published');
+    const published = forms.filter((f) => f.status === 'active');
     const totalViews = forms.reduce((s, f) => s + (f.viewCount ?? 0), 0);
     const totalSubmissions = forms.reduce((s, f) => s + (f.submissionCount ?? 0), 0);
     const avgConversion = totalViews > 0 ? (totalSubmissions / totalViews) * 100 : 0;
-    return { total: forms.length, published: published.length, totalViews, totalSubmissions, avgConversion };
+    return {
+      total: forms.length,
+      published: published.length,
+      totalViews,
+      totalSubmissions,
+      avgConversion,
+    };
   }, [forms]);
 
   const handleCreate = async () => {
@@ -156,7 +162,8 @@ export default function FormsPage() {
         <div>
           <h1 className="text-[18px] font-semibold tracking-tight text-foreground">Forms</h1>
           <p className="mt-0.5 text-[13px] text-muted-foreground">
-            {stats.total} form{stats.total !== 1 ? 's' : ''} · {stats.totalSubmissions.toLocaleString()} submissions
+            {stats.total} form{stats.total !== 1 ? 's' : ''} ·{' '}
+            {stats.totalSubmissions.toLocaleString()} submissions
           </p>
         </div>
         <Button size="sm" onClick={handleCreate} disabled={create.isPending}>
@@ -312,15 +319,13 @@ export default function FormsPage() {
       </motion.div>
 
       {/* Delete confirm dialog */}
-      <AlertDialog
-        open={!!deleteTarget}
-        onOpenChange={(open) => !open && setDeleteTarget(null)}
-      >
+      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this form?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently remove &ldquo;{deleteTarget?.name}&rdquo; and all its submissions. This action cannot be undone.
+              This will permanently remove &ldquo;{deleteTarget?.name}&rdquo; and all its
+              submissions. This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

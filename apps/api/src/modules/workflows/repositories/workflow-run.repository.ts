@@ -127,9 +127,11 @@ export class WorkflowRunRepository {
   }
 
   async findPendingApproval(organizationId: string): Promise<any[]> {
-    return db
-      .selectFrom('workflow_runs')
-      .innerJoin('workflows', 'workflows.id', 'workflow_runs.workflow_id')
+    return (
+      db
+        .selectFrom('workflow_runs')
+        .innerJoin('workflows', 'workflows.id', 'workflow_runs.workflow_id') as any
+    )
       .select([
         'workflow_runs.id',
         'workflow_runs.workflow_id',

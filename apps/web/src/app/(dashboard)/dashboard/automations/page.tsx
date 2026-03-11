@@ -88,7 +88,8 @@ export default function AutomationsPage() {
     refetch,
   } = useWorkflowListQuery({ limit: 100 });
   const { data: templates = [] } = useWorkflowTemplatesQuery();
-  const { create, activate, pause } = useWorkflowMutations();
+  const { data: pendingRuns = [] } = usePendingRunsQuery();
+  const { create, activate, pause, approveRun, rejectRun } = useWorkflowMutations();
 
   const activeCount = workflows.filter((w) => w.status === 'active').length;
   const totalRuns = workflows.reduce((sum, w) => sum + (w.runCount ?? 0), 0);
@@ -176,6 +177,69 @@ export default function AutomationsPage() {
           delay={0.1}
         />
       </motion.div>
+
+      {pendingRuns.length > 0 && (
+        <motion.div
+          variants={itemVariants}
+          className="rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/30 p-4"
+        >
+          <h2 className="mb-3 text-[13px] font-semibold text-amber-800 dark:text-amber-300">
+            Pending Approval ({pendingRuns.length})
+          </h2>
+          <div className="flex flex-col gap-2">
+            {pendingRuns.map((run) => (
+              <div
+                key={run.id}
+                className="flex items-center justify-between rounded-md bg-white dark:bg-card p-3 shadow-sm"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <Clock className="h-4 w-4 text-amber-500 shrink-0" />
+                  <span className="text-[13px] font-medium text-foreground truncate">
+                    {(run as any).workflowName ?? (run as any).workflow_name ?? 'Workflow'}
+                  </span>
+                  {run.contactIds && run.contactIds.length > 0 && (
+                    <span className="text-[11px] text-muted-foreground flex items-center gap-0.5">
+                      <Users className="h-3 w-3" />
+                      {run.contactIds.length} contacts
+                    </span>
+                  )}
+                </div>
+                <div className="flex gap-2 shrink-0">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-[12px]"
+                    onClick={() =>
+                      rejectRun.mutate(run.id, {
+                        onSuccess: () => toast.success('Run rejected'),
+                        onError: (err: any) => toast.error(err?.message || 'Failed to reject'),
+                      })
+                    }
+                    disabled={rejectRun.isPending}
+                  >
+                    <XCircle className="mr-1 h-3 w-3" />
+                    Reject
+                  </Button>
+                  <Button
+                    size="sm"
+                    className="h-7 text-[12px]"
+                    onClick={() =>
+                      approveRun.mutate(run.id, {
+                        onSuccess: () => toast.success('Run approved and started'),
+                        onError: (err: any) => toast.error(err?.message || 'Failed to approve'),
+                      })
+                    }
+                    disabled={approveRun.isPending}
+                  >
+                    <CheckCircle className="mr-1 h-3 w-3" />
+                    Approve
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </motion.div>
+      )}
 
       {templates.length > 0 && (
         <motion.div variants={itemVariants}>

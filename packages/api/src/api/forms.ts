@@ -1,5 +1,13 @@
 import { apiClient } from '../client.js';
-import type { Form, FormSubmission, CreateFormInput, UpdateFormInput, FormFilters, FormAnalytics, FormEmbedCode } from '../types/forms.js';
+import type {
+  Form,
+  FormSubmission,
+  CreateFormInput,
+  UpdateFormInput,
+  FormFilters,
+  FormAnalytics,
+  FormEmbedCode,
+} from '../types/forms.js';
 
 const BASE = '/api/forms';
 
@@ -10,6 +18,7 @@ export const formApi = {
     if (filters.limit) params.set('limit', String(filters.limit));
     if (filters.status) params.set('status', filters.status);
     if (filters.search) params.set('search', filters.search);
+    if (filters.type) params.set('type', filters.type);
     const qs = params.toString();
     const data = await apiClient.get<Form[]>(`${BASE}${qs ? `?${qs}` : ''}`);
     return Array.isArray(data) ? data : [];
@@ -40,7 +49,9 @@ export const formApi = {
   },
 
   getSubmissions(id: string, page = 1, limit = 20): Promise<FormSubmission[]> {
-    const data = apiClient.get<FormSubmission[]>(`${BASE}/${id}/submissions?page=${page}&limit=${limit}`);
+    const data = apiClient.get<FormSubmission[]>(
+      `${BASE}/${id}/submissions?page=${page}&limit=${limit}`
+    );
     return data;
   },
 

@@ -1,8 +1,18 @@
-export type FormStatus = 'draft' | 'published' | 'archived';
+export type FormStatus = 'draft' | 'active' | 'archived';
+export type FormType = 'donation' | 'event_registration' | 'contact';
+export type FormFieldType =
+  | 'text'
+  | 'email'
+  | 'phone'
+  | 'number'
+  | 'select'
+  | 'textarea'
+  | 'checkbox'
+  | 'date';
 
 export interface FormField {
   id: string;
-  type: 'text' | 'email' | 'number' | 'phone' | 'textarea' | 'select' | 'checkbox' | 'radio' | 'amount' | 'name';
+  type: FormFieldType;
   label: string;
   required: boolean;
   placeholder?: string;
@@ -11,20 +21,28 @@ export interface FormField {
 }
 
 export interface FormSettings {
+  presetAmounts?: number[];
+  allowCustomAmount?: boolean;
+  minAmount?: number;
+  maxAmount?: number;
+  allowRecurring?: boolean;
+  recurringDefault?: boolean;
+  defaultFrequency?: 'monthly' | 'quarterly' | 'annually';
   thankYouMessage?: string;
-  redirectUrl?: string;
-  notifyEmails?: string[];
-  allowAnonymous?: boolean;
-  requirePayment?: boolean;
-  suggestedAmounts?: number[];
-  customAmountAllowed?: boolean;
+  thankYouRedirectUrl?: string | null;
+  confirmationEmail?: boolean;
+  collectPhone?: boolean;
+  collectAddress?: boolean;
+  coverFeesOption?: boolean;
+  coverFeesDefault?: boolean;
 }
 
 export interface FormBranding {
   primaryColor?: string;
   logoUrl?: string;
-  headerText?: string;
-  backgroundColor?: string;
+  headerImageUrl?: string;
+  buttonText?: string;
+  headerStyle?: string;
 }
 
 export interface Form {
@@ -33,11 +51,13 @@ export interface Form {
   name: string;
   slug: string;
   description: string | null;
+  type: FormType;
   status: FormStatus;
   fields: FormField[];
   settings: FormSettings;
   branding: FormBranding;
   campaignId: string | null;
+  eventId: string | null;
   viewCount: number;
   submissionCount: number;
   createdAt: string;
@@ -51,17 +71,20 @@ export interface FormSubmission {
   contactId: string | null;
   donationId: string | null;
   data: Record<string, any>;
-  metadata: Record<string, any>;
+  paymentStatus: string;
+  amountCents: number | null;
   createdAt: string;
 }
 
 export interface CreateFormInput {
   name: string;
+  type?: FormType;
   description?: string;
-  fields: FormField[];
+  fields?: FormField[];
   settings?: FormSettings;
   branding?: FormBranding;
   campaignId?: string;
+  eventId?: string;
 }
 
 export interface UpdateFormInput {
@@ -71,24 +94,27 @@ export interface UpdateFormInput {
   fields?: FormField[];
   settings?: FormSettings;
   branding?: FormBranding;
-  campaignId?: string;
+  campaignId?: string | null;
+  eventId?: string | null;
 }
 
 export interface FormFilters {
   page?: number;
   limit?: number;
   status?: FormStatus;
+  type?: FormType;
   search?: string;
 }
 
 export interface FormAnalytics {
-  totalViews: number;
-  totalSubmissions: number;
+  viewCount: number;
+  submissionCount: number;
   conversionRate: number;
-  recentSubmissions: FormSubmission[];
+  totalRaised: number;
+  averageDonation: number;
 }
 
 export interface FormEmbedCode {
   iframe: string;
-  directUrl: string;
+  hostedUrl: string;
 }
