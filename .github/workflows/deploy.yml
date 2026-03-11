@@ -25,8 +25,8 @@ jobs:
       contents: read
       packages: write
     outputs:
-      api_image: ${{ steps.meta-api.outputs.tags }}
-      web_image: ${{ steps.meta-web.outputs.tags }}
+      api_image: ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/api:latest
+      web_image: ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/web:latest
     steps:
       - uses: actions/checkout@v4
 
