@@ -83,19 +83,20 @@ jobs:
         env:
           SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           SSH_HOST: ${{ secrets.STAGING_DEPLOY_HOST }}
+          SSH_USER: ${{ secrets.DEPLOY_USER }}
         run: |
           mkdir -p ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          ssh-keygen -l -f ~/.ssh/deploy_key || echo "Key validation failed"
           ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
-          echo "$SSH_HOST" > ~/.ssh/deploy_host
+          cat > ~/.ssh/config <<SSHEOF
+          Host deploy-target
+            HostName ${SSH_HOST}
+            User ${SSH_USER}
+            IdentityFile ~/.ssh/deploy_key
+            StrictHostKeyChecking no
+          SSHEOF
+          chmod 600 ~/.ssh/config
 
       - name: Deploy via SSH
-        env:
-          SSH_USER: ${{ secrets.DEPLOY_USER }}
-        run: |
-          SSH_HOST=$(cat ~/.ssh/deploy_host)
-          ssh -v -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no \
-            "${SSH_USER}@${SSH_HOST}" \
-            'set -e; cd /opt/donorlens; ./deploy.sh'
+        run: ssh deploy-target 'set -e; cd /opt/donorlens; ./deploy.sh'
