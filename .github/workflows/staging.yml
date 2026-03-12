@@ -16,6 +16,7 @@ jobs:
   build-and-push:
     name: Build & Push Staging Images
     runs-on: ubuntu-latest
+    environment: staging
     permissions:
       contents: read
       packages: write
