@@ -80,7 +80,7 @@ export class BadRequestError extends DomainError {
 }
 
 export class ValidationError extends DomainError {
-  readonly statusCode = 400;
+  readonly statusCode = 422;
   readonly code = 'VALIDATION_ERROR';
   readonly fieldErrors: FieldError[];
 

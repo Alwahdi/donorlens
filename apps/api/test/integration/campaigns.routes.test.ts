@@ -44,7 +44,7 @@ import { buildTestApp } from '../helpers/server.helper.js';
 const mockService = campaignService as Record<string, ReturnType<typeof vi.fn>>;
 
 const ORG_ID = 'test-org-id';
-const CAMPAIGN_ID = 'campaign-uuid-123';
+const CAMPAIGN_ID = '00000000-0000-4000-8000-000000000003';
 const mockCampaign = {
   id: CAMPAIGN_ID,
   organizationId: ORG_ID,
@@ -122,7 +122,7 @@ describe('GET /api/campaigns/:id', () => {
 
     const res = await app.inject({
       method: 'GET',
-      url: '/api/campaigns/nonexistent',
+      url: '/api/campaigns/00000000-0000-4000-8000-000000000099',
       headers: { Authorization: `Bearer ${ownerToken()}` },
     });
 

@@ -57,7 +57,7 @@ export async function eventRoutes(app: FastifyInstance) {
             description: 'Paginated list of events',
             type: 'object',
             properties: {
-              data: { type: 'array', items: { type: 'object' } },
+              data: { type: 'array', items: { type: 'object', additionalProperties: true } },
               meta: {
                 type: 'object',
                 properties: {
@@ -101,8 +101,8 @@ export async function eventRoutes(app: FastifyInstance) {
             description: 'Paginated list of event templates',
             type: 'object',
             properties: {
-              data: { type: 'array', items: { type: 'object' } },
-              meta: { type: 'object' },
+              data: { type: 'array', items: { type: 'object', additionalProperties: true } },
+              meta: { type: 'object', additionalProperties: true },
             },
           },
         },
@@ -144,7 +144,7 @@ export async function eventRoutes(app: FastifyInstance) {
           201: {
             description: 'Event created from template',
             type: 'object',
-            properties: { data: { type: 'object' } },
+            properties: { data: { type: 'object', additionalProperties: true } },
           },
         },
       },
@@ -220,7 +220,7 @@ export async function eventRoutes(app: FastifyInstance) {
           200: {
             description: 'Bulk status change result',
             type: 'object',
-            properties: { data: { type: 'object' } },
+            properties: { data: { type: 'object', additionalProperties: true } },
           },
         },
       },
@@ -262,12 +262,12 @@ export async function eventRoutes(app: FastifyInstance) {
           200: {
             description: 'Event details with stats',
             type: 'object',
-            properties: { data: { type: 'object' } },
+            properties: { data: { type: 'object', additionalProperties: true } },
           },
           404: {
             description: 'Event not found',
             type: 'object',
-            properties: { error: { type: 'object' } },
+            properties: { error: { type: 'object', additionalProperties: true } },
           },
         },
       },
@@ -323,12 +323,12 @@ export async function eventRoutes(app: FastifyInstance) {
           201: {
             description: 'Event created',
             type: 'object',
-            properties: { data: { type: 'object' } },
+            properties: { data: { type: 'object', additionalProperties: true } },
           },
           422: {
             description: 'Validation error',
             type: 'object',
-            properties: { error: { type: 'object' } },
+            properties: { error: { type: 'object', additionalProperties: true } },
           },
         },
       },
@@ -366,12 +366,12 @@ export async function eventRoutes(app: FastifyInstance) {
           200: {
             description: 'Updated event',
             type: 'object',
-            properties: { data: { type: 'object' } },
+            properties: { data: { type: 'object', additionalProperties: true } },
           },
           404: {
             description: 'Event not found',
             type: 'object',
-            properties: { error: { type: 'object' } },
+            properties: { error: { type: 'object', additionalProperties: true } },
           },
         },
       },
@@ -409,7 +409,7 @@ export async function eventRoutes(app: FastifyInstance) {
           404: {
             description: 'Event not found',
             type: 'object',
-            properties: { error: { type: 'object' } },
+            properties: { error: { type: 'object', additionalProperties: true } },
           },
         },
       },
@@ -446,7 +446,7 @@ export async function eventRoutes(app: FastifyInstance) {
           201: {
             description: 'Cloned event',
             type: 'object',
-            properties: { data: { type: 'object' } },
+            properties: { data: { type: 'object', additionalProperties: true } },
           },
         },
       },
@@ -490,7 +490,7 @@ export async function eventRoutes(app: FastifyInstance) {
           200: {
             description: 'Template saved',
             type: 'object',
-            properties: { data: { type: 'object' } },
+            properties: { data: { type: 'object', additionalProperties: true } },
           },
         },
       },
@@ -540,7 +540,9 @@ export async function eventRoutes(app: FastifyInstance) {
           200: {
             description: 'Activity entries',
             type: 'object',
-            properties: { data: { type: 'array', items: { type: 'object' } } },
+            properties: {
+              data: { type: 'array', items: { type: 'object', additionalProperties: true } },
+            },
           },
         },
       },
@@ -573,7 +575,7 @@ export async function eventRoutes(app: FastifyInstance) {
           200: {
             description: 'Event statistics',
             type: 'object',
-            properties: { data: { type: 'object' } },
+            properties: { data: { type: 'object', additionalProperties: true } },
           },
         },
       },
@@ -605,7 +607,9 @@ export async function eventRoutes(app: FastifyInstance) {
           200: {
             description: 'List of tickets',
             type: 'object',
-            properties: { data: { type: 'array', items: { type: 'object' } } },
+            properties: {
+              data: { type: 'array', items: { type: 'object', additionalProperties: true } },
+            },
           },
         },
       },

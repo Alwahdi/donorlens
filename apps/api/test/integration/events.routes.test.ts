@@ -57,9 +57,9 @@ import { buildTestApp } from '../helpers/server.helper.js';
 const mockService = eventService as Record<string, ReturnType<typeof vi.fn>>;
 
 const ORG_ID = 'test-org-id';
-const EVENT_ID = 'event-uuid-123';
-const TICKET_ID = 'ticket-uuid-456';
-const ATTENDEE_ID = 'attendee-uuid-789';
+const EVENT_ID = '00000000-0000-4000-8000-000000000004';
+const TICKET_ID = '00000000-0000-4000-8000-000000000005';
+const ATTENDEE_ID = '00000000-0000-4000-8000-000000000006';
 
 const mockEvent = {
   id: EVENT_ID,
@@ -135,7 +135,7 @@ describe('POST /api/events', () => {
       method: 'POST',
       url: '/api/events',
       headers: { Authorization: `Bearer ${viewerToken()}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: 'Test Event' }),
+      body: JSON.stringify({ name: 'Test Event', start_date: '2026-06-01T18:00:00Z' }),
     });
     expect(res.statusCode).toBe(403);
   });
@@ -178,7 +178,7 @@ describe('GET /api/events/:id', () => {
 
     const res = await app.inject({
       method: 'GET',
-      url: '/api/events/nonexistent',
+      url: '/api/events/00000000-0000-4000-8000-000000000099',
       headers: { Authorization: `Bearer ${ownerToken()}` },
     });
 

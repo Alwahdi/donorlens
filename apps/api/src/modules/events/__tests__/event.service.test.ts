@@ -57,6 +57,11 @@ vi.mock('../../../infrastructure/events/bus.js', () => ({
   eventBus: { publish: vi.fn() },
 }));
 
+vi.mock('../../../infrastructure/database/kysely.js', () => ({
+  db: {},
+  withTransaction: vi.fn(async (callback: any) => callback({})),
+}));
+
 import { eventRepository } from '../repositories/event.repository.js';
 import { eventTicketRepository } from '../repositories/event-ticket.repository.js';
 import { eventAttendeeRepository } from '../repositories/event-attendee.repository.js';

@@ -63,7 +63,7 @@ import { buildTestApp } from '../helpers/server.helper.js';
 const mockService = contactService as Record<string, ReturnType<typeof vi.fn>>;
 
 const ORG_ID = 'test-org-id';
-const CONTACT_ID = 'contact-uuid-123';
+const CONTACT_ID = '00000000-0000-4000-8000-000000000001';
 const mockContact = {
   id: CONTACT_ID,
   organizationId: ORG_ID,
@@ -166,7 +166,7 @@ describe('GET /api/contacts/:id', () => {
 
     const res = await app.inject({
       method: 'GET',
-      url: '/api/contacts/nonexistent-id',
+      url: '/api/contacts/00000000-0000-4000-8000-000000000099',
       headers: { Authorization: `Bearer ${ownerToken()}` },
     });
 
@@ -271,7 +271,7 @@ describe('PUT /api/contacts/:id', () => {
 
     const res = await app.inject({
       method: 'PUT',
-      url: '/api/contacts/nonexistent',
+      url: '/api/contacts/00000000-0000-4000-8000-000000000099',
       headers: {
         Authorization: `Bearer ${ownerToken()}`,
         'Content-Type': 'application/json',

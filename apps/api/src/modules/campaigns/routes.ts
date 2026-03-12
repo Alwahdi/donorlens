@@ -58,7 +58,7 @@ export async function campaignRoutes(app: FastifyInstance) {
             description: 'Paginated list of campaigns',
             type: 'object',
             properties: {
-              data: { type: 'array', items: { type: 'object' } },
+              data: { type: 'array', items: { type: 'object', additionalProperties: true } },
               meta: {
                 type: 'object',
                 properties: {
@@ -111,7 +111,7 @@ export async function campaignRoutes(app: FastifyInstance) {
           200: {
             description: 'Status change result',
             type: 'object',
-            properties: { data: { type: 'object' } },
+            properties: { data: { type: 'object', additionalProperties: true } },
           },
         },
       },
@@ -155,8 +155,8 @@ export async function campaignRoutes(app: FastifyInstance) {
             description: 'Paginated list of templates',
             type: 'object',
             properties: {
-              data: { type: 'array', items: { type: 'object' } },
-              meta: { type: 'object' },
+              data: { type: 'array', items: { type: 'object', additionalProperties: true } },
+              meta: { type: 'object', additionalProperties: true },
             },
           },
         },
@@ -193,12 +193,12 @@ export async function campaignRoutes(app: FastifyInstance) {
           201: {
             description: 'Campaign created from template',
             type: 'object',
-            properties: { data: { type: 'object' } },
+            properties: { data: { type: 'object', additionalProperties: true } },
           },
           404: {
             description: 'Template not found',
             type: 'object',
-            properties: { error: { type: 'object' } },
+            properties: { error: { type: 'object', additionalProperties: true } },
           },
         },
       },
@@ -301,12 +301,12 @@ export async function campaignRoutes(app: FastifyInstance) {
           201: {
             description: 'Campaign created',
             type: 'object',
-            properties: { data: { type: 'object' } },
+            properties: { data: { type: 'object', additionalProperties: true } },
           },
           422: {
             description: 'Validation error',
             type: 'object',
-            properties: { error: { type: 'object' } },
+            properties: { error: { type: 'object', additionalProperties: true } },
           },
         },
       },
@@ -346,12 +346,12 @@ export async function campaignRoutes(app: FastifyInstance) {
           200: {
             description: 'Campaign details',
             type: 'object',
-            properties: { data: { type: 'object' } },
+            properties: { data: { type: 'object', additionalProperties: true } },
           },
           404: {
             description: 'Campaign not found',
             type: 'object',
-            properties: { error: { type: 'object' } },
+            properties: { error: { type: 'object', additionalProperties: true } },
           },
         },
       },
@@ -386,12 +386,12 @@ export async function campaignRoutes(app: FastifyInstance) {
           200: {
             description: 'Updated campaign',
             type: 'object',
-            properties: { data: { type: 'object' } },
+            properties: { data: { type: 'object', additionalProperties: true } },
           },
           404: {
             description: 'Campaign not found',
             type: 'object',
-            properties: { error: { type: 'object' } },
+            properties: { error: { type: 'object', additionalProperties: true } },
           },
         },
       },
@@ -428,12 +428,12 @@ export async function campaignRoutes(app: FastifyInstance) {
           201: {
             description: 'Cloned campaign',
             type: 'object',
-            properties: { data: { type: 'object' } },
+            properties: { data: { type: 'object', additionalProperties: true } },
           },
           404: {
             description: 'Campaign not found',
             type: 'object',
-            properties: { error: { type: 'object' } },
+            properties: { error: { type: 'object', additionalProperties: true } },
           },
         },
       },
@@ -476,7 +476,7 @@ export async function campaignRoutes(app: FastifyInstance) {
           201: {
             description: 'Template created',
             type: 'object',
-            properties: { data: { type: 'object' } },
+            properties: { data: { type: 'object', additionalProperties: true } },
           },
         },
       },
@@ -526,7 +526,9 @@ export async function campaignRoutes(app: FastifyInstance) {
           200: {
             description: 'Activity log entries',
             type: 'object',
-            properties: { data: { type: 'array', items: { type: 'object' } } },
+            properties: {
+              data: { type: 'array', items: { type: 'object', additionalProperties: true } },
+            },
           },
         },
       },
@@ -563,7 +565,7 @@ export async function campaignRoutes(app: FastifyInstance) {
           404: {
             description: 'Campaign not found',
             type: 'object',
-            properties: { error: { type: 'object' } },
+            properties: { error: { type: 'object', additionalProperties: true } },
           },
         },
       },

@@ -98,10 +98,10 @@ const ORG_A = 'org-alpha-111';
 const ORG_B = 'org-beta-222';
 
 // Resources belonging to org B
-const ORG_B_CONTACT_ID = 'contact-b-uuid-123';
-const ORG_B_DONATION_ID = 'donation-b-uuid-456';
-const ORG_B_CAMPAIGN_ID = 'campaign-b-uuid-789';
-const ORG_B_EVENT_ID = 'event-b-uuid-000';
+const ORG_B_CONTACT_ID = '00000000-0000-4000-8000-0000000000b1';
+const ORG_B_DONATION_ID = '00000000-0000-4000-8000-0000000000b2';
+const ORG_B_CAMPAIGN_ID = '00000000-0000-4000-8000-0000000000b3';
+const ORG_B_EVENT_ID = '00000000-0000-4000-8000-0000000000b4';
 
 let app: FastifyInstance;
 

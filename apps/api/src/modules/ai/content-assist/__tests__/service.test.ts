@@ -139,7 +139,10 @@ describe('Content Assist Service', () => {
 
     it('falls back to template on Haiku timeout', async () => {
       (anthropic.complete as any).mockImplementation(
-        () => new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 6000))
+        () =>
+          new Promise((_resolve, _reject) => {
+            // Never resolves — the service's 5s withTimeout will reject first
+          })
       );
       const result = await generateContent(
         { recipeId: 'campaign-description', context: { name: 'Gala' } },
@@ -147,7 +150,7 @@ describe('Content Assist Service', () => {
       );
       expect(result.variants[0]).toContain('Gala');
       expect(result.tokensUsed).toBe(0);
-    }, 10000);
+    }, 15000);
   });
 
   // ── Validation ─────────────────────────────────────────────────────────────

@@ -59,7 +59,7 @@ export async function donationRoutes(app: FastifyInstance) {
             description: 'Paginated list of donations',
             type: 'object',
             properties: {
-              data: { type: 'array', items: { type: 'object' } },
+              data: { type: 'array', items: { type: 'object', additionalProperties: true } },
               meta: {
                 type: 'object',
                 properties: {
@@ -124,12 +124,12 @@ export async function donationRoutes(app: FastifyInstance) {
           200: {
             description: 'Donation details',
             type: 'object',
-            properties: { data: { type: 'object' } },
+            properties: { data: { type: 'object', additionalProperties: true } },
           },
           404: {
             description: 'Donation not found',
             type: 'object',
-            properties: { error: { type: 'object' } },
+            properties: { error: { type: 'object', additionalProperties: true } },
           },
         },
       },
@@ -191,12 +191,12 @@ export async function donationRoutes(app: FastifyInstance) {
           201: {
             description: 'Donation created',
             type: 'object',
-            properties: { data: { type: 'object' } },
+            properties: { data: { type: 'object', additionalProperties: true } },
           },
           422: {
             description: 'Validation error',
             type: 'object',
-            properties: { error: { type: 'object' } },
+            properties: { error: { type: 'object', additionalProperties: true } },
           },
         },
       },
@@ -238,12 +238,12 @@ export async function donationRoutes(app: FastifyInstance) {
           200: {
             description: 'Updated donation',
             type: 'object',
-            properties: { data: { type: 'object' } },
+            properties: { data: { type: 'object', additionalProperties: true } },
           },
           404: {
             description: 'Donation not found',
             type: 'object',
-            properties: { error: { type: 'object' } },
+            properties: { error: { type: 'object', additionalProperties: true } },
           },
         },
       },
@@ -285,7 +285,7 @@ export async function donationRoutes(app: FastifyInstance) {
           404: {
             description: 'Donation not found',
             type: 'object',
-            properties: { error: { type: 'object' } },
+            properties: { error: { type: 'object', additionalProperties: true } },
           },
         },
       },
@@ -329,7 +329,7 @@ export async function donationRoutes(app: FastifyInstance) {
           200: {
             description: 'Receipt email sent',
             type: 'object',
-            properties: { data: { type: 'object' } },
+            properties: { data: { type: 'object', additionalProperties: true } },
           },
         },
       },
@@ -369,7 +369,7 @@ export async function donationRoutes(app: FastifyInstance) {
           404: {
             description: 'Donation not found',
             type: 'object',
-            properties: { error: { type: 'object' } },
+            properties: { error: { type: 'object', additionalProperties: true } },
           },
         },
       },

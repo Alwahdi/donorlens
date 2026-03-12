@@ -48,7 +48,7 @@ import { buildTestApp } from '../helpers/server.helper.js';
 const mockService = donationService as Record<string, ReturnType<typeof vi.fn>>;
 
 const ORG_ID = 'test-org-id';
-const DONATION_ID = 'donation-uuid-123';
+const DONATION_ID = '00000000-0000-4000-8000-000000000002';
 const mockDonation = {
   id: DONATION_ID,
   organizationId: ORG_ID,
@@ -124,7 +124,7 @@ describe('GET /api/donations/:id', () => {
 
     const res = await app.inject({
       method: 'GET',
-      url: '/api/donations/nonexistent',
+      url: '/api/donations/00000000-0000-4000-8000-000000000099',
       headers: { Authorization: `Bearer ${ownerToken()}` },
     });
 
@@ -157,7 +157,12 @@ describe('POST /api/donations', () => {
       method: 'POST',
       url: '/api/donations',
       headers: { Authorization: `Bearer ${viewerToken()}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ amountCents: 5000 }),
+      body: JSON.stringify({
+        donorName: 'Test',
+        amount: 5000,
+        date: '2026-01-15',
+        paymentMethod: 'card',
+      }),
     });
     expect(res.statusCode).toBe(403);
   });

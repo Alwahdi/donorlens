@@ -169,12 +169,12 @@ const payments = paymentService as Record<string, ReturnType<typeof vi.fn>>;
 
 const ORG_A = 'org-a-id';
 const ORG_B = 'org-b-id';
-const CONTACT_ID = 'contact-uuid-001';
-const DONATION_ID = 'donation-uuid-001';
-const CAMPAIGN_ID = 'campaign-uuid-001';
-const EVENT_ID = 'event-uuid-001';
+const CONTACT_ID = '00000000-0000-4000-8000-000000000010';
+const DONATION_ID = '00000000-0000-4000-8000-000000000020';
+const CAMPAIGN_ID = '00000000-0000-4000-8000-000000000030';
+const EVENT_ID = '00000000-0000-4000-8000-000000000040';
 const TICKET_ID = '00000000-0000-4000-8000-000000000001';
-const ATTENDEE_ID = 'attendee-uuid-001';
+const ATTENDEE_ID = '00000000-0000-4000-8000-000000000050';
 
 const mockContact = {
   id: CONTACT_ID,
@@ -754,7 +754,7 @@ describe('Role-based access across modules', () => {
       method: 'POST',
       url: '/api/events',
       headers: jsonHeaders(viewerTokenA()),
-      body: JSON.stringify({ name: 'Blocked Event' }),
+      body: JSON.stringify({ name: 'Blocked Event', start_date: '2026-06-01T18:00:00Z' }),
     });
     expect(res.statusCode).toBe(403);
   });
@@ -939,7 +939,7 @@ describe('Consistent error shapes across modules', () => {
 
     const res = await app.inject({
       method: 'GET',
-      url: '/api/contacts/nonexistent',
+      url: `/api/contacts/${CONTACT_ID}`,
       headers: authHeader(ownerTokenA()),
     });
 
@@ -957,7 +957,7 @@ describe('Consistent error shapes across modules', () => {
 
     const res = await app.inject({
       method: 'GET',
-      url: '/api/donations/nonexistent',
+      url: `/api/donations/${DONATION_ID}`,
       headers: authHeader(ownerTokenA()),
     });
 
@@ -975,7 +975,7 @@ describe('Consistent error shapes across modules', () => {
 
     const res = await app.inject({
       method: 'GET',
-      url: '/api/events/nonexistent',
+      url: `/api/events/${EVENT_ID}`,
       headers: authHeader(ownerTokenA()),
     });
 
@@ -993,7 +993,7 @@ describe('Consistent error shapes across modules', () => {
 
     const res = await app.inject({
       method: 'GET',
-      url: '/api/campaigns/nonexistent',
+      url: `/api/campaigns/${CAMPAIGN_ID}`,
       headers: authHeader(ownerTokenA()),
     });
 
@@ -1028,7 +1028,7 @@ describe('Consistent error shapes across modules', () => {
       method: 'POST',
       url: '/api/events',
       headers: jsonHeaders(viewerTokenA()),
-      body: JSON.stringify({ name: 'X' }),
+      body: JSON.stringify({ name: 'X', start_date: '2026-06-01T18:00:00Z' }),
     });
 
     const postCampaign = await app.inject({
@@ -1060,10 +1060,26 @@ describe('Consistent error shapes across modules', () => {
     );
 
     const responses = await Promise.all([
-      app.inject({ method: 'GET', url: '/api/contacts/x', headers: authHeader(ownerTokenA()) }),
-      app.inject({ method: 'GET', url: '/api/donations/x', headers: authHeader(ownerTokenA()) }),
-      app.inject({ method: 'GET', url: '/api/events/x', headers: authHeader(ownerTokenA()) }),
-      app.inject({ method: 'GET', url: '/api/campaigns/x', headers: authHeader(ownerTokenA()) }),
+      app.inject({
+        method: 'GET',
+        url: `/api/contacts/${CONTACT_ID}`,
+        headers: authHeader(ownerTokenA()),
+      }),
+      app.inject({
+        method: 'GET',
+        url: `/api/donations/${DONATION_ID}`,
+        headers: authHeader(ownerTokenA()),
+      }),
+      app.inject({
+        method: 'GET',
+        url: `/api/events/${EVENT_ID}`,
+        headers: authHeader(ownerTokenA()),
+      }),
+      app.inject({
+        method: 'GET',
+        url: `/api/campaigns/${CAMPAIGN_ID}`,
+        headers: authHeader(ownerTokenA()),
+      }),
     ]);
 
     const shapes = responses.map((r) => {

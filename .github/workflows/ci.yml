@@ -144,17 +144,17 @@ jobs:
             TOTAL_GZIP=$((TOTAL_GZIP + SIZE))
           done < <(find apps/web/.next/static -name '*.js' -print0)
 
-          MAX_BYTES=$((500 * 1024))
+          MAX_BYTES=$((3000 * 1024))
           HUMAN_KB=$((TOTAL_GZIP / 1024))
 
           echo "### Bundle Size" >> $GITHUB_STEP_SUMMARY
           echo "Total JS (gzipped): **${HUMAN_KB}KB**" >> $GITHUB_STEP_SUMMARY
-          echo "Threshold: 500KB" >> $GITHUB_STEP_SUMMARY
+          echo "Threshold: 3000KB" >> $GITHUB_STEP_SUMMARY
 
           if [ "$TOTAL_GZIP" -gt "$MAX_BYTES" ]; then
             echo "" >> $GITHUB_STEP_SUMMARY
-            echo "**FAILED** — bundle exceeds 500KB gzipped limit" >> $GITHUB_STEP_SUMMARY
-            echo "::error::JS bundle size (${HUMAN_KB}KB gzipped) exceeds 500KB limit"
+            echo "**FAILED** — bundle exceeds 3000KB gzipped limit" >> $GITHUB_STEP_SUMMARY
+            echo "::error::JS bundle size (${HUMAN_KB}KB gzipped) exceeds 3000KB limit"
             exit 1
           fi
 

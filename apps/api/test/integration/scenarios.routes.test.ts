@@ -438,7 +438,7 @@ describe('Scenario: New Organization Launch', () => {
 // Create event → add tickets → register attendees → check-in → view stats
 // ===========================================================================
 describe('Scenario: Fundraising Event Lifecycle', () => {
-  const EVENT_ID = 'evt-gala-2026';
+  const EVENT_ID = '550e8400-e29b-41d4-a716-446655440400';
   const TICKET_GA = '550e8400-e29b-41d4-a716-446655440100';
   const TICKET_VIP = '550e8400-e29b-41d4-a716-446655440101';
   const ATTENDEE_1 = '550e8400-e29b-41d4-a716-446655440200';
@@ -630,7 +630,7 @@ describe('Scenario: Fundraising Event Lifecycle', () => {
 // Create donor → track donations over time → update status → view history → delete
 // ===========================================================================
 describe('Scenario: Donor Lifecycle Management', () => {
-  const DONOR_ID = 'donor-lifecycle';
+  const DONOR_ID = '550e8400-e29b-41d4-a716-446655440300';
 
   it('Step 1: create prospect donor', async () => {
     contacts.createContact.mockResolvedValueOnce({
@@ -768,7 +768,7 @@ describe('Scenario: Donor Lifecycle Management', () => {
 
     const res = await app.inject({
       method: 'GET',
-      url: `/api/donations?contactId=${DONOR_ID}`,
+      url: `/api/donations?contactId=${encodeURIComponent(DONOR_ID)}`,
       headers: authHeader(ownerToken()),
     });
     expect(res.statusCode).toBe(200);
@@ -1066,7 +1066,7 @@ describe('Scenario: Team Role Collaboration', () => {
         method: 'POST',
         url: '/api/events',
         headers: jsonHeaders(viewerToken()),
-        body: JSON.stringify({ name: 'X' }),
+        body: JSON.stringify({ name: 'X', start_date: '2026-06-15T18:00:00Z' }),
       }),
     ]);
 
@@ -1076,20 +1076,21 @@ describe('Scenario: Team Role Collaboration', () => {
   });
 
   it('member cannot delete anything', async () => {
+    const FAKE_UUID = '550e8400-e29b-41d4-a716-446655440999';
     const results = await Promise.all([
       app.inject({
         method: 'DELETE',
-        url: '/api/contacts/some-id',
+        url: `/api/contacts/${FAKE_UUID}`,
         headers: authHeader(memberToken()),
       }),
       app.inject({
         method: 'DELETE',
-        url: '/api/donations/some-id',
+        url: `/api/donations/${FAKE_UUID}`,
         headers: authHeader(memberToken()),
       }),
       app.inject({
         method: 'DELETE',
-        url: '/api/campaigns/some-id',
+        url: `/api/campaigns/${FAKE_UUID}`,
         headers: authHeader(memberToken()),
       }),
     ]);
@@ -1383,7 +1384,7 @@ describe('Scenario: Error Recovery', () => {
 
     const getRes = await app.inject({
       method: 'GET',
-      url: '/api/contacts/nonexistent',
+      url: '/api/contacts/550e8400-e29b-41d4-a716-446655440888',
       headers: authHeader(ownerToken()),
     });
     expect(getRes.statusCode).toBe(404);

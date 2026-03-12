@@ -53,7 +53,7 @@ export async function contactRoutes(app: FastifyInstance) {
             description: 'Paginated list of contacts',
             type: 'object',
             properties: {
-              data: { type: 'array', items: { type: 'object' } },
+              data: { type: 'array', items: { type: 'object', additionalProperties: true } },
               meta: {
                 type: 'object',
                 properties: {
@@ -97,12 +97,12 @@ export async function contactRoutes(app: FastifyInstance) {
           200: {
             description: 'Contact details',
             type: 'object',
-            properties: { data: { type: 'object' } },
+            properties: { data: { type: 'object', additionalProperties: true } },
           },
           404: {
             description: 'Contact not found',
             type: 'object',
-            properties: { error: { type: 'object' } },
+            properties: { error: { type: 'object', additionalProperties: true } },
           },
         },
       },
@@ -161,12 +161,12 @@ export async function contactRoutes(app: FastifyInstance) {
           201: {
             description: 'Contact created',
             type: 'object',
-            properties: { data: { type: 'object' } },
+            properties: { data: { type: 'object', additionalProperties: true } },
           },
           422: {
             description: 'Validation error (invalid email or missing required fields)',
             type: 'object',
-            properties: { error: { type: 'object' } },
+            properties: { error: { type: 'object', additionalProperties: true } },
           },
         },
       },
@@ -219,12 +219,12 @@ export async function contactRoutes(app: FastifyInstance) {
           200: {
             description: 'Updated contact',
             type: 'object',
-            properties: { data: { type: 'object' } },
+            properties: { data: { type: 'object', additionalProperties: true } },
           },
           404: {
             description: 'Contact not found',
             type: 'object',
-            properties: { error: { type: 'object' } },
+            properties: { error: { type: 'object', additionalProperties: true } },
           },
         },
       },
@@ -266,7 +266,7 @@ export async function contactRoutes(app: FastifyInstance) {
           404: {
             description: 'Contact not found',
             type: 'object',
-            properties: { error: { type: 'object' } },
+            properties: { error: { type: 'object', additionalProperties: true } },
           },
         },
       },
@@ -307,7 +307,7 @@ export async function contactRoutes(app: FastifyInstance) {
             description: 'Paginated list of interactions',
             type: 'object',
             properties: {
-              data: { type: 'array', items: { type: 'object' } },
+              data: { type: 'array', items: { type: 'object', additionalProperties: true } },
               meta: {
                 type: 'object',
                 properties: {
@@ -352,7 +352,7 @@ export async function contactRoutes(app: FastifyInstance) {
           201: {
             description: 'Interaction created',
             type: 'object',
-            properties: { data: { type: 'object' } },
+            properties: { data: { type: 'object', additionalProperties: true } },
           },
         },
       },

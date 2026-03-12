@@ -91,7 +91,7 @@ vi.mock('../../src/infrastructure/auth/index.js', async (importOriginal) => {
 import { buildTestApp } from '../helpers/server.helper.js';
 
 const ORG_ID = 'test-org-id';
-const RESOURCE_ID = 'resource-uuid-123';
+const RESOURCE_ID = '00000000-0000-4000-8000-000000000001';
 
 let app: FastifyInstance;
 
@@ -151,8 +151,14 @@ describe('Viewer role — write operations blocked', () => {
       headers: {
         Authorization: `Bearer ${tokenFor('viewer')}`,
         'Content-Type': 'application/json',
+        'Idempotency-Key': 'test-key-1',
       },
-      body: JSON.stringify({ amountCents: 1 }),
+      body: JSON.stringify({
+        donorName: 'Test',
+        amount: 100,
+        date: '2026-01-01',
+        paymentMethod: 'card',
+      }),
     });
     expect(res.statusCode).toBe(403);
   });
@@ -174,7 +180,7 @@ describe('Viewer role — write operations blocked', () => {
         Authorization: `Bearer ${tokenFor('viewer')}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ name: 'Hacked Event' }),
+      body: JSON.stringify({ name: 'Hacked Event', start_date: '2026-06-01T10:00:00Z' }),
     });
     expect(res.statusCode).toBe(403);
   });
