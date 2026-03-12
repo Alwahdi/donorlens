@@ -447,6 +447,7 @@ export default function DonorsPage() {
       <AddDonorSheet
         open={sheetState.isOpen('add-donor') && !sheetState.getData('add-donor')}
         onClose={() => sheetState.closeSheet('add-donor')}
+        mode="inline"
       />
 
       <AddDonorSheet
