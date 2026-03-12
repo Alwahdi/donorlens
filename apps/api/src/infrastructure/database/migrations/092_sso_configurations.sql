@@ -1,7 +1,7 @@
 -- Migration: SSO / OIDC Configurations
 -- Description: Per-org SSO configuration for OIDC providers (Okta, Azure AD, Google Workspace)
 
-CREATE TABLE sso_configurations (
+CREATE TABLE IF NOT EXISTS sso_configurations (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   organization_id UUID NOT NULL UNIQUE REFERENCES organizations(id) ON DELETE CASCADE,
   provider TEXT NOT NULL CHECK (provider IN ('oidc', 'okta', 'azure_ad', 'google')),

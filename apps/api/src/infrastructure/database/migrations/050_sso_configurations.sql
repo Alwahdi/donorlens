@@ -1,16 +1,24 @@
 -- Migration: SSO/SAML Enterprise Configuration
--- Description: Extends SSO support with SAML provider type, multiple configs per org, and session tracking
+-- Description: Creates SSO configuration and session tables
 
--- Add SAML-specific columns and support multiple configs per org
-ALTER TABLE sso_configurations
-  DROP CONSTRAINT IF EXISTS sso_configurations_organization_id_key,
-  ADD COLUMN IF NOT EXISTS provider_type TEXT NOT NULL DEFAULT 'oidc' CHECK (provider_type IN ('saml', 'oidc')),
-  ADD COLUMN IF NOT EXISTS metadata_url TEXT,
-  ADD COLUMN IF NOT EXISTS entity_id TEXT,
-  ADD COLUMN IF NOT EXISTS acs_url TEXT,
-  ADD COLUMN IF NOT EXISTS certificate TEXT,
-  ADD COLUMN IF NOT EXISTS allow_jit_provisioning BOOLEAN NOT NULL DEFAULT true,
-  ADD COLUMN IF NOT EXISTS client_secret_encrypted TEXT;
+-- Create base table if it doesn't exist
+CREATE TABLE IF NOT EXISTS sso_configurations (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  provider TEXT NOT NULL DEFAULT 'generic',
+  provider_type TEXT NOT NULL DEFAULT 'oidc' CHECK (provider_type IN ('saml', 'oidc')),
+  client_id TEXT,
+  client_secret_encrypted TEXT,
+  issuer_url TEXT,
+  metadata_url TEXT,
+  entity_id TEXT,
+  acs_url TEXT,
+  certificate TEXT,
+  allow_jit_provisioning BOOLEAN NOT NULL DEFAULT true,
+  enabled BOOLEAN NOT NULL DEFAULT false,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
 -- Unique constraint: one config per org per provider_type
 CREATE UNIQUE INDEX IF NOT EXISTS idx_sso_configurations_org_provider_type
