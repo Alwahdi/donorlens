@@ -1,12 +1,14 @@
 'use client';
 
 import { useState, useCallback, useRef } from 'react';
+import { toast } from 'sonner';
 import {
   consumeSSEStream,
   type SSEToolCall,
   type SSEStructuredBlock,
   type SSEPendingAction,
   type SSEAgentStatus,
+  type SSEModelInfo,
 } from '@/lib/sse-stream-parser';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
@@ -26,6 +28,14 @@ export interface StructuredBlock {
   data: Record<string, unknown>;
 }
 
+export interface ModelInfo {
+  tier: string;
+  name: string;
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number;
+}
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
@@ -34,6 +44,7 @@ export interface ChatMessage {
   blocks?: StructuredBlock[];
   suggestions?: string[];
   messageId?: string;
+  model?: ModelInfo;
   agentStatus?: {
     status: 'executing' | 'paused' | 'completed';
     step: number;
@@ -67,6 +78,7 @@ export interface UseStreamChatReturn {
   conversationId: string | null;
   suggestions: string[];
   pendingAction: PendingAction | null;
+  quotaWarning: string | null;
   sendMessage: (
     text: string,
     context?: { pagePath?: string; entityType?: string; entityId?: string }
@@ -75,6 +87,8 @@ export interface UseStreamChatReturn {
   confirmAction: () => void;
   rejectAction: () => void;
   retryLastMessage: () => void;
+  setMessages: React.Dispatch<React.SetStateAction<ChatMessage[]>>;
+  setConversationId: React.Dispatch<React.SetStateAction<string | null>>;
 }
 
 export function useStreamChat(): UseStreamChatReturn {
@@ -85,6 +99,7 @@ export function useStreamChat(): UseStreamChatReturn {
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
+  const [quotaWarning, setQuotaWarning] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const lastUserMessage = useRef<string>('');
 
@@ -106,6 +121,7 @@ export function useStreamChat(): UseStreamChatReturn {
       setStreamingText('');
       setActiveToolCalls([]);
       setSuggestions([]);
+      setQuotaWarning(null);
       setIsStreaming(true);
 
       abortRef.current = new AbortController();
@@ -168,7 +184,11 @@ export function useStreamChat(): UseStreamChatReturn {
           onSuggestions(opts) {
             setSuggestions(opts);
           },
-          onChatDone(finalText, blocks, doneSuggestions, messageId, agentRunId) {
+          onQuotaWarning(data) {
+            setQuotaWarning(data.message);
+            toast.warning(data.message);
+          },
+          onChatDone(finalText, blocks, doneSuggestions, messageId, agentRunId, model) {
             const assistantMsg: ChatMessage = {
               id: `assistant-${Date.now()}`,
               role: 'assistant',
@@ -177,6 +197,7 @@ export function useStreamChat(): UseStreamChatReturn {
               blocks: blocks.length > 0 ? (blocks as StructuredBlock[]) : undefined,
               suggestions: doneSuggestions.length > 0 ? doneSuggestions : undefined,
               messageId,
+              model: model as ModelInfo | undefined,
               agentRunId,
             };
             setMessages((prev) => [...prev, assistantMsg]);
@@ -223,6 +244,7 @@ export function useStreamChat(): UseStreamChatReturn {
     setConversationId(null);
     setSuggestions([]);
     setPendingAction(null);
+    setQuotaWarning(null);
   }, []);
 
   const confirmAction = useCallback(() => {
@@ -261,10 +283,13 @@ export function useStreamChat(): UseStreamChatReturn {
     conversationId,
     suggestions,
     pendingAction,
+    quotaWarning,
     sendMessage,
     clearConversation,
     confirmAction,
     rejectAction,
     retryLastMessage,
+    setMessages,
+    setConversationId,
   };
 }

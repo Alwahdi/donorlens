@@ -15,7 +15,7 @@
  * Step navigation is controlled by completion state.
  */
 
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -29,6 +29,10 @@ import {
   ArrowRight,
   ArrowLeft,
   Shield,
+  CheckCircle,
+  AlertTriangle,
+  XCircle,
+  Loader2,
 } from 'lucide-react';
 import { AgentDots } from '@/components/ui/agent-loader';
 import { Button } from '@dl/ui/components/ui/button';
@@ -60,7 +64,10 @@ import {
   useSaveLeadership,
   useSubmitForVerification,
   useOnboardingStatus,
+  useVerifyEIN,
 } from '@/hooks/useOnboarding';
+import type { EINVerificationResult } from '@/api/onboarding';
+import { AddressForm, type AddressInput } from '@/components/forms/AddressForm';
 
 // ---------------------------------------------------------------------------
 // Step metadata
@@ -101,15 +108,6 @@ const nonprofitSchema = z.object({
     .optional()
     .or(z.literal('')),
   annualBudgetRange: z.enum(['under_100k', '100k_500k', '500k_1m', '1m_5m', 'over_5m']).optional(),
-});
-
-const addressSchema = z.object({
-  addressLine1: z.string().min(5, 'Please enter your street address').max(255),
-  addressLine2: z.string().max(255).optional(),
-  city: z.string().min(2, 'City is required').max(100),
-  state: z.string().min(2, 'State / Province is required').max(50),
-  postalCode: z.string().min(3, 'Postal code is required').max(20),
-  country: z.string().min(2, 'Country is required').max(100),
 });
 
 const leadershipSchema = z.object({
@@ -261,10 +259,88 @@ function StepOrgProfile({ onNext }: { onNext: () => void }) {
 }
 
 // ---------------------------------------------------------------------------
+// EIN Verification Badge
+// ---------------------------------------------------------------------------
+function EINVerificationBadge({
+  result,
+  isLoading,
+}: {
+  result: EINVerificationResult | null;
+  isLoading: boolean;
+}) {
+  if (isLoading) {
+    return (
+      <div className="flex items-center gap-2 text-slate-500 text-sm mt-2">
+        <Loader2 className="h-4 w-4 animate-spin" />
+        <span>Checking IRS records…</span>
+      </div>
+    );
+  }
+
+  if (!result) return null;
+
+  if (result.verified) {
+    return (
+      <div className="mt-2 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/20 p-3 space-y-1">
+        <div className="flex items-center gap-2">
+          <CheckCircle className="h-4 w-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
+          <span className="text-sm font-semibold text-emerald-800 dark:text-emerald-200">
+            EIN verified — {result.organization?.name}
+          </span>
+        </div>
+        {result.organization && (
+          <p className="text-xs text-emerald-700 dark:text-emerald-300 pl-6">
+            {[result.organization.city, result.organization.state].filter(Boolean).join(', ')}
+            {result.organization.subsection ? ` · ${result.organization.subsection}` : ''}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  // EIN found but name mismatch
+  if (!result.verified && result.organization) {
+    return (
+      <div className="mt-2 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/20 p-3 space-y-1">
+        <div className="flex items-center gap-2">
+          <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 flex-shrink-0" />
+          <span className="text-sm font-semibold text-amber-800 dark:text-amber-200">
+            EIN found — name mismatch
+          </span>
+        </div>
+        {result.reasons?.map((r, i) => (
+          <p key={i} className="text-xs text-amber-700 dark:text-amber-300 pl-6">
+            {r}
+          </p>
+        ))}
+      </div>
+    );
+  }
+
+  // EIN not found
+  return (
+    <div className="mt-2 rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/20 p-3">
+      <div className="flex items-center gap-2">
+        <XCircle className="h-4 w-4 text-red-600 dark:text-red-400 flex-shrink-0" />
+        <span className="text-sm font-semibold text-red-800 dark:text-red-200">
+          EIN not found in IRS records
+        </span>
+      </div>
+      <p className="text-xs text-red-600 dark:text-red-400 pl-6 mt-1">
+        Double-check your EIN. You can still proceed — our team will verify manually.
+      </p>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Step 2: Nonprofit Details
 // ---------------------------------------------------------------------------
 function StepNonprofitDetails({ onNext, onBack }: { onNext: () => void; onBack: () => void }) {
   const saveDetails = useSaveNonprofitDetails(onNext);
+  const { verify, result: einResult, isVerifying, reset: resetEIN } = useVerifyEIN();
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const form = useForm({
     resolver: zodResolver(nonprofitSchema),
     defaultValues: {
@@ -275,6 +351,31 @@ function StepNonprofitDetails({ onNext, onBack }: { onNext: () => void; onBack: 
       annualBudgetRange: undefined,
     },
   });
+
+  const orgName = form.watch('name' as any) as string | undefined;
+
+  function handleEINChange(value: string) {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    resetEIN();
+
+    // Strip non-digit/dash chars and auto-format as XX-XXXXXXX
+    const digits = value.replace(/\D/g, '').slice(0, 9);
+    if (digits.length === 0) return;
+
+    let formatted = digits;
+    if (digits.length > 2) formatted = `${digits.slice(0, 2)}-${digits.slice(2)}`;
+
+    form.setValue('einNumber', formatted, { shouldValidate: false });
+
+    if (digits.length === 9) {
+      debounceRef.current = setTimeout(() => {
+        verify(digits, orgName);
+      }, 500);
+    }
+  }
+
+  // Auto-fill city/state from ProPublica data if address step hasn't been filled yet
+  const verifiedOrg = einResult?.organization;
 
   return (
     <Form {...form}>
@@ -329,10 +430,26 @@ function StepNonprofitDetails({ onNext, onBack }: { onNext: () => void; onBack: 
               <FormItem>
                 <FormLabel>EIN (Employer Identification Number)</FormLabel>
                 <FormControl>
-                  <Input placeholder="12-3456789" {...field} />
+                  <Input
+                    placeholder="12-3456789"
+                    {...field}
+                    onChange={(e) => {
+                      field.onChange(e);
+                      handleEINChange(e.target.value);
+                    }}
+                  />
                 </FormControl>
                 <FormDescription className="text-xs">Format: XX-XXXXXXX</FormDescription>
                 <FormMessage />
+                <EINVerificationBadge result={einResult} isLoading={isVerifying} />
+                {verifiedOrg && (
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    Location from IRS records:{' '}
+                    <strong>
+                      {[verifiedOrg.city, verifiedOrg.state].filter(Boolean).join(', ')}
+                    </strong>
+                  </p>
+                )}
               </FormItem>
             )}
           />
@@ -421,137 +538,67 @@ function StepNonprofitDetails({ onNext, onBack }: { onNext: () => void; onBack: 
 // ---------------------------------------------------------------------------
 function StepAddress({ onNext, onBack }: { onNext: () => void; onBack: () => void }) {
   const saveAddress = useSaveAddress(onNext);
-  const form = useForm({
-    resolver: zodResolver(addressSchema),
-    defaultValues: {
-      addressLine1: '',
-      addressLine2: '',
-      city: '',
-      state: '',
-      postalCode: '',
-      country: 'US',
-    },
+  const [addressValue, setAddressValue] = useState<AddressInput>({
+    street1: '',
+    street2: undefined,
+    city: '',
+    state: '',
+    zip: '',
+    country: 'US',
   });
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const errors: Record<string, string> = {};
+    if (!addressValue.street1 || addressValue.street1.length < 5) {
+      errors.street1 = 'Street address must be at least 5 characters';
+    }
+    if (!addressValue.city || addressValue.city.length < 2) {
+      errors.city = 'City is required';
+    }
+    if (!addressValue.state || addressValue.state.length !== 2) {
+      errors.state = 'State is required';
+    }
+    if (!addressValue.zip || !/^\d{5}(-\d{4})?$/.test(addressValue.zip)) {
+      errors.zip = 'Valid ZIP code is required';
+    }
+    if (Object.keys(errors).length > 0) {
+      setFormErrors(errors);
+      return;
+    }
+    setFormErrors({});
+    saveAddress.mutate({
+      addressLine1: addressValue.street1,
+      addressLine2: addressValue.street2,
+      city: addressValue.city,
+      state: addressValue.state,
+      postalCode: addressValue.zip,
+      country: addressValue.country ?? 'US',
+    });
+  };
 
   return (
-    <Form {...form}>
-      <form onSubmit={form.handleSubmit((data) => saveAddress.mutate(data))} className="space-y-6">
-        <div className="space-y-1.5">
-          <h2 className="text-2xl font-bold tracking-tight">Organization address</h2>
-          <p className="text-slate-500 dark:text-slate-400">
-            Your registered physical address. Required for compliance and donor receipts.
-          </p>
-        </div>
+    <form onSubmit={handleSubmit} className="space-y-6">
+      <div className="space-y-1.5">
+        <h2 className="text-2xl font-bold tracking-tight">Organization address</h2>
+        <p className="text-slate-500 dark:text-slate-400">
+          Your registered physical address. Required for compliance and donor receipts.
+        </p>
+      </div>
 
-        <FormField
-          control={form.control}
-          name="addressLine1"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>
-                Street address <span className="text-red-500">*</span>
-              </FormLabel>
-              <FormControl>
-                <Input placeholder="123 Mission Drive" autoComplete="street-address" {...field} />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+      <AddressForm value={addressValue} onChange={setAddressValue} errors={formErrors} />
 
-        <FormField
-          control={form.control}
-          name="addressLine2"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Suite / Unit</FormLabel>
-              <FormControl>
-                <Input placeholder="Suite 100" {...field} />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <div className="grid grid-cols-2 gap-4">
-          <FormField
-            control={form.control}
-            name="city"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>
-                  City <span className="text-red-500">*</span>
-                </FormLabel>
-                <FormControl>
-                  <Input placeholder="San Francisco" autoComplete="address-level2" {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <FormField
-            control={form.control}
-            name="state"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>
-                  State / Province <span className="text-red-500">*</span>
-                </FormLabel>
-                <FormControl>
-                  <Input placeholder="CA" autoComplete="address-level1" {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        </div>
-
-        <div className="grid grid-cols-2 gap-4">
-          <FormField
-            control={form.control}
-            name="postalCode"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>
-                  Postal code <span className="text-red-500">*</span>
-                </FormLabel>
-                <FormControl>
-                  <Input placeholder="94103" autoComplete="postal-code" {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <FormField
-            control={form.control}
-            name="country"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>
-                  Country <span className="text-red-500">*</span>
-                </FormLabel>
-                <FormControl>
-                  <Input placeholder="US" autoComplete="country" {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        </div>
-
-        <div className="flex gap-3">
-          <Button type="button" variant="outline" onClick={onBack} className="flex-1">
-            <ArrowLeft className="mr-2 h-4 w-4" /> Back
-          </Button>
-          <Button type="submit" className="flex-1" disabled={saveAddress.isPending}>
-            {saveAddress.isPending ? <AgentDots size="sm" /> : null}
-            Continue <ArrowRight className="ml-2 h-4 w-4" />
-          </Button>
-        </div>
-      </form>
-    </Form>
+      <div className="flex gap-3">
+        <Button type="button" variant="outline" onClick={onBack} className="flex-1">
+          <ArrowLeft className="mr-2 h-4 w-4" /> Back
+        </Button>
+        <Button type="submit" className="flex-1" disabled={saveAddress.isPending}>
+          {saveAddress.isPending ? <AgentDots size="sm" /> : null}
+          Continue <ArrowRight className="ml-2 h-4 w-4" />
+        </Button>
+      </div>
+    </form>
   );
 }
 
@@ -828,11 +875,7 @@ function StepReview({ onBack }: { onBack: () => void }) {
           disabled={!allAccepted || submit.isPending || !status?.steps.leadership}
           onClick={() => submit.mutate()}
         >
-          {submit.isPending ? (
-            <AgentDots size="sm" />
-          ) : (
-            <Shield className="mr-2 h-4 w-4" />
-          )}
+          {submit.isPending ? <AgentDots size="sm" /> : <Shield className="mr-2 h-4 w-4" />}
           Submit for verification
         </Button>
       </div>

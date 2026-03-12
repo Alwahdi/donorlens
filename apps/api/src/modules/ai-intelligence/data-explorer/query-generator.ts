@@ -24,7 +24,7 @@ RULES:
 8. For date grouping, use date_trunc().
 9. Use meaningful column aliases for aggregations.`;
 
-function inferVisualizationHint(sql: string, question: string): VisualizationHint {
+export function inferVisualizationHint(sql: string, question: string): VisualizationHint {
   const upper = sql.toUpperCase();
   const q = question.toLowerCase();
 

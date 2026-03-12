@@ -24,6 +24,7 @@ import { Eye, EyeOff, AlertTriangle } from 'lucide-react';
 import { AgentDots } from '@/components/ui/agent-loader';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
+import { TurnstileWidget } from '@/components/security/TurnstileWidget';
 
 // ─── Sign-in loading overlay ──────────────────────────────────────────────────
 
@@ -139,6 +140,7 @@ export function LoginForm() {
   const [capsLockOn, setCapsLockOn] = useState(false);
   const [rateLimitSeconds, setRateLimitSeconds] = useState(0);
   const [isNavigating, setIsNavigating] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const login = useLogin();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -184,29 +186,32 @@ export function LoginForm() {
       return;
     }
 
-    login.mutate(data, {
-      onSuccess: (response) => {
-        if (data.rememberMe) {
-          localStorage.setItem('rememberedEmail', data.email);
-        } else {
-          localStorage.removeItem('rememberedEmail');
-        }
-        setIsNavigating(true);
-        const explicit = searchParams.get('redirect');
-        const defaultRedirect = response?.data?.user?.isPlatformAdmin ? '/admin' : '/streams';
-        window.location.href = explicit || defaultRedirect;
-      },
-      onError: (error: any) => {
-        // Simulate rate limiting (in production, this would come from the API)
-        if (error.message?.includes('too many') || error.message?.includes('rate limit')) {
-          setRateLimitSeconds(30);
-        }
+    login.mutate(
+      { ...data, ...(turnstileToken ? { cfTurnstileResponse: turnstileToken } : {}) } as any,
+      {
+        onSuccess: (response) => {
+          if (data.rememberMe) {
+            localStorage.setItem('rememberedEmail', data.email);
+          } else {
+            localStorage.removeItem('rememberedEmail');
+          }
+          setIsNavigating(true);
+          const explicit = searchParams.get('redirect');
+          const defaultRedirect = response?.data?.user?.isPlatformAdmin ? '/admin' : '/dashboard';
+          window.location.href = explicit || defaultRedirect;
+        },
+        onError: (error: any) => {
+          // Simulate rate limiting (in production, this would come from the API)
+          if (error.message?.includes('too many') || error.message?.includes('rate limit')) {
+            setRateLimitSeconds(30);
+          }
 
-        toast.error('Failed to sign in', {
-          description: error.message || 'Please check your credentials and try again.',
-        });
-      },
-    });
+          toast.error('Failed to sign in', {
+            description: error.message || 'Please check your credentials and try again.',
+          });
+        },
+      }
+    );
   };
 
   const isRateLimited = rateLimitSeconds > 0;
@@ -365,6 +370,8 @@ export function LoginForm() {
                 </Link>
               </div>
             </div>
+
+            <TurnstileWidget onVerify={setTurnstileToken} action="login" />
 
             <motion.div
               whileHover={{ scale: isRateLimited || login.isPending ? 1 : 1.01 }}

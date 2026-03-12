@@ -30,8 +30,10 @@ import {
   saveAddressSchema,
   saveLeadershipSchema,
   submitForVerificationSchema,
+  verifyEINSchema,
   adminVerifySchema,
 } from './validation.js';
+import { validateAddress } from '../../infrastructure/validation/address-validation.js';
 
 export async function onboardingRoutes(app: FastifyInstance): Promise<void> {
   const BASE = '/api/onboarding';
@@ -104,8 +106,44 @@ export async function onboardingRoutes(app: FastifyInstance): Promise<void> {
       await onboardingService.bootstrapOnboarding(organizationId, userId);
       const data = saveAddressSchema.parse(request.body);
 
-      const status = await onboardingService.saveAddress(organizationId, data);
-      return sendSuccess(reply, status);
+      const addrResult = await validateAddress({
+        street1: data.addressLine1,
+        street2: data.addressLine2 ?? undefined,
+        city: data.city,
+        state: data.state,
+        zip: data.postalCode,
+        country: data.country ?? 'US',
+      });
+
+      if (addrResult.errors.length > 0) {
+        return reply.status(422).send({
+          error: 'Invalid address',
+          code: 'INVALID_ADDRESS',
+          details: addrResult.errors,
+        });
+      }
+
+      const saveData = addrResult.normalized
+        ? {
+            ...data,
+            addressLine1: addrResult.normalized.street1,
+            addressLine2: addrResult.normalized.street2,
+            city: addrResult.normalized.city,
+            state: addrResult.normalized.state,
+            postalCode: addrResult.normalized.zip,
+          }
+        : data;
+
+      const status = await onboardingService.saveAddress(organizationId, saveData);
+
+      return sendSuccess(reply, {
+        ...status,
+        addressValidation: {
+          warnings: addrResult.warnings,
+          suggestions: addrResult.suggestions,
+          normalized: addrResult.normalized,
+        },
+      });
     }
   );
 
@@ -144,6 +182,20 @@ export async function onboardingRoutes(app: FastifyInstance): Promise<void> {
       const status = await onboardingService.submitForVerification(organizationId);
       reply.header('Location', `${BASE}/status`);
       return sendCreated(reply, status);
+    }
+  );
+
+  // -------------------------------------------------------------------------
+  // POST /api/onboarding/verify-ein — Quick EIN check against ProPublica
+  // Does not persist — purely informational for the onboarding form UX.
+  // -------------------------------------------------------------------------
+  app.post(
+    `${BASE}/verify-ein`,
+    { preHandler: [requireAuth, requireTenantContext()] },
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      const { ein, orgName } = verifyEINSchema.parse(request.body);
+      const result = await onboardingService.checkEIN(ein, orgName);
+      return sendSuccess(reply, result);
     }
   );
 

@@ -26,6 +26,7 @@ import { toast } from 'sonner';
 import zxcvbnAsync from 'zxcvbn-typescript';
 // @ts-ignore
 import mailcheck from 'mailcheck';
+import { TurnstileWidget } from '@/components/security/TurnstileWidget';
 
 const registerSchema = z
   .object({
@@ -65,7 +66,12 @@ export function RegisterForm() {
   const [passwordStrength, setPasswordStrength] = useState<number>(0);
   const [passwordFeedback, setPasswordFeedback] = useState<string>('');
   const [emailSuggestion, setEmailSuggestion] = useState<string>('');
-  const [emailValidation, setEmailValidation] = useState<{ valid?: boolean; reason?: string; checking?: boolean }>({});
+  const [emailValidation, setEmailValidation] = useState<{
+    valid?: boolean;
+    reason?: string;
+    checking?: boolean;
+  }>({});
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const register = useRegister();
   const router = useRouter();
 
@@ -176,7 +182,8 @@ export function RegisterForm() {
         email: data.email,
         password: data.password,
         name: data.name,
-      },
+        ...(turnstileToken ? { cfTurnstileResponse: turnstileToken } : {}),
+      } as any,
       {
         onSuccess: () => {
           toast.success('Account created!', {
@@ -487,6 +494,8 @@ export function RegisterForm() {
               </FormItem>
             )}
           />
+
+          <TurnstileWidget onVerify={setTurnstileToken} action="register" />
 
           <motion.div whileHover={{ scale: 1.01 }} whileTap={{ scale: 0.99 }}>
             <Button type="submit" className="w-full" disabled={register.isPending}>

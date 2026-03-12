@@ -18,6 +18,7 @@ import type {
   SaveAddressDto,
   SaveLeadershipDto,
 } from './validation.js';
+import type { EINVerificationResult } from '../../infrastructure/verification/ein-verification.service.js';
 
 export class OnboardingRepository {
   // ---------------------------------------------------------------------------
@@ -240,6 +241,45 @@ export class OnboardingRepository {
   }
 
   /**
+   * Store the result of an automated EIN verification run in the org_verifications row.
+   * Uses the irs_verified / irs_ein_match columns + a metadata blob in draft_data.
+   */
+  async storeEINVerificationResult(
+    organizationId: string,
+    result: EINVerificationResult
+  ): Promise<void> {
+    const meta = {
+      einVerifiedAt: new Date().toISOString(),
+      einVerified: result.verified,
+      einMatchScore: result.matchScore ?? null,
+      einReasons: result.reasons ?? [],
+      einOrgData: result.organization ?? null,
+    };
+
+    await pool.query(
+      `UPDATE organization_verifications
+       SET irs_verified  = $2,
+           irs_ein_match = $3,
+           updated_at    = NOW()
+       WHERE organization_id = $1`,
+      [organizationId, result.verified, result.verified]
+    );
+
+    // Persist the full result in the onboarding draft_data for admin visibility
+    await pool.query(
+      `UPDATE organization_onboarding
+       SET draft_data = jsonb_set(
+             COALESCE(draft_data, '{}'),
+             '{einVerification}',
+             $2::jsonb
+           ),
+           updated_at = NOW()
+       WHERE organization_id = $1`,
+      [organizationId, JSON.stringify(meta)]
+    );
+  }
+
+  /**
    * Mark onboarding as complete and submit for verification (Step 5).
    */
   async submitForVerification(organizationId: string): Promise<void> {
@@ -332,9 +372,13 @@ export class OnboardingRepository {
            o.ein_number,
            o.nonprofit_type,
            ov.submitted_at,
-           ov.status
+           ov.status,
+           ov.irs_verified,
+           ov.irs_ein_match,
+           oo.draft_data -> 'einVerification' AS ein_verification
          FROM organization_verifications ov
          JOIN organizations o ON o.id = ov.organization_id
+         LEFT JOIN organization_onboarding oo ON oo.organization_id = o.id
          WHERE ov.status = $1
            AND o.deleted_at IS NULL
          ORDER BY ov.submitted_at ASC NULLS LAST
@@ -359,6 +403,9 @@ export class OnboardingRepository {
         nonprofitType: row.nonprofit_type,
         submittedAt: row.submitted_at?.toISOString() ?? '',
         status: row.status,
+        irsVerified: row.irs_verified ?? null,
+        irsEinMatch: row.irs_ein_match ?? null,
+        einVerification: row.ein_verification ?? null,
       })),
       total: parseInt(countResult.rows[0].total, 10),
     };

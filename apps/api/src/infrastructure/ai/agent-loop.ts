@@ -17,6 +17,7 @@ import { executeToolCall } from './tools/index.js';
 import type { AITool } from './providers/anthropic.js';
 import type { ToolContext } from './tools/types.js';
 import { recordToolCall } from '../../modules/ai-analytics/service.js';
+import { mapToolError } from './tool-error-mapper.js';
 
 const TOOL_TIMEOUT_MS = 15_000;
 const DEFAULT_MAX_STEPS = 20;
@@ -222,8 +223,16 @@ export async function executeAgentLoop(
         call.name
       );
     } catch (err) {
-      logger.error({ err, toolName: call.name }, 'Agent tool execution failed');
-      result = { error: `Tool execution failed: ${(err as Error).message}` };
+      const mapped = mapToolError(call.name, err);
+      logger.warn(
+        { err, toolName: call.name, errorCode: mapped.errorCode },
+        'Agent tool execution failed'
+      );
+      result = {
+        error: mapped.userMessage,
+        errorCode: mapped.errorCode,
+        retryable: mapped.retryable,
+      };
       callSuccess = false;
       callError = (err as Error).message;
     }

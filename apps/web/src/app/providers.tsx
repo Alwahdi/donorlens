@@ -1,8 +1,20 @@
 'use client';
 
-import { ReactNode, Suspense } from 'react';
+import { ReactNode, Suspense, useState, useEffect, useSyncExternalStore } from 'react';
 import { QueryClient, QueryClientProvider, QueryCache, MutationCache } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
+
+function useIsDark() {
+  return useSyncExternalStore(
+    (cb) => {
+      const obs = new MutationObserver(cb);
+      obs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+      return () => obs.disconnect();
+    },
+    () => document.documentElement.classList.contains('dark'),
+    () => false
+  );
+}
 import { AuthProvider } from '../providers/AuthProvider';
 import { SocketProvider } from '../providers/SocketProvider';
 import { ProgressBar } from '../components/loading/ProgressBar';
@@ -10,6 +22,7 @@ import { SkeletonTheme } from 'react-loading-skeleton';
 import { CommandPaletteProvider } from '../components/command-palette/command-palette-provider';
 import { CommandPalette } from '../components/command-palette/command-palette';
 import { KeyboardShortcutsInitializer } from '../components/help/keyboard-shortcuts-initializer';
+import { StreamPanelProvider } from '../providers/StreamPanelProvider';
 
 function isUnrecoverable401(error: unknown): boolean {
   return (
@@ -58,6 +71,8 @@ interface ProvidersProps {
 }
 
 export function Providers({ children }: ProvidersProps) {
+  const isDark = useIsDark();
+
   return (
     <QueryClientProvider client={queryClient}>
       <SkeletonTheme
@@ -68,22 +83,25 @@ export function Providers({ children }: ProvidersProps) {
         <CommandPaletteProvider>
           <AuthProvider>
             <SocketProvider>
-              <Suspense fallback={null}>
-                <ProgressBar />
-              </Suspense>
-              {children}
-              <CommandPalette />
-              <KeyboardShortcutsInitializer />
-              <Toaster
-                position="top-right"
-                richColors
-                toastOptions={{
-                  className: 'text-[13px]',
-                  duration: 5000,
-                }}
-                visibleToasts={3}
-                gap={8}
-              />
+              <StreamPanelProvider>
+                <Suspense fallback={null}>
+                  <ProgressBar />
+                </Suspense>
+                {children}
+                <CommandPalette />
+                <KeyboardShortcutsInitializer />
+                <Toaster
+                  theme={isDark ? 'dark' : 'light'}
+                  position="top-right"
+                  richColors
+                  toastOptions={{
+                    className: 'text-[13px]',
+                    duration: 5000,
+                  }}
+                  visibleToasts={3}
+                  gap={8}
+                />
+              </StreamPanelProvider>
             </SocketProvider>
           </AuthProvider>
         </CommandPaletteProvider>

@@ -79,6 +79,17 @@ export const submitForVerificationSchema = z.object({
 });
 
 // ---------------------------------------------------------------------------
+// EIN Quick-Check
+// ---------------------------------------------------------------------------
+export const verifyEINSchema = z.object({
+  ein: z
+    .string()
+    .regex(/^\d{2}-?\d{7}$/, 'EIN must be 9 digits (XX-XXXXXXX or XXXXXXXXX)')
+    .transform((v) => v.replace('-', '')),
+  orgName: z.string().min(2, 'Organization name required for matching').max(255).optional(),
+});
+
+// ---------------------------------------------------------------------------
 // Admin -- Review verification
 // ---------------------------------------------------------------------------
 export const adminVerifySchema = z.object({
@@ -96,4 +107,5 @@ export type SaveNonprofitDetailsDto = z.infer<typeof saveNonprofitDetailsSchema>
 export type SaveAddressDto = z.infer<typeof saveAddressSchema>;
 export type SaveLeadershipDto = z.infer<typeof saveLeadershipSchema>;
 export type SubmitForVerificationDto = z.infer<typeof submitForVerificationSchema>;
+export type VerifyEINDto = z.infer<typeof verifyEINSchema>;
 export type AdminVerifyDto = z.infer<typeof adminVerifySchema>;

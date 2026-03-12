@@ -453,6 +453,7 @@ export default function DonorsPage() {
         open={sheetState.isOpen('add-donor') && !!sheetState.getData('add-donor')}
         onClose={() => sheetState.closeSheet('add-donor')}
         donor={sheetState.getData<Donor>('add-donor') ?? undefined}
+        mode="inline"
       />
 
       <LogInteractionSheet
@@ -460,6 +461,7 @@ export default function DonorsPage() {
         onClose={() => sheetState.closeSheet('log-interaction')}
         contactId={sheetState.getData<{ contactId: string }>('log-interaction')?.contactId ?? ''}
         defaultType={sheetState.getData<{ type?: string }>('log-interaction')?.type as any}
+        mode="inline"
       />
     </div>
   );

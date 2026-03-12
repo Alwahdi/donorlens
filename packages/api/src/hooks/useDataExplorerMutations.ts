@@ -1,13 +1,17 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { dataExplorerApi } from '../api/data-explorer';
 import { dataExplorerKeys } from './useDataExplorerQuery';
-import type { SaveQueryInput } from '../types/data-explorer';
+import type { SaveQueryInput, ExecuteSqlInput } from '../types/data-explorer';
 
 export function useDataExplorerMutations() {
   const qc = useQueryClient();
 
   const query = useMutation({
     mutationFn: (question: string) => dataExplorerApi.query(question),
+  });
+
+  const executeSql = useMutation({
+    mutationFn: (input: ExecuteSqlInput) => dataExplorerApi.executeSql(input),
   });
 
   const save = useMutation({
@@ -24,5 +28,5 @@ export function useDataExplorerMutations() {
     },
   });
 
-  return { query, save, deleteSaved };
+  return { query, executeSql, save, deleteSaved };
 }

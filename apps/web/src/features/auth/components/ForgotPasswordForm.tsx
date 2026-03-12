@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -18,6 +19,7 @@ import { Alert, AlertDescription } from '@dl/ui/components/ui/alert';
 import { useForgotPassword } from '../../../hooks/useAuth';
 import { CheckCircle2 } from 'lucide-react';
 import { AgentDots } from '@/components/ui/agent-loader';
+import { TurnstileWidget } from '@/components/security/TurnstileWidget';
 
 const forgotPasswordSchema = z.object({
   email: z.string().email('Invalid email address'),
@@ -26,6 +28,7 @@ const forgotPasswordSchema = z.object({
 type ForgotPasswordFormData = z.infer<typeof forgotPasswordSchema>;
 
 export function ForgotPasswordForm() {
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const forgotPassword = useForgotPassword();
 
   const form = useForm<ForgotPasswordFormData>({
@@ -36,7 +39,10 @@ export function ForgotPasswordForm() {
   });
 
   const onSubmit = (data: ForgotPasswordFormData) => {
-    forgotPassword.mutate(data);
+    forgotPassword.mutate({
+      ...data,
+      ...(turnstileToken ? { cfTurnstileResponse: turnstileToken } : {}),
+    } as any);
   };
 
   if (forgotPassword.isSuccess) {
@@ -100,6 +106,8 @@ export function ForgotPasswordForm() {
               </FormItem>
             )}
           />
+
+          <TurnstileWidget onVerify={setTurnstileToken} action="forgot-password" />
 
           <Button type="submit" className="w-full" disabled={forgotPassword.isPending}>
             {forgotPassword.isPending && <AgentDots size="sm" />}

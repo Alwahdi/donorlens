@@ -36,6 +36,14 @@ export interface SSEAgentStatus {
   reasoning: string;
 }
 
+export interface SSEModelInfo {
+  tier: string;
+  name: string;
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number;
+}
+
 export interface SSECallbacks {
   onChatStart?: (conversationId: string) => void;
   onTextDelta?: (fullText: string, displayText: string) => void;
@@ -45,12 +53,14 @@ export interface SSECallbacks {
   onConfirmationRequired?: (action: SSEPendingAction) => void;
   onAgentStatus?: (status: SSEAgentStatus) => void;
   onSuggestions?: (options: string[]) => void;
+  onQuotaWarning?: (data: { message: string; userPercent: number; orgPercent: number }) => void;
   onChatDone?: (
     finalText: string,
     blocks: SSEStructuredBlock[],
     suggestions: string[],
     messageId?: string,
-    agentRunId?: string
+    agentRunId?: string,
+    model?: SSEModelInfo
   ) => void;
   onError?: (message: string) => void;
 }
@@ -185,6 +195,14 @@ export function processSSEEvent(
       }
       break;
     }
+    case 'quota_warning': {
+      callbacks.onQuotaWarning?.({
+        message: data.message as string,
+        userPercent: data.userPercent as number,
+        orgPercent: data.orgPercent as number,
+      });
+      break;
+    }
     case 'chat_done': {
       const { cleaned, suggestions: inlineSuggestions } = extractInlineSuggestions(
         state.assistantText
@@ -201,13 +219,15 @@ export function processSSEEvent(
 
       const messageId = data.messageId as string | undefined;
       const agentRunId = data.agentRunId as string | undefined;
+      const model = data.model as SSEModelInfo | undefined;
 
       callbacks.onChatDone?.(
         state.assistantText,
         state.blocks.length > 0 ? [...state.blocks] : [],
         doneSuggestions,
         messageId,
-        agentRunId
+        agentRunId,
+        model
       );
       break;
     }

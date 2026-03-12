@@ -10,12 +10,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
+import { useState, useCallback } from 'react';
 import {
   onboardingApi,
   type OrgProfilePayload,
   type NonprofitDetailsPayload,
   type AddressPayload,
   type LeadershipPayload,
+  type EINVerificationResult,
 } from '../api/onboarding';
 
 // ---------------------------------------------------------------------------
@@ -109,6 +111,42 @@ export function useSaveLeadership(onSuccess?: (status: any) => void) {
     'Leadership information',
     onSuccess
   );
+}
+
+// ---------------------------------------------------------------------------
+// EIN verification — imperative hook (not a mutation, no cache invalidation needed)
+// ---------------------------------------------------------------------------
+
+/**
+ * Provides an imperative `verify(ein, orgName?)` function.
+ * Manages its own local state — no query cache involvement.
+ */
+export function useVerifyEIN() {
+  const [result, setResult] = useState<EINVerificationResult | null>(null);
+  const [isVerifying, setIsVerifying] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const verify = useCallback(async (ein: string, orgName?: string) => {
+    setIsVerifying(true);
+    setError(null);
+    setResult(null);
+    try {
+      const res = await onboardingApi.verifyEIN(ein, orgName);
+      setResult(res.data);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'EIN lookup failed');
+    } finally {
+      setIsVerifying(false);
+    }
+  }, []);
+
+  const reset = useCallback(() => {
+    setResult(null);
+    setError(null);
+    setIsVerifying(false);
+  }, []);
+
+  return { verify, result, isVerifying, error, reset };
 }
 
 /** Step 5 — Submit for verification */

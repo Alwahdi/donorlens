@@ -18,19 +18,39 @@ import {
 // ---------------------------------------------------------------------------
 // Hoisted mocks (available to vi.mock factories)
 // ---------------------------------------------------------------------------
-const { mockConversationService, mockAnthropic } = vi.hoisted(() => {
-  const mockConversationService = {
-    createConversation: vi.fn(),
-    getConversation: vi.fn(),
-    addMessage: vi.fn(),
-    getMessages: vi.fn(),
-    listConversations: vi.fn(),
-  };
-  const mockAnthropic = {
-    completeWithTools: vi.fn(),
-  };
-  return { mockConversationService, mockAnthropic };
-});
+const { mockConversationService, mockAnthropic, mockUsageQuota, mockStreamLimiter } = vi.hoisted(
+  () => {
+    const mockConversationService = {
+      createConversation: vi.fn(),
+      getConversation: vi.fn(),
+      addMessage: vi.fn(),
+      getMessages: vi.fn(),
+      listConversations: vi.fn(),
+      deleteConversation: vi.fn(),
+      archiveConversation: vi.fn(),
+      updateConversationTitle: vi.fn(),
+    };
+    const mockAnthropic = {
+      completeWithTools: vi.fn(),
+    };
+    const mockUsageQuota = {
+      checkQuota: vi.fn().mockResolvedValue({
+        allowed: true,
+        userTokensUsed: 100,
+        userTokenLimit: 10000,
+        orgTokensUsed: 500,
+        orgTokenLimit: 100000,
+        userPercentUsed: 0.01,
+        orgPercentUsed: 0.005,
+      }),
+    };
+    const mockStreamLimiter = {
+      acquire: vi.fn().mockResolvedValue({ allowed: true, streamId: 'stream-1', activeCount: 0 }),
+      release: vi.fn().mockResolvedValue(undefined),
+    };
+    return { mockConversationService, mockAnthropic, mockUsageQuota, mockStreamLimiter };
+  }
+);
 
 vi.mock('../../src/infrastructure/ai/conversations.js', () => ({
   conversationService: mockConversationService,
@@ -51,9 +71,17 @@ vi.mock('../../src/infrastructure/ai/tools/index.js', () => ({
   ],
 }));
 
+vi.mock('../../src/infrastructure/ai/usage-quota.js', () => ({
+  usageQuotaService: mockUsageQuota,
+}));
+
+vi.mock('../../src/infrastructure/ai/stream-limiter.js', () => ({
+  streamLimiter: mockStreamLimiter,
+}));
+
 // Mock stream handler (not tested in route integration tests)
 vi.mock('../../src/modules/ai/stream-handler.js', () => ({
-  streamHandler: vi.fn(),
+  streamHandler: vi.fn().mockResolvedValue(undefined),
 }));
 
 // ---------------------------------------------------------------------------
@@ -81,6 +109,15 @@ vi.mock('../../src/infrastructure/feature-flags/index.js', () => ({
   checkFeatureFlag: () => async () => {},
   featureFlags: { isEnabled: vi.fn().mockResolvedValue(true) },
   FeatureFlagService: vi.fn(),
+}));
+
+// ---------------------------------------------------------------------------
+// Mock rate limiting — disabled for tests
+// ---------------------------------------------------------------------------
+vi.mock('../../src/infrastructure/http/rate-limit-enhanced.js', () => ({
+  aiRateLimit: {},
+  aiUserRateLimit: {},
+  aiStreamRateLimit: {},
 }));
 
 // ---------------------------------------------------------------------------
@@ -161,6 +198,21 @@ afterAll(async () => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // Restore default quota and stream limiter behavior
+  mockUsageQuota.checkQuota.mockResolvedValue({
+    allowed: true,
+    userTokensUsed: 100,
+    userTokenLimit: 10000,
+    orgTokensUsed: 500,
+    orgTokenLimit: 100000,
+    userPercentUsed: 0.01,
+    orgPercentUsed: 0.005,
+  });
+  mockStreamLimiter.acquire.mockResolvedValue({
+    allowed: true,
+    streamId: 'stream-1',
+    activeCount: 0,
+  });
 });
 
 function ownerToken() {
@@ -168,7 +220,7 @@ function ownerToken() {
 }
 
 // ---------------------------------------------------------------------------
-// POST /api/ai/chat
+// POST /api/ai/chat (non-streaming)
 // ---------------------------------------------------------------------------
 describe('POST /api/ai/chat', () => {
   it('401 with no auth', async () => {
@@ -216,13 +268,11 @@ describe('POST /api/ai/chat', () => {
       { role: 'user', content: 'Find donors named Smith' },
     ]);
 
-    // First round: tool call
     mockAnthropic.completeWithTools
       .mockResolvedValueOnce({
         text: '',
         toolCalls: [{ id: 'tc_1', name: 'search_contacts', parameters: { query: 'Smith' } }],
       })
-      // Second round: final answer
       .mockResolvedValueOnce({
         text: 'I found 3 donors named Smith.',
         toolCalls: [],
@@ -242,6 +292,34 @@ describe('POST /api/ai/chat', () => {
     const body = res.json();
     expect(body.data.message).toBe('I found 3 donors named Smith.');
     expect(body.data.toolCalls).toHaveLength(1);
+  });
+
+  it('429 when quota exceeded', async () => {
+    mockUsageQuota.checkQuota.mockResolvedValueOnce({
+      allowed: false,
+      userTokensUsed: 10000,
+      userTokenLimit: 10000,
+      orgTokensUsed: 500,
+      orgTokenLimit: 100000,
+      userPercentUsed: 1,
+      orgPercentUsed: 0.005,
+    });
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/ai/chat',
+      headers: {
+        Authorization: `Bearer ${ownerToken()}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ message: 'Hello' }),
+    });
+
+    expect(res.statusCode).toBe(429);
+    const body = res.json();
+    expect(body.error).toBe('AI usage quota exceeded');
+    expect(body.usage).toBeDefined();
+    expect(body.usage.userTokensUsed).toBe(10000);
   });
 
   it('404 when existing conversation not found', async () => {
@@ -325,6 +403,119 @@ describe('POST /api/ai/chat', () => {
 });
 
 // ---------------------------------------------------------------------------
+// POST /api/ai/chat/stream (SSE streaming)
+// ---------------------------------------------------------------------------
+describe('POST /api/ai/chat/stream', () => {
+  it('401 with no auth', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/ai/chat/stream',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: 'Hello' }),
+    });
+
+    expect(res.statusCode).toBe(401);
+  });
+
+  it('returns SSE content-type headers on success', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/ai/chat/stream',
+      headers: {
+        Authorization: `Bearer ${ownerToken()}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ message: 'Hello' }),
+    });
+
+    // After hijack, Fastify inject returns 200 with the raw response
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toContain('text/event-stream');
+    expect(res.headers['cache-control']).toContain('no-cache');
+    expect(mockStreamLimiter.acquire).toHaveBeenCalledWith('user-1');
+  });
+
+  it('429 when quota exceeded', async () => {
+    mockUsageQuota.checkQuota.mockResolvedValueOnce({
+      allowed: false,
+      userTokensUsed: 10000,
+      userTokenLimit: 10000,
+      orgTokensUsed: 500,
+      orgTokenLimit: 100000,
+      userPercentUsed: 1,
+      orgPercentUsed: 0.005,
+    });
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/ai/chat/stream',
+      headers: {
+        Authorization: `Bearer ${ownerToken()}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ message: 'Hello' }),
+    });
+
+    expect(res.statusCode).toBe(429);
+    const body = res.json();
+    expect(body.error).toBe('AI usage quota exceeded');
+    expect(body.usage.userTokensUsed).toBe(10000);
+  });
+
+  it('429 when concurrent stream limit reached', async () => {
+    mockStreamLimiter.acquire.mockResolvedValueOnce({
+      allowed: false,
+      activeCount: 3,
+    });
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/ai/chat/stream',
+      headers: {
+        Authorization: `Bearer ${ownerToken()}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ message: 'Hello' }),
+    });
+
+    expect(res.statusCode).toBe(429);
+    const body = res.json();
+    expect(body.error).toBe('Too many concurrent streams');
+    expect(body.message).toContain('3 active');
+  });
+
+  it('rejects empty message with error status', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/ai/chat/stream',
+      headers: {
+        Authorization: `Bearer ${ownerToken()}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ message: '' }),
+    });
+
+    // Zod validation error is caught by the outer try-catch in the stream handler,
+    // which returns 500 since it's inside the hijack-capable code path
+    expect(res.statusCode).toBe(500);
+  });
+
+  it('releases stream slot after completion', async () => {
+    await app.inject({
+      method: 'POST',
+      url: '/api/ai/chat/stream',
+      headers: {
+        Authorization: `Bearer ${ownerToken()}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ message: 'Hello' }),
+    });
+
+    expect(mockStreamLimiter.release).toHaveBeenCalledWith('user-1', 'stream-1');
+  });
+});
+
+// ---------------------------------------------------------------------------
 // GET /api/ai/conversations
 // ---------------------------------------------------------------------------
 describe('GET /api/ai/conversations', () => {
@@ -364,7 +555,12 @@ describe('GET /api/ai/conversations', () => {
     });
 
     expect(res.statusCode).toBe(200);
-    expect(mockConversationService.listConversations).toHaveBeenCalledWith(ORG_ID, 'user-1', 5);
+    expect(mockConversationService.listConversations).toHaveBeenCalledWith(
+      ORG_ID,
+      'user-1',
+      5,
+      expect.any(Object)
+    );
   });
 });
 
@@ -439,5 +635,148 @@ describe('GET /api/ai/conversations/:id/messages', () => {
     });
 
     expect(res.statusCode).toBe(401);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// DELETE /api/ai/conversations/:id (soft delete)
+// ---------------------------------------------------------------------------
+describe('DELETE /api/ai/conversations/:id', () => {
+  it('401 with no auth', async () => {
+    const res = await app.inject({
+      method: 'DELETE',
+      url: `/api/ai/conversations/${CONVERSATION_ID}`,
+    });
+
+    expect(res.statusCode).toBe(401);
+  });
+
+  it('204 soft deletes conversation', async () => {
+    mockConversationService.deleteConversation.mockResolvedValueOnce(true);
+
+    const res = await app.inject({
+      method: 'DELETE',
+      url: `/api/ai/conversations/${CONVERSATION_ID}`,
+      headers: { Authorization: `Bearer ${ownerToken()}` },
+    });
+
+    expect(res.statusCode).toBe(204);
+    expect(mockConversationService.deleteConversation).toHaveBeenCalledWith(
+      CONVERSATION_ID,
+      ORG_ID
+    );
+  });
+
+  it('404 for non-existent conversation', async () => {
+    mockConversationService.deleteConversation.mockResolvedValueOnce(false);
+
+    const res = await app.inject({
+      method: 'DELETE',
+      url: `/api/ai/conversations/${CONVERSATION_ID}`,
+      headers: { Authorization: `Bearer ${ownerToken()}` },
+    });
+
+    expect(res.statusCode).toBe(404);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// POST /api/ai/conversations/:id/archive
+// ---------------------------------------------------------------------------
+describe('POST /api/ai/conversations/:id/archive', () => {
+  it('401 with no auth', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: `/api/ai/conversations/${CONVERSATION_ID}/archive`,
+    });
+
+    expect(res.statusCode).toBe(401);
+  });
+
+  it('200 archives conversation', async () => {
+    mockConversationService.archiveConversation.mockResolvedValueOnce(true);
+
+    const res = await app.inject({
+      method: 'POST',
+      url: `/api/ai/conversations/${CONVERSATION_ID}/archive`,
+      headers: { Authorization: `Bearer ${ownerToken()}` },
+    });
+
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.data.archived).toBe(true);
+    expect(mockConversationService.archiveConversation).toHaveBeenCalledWith(
+      CONVERSATION_ID,
+      ORG_ID
+    );
+  });
+
+  it('404 for non-existent conversation', async () => {
+    mockConversationService.archiveConversation.mockResolvedValueOnce(false);
+
+    const res = await app.inject({
+      method: 'POST',
+      url: `/api/ai/conversations/${CONVERSATION_ID}/archive`,
+      headers: { Authorization: `Bearer ${ownerToken()}` },
+    });
+
+    expect(res.statusCode).toBe(404);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// PATCH /api/ai/conversations/:id (rename)
+// ---------------------------------------------------------------------------
+describe('PATCH /api/ai/conversations/:id', () => {
+  it('200 renames conversation', async () => {
+    mockConversationService.updateConversationTitle.mockResolvedValueOnce(true);
+
+    const res = await app.inject({
+      method: 'PATCH',
+      url: `/api/ai/conversations/${CONVERSATION_ID}`,
+      headers: {
+        Authorization: `Bearer ${ownerToken()}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ title: 'New Title' }),
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json().data.title).toBe('New Title');
+    expect(mockConversationService.updateConversationTitle).toHaveBeenCalledWith(
+      CONVERSATION_ID,
+      ORG_ID,
+      'New Title'
+    );
+  });
+
+  it('404 for non-existent conversation', async () => {
+    mockConversationService.updateConversationTitle.mockResolvedValueOnce(false);
+
+    const res = await app.inject({
+      method: 'PATCH',
+      url: `/api/ai/conversations/${CONVERSATION_ID}`,
+      headers: {
+        Authorization: `Bearer ${ownerToken()}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ title: 'New Title' }),
+    });
+
+    expect(res.statusCode).toBe(404);
+  });
+
+  it('422 with empty title', async () => {
+    const res = await app.inject({
+      method: 'PATCH',
+      url: `/api/ai/conversations/${CONVERSATION_ID}`,
+      headers: {
+        Authorization: `Bearer ${ownerToken()}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ title: '' }),
+    });
+
+    expect(res.statusCode).toBe(422);
   });
 });

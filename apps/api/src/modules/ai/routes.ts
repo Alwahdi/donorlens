@@ -11,6 +11,8 @@ import {
   aiUserRateLimit,
   aiStreamRateLimit,
 } from '../../infrastructure/http/rate-limit-enhanced.js';
+import { usageQuotaService } from '../../infrastructure/ai/usage-quota.js';
+import { streamLimiter } from '../../infrastructure/ai/stream-limiter.js';
 import { z } from 'zod';
 
 const chatSchema = z.object({
@@ -44,6 +46,24 @@ export async function aiRoutes(app: FastifyInstance) {
     async (request, reply) => {
       const { organizationId, userId } = request.tenant!;
       const body = chatSchema.parse(request.body);
+
+      // Quota check
+      const quota = await usageQuotaService.checkQuota(organizationId, userId);
+      if (!quota.allowed) {
+        return reply.code(429).send({
+          error: 'AI usage quota exceeded',
+          message:
+            quota.userPercentUsed >= 1
+              ? 'You have reached your daily AI usage limit. Please try again tomorrow.'
+              : 'Your organization has reached its monthly AI usage limit.',
+          usage: {
+            userTokensUsed: quota.userTokensUsed,
+            userTokenLimit: quota.userTokenLimit,
+            orgTokensUsed: quota.orgTokensUsed,
+            orgTokenLimit: quota.orgTokenLimit,
+          },
+        });
+      }
 
       let conversation: Awaited<ReturnType<typeof conversationService.createConversation>> | null =
         null;
@@ -157,6 +177,33 @@ export async function aiRoutes(app: FastifyInstance) {
         const { organizationId, userId } = request.tenant!;
         body = streamChatSchema.parse(request.body);
 
+        // Quota check (before hijack so we can still send normal HTTP response)
+        const quota = await usageQuotaService.checkQuota(organizationId, userId);
+        if (!quota.allowed) {
+          return reply.code(429).send({
+            error: 'AI usage quota exceeded',
+            message:
+              quota.userPercentUsed >= 1
+                ? 'You have reached your daily AI usage limit. Please try again tomorrow.'
+                : 'Your organization has reached its monthly AI usage limit.',
+            usage: {
+              userTokensUsed: quota.userTokensUsed,
+              userTokenLimit: quota.userTokenLimit,
+              orgTokensUsed: quota.orgTokensUsed,
+              orgTokenLimit: quota.orgTokenLimit,
+            },
+          });
+        }
+
+        // Concurrent stream limit
+        const streamSlot = await streamLimiter.acquire(userId);
+        if (!streamSlot.allowed) {
+          return reply.code(429).send({
+            error: 'Too many concurrent streams',
+            message: `You already have ${streamSlot.activeCount} active AI conversations. Please wait for one to finish.`,
+          });
+        }
+
         reply.hijack();
 
         // Set headers directly on raw response since we hijacked
@@ -180,6 +227,8 @@ export async function aiRoutes(app: FastifyInstance) {
           'Cache-Control': 'no-cache, no-transform',
           Connection: 'keep-alive',
           'X-Accel-Buffering': 'no',
+          'X-AI-Quota-User': `${quota.userTokensUsed}/${quota.userTokenLimit}`,
+          'X-AI-Quota-Org': `${quota.orgTokensUsed}/${quota.orgTokenLimit}`,
           ...(validOrigin
             ? {
                 'Access-Control-Allow-Origin': validOrigin,
@@ -188,9 +237,29 @@ export async function aiRoutes(app: FastifyInstance) {
             : {}),
         });
 
+        const keepaliveInterval = setInterval(() => {
+          try {
+            reply.raw.write(': ping\n\n');
+          } catch {
+            clearInterval(keepaliveInterval);
+          }
+        }, 15_000);
+
         const send = (event: string, data: object) => {
-          reply.raw.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+          const chunk = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+          const canWrite = reply.raw.write(chunk);
+          if (!canWrite) {
+            request.log.warn('SSE backpressure detected — client reading slowly');
+          }
         };
+
+        if (quota.warning) {
+          send('quota_warning', {
+            message: quota.warning,
+            userPercent: quota.userPercentUsed,
+            orgPercent: quota.orgPercentUsed,
+          });
+        }
 
         try {
           await streamHandler(
@@ -213,6 +282,8 @@ export async function aiRoutes(app: FastifyInstance) {
             /* stream may already be closed */
           }
         } finally {
+          clearInterval(keepaliveInterval);
+          streamLimiter.release(userId, streamSlot.streamId).catch(() => {});
           reply.raw.end();
         }
       } catch (err: any) {
@@ -232,12 +303,13 @@ export async function aiRoutes(app: FastifyInstance) {
     },
     async (request, reply) => {
       const { organizationId, userId } = request.tenant!;
-      const { limit = 20 } = request.query as any;
+      const { limit = 20, archived } = request.query as any;
 
       const conversations = await conversationService.listConversations(
         organizationId,
         userId,
-        Number(limit)
+        Number(limit),
+        { archived: archived === 'true' }
       );
 
       return sendSuccess(reply, conversations);
@@ -261,6 +333,81 @@ export async function aiRoutes(app: FastifyInstance) {
 
       const messages = await conversationService.getMessages(id, 100);
       return sendSuccess(reply, messages);
+    }
+  );
+
+  // Delete conversation (soft delete)
+  app.delete(
+    '/api/ai/conversations/:id',
+    {
+      preHandler: [requireAuth, requireTenantContext()],
+    },
+    async (request, reply) => {
+      const { organizationId } = request.tenant!;
+      const { id } = request.params as { id: string };
+
+      const deleted = await conversationService.deleteConversation(id, organizationId);
+      if (!deleted) {
+        return reply.status(404).send({ error: { message: 'Conversation not found' } });
+      }
+      return reply.status(204).send();
+    }
+  );
+
+  // Rename conversation
+  app.patch(
+    '/api/ai/conversations/:id',
+    {
+      preHandler: [requireAuth, requireTenantContext()],
+    },
+    async (request, reply) => {
+      const { organizationId } = request.tenant!;
+      const { id } = request.params as { id: string };
+      const { title } = z.object({ title: z.string().min(1).max(200) }).parse(request.body);
+
+      const updated = await conversationService.updateConversationTitle(id, organizationId, title);
+      if (!updated) {
+        return reply.status(404).send({ error: { message: 'Conversation not found' } });
+      }
+      return sendSuccess(reply, { id, title });
+    }
+  );
+
+  // Archive conversation
+  app.post(
+    '/api/ai/conversations/:id/archive',
+    {
+      preHandler: [requireAuth, requireTenantContext()],
+    },
+    async (request, reply) => {
+      const { organizationId } = request.tenant!;
+      const { id } = request.params as { id: string };
+
+      const archived = await conversationService.archiveConversation(id, organizationId);
+      if (!archived) {
+        return reply.status(404).send({ error: { message: 'Conversation not found' } });
+      }
+      return sendSuccess(reply, { archived: true });
+    }
+  );
+
+  // Unarchive conversation
+  app.post(
+    '/api/ai/conversations/:id/unarchive',
+    {
+      preHandler: [requireAuth, requireTenantContext()],
+    },
+    async (request, reply) => {
+      const { organizationId } = request.tenant!;
+      const { id } = request.params as { id: string };
+
+      const unarchived = await conversationService.unarchiveConversation(id, organizationId);
+      if (!unarchived) {
+        return reply
+          .status(404)
+          .send({ error: { message: 'Conversation not found or not archived' } });
+      }
+      return sendSuccess(reply, { archived: false });
     }
   );
 }

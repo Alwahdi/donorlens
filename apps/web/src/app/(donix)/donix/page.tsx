@@ -1,14 +1,11 @@
 'use client';
 
-import { useEffect, useRef, useCallback, type KeyboardEvent } from 'react';
-import { motion } from 'framer-motion';
+import { useEffect, useRef, useCallback, useState, type KeyboardEvent } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
 import {
   Sparkles,
-  Plus,
-  Trash2,
   MessageSquare,
-  Zap,
   Users,
   BarChart3,
   Mail,
@@ -20,11 +17,16 @@ import {
   Brain,
   Target,
   Filter,
+  PanelLeftClose,
+  PanelLeft,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useStreamPanel } from '@/providers/StreamPanelProvider';
+import { useStreamContext } from '@/hooks/useStreamContext';
 import { StreamMessage } from '@/components/streams/StreamMessage';
 import { StreamAgentTimeline } from '@/components/streams/StreamAgentTimeline';
+import { ConversationSidebar } from '@/components/streams/ConversationSidebar';
+import { QuotaWarningBanner } from '@/components/streams/QuotaWarningBanner';
 import { useCurrentUser } from '@/hooks/useAuth';
 import { containerVariants, itemVariants } from '@/lib/motion';
 
@@ -83,7 +85,10 @@ function getGreeting(): string {
 }
 
 export default function StreamFullPage() {
-  const { chat } = useStreamPanel();
+  const { chat, loadConversation, startNewConversation } = useStreamPanel();
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [quotaDismissed, setQuotaDismissed] = useState(false);
+  const pageContext = useStreamContext();
   const {
     messages,
     streamingText,
@@ -91,7 +96,12 @@ export default function StreamFullPage() {
     isStreaming,
     conversationId,
     sendMessage,
-    clearConversation,
+    suggestions,
+    pendingAction,
+    confirmAction,
+    rejectAction,
+    retryLastMessage,
+    quotaWarning,
   } = chat;
 
   const { data: user } = useCurrentUser();
@@ -105,6 +115,17 @@ export default function StreamFullPage() {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, streamingText, activeToolCalls]);
 
+  const handleSendWithContext = useCallback(
+    (text: string) => {
+      sendMessage(text, {
+        pagePath: pageContext.pagePath,
+        entityType: pageContext.entityType,
+        entityId: pageContext.entityId ?? undefined,
+      });
+    },
+    [sendMessage, pageContext]
+  );
+
   const handleSend = useCallback(() => {
     const text = textareaRef.current?.value.trim();
     if (!text || isStreaming) return;
@@ -112,8 +133,8 @@ export default function StreamFullPage() {
       textareaRef.current.value = '';
       textareaRef.current.style.height = 'auto';
     }
-    sendMessage(text);
-  }, [isStreaming, sendMessage]);
+    handleSendWithContext(text);
+  }, [isStreaming, handleSendWithContext]);
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -125,6 +146,11 @@ export default function StreamFullPage() {
     [handleSend]
   );
 
+  const isLastMessageError =
+    messages.length > 0 &&
+    (messages[messages.length - 1].content.startsWith('Error:') ||
+      messages[messages.length - 1].content === 'Something went wrong. Please try again.');
+
   return (
     <motion.div
       className="flex h-full"
@@ -132,116 +158,110 @@ export default function StreamFullPage() {
       initial="hidden"
       animate="visible"
     >
-      {/* ── Left sidebar ─────────────────────────────────────────────────── */}
+      {/* Mobile sidebar overlay */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/20 backdrop-blur-[2px] md:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
+      {/* Left sidebar — conversation history */}
       <motion.aside
         variants={itemVariants}
-        className="flex w-64 shrink-0 flex-col gap-3 border-r border-border/40 p-4"
+        className={cn(
+          'shrink-0 flex-col border-r border-border/40',
+          'transition-[width] duration-200 ease-out',
+          sidebarOpen
+            ? 'fixed inset-y-0 left-0 z-50 flex w-72 bg-background shadow-xl md:relative md:z-auto md:shadow-none'
+            : 'hidden md:flex w-0 overflow-hidden border-r-0'
+        )}
       >
-        <div className="flex items-center gap-3 px-1 py-1">
-          <div className="relative">
-            <div
-              className={cn(
-                'flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-violet-500 to-violet-600 shadow-sm shadow-violet-500/20',
-                isStreaming && 'animate-orb-think'
-              )}
-            >
-              <Sparkles className="h-4 w-4 text-white" />
-            </div>
-            {isStreaming && (
-              <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-background bg-emerald-400">
-                <span className="absolute inset-0 animate-ping rounded-full bg-emerald-400" />
-              </span>
-            )}
-          </div>
-          <div>
-            <p className="text-[13px] font-semibold text-foreground">Stream</p>
-            <p className="text-[10px] text-muted-foreground">AI co-pilot</p>
-          </div>
-        </div>
-
-        <button
-          onClick={clearConversation}
-          className={cn(
-            'flex h-9 w-full items-center gap-2 rounded-lg px-3',
-            'text-[13px] font-medium text-muted-foreground',
-            'transition-colors hover:bg-accent hover:text-foreground'
-          )}
-        >
-          <Plus className="h-4 w-4" />
-          New conversation
-        </button>
-
-        <div className="space-y-1">
-          <p className="px-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-muted-foreground/50">
-            Capabilities
-          </p>
-          {CAPABILITIES.map((cap) => {
-            const Icon = cap.icon;
-            return (
+        {sidebarOpen && (
+          <div className="flex h-full flex-col">
+            {/* Sidebar header */}
+            <div className="flex h-13 shrink-0 items-center justify-between border-b border-border/60 px-4">
+              <div className="flex items-center gap-2.5">
+                <div className="relative">
+                  <div
+                    className={cn(
+                      'flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-violet-500 to-violet-600 shadow-sm shadow-violet-500/20',
+                      isStreaming && 'animate-orb-think'
+                    )}
+                  >
+                    <Sparkles className="h-3.5 w-3.5 text-white" />
+                  </div>
+                  {isStreaming && (
+                    <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full border-2 border-background bg-emerald-400" />
+                  )}
+                </div>
+                <div>
+                  <p className="text-[13px] font-semibold text-foreground">Stream</p>
+                  <p className="text-[10px] text-muted-foreground">AI co-pilot</p>
+                </div>
+              </div>
               <button
-                key={cap.title}
-                onClick={() => sendMessage(cap.prompt)}
-                disabled={isStreaming}
+                onClick={() => setSidebarOpen(false)}
+                aria-label="Close sidebar"
+                className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground/60 transition-colors hover:bg-accent hover:text-foreground"
+              >
+                <PanelLeftClose className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Conversation list */}
+            <ConversationSidebar
+              activeConversationId={conversationId}
+              onSelectConversation={(id) => {
+                loadConversation(id);
+                if (window.innerWidth < 768) setSidebarOpen(false);
+              }}
+              onNewConversation={() => {
+                startNewConversation();
+                if (window.innerWidth < 768) setSidebarOpen(false);
+              }}
+              className="flex-1 min-h-0"
+            />
+
+            {/* Footer */}
+            <div className="shrink-0 border-t border-border/40 p-3">
+              <Link
+                href="/dashboard"
                 className={cn(
-                  'group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left',
-                  'transition-colors hover:bg-accent',
-                  'disabled:pointer-events-none disabled:opacity-50'
+                  'flex items-center gap-2.5 rounded-lg px-3 py-2',
+                  'text-[12px] font-medium text-muted-foreground',
+                  'transition-colors hover:bg-accent hover:text-foreground'
                 )}
               >
-                <Icon className={cn('h-4 w-4 shrink-0', cap.color)} />
-                <span className="text-[12px] font-medium text-foreground/70 group-hover:text-foreground">
-                  {cap.title}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="border-t border-border/50" />
-
-        <div className="px-1 py-2">
-          <div className="mb-1.5 flex items-center gap-1.5">
-            <Zap className="h-3 w-3 text-muted-foreground/50" />
-            <span className="text-[10px] font-semibold uppercase tracking-[0.06em] text-muted-foreground/50">
-              Powered by
-            </span>
+                <LayoutDashboard className="h-4 w-4" />
+                Go to Dashboard
+              </Link>
+            </div>
           </div>
-          <p className="text-[11px] leading-relaxed text-muted-foreground">
-            Stream analyzes your live CRM data to deliver insights, draft outreach, and automate
-            workflows.
-          </p>
-        </div>
-
-        {conversationId && (
-          <button
-            onClick={clearConversation}
-            className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-[11px] text-muted-foreground/60 transition-colors hover:bg-accent hover:text-foreground"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-            Clear conversation
-          </button>
         )}
-
-        <div className="flex-1" />
-
-        <Link
-          href="/dashboard"
-          className={cn(
-            'flex items-center gap-2.5 rounded-lg px-3 py-2.5',
-            'text-[13px] font-medium text-muted-foreground',
-            'transition-colors hover:bg-accent hover:text-foreground'
-          )}
-        >
-          <LayoutDashboard className="h-4 w-4" />
-          Go to Dashboard
-        </Link>
       </motion.aside>
 
-      {/* ── Main chat area ───────────────────────────────────────────────── */}
+      {/* Main chat area */}
       <motion.div variants={itemVariants} className="flex flex-1 flex-col overflow-hidden">
         {/* Header */}
         <div className="flex h-13 shrink-0 items-center justify-between border-b border-border/60 px-6">
           <div className="flex items-center gap-2.5">
+            {!sidebarOpen && (
+              <button
+                onClick={() => setSidebarOpen(true)}
+                aria-label="Open sidebar"
+                className="mr-1 hidden h-7 w-7 items-center justify-center rounded-md text-muted-foreground/60 transition-colors hover:bg-accent hover:text-foreground md:flex"
+              >
+                <PanelLeft className="h-4 w-4" />
+              </button>
+            )}
+            <button
+              onClick={() => setSidebarOpen((prev) => !prev)}
+              aria-label="Toggle history"
+              className="mr-1 flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground/60 transition-colors hover:bg-accent hover:text-foreground md:hidden"
+            >
+              <PanelLeft className="h-4 w-4" />
+            </button>
             <MessageSquare className="h-4 w-4 text-muted-foreground" />
             <span className="text-[13px] font-medium text-foreground">
               {conversationId ? 'Active conversation' : 'New conversation'}
@@ -271,6 +291,11 @@ export default function StreamFullPage() {
             </div>
           </div>
         </div>
+
+        {/* Quota warning */}
+        {quotaWarning && !quotaDismissed && (
+          <QuotaWarningBanner message={quotaWarning} onDismiss={() => setQuotaDismissed(true)} />
+        )}
 
         {/* Messages */}
         <div className="flex-1 overflow-y-auto px-6 py-5 scrollbar-thin min-h-0">
@@ -304,7 +329,7 @@ export default function StreamFullPage() {
                   return (
                     <button
                       key={cap.title}
-                      onClick={() => sendMessage(cap.prompt)}
+                      onClick={() => handleSendWithContext(cap.prompt)}
                       className={cn(
                         'group flex items-start gap-3 rounded-xl border border-border/40 p-4 text-left',
                         'transition-all duration-150 hover:border-primary/20 hover:shadow-sm',
@@ -332,7 +357,7 @@ export default function StreamFullPage() {
                   return (
                     <button
                       key={prompt.text}
-                      onClick={() => sendMessage(prompt.text)}
+                      onClick={() => handleSendWithContext(prompt.text)}
                       className={cn(
                         'inline-flex items-center gap-1.5 rounded-full border border-border/40 px-3 py-1.5',
                         'text-[11px] font-medium text-muted-foreground',
@@ -348,28 +373,116 @@ export default function StreamFullPage() {
             </div>
           ) : (
             <div className="mx-auto flex max-w-2xl flex-col gap-4">
-              {messages.map((msg) => (
-                <StreamMessage key={msg.id} message={msg} />
+              {messages.map((msg, idx) => (
+                <div key={msg.id}>
+                  <StreamMessage message={msg} conversationId={conversationId} />
+                  {idx === messages.length - 1 && msg.content.startsWith('Error:') && (
+                    <button
+                      onClick={retryLastMessage}
+                      className="mt-1 text-[11px] font-medium text-primary hover:text-primary/80 transition-colors"
+                    >
+                      Retry
+                    </button>
+                  )}
+                </div>
               ))}
+
+              {/* Generic error retry */}
+              {isLastMessageError &&
+                !messages[messages.length - 1].content.startsWith('Error:') && (
+                  <button
+                    onClick={retryLastMessage}
+                    className="mt-1 text-[11px] font-medium text-primary hover:text-primary/80 transition-colors"
+                  >
+                    Retry
+                  </button>
+                )}
 
               {/* Active agent timeline */}
               {activeToolCalls.length > 0 && (
-                <div className="animate-msg-in">
+                <motion.div
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+                >
                   <StreamAgentTimeline toolCalls={activeToolCalls} isStreaming={isStreaming} />
-                </div>
+                </motion.div>
               )}
 
               {streamingText && (
-                <div className="animate-msg-in max-w-[85%] rounded-2xl rounded-bl-sm bg-muted/60 px-4 py-3 text-[13px] leading-relaxed text-foreground">
+                <motion.div
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+                  className="max-w-[85%] rounded-2xl rounded-bl-sm bg-muted/60 px-4 py-3 text-[13px] leading-relaxed text-foreground"
+                >
                   {streamingText}
-                  <span className="ml-0.5 inline-block h-4 w-[3px] animate-pulse rounded-full bg-primary align-middle" />
-                </div>
+                  <span className="ml-0.5 inline-block h-4 w-[3px] rounded-full bg-primary align-middle animate-[blink_1s_step-end_infinite]" />
+                </motion.div>
               )}
 
               <div ref={bottomRef} />
             </div>
           )}
         </div>
+
+        {/* Suggestions */}
+        <AnimatePresence>
+          {suggestions.length > 0 && !isStreaming && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.2 }}
+              className="shrink-0 border-t border-border/40 px-6 py-2.5"
+            >
+              <div className="mx-auto flex max-w-2xl flex-wrap gap-1.5">
+                {suggestions.map((s, i) => (
+                  <motion.button
+                    key={s}
+                    initial={{ opacity: 0, scale: 0.9, y: 4 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    transition={{ duration: 0.2, delay: i * 0.06, ease: [0.16, 1, 0.3, 1] }}
+                    onClick={() => handleSendWithContext(s)}
+                    className="rounded-full border border-primary/20 bg-primary/5 px-3 py-1 text-[11px] font-medium text-primary transition-all hover:border-primary/40 hover:bg-primary/10 hover:shadow-sm hover:shadow-primary/10 active:scale-95"
+                  >
+                    {s}
+                  </motion.button>
+                ))}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Pending Confirmation */}
+        {pendingAction && (
+          <div
+            role="alertdialog"
+            aria-label="Action confirmation required"
+            className="shrink-0 border-t border-amber-500/30 bg-amber-500/5 px-6 py-3"
+          >
+            <div className="mx-auto max-w-2xl">
+              <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 mb-1">
+                Confirmation Required
+              </p>
+              <p className="text-[12px] text-foreground/80 mb-2">{pendingAction.summary}</p>
+              <div className="flex gap-2">
+                <button
+                  onClick={confirmAction}
+                  className="rounded-md bg-primary px-3 py-1.5 text-[11px] font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+                >
+                  Approve
+                </button>
+                <button
+                  onClick={rejectAction}
+                  className="rounded-md border border-border px-3 py-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-accent"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Input area */}
         <div className="shrink-0 border-t border-border/60 p-4">
@@ -383,7 +496,7 @@ export default function StreamFullPage() {
               <textarea
                 ref={textareaRef}
                 rows={1}
-                placeholder="Ask anything anything about your donors or campaigns..."
+                placeholder="Ask anything about your donors or campaigns..."
                 disabled={isStreaming}
                 onKeyDown={handleKeyDown}
                 className={cn(

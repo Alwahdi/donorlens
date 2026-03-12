@@ -26,10 +26,21 @@ function NumberChart({ rows, columns }: { rows: Record<string, unknown>[]; colum
   const num = getNumericValue(val);
   const label = columns[columns.length - 1]?.replace(/_/g, ' ') ?? 'Result';
 
+  const lower = label.toLowerCase();
   const isAmount =
-    label.toLowerCase().includes('amount') ||
-    label.toLowerCase().includes('total') ||
-    label.toLowerCase().includes('dollars');
+    (lower.includes('dollar') ||
+      lower.includes('amount') ||
+      lower.includes('revenue') ||
+      lower.includes('raised') ||
+      lower.includes('goal') ||
+      lower.includes('mrr') ||
+      lower.includes('pledged') ||
+      lower.includes('paid') ||
+      lower.includes('remaining') ||
+      lower.includes('avg gift')) &&
+    !lower.includes('count') &&
+    !lower.includes('gifts') &&
+    !lower.includes('rate');
 
   const display = isAmount
     ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(num)

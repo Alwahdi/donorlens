@@ -105,6 +105,25 @@ export interface SubmitPayload {
   attestOrganizationLegitimate: true;
 }
 
+export interface EINVerificationOrg {
+  name: string;
+  ein: string;
+  city: string | null;
+  state: string | null;
+  nteeCode: string | null;
+  rulingDate: string | null;
+  revenue: number | null;
+  assets: number | null;
+  subsection: string | null;
+}
+
+export interface EINVerificationResult {
+  verified: boolean;
+  organization?: EINVerificationOrg;
+  matchScore?: number;
+  reasons?: string[];
+}
+
 // ---------------------------------------------------------------------------
 // API methods
 // ---------------------------------------------------------------------------
@@ -152,4 +171,11 @@ export const onboardingApi = {
   /** Get verification record details */
   getVerification: (): Promise<{ data: any }> =>
     fetchWithCredentials('/api/onboarding/verification'),
+
+  /** Quick EIN check — returns ProPublica match data without persisting */
+  verifyEIN: (ein: string, orgName?: string): Promise<{ data: EINVerificationResult }> =>
+    fetchWithCredentials('/api/onboarding/verify-ein', {
+      method: 'POST',
+      body: JSON.stringify({ ein, orgName }),
+    }),
 };

@@ -29,60 +29,7 @@ import { useDonorMutations, type Donor } from '@dl/api';
 import { cn } from '@dl/ui/lib/utils';
 import { ContentAssistButton } from '@/components/content-assist';
 import { recordFieldValues } from '@/hooks/useFieldHistory';
-
-const US_STATES = [
-  'AL',
-  'AK',
-  'AZ',
-  'AR',
-  'CA',
-  'CO',
-  'CT',
-  'DE',
-  'FL',
-  'GA',
-  'HI',
-  'ID',
-  'IL',
-  'IN',
-  'IA',
-  'KS',
-  'KY',
-  'LA',
-  'ME',
-  'MD',
-  'MA',
-  'MI',
-  'MN',
-  'MS',
-  'MO',
-  'MT',
-  'NE',
-  'NV',
-  'NH',
-  'NJ',
-  'NM',
-  'NY',
-  'NC',
-  'ND',
-  'OH',
-  'OK',
-  'OR',
-  'PA',
-  'RI',
-  'SC',
-  'SD',
-  'TN',
-  'TX',
-  'UT',
-  'VT',
-  'VA',
-  'WA',
-  'WV',
-  'WI',
-  'WY',
-  'DC',
-];
+import { AddressForm, type AddressInput } from '@/components/forms/AddressForm';
 
 const COUNTRY_CODES = [
   { id: 'US', code: '+1', flag: '🇺🇸' },
@@ -162,9 +109,10 @@ interface AddDonorSheetProps {
   onClose: () => void;
   onSuccess?: () => void;
   donor?: Donor;
+  mode?: 'inline' | 'overlay';
 }
 
-export function AddDonorSheet({ open, onClose, onSuccess, donor }: AddDonorSheetProps) {
+export function AddDonorSheet({ open, onClose, onSuccess, donor, mode }: AddDonorSheetProps) {
   const isEditing = !!donor;
   const { create, update } = useDonorMutations();
   const [showAddress, setShowAddress] = useState(false);
@@ -334,6 +282,7 @@ export function AddDonorSheet({ open, onClose, onSuccess, donor }: AddDonorSheet
       onSubmit={handleSubmit}
       isSubmitting={isSubmitting || create.isPending || update.isPending}
       submitLabel={isEditing ? 'Save Changes' : 'Add Donor'}
+      mode={mode}
     >
       <Form {...form}>
         <div className="grid grid-cols-2 gap-3">
@@ -487,129 +436,26 @@ export function AddDonorSheet({ open, onClose, onSuccess, donor }: AddDonorSheet
             />
           </button>
           {showAddress && (
-            <div className="space-y-3 pt-2">
-              <FormField
-                control={form.control}
-                name="addressLine1"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-[12px]">Address Line 1</FormLabel>
-                    <FormControl>
-                      <Input placeholder="123 Main St" className="h-8 text-[13px]" {...field} />
-                    </FormControl>
-                  </FormItem>
-                )}
+            <div className="pt-2">
+              <AddressForm
+                compact
+                value={{
+                  street1: form.watch('addressLine1') ?? '',
+                  street2: form.watch('addressLine2') ?? undefined,
+                  city: form.watch('city') ?? '',
+                  state: form.watch('state') ?? '',
+                  zip: form.watch('postalCode') ?? '',
+                  country: form.watch('country') ?? 'US',
+                }}
+                onChange={(addr: AddressInput) => {
+                  form.setValue('addressLine1', addr.street1, { shouldDirty: true });
+                  form.setValue('addressLine2', addr.street2 ?? '', { shouldDirty: true });
+                  form.setValue('city', addr.city, { shouldDirty: true });
+                  form.setValue('state', addr.state, { shouldDirty: true });
+                  form.setValue('postalCode', addr.zip, { shouldDirty: true });
+                  form.setValue('country', addr.country ?? 'US', { shouldDirty: true });
+                }}
               />
-              <FormField
-                control={form.control}
-                name="addressLine2"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-[12px]">Address Line 2</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Suite 100" className="h-8 text-[13px]" {...field} />
-                    </FormControl>
-                  </FormItem>
-                )}
-              />
-              <div className="grid grid-cols-2 gap-3">
-                <FormField
-                  control={form.control}
-                  name="city"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="text-[12px]">City</FormLabel>
-                      <FormControl>
-                        <SmartInput
-                          fieldKey="donor:city"
-                          placeholder="New York"
-                          className="h-8 text-[13px]"
-                          onSuggestionSelect={(v) => field.onChange(v)}
-                          {...field}
-                        />
-                      </FormControl>
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="state"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="text-[12px]">State</FormLabel>
-                      <FormControl>
-                        <SmartInput
-                          fieldKey="donor:state"
-                          placeholder="NY"
-                          className="h-8 text-[13px]"
-                          extraSuggestions={US_STATES}
-                          onSuggestionSelect={(v) => field.onChange(v)}
-                          {...field}
-                        />
-                      </FormControl>
-                    </FormItem>
-                  )}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <FormField
-                  control={form.control}
-                  name="postalCode"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="text-[12px]">ZIP Code</FormLabel>
-                      <FormControl>
-                        <div className="relative">
-                          <Input
-                            placeholder="10001"
-                            className={cn(
-                              'h-8 text-[13px] pr-7 tabular-nums',
-                              errors.postalCode && field.value && 'border-red-500/50'
-                            )}
-                            inputMode="numeric"
-                            maxLength={10}
-                            {...field}
-                          />
-                          <div className="absolute right-2 top-1/2 -translate-y-1/2">
-                            <StatusIcon name="postalCode" />
-                          </div>
-                        </div>
-                      </FormControl>
-                      <FormMessage className="text-[11px]" />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="country"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="text-[12px]">Country</FormLabel>
-                      <FormControl>
-                        <SmartInput
-                          fieldKey="donor:country"
-                          placeholder="US"
-                          className="h-8 text-[13px]"
-                          extraSuggestions={[
-                            'US',
-                            'CA',
-                            'UK',
-                            'AU',
-                            'DE',
-                            'FR',
-                            'JP',
-                            'IN',
-                            'BR',
-                            'MX',
-                          ]}
-                          onSuggestionSelect={(v) => field.onChange(v)}
-                          {...field}
-                        />
-                      </FormControl>
-                    </FormItem>
-                  )}
-                />
-              </div>
             </div>
           )}
         </div>

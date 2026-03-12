@@ -15,6 +15,7 @@ interface EntityFormSheetProps {
   isSubmitting?: boolean;
   children: React.ReactNode;
   submitLabel?: string;
+  mode?: 'inline' | 'overlay';
 }
 
 export function EntityFormSheet({
@@ -26,11 +27,12 @@ export function EntityFormSheet({
   isSubmitting = false,
   children,
   submitLabel = 'Save',
+  mode = 'overlay',
 }: EntityFormSheetProps) {
   const formId = useId();
 
   return (
-    <SidePanel open={open} onClose={onClose} width={340} showToggle mode="overlay">
+    <SidePanel open={open} onClose={onClose} width={340} showToggle mode={mode}>
       {/* Header */}
       <div className="shrink-0 border-b border-border/60 px-5 py-4">
         <h2 className="text-[15px] font-semibold">{title}</h2>

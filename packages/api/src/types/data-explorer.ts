@@ -25,3 +25,8 @@ export interface SaveQueryInput {
   resultSchema?: Record<string, unknown>;
   visualizationHint?: 'table' | 'bar' | 'line' | 'pie' | 'number';
 }
+
+export interface ExecuteSqlInput {
+  sql: string;
+  visualizationHint?: 'table' | 'bar' | 'line' | 'pie' | 'number';
+}

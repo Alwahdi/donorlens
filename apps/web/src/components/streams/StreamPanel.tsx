@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useCallback, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useCallback, useState, type KeyboardEvent } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles, X, Trash2, ArrowUp, Mic } from 'lucide-react';
+import { Sparkles, X, Trash2, ArrowUp, Mic, History } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useStreamPanel } from '@/providers/StreamPanelProvider';
 import { useStreamContext } from '@/hooks/useStreamContext';
@@ -10,6 +10,8 @@ import type { UseStreamChatReturn } from '@/hooks/useStreamChat';
 import { StreamMessage } from './StreamMessage';
 import { StreamAgentTimeline } from './StreamAgentTimeline';
 import { ErrorBoundary } from '@/components/ui/error-boundary';
+import { ConversationSidebar } from './ConversationSidebar';
+import { QuotaWarningBanner } from './QuotaWarningBanner';
 import { reportError } from '@/lib/error-reporting';
 
 const SUGGESTED_PROMPTS = [
@@ -32,7 +34,9 @@ interface StreamPanelInnerProps {
 }
 
 export function StreamPanelInner({ chat }: StreamPanelInnerProps) {
-  const { isOpen, closePanel } = useStreamPanel();
+  const { isOpen, closePanel, loadConversation, startNewConversation } = useStreamPanel();
+  const [showHistory, setShowHistory] = useState(false);
+  const [quotaDismissed, setQuotaDismissed] = useState(false);
   const pageContext = useStreamContext();
   const {
     messages,
@@ -42,6 +46,7 @@ export function StreamPanelInner({ chat }: StreamPanelInnerProps) {
     sendMessage,
     clearConversation,
     conversationId,
+    quotaWarning,
   } = chat;
 
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -152,6 +157,18 @@ export function StreamPanelInner({ chat }: StreamPanelInnerProps) {
               </div>
             </div>
             <div className="flex items-center gap-0.5">
+              <button
+                onClick={() => setShowHistory((prev) => !prev)}
+                aria-label="Conversation history"
+                className={cn(
+                  'flex h-7 w-7 items-center justify-center rounded-md transition-colors',
+                  showHistory
+                    ? 'bg-accent text-foreground'
+                    : 'text-muted-foreground/60 hover:bg-accent hover:text-foreground'
+                )}
+              >
+                <History className="h-3.5 w-3.5" />
+              </button>
               {conversationId && (
                 <button
                   onClick={clearConversation}
@@ -186,61 +203,95 @@ export function StreamPanelInner({ chat }: StreamPanelInnerProps) {
             </div>
           )}
 
-          {/* Messages */}
-          <div
-            aria-live="polite"
-            aria-label="AI conversation"
-            className="flex-1 overflow-y-auto px-4 py-4 scrollbar-thin min-h-0"
-          >
-            {isEmpty ? (
-              <div className="flex h-full flex-col items-center justify-center gap-6 py-8">
-                {/* Empty state hero */}
-                <div className="flex flex-col items-center gap-3 text-center">
-                  <div className="relative">
-                    <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500/20 via-primary/10 to-blue-500/20 ring-1 ring-primary/10">
-                      <Sparkles className="h-7 w-7 text-primary" />
-                    </div>
-                    <div className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 ring-2 ring-background">
-                      <span className="text-[8px] font-bold text-white">AI</span>
-                    </div>
-                  </div>
-                  <div>
-                    <p className="text-[14px] font-semibold text-foreground">
-                      What can I help with?
-                    </p>
-                    <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">
-                      I can analyze donors, draft emails, forecast campaigns,
-                      <br />
-                      and surface insights from your data.
-                    </p>
-                  </div>
-                </div>
+          {/* Quota warning */}
+          {quotaWarning && !quotaDismissed && (
+            <QuotaWarningBanner message={quotaWarning} onDismiss={() => setQuotaDismissed(true)} />
+          )}
 
-                {/* Suggested prompts */}
-                <div className="flex w-full flex-col gap-1.5">
-                  {SUGGESTED_PROMPTS.map((prompt) => (
-                    <button
-                      key={prompt.text}
-                      onClick={() => handleSuggestion(prompt.text)}
-                      className={cn(
-                        'w-full rounded-lg border px-3 py-2.5 text-left text-[12px]',
-                        'text-muted-foreground transition-all duration-150',
-                        CATEGORY_STYLES[prompt.category] ??
-                          'border-border/60 hover:border-primary/30 hover:bg-primary/5'
-                      )}
-                    >
-                      {prompt.text}
-                    </button>
-                  ))}
+          {/* History sidebar or Messages */}
+          {showHistory ? (
+            <ConversationSidebar
+              activeConversationId={conversationId}
+              onSelectConversation={(id) => {
+                loadConversation(id);
+                setShowHistory(false);
+              }}
+              onNewConversation={() => {
+                startNewConversation();
+                setShowHistory(false);
+              }}
+              className="flex-1 min-h-0"
+            />
+          ) : (
+            <div
+              aria-live="polite"
+              aria-label="AI conversation"
+              className="flex-1 overflow-y-auto px-4 py-4 scrollbar-thin min-h-0"
+            >
+              {isEmpty ? (
+                <div className="flex h-full flex-col items-center justify-center gap-6 py-8">
+                  {/* Empty state hero */}
+                  <div className="flex flex-col items-center gap-3 text-center">
+                    <div className="relative">
+                      <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500/20 via-primary/10 to-blue-500/20 ring-1 ring-primary/10">
+                        <Sparkles className="h-7 w-7 text-primary" />
+                      </div>
+                      <div className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 ring-2 ring-background">
+                        <span className="text-[8px] font-bold text-white">AI</span>
+                      </div>
+                    </div>
+                    <div>
+                      <p className="text-[14px] font-semibold text-foreground">
+                        What can I help with?
+                      </p>
+                      <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">
+                        I can analyze donors, draft emails, forecast campaigns,
+                        <br />
+                        and surface insights from your data.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Suggested prompts */}
+                  <div className="flex w-full flex-col gap-1.5">
+                    {SUGGESTED_PROMPTS.map((prompt) => (
+                      <button
+                        key={prompt.text}
+                        onClick={() => handleSuggestion(prompt.text)}
+                        className={cn(
+                          'w-full rounded-lg border px-3 py-2.5 text-left text-[12px]',
+                          'text-muted-foreground transition-all duration-150',
+                          CATEGORY_STYLES[prompt.category] ??
+                            'border-border/60 hover:border-primary/30 hover:bg-primary/5'
+                        )}
+                      >
+                        {prompt.text}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ) : (
-              <div className="flex flex-col gap-3">
-                {messages.map((msg, idx) => (
-                  <div key={msg.id}>
-                    <StreamMessage message={msg} conversationId={conversationId} />
-                    {/* Retry button for error messages */}
-                    {idx === messages.length - 1 && msg.content.startsWith('Error:') && (
+              ) : (
+                <div className="flex flex-col gap-3">
+                  {messages.map((msg, idx) => (
+                    <div key={msg.id}>
+                      <StreamMessage message={msg} conversationId={conversationId} />
+                      {/* Retry button for error messages */}
+                      {idx === messages.length - 1 && msg.content.startsWith('Error:') && (
+                        <button
+                          onClick={chat.retryLastMessage}
+                          className="mt-1 text-[11px] font-medium text-primary hover:text-primary/80 transition-colors"
+                        >
+                          Retry
+                        </button>
+                      )}
+                    </div>
+                  ))}
+
+                  {/* Retry for generic error */}
+                  {messages.length > 0 &&
+                    messages[messages.length - 1].content ===
+                      'Something went wrong. Please try again.' &&
+                    !messages[messages.length - 1].content.startsWith('Error:') && (
                       <button
                         onClick={chat.retryLastMessage}
                         className="mt-1 text-[11px] font-medium text-primary hover:text-primary/80 transition-colors"
@@ -248,50 +299,36 @@ export function StreamPanelInner({ chat }: StreamPanelInnerProps) {
                         Retry
                       </button>
                     )}
-                  </div>
-                ))}
 
-                {/* Retry for generic error */}
-                {messages.length > 0 &&
-                  messages[messages.length - 1].content ===
-                    'Something went wrong. Please try again.' &&
-                  !messages[messages.length - 1].content.startsWith('Error:') && (
-                    <button
-                      onClick={chat.retryLastMessage}
-                      className="mt-1 text-[11px] font-medium text-primary hover:text-primary/80 transition-colors"
+                  {/* Active agent timeline (in-progress) */}
+                  {activeToolCalls.length > 0 && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
                     >
-                      Retry
-                    </button>
+                      <StreamAgentTimeline toolCalls={activeToolCalls} isStreaming={isStreaming} />
+                    </motion.div>
                   )}
 
-                {/* Active agent timeline (in-progress) */}
-                {activeToolCalls.length > 0 && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-                  >
-                    <StreamAgentTimeline toolCalls={activeToolCalls} isStreaming={isStreaming} />
-                  </motion.div>
-                )}
+                  {/* Streaming text with animated cursor */}
+                  {streamingText && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+                      className="max-w-[85%] rounded-2xl rounded-bl-sm bg-muted/60 px-3.5 py-2.5 text-[13px] leading-relaxed text-foreground"
+                    >
+                      {streamingText}
+                      <span className="ml-0.5 inline-block h-4 w-[3px] rounded-full bg-primary align-middle animate-[blink_1s_step-end_infinite]" />
+                    </motion.div>
+                  )}
 
-                {/* Streaming text with animated cursor */}
-                {streamingText && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-                    className="max-w-[85%] rounded-2xl rounded-bl-sm bg-muted/60 px-3.5 py-2.5 text-[13px] leading-relaxed text-foreground"
-                  >
-                    {streamingText}
-                    <span className="ml-0.5 inline-block h-4 w-[3px] rounded-full bg-primary align-middle animate-[blink_1s_step-end_infinite]" />
-                  </motion.div>
-                )}
-
-                <div ref={bottomRef} />
-              </div>
-            )}
-          </div>
+                  <div ref={bottomRef} />
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Suggestions */}
           <AnimatePresence>

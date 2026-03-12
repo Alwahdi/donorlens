@@ -46,6 +46,7 @@ interface LogInteractionSheetProps {
   contactId: string;
   defaultType?: InteractionType;
   onSuccess?: () => void;
+  mode?: 'inline' | 'overlay';
 }
 
 export function LogInteractionSheet({
@@ -54,6 +55,7 @@ export function LogInteractionSheet({
   contactId,
   defaultType,
   onSuccess,
+  mode,
 }: LogInteractionSheetProps) {
   const { create } = useInteractionMutations(contactId);
 
@@ -120,6 +122,7 @@ export function LogInteractionSheet({
       onSubmit={handleSubmit}
       isSubmitting={isSubmitting || create.isPending}
       submitLabel="Log Interaction"
+      mode={mode}
     >
       <Form {...form}>
         <FormField

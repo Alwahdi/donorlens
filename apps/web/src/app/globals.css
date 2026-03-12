@@ -479,6 +479,15 @@ button:focus-visible,
     0 0 0 4px hsl(var(--ring));
 }
 
+/* Dropdown / context menu items rely on bg-color highlight, not focus rings */
+[data-radix-menu-content] [role="menuitem"]:focus-visible,
+[data-radix-menu-content] [role="menuitemradio"]:focus-visible,
+[data-radix-menu-content] [role="menuitemcheckbox"]:focus-visible,
+[data-radix-collection-item][data-radix-menu-item]:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
 /* Form inputs use border-color shift on :focus (see below), so only remove outline */
 input:focus-visible,
 textarea:focus-visible,

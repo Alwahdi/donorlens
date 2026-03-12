@@ -314,10 +314,79 @@ const TEMPLATES: TemplatePattern[] = [
   // ── Org stats ──────────────────────────────────────────────────────────
   {
     match: (msg) => /\b(org(anization)?\s+stats|dashboard\s+overview|org\s+overview)\b/i.test(msg),
-    route: (_msg, ctx) => ({
+    route: () => ({
       type: 'template',
       tools: [{ name: 'get_donation_stats', input: { entityType: 'organization' } }],
       responseTemplate: 'Here is your organization overview:',
+    }),
+  },
+
+  // ── Donation trends / stats queries ────────────────────────────────────
+  {
+    match: (msg) =>
+      /\b(donation|giving|fundrais)\s*(trend|stat|overview|summary|number|total|report)\b/i.test(
+        msg
+      ) ||
+      /\b(trend|stat|overview|summary|report)\w*\s*(for\s+)?(donation|giving|fundrais)\b/i.test(
+        msg
+      ) ||
+      /\b(how\s+much)\b.*\b(rais|donat|collect|receiv)\b/i.test(msg),
+    route: () => ({
+      type: 'template',
+      tools: [{ name: 'get_donation_stats', input: { entityType: 'organization' } }],
+      responseTemplate: 'Here are your donation statistics:',
+      suggestions: ['Show top donors', 'View by campaign', 'Show monthly breakdown'],
+    }),
+  },
+  {
+    match: (msg) =>
+      /\b(this|last|current|previous)\s+(quarter|month|year|week)\b/i.test(msg) &&
+      /\b(donation|giving|rais|revenue|money|fund)\b/i.test(msg),
+    route: () => ({
+      type: 'template',
+      tools: [{ name: 'get_donation_stats', input: { entityType: 'organization' } }],
+      responseTemplate: 'Here are your donation statistics:',
+      suggestions: ['Show top donors', 'View active campaigns', 'Compare campaigns'],
+    }),
+  },
+
+  // ── Donor count / quick stats ─────────────────────────────────────────
+  {
+    match: (msg) =>
+      /\b(how\s+many)\b.*\b(donor|contact|supporter)\b/i.test(msg) ||
+      /\b(total|count)\s*(of\s+)?(donor|contact|supporter)\b/i.test(msg),
+    route: () => ({
+      type: 'template',
+      tools: [{ name: 'segment_contacts', input: { criteria: {} } }],
+      responseTemplate: 'Here is your donor count:',
+      suggestions: ['Show top donors', 'Show at-risk donors', 'View donor report'],
+    }),
+  },
+
+  // ── Campaign count / active campaigns ─────────────────────────────────
+  {
+    match: (msg) =>
+      /\b(how\s+many)\b.*\b(campaign)\b/i.test(msg) ||
+      /\b(active|running|current)\s+campaign\b/i.test(msg),
+    route: () => ({
+      type: 'template',
+      tools: [{ name: 'search_campaigns', input: { status: 'active' } }],
+      responseTemplate: 'Here are your active campaigns:',
+      suggestions: ['Analyze a campaign', 'View all campaigns', 'Create a new campaign'],
+    }),
+  },
+
+  // ── Upcoming events ───────────────────────────────────────────────────
+  {
+    match: (msg) =>
+      /\b(how\s+many)\b.*\b(event)\b/i.test(msg) ||
+      /\b(upcoming|next|scheduled)\s+event\b/i.test(msg) ||
+      /\b(what|any)\s+event\b.*\b(coming|planned|scheduled)\b/i.test(msg),
+    route: () => ({
+      type: 'template',
+      tools: [{ name: 'search_events', input: { status: 'published' } }],
+      responseTemplate: 'Here are your upcoming events:',
+      suggestions: ['Analyze an event', 'View all events', 'Create a new event'],
     }),
   },
 ];
@@ -836,6 +905,8 @@ const SUGGESTION_ROUTES: Record<string, () => RouteResult> = {
   'email lapsed donors': () => MODULE_ACTION_ROUTES['donors-reengage']!(),
   'email all contacts': () => MODULE_ACTION_ROUTES['donors-all']!(),
   'organization overview': () => MODULE_ACTION_ROUTES['money-all']!(),
+  'show monthly breakdown': () => MODULE_ACTION_ROUTES['money-by-month']!(),
+  'view by campaign': () => MODULE_ACTION_ROUTES['money-by-campaign']!(),
   'schedule a new email': () => MODULE_ACTION_ROUTES['messages-compose']!(),
 
   // Donor segment clarification follow-ups

@@ -10,31 +10,52 @@ interface QueryResultsProps {
 
 function isAmountColumn(col: string): boolean {
   const lower = col.toLowerCase();
+  if (
+    lower.includes('count') ||
+    lower.includes('gifts') ||
+    lower.includes('_id') ||
+    lower.includes('rate') ||
+    lower.includes('percent')
+  ) {
+    return false;
+  }
   return (
     lower.includes('amount') ||
-    lower.includes('total') ||
-    lower.includes('dollars') ||
+    lower.includes('dollar') ||
     lower.includes('revenue') ||
     lower.includes('raised') ||
-    lower.includes('goal')
+    lower.includes('goal') ||
+    lower.includes('pledged') ||
+    lower.includes('paid') ||
+    lower.includes('remaining') ||
+    lower.includes('mrr') ||
+    lower.includes('avg_gift')
   );
 }
 
 function formatCell(value: unknown, column: string): string {
   if (value === null || value === undefined) return '--';
 
-  if (typeof value === 'number') {
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+
+  const num =
+    typeof value === 'number'
+      ? value
+      : typeof value === 'string' && /^-?\d+(\.\d+)?$/.test(value.trim())
+        ? parseFloat(value)
+        : null;
+
+  if (num !== null && !isNaN(num)) {
     if (isAmountColumn(column)) {
       return new Intl.NumberFormat('en-US', {
         style: 'currency',
         currency: 'USD',
         minimumFractionDigits: 2,
-      }).format(value);
+        maximumFractionDigits: 2,
+      }).format(num);
     }
-    return value.toLocaleString();
+    return num.toLocaleString();
   }
-
-  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
 
   const str = String(value);
   if (/^\d{4}-\d{2}-\d{2}T/.test(str)) {

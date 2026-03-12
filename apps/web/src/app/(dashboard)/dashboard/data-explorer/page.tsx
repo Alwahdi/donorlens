@@ -4,14 +4,18 @@ import { useState, useCallback, useRef } from 'react';
 import { motion } from 'framer-motion';
 import {
   Database,
-  Search,
+  Play,
   Save,
   Trash2,
-  Play,
   ChevronDown,
   ChevronUp,
   Clock,
   Sparkles,
+  Code2,
+  MessageSquare,
+  LayoutTemplate,
+  BookOpen,
+  AlertCircle,
 } from 'lucide-react';
 import { Button } from '@dl/ui/components/ui';
 import { cn } from '@dl/ui/lib/utils';
@@ -26,6 +30,11 @@ import {
 } from '@dl/api';
 import { QueryResults } from '@/components/data-explorer/QueryResults';
 import { AutoChart } from '@/components/data-explorer/AutoChart';
+import { TemplateGrid } from '@/components/data-explorer/TemplateGrid';
+import { SchemaReference } from '@/components/data-explorer/SchemaReference';
+import type { QueryTemplate } from '@/components/data-explorer/query-templates';
+
+type TabMode = 'ask' | 'sql' | 'templates';
 
 const EXAMPLE_QUESTIONS = [
   'How many donors do we have by status?',
@@ -37,17 +46,27 @@ const EXAMPLE_QUESTIONS = [
 ];
 
 export default function DataExplorerPage() {
+  const [tab, setTab] = useState<TabMode>('ask');
   const [question, setQuestion] = useState('');
+  const [rawSql, setRawSql] = useState('');
   const [result, setResult] = useState<DataExplorerResult | null>(null);
   const [showSql, setShowSql] = useState(false);
   const [saveName, setSaveName] = useState('');
   const [showSaveInput, setShowSaveInput] = useState(false);
+  const [showSchema, setShowSchema] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
-  const { query: queryMutation, save: saveMutation, deleteSaved } = useDataExplorerMutations();
+  const {
+    query: queryMutation,
+    executeSql: executeSqlMutation,
+    save: saveMutation,
+    deleteSaved,
+  } = useDataExplorerMutations();
   const { data: savedQueries, isLoading: savedLoading } = useSavedQueriesQuery();
 
-  const handleQuery = useCallback(
+  const isLoading = queryMutation.isPending || executeSqlMutation.isPending;
+
+  const handleAskQuery = useCallback(
     async (q?: string) => {
       const text = q ?? question;
       if (!text.trim()) return;
@@ -65,13 +84,50 @@ export default function DataExplorerPage() {
     [question, queryMutation]
   );
 
+  const handleSqlExecute = useCallback(async () => {
+    if (!rawSql.trim()) return;
+
+    setResult(null);
+    setShowSaveInput(false);
+
+    try {
+      const data = await executeSqlMutation.mutateAsync({ sql: rawSql });
+      setResult(data);
+    } catch (err: any) {
+      toast.error(err.message || 'Query failed');
+    }
+  }, [rawSql, executeSqlMutation]);
+
+  const handleTemplateSelect = useCallback(
+    async (template: QueryTemplate) => {
+      setRawSql(template.sql);
+      setQuestion(template.question);
+      setResult(null);
+      setShowSaveInput(false);
+
+      try {
+        const data = await executeSqlMutation.mutateAsync({
+          sql: template.sql,
+          visualizationHint: template.visualizationHint,
+        });
+        setResult(data);
+        setTab('sql');
+        setShowSql(false);
+      } catch (err: any) {
+        toast.error(err.message || 'Query failed');
+        setTab('sql');
+      }
+    },
+    [executeSqlMutation]
+  );
+
   const handleSave = useCallback(async () => {
     if (!result || !saveName.trim()) return;
 
     try {
       await saveMutation.mutateAsync({
         name: saveName.trim(),
-        naturalLanguage: question,
+        naturalLanguage: question || 'Custom SQL query',
         generatedSql: result.sql,
         visualizationHint: result.visualizationHint,
       });
@@ -84,11 +140,22 @@ export default function DataExplorerPage() {
   }, [result, saveName, question, saveMutation]);
 
   const handleRunSaved = useCallback(
-    (saved: SavedQuery) => {
+    async (saved: SavedQuery) => {
       setQuestion(saved.naturalLanguage);
-      handleQuery(saved.naturalLanguage);
+      setRawSql(saved.generatedSql);
+      setResult(null);
+
+      try {
+        const data = await executeSqlMutation.mutateAsync({
+          sql: saved.generatedSql,
+          visualizationHint: saved.visualizationHint,
+        });
+        setResult(data);
+      } catch (err: any) {
+        toast.error(err.message || 'Query failed');
+      }
     },
-    [handleQuery]
+    [executeSqlMutation]
   );
 
   const handleDeleteSaved = useCallback(
@@ -105,12 +172,16 @@ export default function DataExplorerPage() {
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
-      if (e.key === 'Enter' && !e.shiftKey) {
+      if (tab === 'ask' && e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
-        handleQuery();
+        handleAskQuery();
+      }
+      if (tab === 'sql' && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        handleSqlExecute();
       }
     },
-    [handleQuery]
+    [tab, handleAskQuery, handleSqlExecute]
   );
 
   return (
@@ -127,69 +198,179 @@ export default function DataExplorerPage() {
             Data Explorer
           </h1>
           <p className="mt-0.5 text-[13px] text-muted-foreground">
-            Ask questions about your data in plain English
+            Query your data with natural language, SQL, or pre-built templates
           </p>
         </div>
       </motion.div>
 
-      {/* Query Input */}
-      <motion.div variants={itemVariants} className="space-y-3">
-        <div className="relative">
-          <textarea
-            ref={inputRef}
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder="e.g., How many donations did we receive last month?"
-            rows={2}
+      {/* Tabs */}
+      <motion.div
+        variants={itemVariants}
+        className="flex items-center gap-1 rounded-lg bg-muted/30 p-1 w-fit"
+      >
+        {[
+          { id: 'ask' as const, label: 'Ask', icon: MessageSquare },
+          { id: 'sql' as const, label: 'SQL', icon: Code2 },
+          { id: 'templates' as const, label: 'Templates', icon: LayoutTemplate },
+        ].map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setTab(t.id)}
             className={cn(
-              'w-full rounded-lg border border-border/60 bg-card px-4 py-3 pr-24 text-[14px] text-foreground',
-              'placeholder:text-muted-foreground/60 resize-none',
-              'focus:outline-none focus:ring-2 focus:ring-ring/20 focus:border-ring transition-all'
+              'flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] transition-all',
+              tab === t.id
+                ? 'bg-background text-foreground shadow-sm font-medium'
+                : 'text-muted-foreground hover:text-foreground'
             )}
-          />
-          <Button
-            size="sm"
-            className="absolute right-2 bottom-2 text-[13px]"
-            onClick={() => handleQuery()}
-            disabled={!question.trim() || queryMutation.isPending}
           >
-            {queryMutation.isPending ? (
-              <>
-                <Sparkles className="mr-1.5 h-3.5 w-3.5 animate-pulse" />
-                Thinking...
-              </>
-            ) : (
-              <>
-                <Play className="mr-1.5 h-3.5 w-3.5" />
-                Ask
-              </>
-            )}
-          </Button>
-        </div>
-
-        {/* Example questions */}
-        {!result && !queryMutation.isPending && (
-          <div className="flex flex-wrap gap-2">
-            {EXAMPLE_QUESTIONS.map((q) => (
-              <button
-                key={q}
-                type="button"
-                onClick={() => {
-                  setQuestion(q);
-                  handleQuery(q);
-                }}
-                className={cn(
-                  'rounded-full border border-border/60 bg-card px-3 py-1 text-[12px] text-muted-foreground',
-                  'hover:border-border hover:text-foreground hover:bg-muted/50 transition-all'
-                )}
-              >
-                {q}
-              </button>
-            ))}
-          </div>
-        )}
+            <t.icon className="h-3.5 w-3.5" />
+            {t.label}
+          </button>
+        ))}
       </motion.div>
+
+      {/* Ask Tab */}
+      {tab === 'ask' && (
+        <motion.div variants={itemVariants} className="space-y-3">
+          <div className="relative">
+            <textarea
+              ref={inputRef}
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder="e.g., How many donations did we receive last month?"
+              rows={2}
+              className={cn(
+                'w-full rounded-lg border border-border/60 bg-card px-4 py-3 pr-24 text-[14px] text-foreground',
+                'placeholder:text-muted-foreground/60 resize-none',
+                'focus:outline-none focus:ring-2 focus:ring-ring/20 focus:border-ring transition-all'
+              )}
+            />
+            <Button
+              size="sm"
+              className="absolute right-2 bottom-2 text-[13px]"
+              onClick={() => handleAskQuery()}
+              disabled={!question.trim() || isLoading}
+            >
+              {queryMutation.isPending ? (
+                <>
+                  <Sparkles className="mr-1.5 h-3.5 w-3.5 animate-pulse" />
+                  Thinking...
+                </>
+              ) : (
+                <>
+                  <Play className="mr-1.5 h-3.5 w-3.5" />
+                  Ask
+                </>
+              )}
+            </Button>
+          </div>
+
+          {!result && !isLoading && (
+            <div className="flex flex-wrap gap-2">
+              {EXAMPLE_QUESTIONS.map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  onClick={() => {
+                    setQuestion(q);
+                    handleAskQuery(q);
+                  }}
+                  className={cn(
+                    'rounded-full border border-border/60 bg-card px-3 py-1 text-[12px] text-muted-foreground',
+                    'hover:border-border hover:text-foreground hover:bg-muted/50 transition-all'
+                  )}
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
+          )}
+        </motion.div>
+      )}
+
+      {/* SQL Tab */}
+      {tab === 'sql' && (
+        <motion.div variants={itemVariants} className="space-y-3">
+          <div className="flex gap-4">
+            <div className="flex-1 space-y-2">
+              <div className="relative">
+                <textarea
+                  value={rawSql}
+                  onChange={(e) => setRawSql(e.target.value)}
+                  onKeyDown={handleKeyDown}
+                  placeholder={`SELECT c.first_name, c.last_name, c.total_given / 100.0 AS total_dollars\nFROM contacts c\nWHERE c.organization_id = $1\nORDER BY c.total_given DESC\nLIMIT 10`}
+                  rows={8}
+                  spellCheck={false}
+                  className={cn(
+                    'w-full rounded-lg border border-border/60 bg-card px-4 py-3 text-[13px] text-foreground font-mono',
+                    'placeholder:text-muted-foreground/40 resize-y',
+                    'focus:outline-none focus:ring-2 focus:ring-ring/20 focus:border-ring transition-all',
+                    'leading-relaxed'
+                  )}
+                />
+              </div>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <Button
+                    size="sm"
+                    className="text-[13px]"
+                    onClick={handleSqlExecute}
+                    disabled={!rawSql.trim() || isLoading}
+                  >
+                    {executeSqlMutation.isPending ? (
+                      <>
+                        <Sparkles className="mr-1.5 h-3.5 w-3.5 animate-pulse" />
+                        Running...
+                      </>
+                    ) : (
+                      <>
+                        <Play className="mr-1.5 h-3.5 w-3.5" />
+                        Run Query
+                      </>
+                    )}
+                  </Button>
+                  <span className="text-[11px] text-muted-foreground">
+                    {navigator.platform?.includes('Mac') ? '\u2318' : 'Ctrl'}+Enter to run
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowSchema(!showSchema)}
+                  className={cn(
+                    'flex items-center gap-1.5 text-[12px] transition-colors',
+                    showSchema ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'
+                  )}
+                >
+                  <BookOpen className="h-3.5 w-3.5" />
+                  Schema
+                </button>
+              </div>
+              <div className="flex items-start gap-1.5 rounded-md bg-muted/30 border border-border/40 px-3 py-2">
+                <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5 text-muted-foreground" />
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  Only SELECT queries allowed.{' '}
+                  <span className="font-mono">organization_id = $1</span> is auto-injected if
+                  missing. Results limited to 1,000 rows. 10s timeout.
+                </p>
+              </div>
+            </div>
+            {showSchema && (
+              <div className="w-64 shrink-0 rounded-lg border border-border/60 bg-card p-3 overflow-y-auto max-h-[400px]">
+                <SchemaReference />
+              </div>
+            )}
+          </div>
+        </motion.div>
+      )}
+
+      {/* Templates Tab */}
+      {tab === 'templates' && (
+        <motion.div variants={itemVariants}>
+          <TemplateGrid onSelect={handleTemplateSelect} />
+        </motion.div>
+      )}
 
       {/* Results */}
       {result && (
@@ -197,7 +378,6 @@ export default function DataExplorerPage() {
           variants={itemVariants}
           className="space-y-4 rounded-xl border border-border/60 bg-card p-5"
         >
-          {/* Actions bar */}
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <button
@@ -257,21 +437,18 @@ export default function DataExplorerPage() {
             </div>
           </div>
 
-          {/* SQL preview */}
           {showSql && (
             <pre className="overflow-x-auto rounded-md bg-muted/30 border border-border/40 p-3 text-[12px] text-muted-foreground font-mono leading-relaxed">
               {result.sql}
             </pre>
           )}
 
-          {/* Chart */}
           <AutoChart
             visualizationHint={result.visualizationHint}
             columns={result.columns}
             rows={result.rows}
           />
 
-          {/* Table */}
           {(result.visualizationHint === 'table' || result.rows.length > 1) && (
             <QueryResults columns={result.columns} rows={result.rows} rowCount={result.rowCount} />
           )}
@@ -327,9 +504,10 @@ export default function DataExplorerPage() {
         </motion.div>
       )}
 
-      {/* Empty state when no result and no saved */}
+      {/* Empty state */}
       {!result &&
-        !queryMutation.isPending &&
+        !isLoading &&
+        tab === 'ask' &&
         (!savedQueries || savedQueries.length === 0) &&
         !savedLoading && (
           <motion.div variants={itemVariants}>

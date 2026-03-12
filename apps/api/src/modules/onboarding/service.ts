@@ -8,6 +8,14 @@
 import { onboardingRepository, OnboardingRepository } from './repository.js';
 import { eventBus } from '../../infrastructure/events/bus.js';
 import { NotFoundError, ValidationError } from '../../infrastructure/errors/index.js';
+import {
+  verifyOrganizationEIN,
+  type EINVerificationResult,
+} from '../../infrastructure/verification/ein-verification.service.js';
+import {
+  searchNonprofit,
+  type ProPublicaSearchResult,
+} from '../../infrastructure/verification/propublica.js';
 import type { OnboardingStatus, OrganizationVerification } from './types.js';
 import type {
   SaveOrgProfileDto,
@@ -52,8 +60,51 @@ export class OnboardingService {
     data: SaveNonprofitDetailsDto
   ): Promise<OnboardingStatus> {
     await this.repository.saveNonprofitDetails(organizationId, data);
+
+    // If an EIN was provided, run async auto-verification and store the result.
+    // This does not block the step save — we fire and persist in the background.
+    if (data.einNumber) {
+      const orgStatus = await this.repository.getOnboardingStatus(organizationId);
+      const orgName = (orgStatus?.draftData as any)?.orgProfile?.name ?? '';
+      this.runEINAutoVerification(organizationId, data.einNumber, orgName).catch(() => {
+        // Non-fatal — manual admin review always remains the final authority
+      });
+    }
+
     const status = await this.repository.getOnboardingStatus(organizationId);
     return status!;
+  }
+
+  // ---------------------------------------------------------------------------
+  // EIN Verification
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Quick-check endpoint — verifies an EIN against ProPublica and returns result.
+   * Does NOT persist anything; purely informational.
+   */
+  async checkEIN(ein: string, orgName?: string): Promise<EINVerificationResult> {
+    return verifyOrganizationEIN(ein, orgName ?? '');
+  }
+
+  /**
+   * Search ProPublica for nonprofits matching a query string.
+   */
+  async searchNonprofits(query: string): Promise<ProPublicaSearchResult[]> {
+    return searchNonprofit(query);
+  }
+
+  /**
+   * Background EIN auto-verification — runs after step 2 is saved.
+   * Persists the result so admin reviewers can see it.
+   */
+  private async runEINAutoVerification(
+    organizationId: string,
+    ein: string,
+    orgName: string
+  ): Promise<void> {
+    const result = await verifyOrganizationEIN(ein, orgName);
+    await this.repository.storeEINVerificationResult(organizationId, result);
   }
 
   async saveAddress(organizationId: string, data: SaveAddressDto): Promise<OnboardingStatus> {

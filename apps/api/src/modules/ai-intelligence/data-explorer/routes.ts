@@ -6,11 +6,16 @@ import { sendSuccess, sendCreated } from '../../../infrastructure/http/response.
 import { pool } from '../../../infrastructure/database/client.js';
 import { db } from '../../../infrastructure/database/kysely.js';
 import { logger } from '../../../infrastructure/observability/logger.js';
-import { generateSQL } from './query-generator.js';
+import { generateSQL, inferVisualizationHint } from './query-generator.js';
 import { validateAndSanitize } from './sql-validator.js';
 
 const querySchema = z.object({
   question: z.string().min(3).max(1000),
+});
+
+const executeSqlSchema = z.object({
+  sql: z.string().min(5).max(5000),
+  visualizationHint: z.enum(['table', 'bar', 'line', 'pie', 'number']).optional(),
 });
 
 const saveSchema = z.object({
@@ -85,6 +90,62 @@ export async function dataExplorerRoutes(app: FastifyInstance) {
       }
 
       logger.error({ err, question, sql: sanitizedSql }, 'Data explorer query failed');
+      return reply.status(400).send({
+        success: false,
+        error: { message: `Query execution failed: ${err.message}`, code: 'QUERY_ERROR' },
+      });
+    } finally {
+      client.release();
+    }
+  });
+
+  app.post('/api/ai/data-explorer/execute-sql', { preHandler: pre }, async (request, reply) => {
+    const { sql, visualizationHint } = executeSqlSchema.parse(request.body);
+    const { organizationId } = request.tenant!;
+
+    let sanitizedSql: string;
+    try {
+      sanitizedSql = validateAndSanitize(sql, organizationId);
+    } catch (err: any) {
+      return reply.status(400).send({
+        success: false,
+        error: {
+          message: err.message || 'Invalid SQL query',
+          code: 'INVALID_SQL',
+        },
+      });
+    }
+
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SET TRANSACTION READ ONLY');
+      await client.query("SET LOCAL statement_timeout = '10000'");
+      const result = await client.query(sanitizedSql, [organizationId]);
+      await client.query('COMMIT');
+
+      const columns = result.fields.map((f) => f.name);
+      const hint = visualizationHint ?? inferVisualizationHint(sql, '');
+
+      return sendSuccess(reply, {
+        sql: sanitizedSql,
+        rows: result.rows,
+        columns,
+        rowCount: result.rowCount ?? 0,
+        visualizationHint: hint,
+      });
+    } catch (err: any) {
+      await client.query('ROLLBACK').catch(() => {});
+
+      if (err.message?.includes('statement timeout')) {
+        logger.warn({ sql: sanitizedSql }, 'Data explorer raw SQL query timed out');
+        return reply.status(408).send({
+          success: false,
+          error: { message: 'Query timed out. Try a simpler query.', code: 'QUERY_TIMEOUT' },
+        });
+      }
+
+      logger.error({ err, sql: sanitizedSql }, 'Data explorer raw SQL query failed');
       return reply.status(400).send({
         success: false,
         error: { message: `Query execution failed: ${err.message}`, code: 'QUERY_ERROR' },

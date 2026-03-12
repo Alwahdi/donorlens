@@ -58,6 +58,8 @@ const envSchema = z.object({
   AI_MODEL: z.string().default('claude-sonnet-4-5-20250929'),
   AI_MAX_TOKENS: z.string().default('4096'),
   AI_TEMPERATURE: z.string().default('1.0'),
+  AI_ORG_TOKEN_LIMIT: z.string().default('500000'),
+  AI_USER_TOKEN_LIMIT: z.string().default('50000'),
 
   // Encryption
   ENCRYPTION_KEY: z

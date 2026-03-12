@@ -29,10 +29,24 @@ import {
 } from '../../infrastructure/ai/pii-scrubber.js';
 import { recordToolCall } from '../ai-analytics/service.js';
 import { resolveExperiment } from '../ai-analytics/service.js';
+import { calculateCost } from '../../infrastructure/ai/cost-calculator.js';
+import { usageQuotaService } from '../../infrastructure/ai/usage-quota.js';
+import { mapToolError } from '../../infrastructure/ai/tool-error-mapper.js';
+import {
+  trimConversationHistory,
+  isMessageTooLong,
+} from '../../infrastructure/ai/context-window.js';
 
 const TOOL_TIMEOUT_MS = 15_000;
-const TOOL_RETRY_NON_RETRYABLE = /not found|no email/i;
 const REQUEST_TIMEOUT_MS = 120_000;
+const MAX_RETRIES = 3;
+const BASE_DELAY_MS = 500;
+const JITTER_FACTOR = 0.2;
+
+const NON_RETRYABLE_PATTERNS =
+  /not found|no email|permission denied|forbidden|invalid|unauthorized|bad request/i;
+const TRANSIENT_PATTERNS =
+  /timeout|timed out|ECONNRESET|ECONNREFUSED|503|502|429|rate limit|overloaded/i;
 
 interface StreamParams {
   message: string;
@@ -63,21 +77,50 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
   ]);
 }
 
+function isTransientError(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err);
+  if (NON_RETRYABLE_PATTERNS.test(message)) return false;
+  if (TRANSIENT_PATTERNS.test(message)) return true;
+  return true;
+}
+
+function getRetryDelay(attempt: number): number {
+  const base = BASE_DELAY_MS * Math.pow(3, attempt); // 500ms, 1500ms, 4500ms
+  const jitter = base * JITTER_FACTOR * (Math.random() * 2 - 1); // ±20%
+  return Math.round(base + jitter);
+}
+
 async function retryToolCall(
   name: string,
   input: Record<string, unknown>,
   ctx: { organizationId: string; userId: string }
 ): Promise<unknown> {
-  try {
-    return await withTimeout(executeToolCall(name, input, ctx), TOOL_TIMEOUT_MS, name);
-  } catch (err: any) {
-    if (TOOL_RETRY_NON_RETRYABLE.test(err?.message ?? '')) {
-      throw err;
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    try {
+      return await withTimeout(executeToolCall(name, input, ctx), TOOL_TIMEOUT_MS, name);
+    } catch (err: any) {
+      lastError = err;
+
+      if (!isTransientError(err)) {
+        throw err;
+      }
+
+      if (attempt >= MAX_RETRIES) {
+        break;
+      }
+
+      const delay = getRetryDelay(attempt);
+      logger.warn(
+        { err, toolName: name, attempt: attempt + 1, maxRetries: MAX_RETRIES, delayMs: delay },
+        'Tool call failed, retrying with backoff'
+      );
+      await new Promise((r) => setTimeout(r, delay));
     }
-    logger.warn({ err, toolName: name }, 'Tool call failed, retrying once');
-    await new Promise((r) => setTimeout(r, 500));
-    return withTimeout(executeToolCall(name, input, ctx), TOOL_TIMEOUT_MS, name);
   }
+
+  throw lastError;
 }
 
 function emitStructuredBlocks(toolName: string, result: unknown, send: SendFn): void {
@@ -425,6 +468,14 @@ export async function streamHandler(params: StreamParams, send: SendFn): Promise
     const { message, conversationId: incomingConvId, organizationId, userId, context } = params;
     const toolCtx = { organizationId, userId };
 
+    // Reject overly long messages
+    if (isMessageTooLong(message)) {
+      send('error', {
+        message: 'Your message is too long. Please keep messages under 2,000 words.',
+      });
+      return;
+    }
+
     // ── Create or resume conversation ──────────────────────────────────────
     let conversation;
     if (incomingConvId) {
@@ -499,8 +550,16 @@ export async function streamHandler(params: StreamParams, send: SendFn): Promise
         try {
           result = await retryToolCall(tool.name, tool.input, toolCtx);
         } catch (err) {
-          logger.error({ err, toolName: tool.name }, 'Template tool execution failed');
-          result = { error: 'Tool execution failed.' };
+          const mapped = mapToolError(tool.name, err);
+          logger.warn(
+            { err, toolName: tool.name, errorCode: mapped.errorCode },
+            'Template tool execution failed'
+          );
+          result = {
+            error: mapped.userMessage,
+            errorCode: mapped.errorCode,
+            retryable: mapped.retryable,
+          };
           callSuccess = false;
           callError = (err as Error).message;
         }
@@ -834,11 +893,13 @@ export async function streamHandler(params: StreamParams, send: SendFn): Promise
       // Non-fatal: proceed without memory context
     }
     const systemPrompt = await buildSystemPrompt({ ...context, organizationId, memorySnippets });
-    const history = await conversationService.getMessages(conversation.id, 20);
+    const rawHistory = await conversationService.getMessages(conversation.id, 20);
+    const { messages: trimmedHistory, truncated: historyTruncated } =
+      await trimConversationHistory(rawHistory);
 
     // Scrub PII from user messages before sending to LLM
     const piiMap: PlaceholderMap = new Map();
-    const formattedMessages: AIMessage[] = history.map((m) => {
+    const formattedMessages: AIMessage[] = trimmedHistory.map((m) => {
       if (m.role === 'user' && typeof m.content === 'string') {
         const { scrubbed, map } = scrub(m.content);
         for (const [k, v] of map) piiMap.set(k, v);
@@ -861,11 +922,14 @@ export async function streamHandler(params: StreamParams, send: SendFn): Promise
     let currentMessages: AIMessage[] = formattedMessages;
     let finalText = '';
     let finalOutputTokens = 0;
+    let finalInputTokens = 0;
     let round = 0;
     const maxRounds = 10;
     const allToolCalls: Array<{ name: string; input: Record<string, unknown>; result: unknown }> =
       [];
     let agentRunId: string | undefined;
+    let lastTier: ModelTier = selectModel(message);
+    let lastModelName: string = MODEL_CONFIG[lastTier].model;
 
     while (round < maxRounds) {
       round++;
@@ -874,11 +938,14 @@ export async function streamHandler(params: StreamParams, send: SendFn): Promise
         [];
       const toolResults: Array<{ toolCallId: string; toolName: string; result: unknown }> = [];
       let roundOutputTokens = 0;
+      let roundInputTokens = 0;
 
       // Select model tier
       const tier = selectModel(message, round > 1);
       const config = MODEL_CONFIG[tier];
       const provider = getProvider(tier);
+      lastTier = tier;
+      lastModelName = config.model;
 
       const streamOpts = {
         messages: currentMessages,
@@ -1009,6 +1076,7 @@ export async function streamHandler(params: StreamParams, send: SendFn): Promise
           } else if (event.type === 'done') {
             if (event.usage) {
               roundOutputTokens = event.usage.outputTokens;
+              roundInputTokens = event.usage.inputTokens;
             }
           }
         }
@@ -1036,7 +1104,16 @@ export async function streamHandler(params: StreamParams, send: SendFn): Promise
                 try {
                   result = await retryToolCall(call.name, augmentedInput, toolCtx);
                 } catch (toolErr) {
-                  result = { error: 'Tool execution failed.' };
+                  const mapped = mapToolError(call.name, toolErr);
+                  logger.warn(
+                    { err: toolErr, toolName: call.name, errorCode: mapped.errorCode },
+                    'Failover tool call failed'
+                  );
+                  result = {
+                    error: mapped.userMessage,
+                    errorCode: mapped.errorCode,
+                    retryable: mapped.retryable,
+                  };
                 }
                 send('tool_end', { id: call.id, result });
                 emitStructuredBlocks(call.name, result, send);
@@ -1059,6 +1136,7 @@ export async function streamHandler(params: StreamParams, send: SendFn): Promise
 
       if (roundText) finalText += roundText;
       finalOutputTokens += roundOutputTokens;
+      finalInputTokens += roundInputTokens;
 
       if (toolResults.length === 0) break;
 
@@ -1090,11 +1168,17 @@ export async function streamHandler(params: StreamParams, send: SendFn): Promise
     let assistantMessageId: string | undefined;
     if (finalText) {
       const finalTokens = finalOutputTokens || (await countTokens(finalText));
+      const costUsd = calculateCost(lastModelName, finalInputTokens, finalTokens);
       const assistantMsg = await conversationService.addMessage({
         conversationId: conversation.id,
         role: 'assistant',
         content: finalText,
         tokensUsed: finalTokens,
+        modelTier: lastTier,
+        modelName: lastModelName,
+        inputTokens: finalInputTokens,
+        outputTokens: finalTokens,
+        costUsd,
         metadata: {
           toolCalls: allToolCalls.map((tc) => ({
             name: tc.name,
@@ -1105,6 +1189,12 @@ export async function streamHandler(params: StreamParams, send: SendFn): Promise
         },
       });
       assistantMessageId = assistantMsg.id;
+
+      // Record usage for quota tracking
+      const totalTokens = messageTokens + finalTokens;
+      usageQuotaService
+        .recordUsage(params.organizationId, params.userId, totalTokens, 0)
+        .catch(() => {});
     }
 
     // Flush any remaining buffered text from PII rehydrator
@@ -1113,11 +1203,19 @@ export async function streamHandler(params: StreamParams, send: SendFn): Promise
       send('text_delta', { text: remainingText });
     }
 
+    const doneOutputTokens = finalOutputTokens || (finalText ? await countTokens(finalText) : 0);
     send('chat_done', {
       conversationId: conversation.id,
       messageId: assistantMessageId,
       agentRunId,
       suggestions,
+      model: {
+        tier: lastTier,
+        name: lastModelName,
+        inputTokens: finalInputTokens,
+        outputTokens: doneOutputTokens,
+        costUsd: calculateCost(lastModelName, finalInputTokens, doneOutputTokens),
+      },
     });
   };
 
@@ -1125,6 +1223,11 @@ export async function streamHandler(params: StreamParams, send: SendFn): Promise
     await Promise.race([runHandler(), timeoutPromise]);
   } catch (err) {
     const duration = Date.now() - startTime;
+    console.error(
+      '[STREAM_HANDLER_ERROR]',
+      (err as Error)?.message,
+      (err as Error)?.stack?.split('\n').slice(0, 3).join('\n')
+    );
     logger.error({ err, duration, message: params.message.slice(0, 100) }, 'Stream handler error');
 
     const errorMessage =

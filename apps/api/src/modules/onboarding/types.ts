@@ -84,6 +84,23 @@ export interface VerificationHistoryEntry {
   at: string;
 }
 
+export interface EINVerificationMeta {
+  einVerifiedAt: string;
+  einVerified: boolean;
+  einMatchScore: number | null;
+  einReasons: string[];
+  einOrgData: {
+    name: string;
+    ein: string;
+    city: string | null;
+    state: string | null;
+    nteeCode: string | null;
+    subsection: string | null;
+    revenue: number | null;
+    assets: number | null;
+  } | null;
+}
+
 export interface VerificationQueueItem {
   organizationId: string;
   organizationName: string;
@@ -92,4 +109,7 @@ export interface VerificationQueueItem {
   nonprofitType: string | null;
   submittedAt: string;
   status: OrgVerificationRecordStatus;
+  irsVerified: boolean | null;
+  irsEinMatch: boolean | null;
+  einVerification: EINVerificationMeta | null;
 }
