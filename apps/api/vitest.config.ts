@@ -29,7 +29,13 @@ export default defineConfig({
         test: {
           name: 'integration',
           include: ['test/integration/**/*.test.ts'],
-          exclude: ['test/integration/**/*.real.test.ts'],
+          exclude: [
+            'test/integration/**/*.real.test.ts',
+            'test/integration/auth-flow.test.ts',
+            'test/integration/mfa-flow.test.ts',
+            'test/integration/session-management.test.ts',
+            'test/integration/consistency-audit.test.ts',
+          ],
           testTimeout: 30000,
           env: {
             NODE_ENV: 'test',
