@@ -80,14 +80,21 @@ jobs:
     environment: staging
     steps:
       - name: Configure SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          SSH_HOST: ${{ secrets.STAGING_DEPLOY_HOST }}
         run: |
           mkdir -p ~/.ssh
-          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
+          echo "$SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -H ${{ secrets.STAGING_DEPLOY_HOST }} >> ~/.ssh/known_hosts 2>/dev/null
+          ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          echo "$SSH_HOST" > ~/.ssh/deploy_host
 
       - name: Deploy via SSH
+        env:
+          SSH_USER: ${{ secrets.DEPLOY_USER }}
         run: |
+          SSH_HOST=$(cat ~/.ssh/deploy_host)
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no \
-            ${{ secrets.DEPLOY_USER }}@${{ secrets.STAGING_DEPLOY_HOST }} \
+            "${SSH_USER}@${SSH_HOST}" \
             'set -e; cd /opt/donorlens; ./deploy.sh'
