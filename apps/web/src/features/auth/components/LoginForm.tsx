@@ -20,11 +20,14 @@ import { Alert, AlertDescription } from '@dl/ui/components/ui/alert';
 import { Checkbox } from '@dl/ui/components/ui/checkbox';
 import { useLogin } from '../../../hooks/useAuth';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { Eye, EyeOff, AlertTriangle } from 'lucide-react';
+import { Eye, EyeOff, AlertTriangle, Play } from 'lucide-react';
 import { AgentDots } from '@/components/ui/agent-loader';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import { TurnstileWidget } from '@/components/security/TurnstileWidget';
+
+const DEMO_EMAIL = 'demo@hopefoundation.org';
+const DEMO_PASSWORD = 'DemoPass123!';
 
 // ─── Sign-in loading overlay ──────────────────────────────────────────────────
 
@@ -392,6 +395,40 @@ export function LoginForm() {
                 Sign up
               </Link>
             </div>
+
+            <div className="relative">
+              <div className="absolute inset-0 flex items-center">
+                <span className="w-full border-t" />
+              </div>
+              <div className="relative flex justify-center text-xs uppercase">
+                <span className="bg-background px-2 text-muted-foreground">or</span>
+              </div>
+            </div>
+
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full gap-2"
+              disabled={login.isPending}
+              onClick={() => {
+                form.setValue('email', DEMO_EMAIL);
+                form.setValue('password', DEMO_PASSWORD);
+                login.mutate({ email: DEMO_EMAIL, password: DEMO_PASSWORD } as any, {
+                  onSuccess: () => {
+                    setIsNavigating(true);
+                    window.location.href = '/dashboard';
+                  },
+                  onError: (error: any) => {
+                    toast.error('Demo login failed', {
+                      description: error.message || 'Please try again.',
+                    });
+                  },
+                });
+              }}
+            >
+              <Play className="h-4 w-4" />
+              Try Demo Account
+            </Button>
           </form>
         </Form>
       </div>
