@@ -387,17 +387,17 @@ export interface Session {
 }
 
 export interface ApiKeyRow {
-  id: string;
+  id: Generated<string>;
   organization_id: string;
   name: string;
   key_prefix: string;
   key_hash: string;
   scopes: string[];
-  last_used_at: Date | null;
+  last_used_at: Generated<Date | null>;
   expires_at: Date | null;
   created_by: string | null;
-  created_at: Date;
-  revoked_at: Date | null;
+  created_at: Generated<Date>;
+  revoked_at: Generated<Date | null>;
 }
 
 export interface Webhook {

@@ -15,6 +15,14 @@ export default defineConfig({
           name: 'unit',
           include: ['src/**/__tests__/*.test.ts'],
           testTimeout: 30000,
+          env: {
+            NODE_ENV: 'test',
+            DATABASE_URL: 'postgresql://localhost:5432/test',
+            JWT_SECRET: 'test-jwt-secret-at-least-32-chars-long',
+            STRIPE_SECRET_KEY: 'sk_test_fake_key_for_testing_only',
+            STRIPE_WEBHOOK_SECRET: 'whsec_test_fake_secret_for_testing',
+            LOG_LEVEL: 'silent',
+          },
         },
       },
       {
@@ -23,6 +31,14 @@ export default defineConfig({
           include: ['test/integration/**/*.test.ts'],
           exclude: ['test/integration/**/*.real.test.ts'],
           testTimeout: 30000,
+          env: {
+            NODE_ENV: 'test',
+            DATABASE_URL: 'postgresql://localhost:5432/test',
+            JWT_SECRET: 'test-jwt-secret-at-least-32-chars-long',
+            STRIPE_SECRET_KEY: 'sk_test_fake_key_for_testing_only',
+            STRIPE_WEBHOOK_SECRET: 'whsec_test_fake_secret_for_testing',
+            LOG_LEVEL: 'silent',
+          },
         },
       },
       {
@@ -51,6 +67,14 @@ export default defineConfig({
         test: {
           name: 'security',
           include: ['test/security/**/*.test.ts'],
+          env: {
+            NODE_ENV: 'test',
+            DATABASE_URL: 'postgresql://localhost:5432/test',
+            JWT_SECRET: 'test-jwt-secret-at-least-32-chars-long',
+            STRIPE_SECRET_KEY: 'sk_test_fake_key_for_testing_only',
+            STRIPE_WEBHOOK_SECRET: 'whsec_test_fake_secret_for_testing',
+            LOG_LEVEL: 'silent',
+          },
         },
       },
     ],

@@ -2,16 +2,18 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { requireAuth } from '../../infrastructure/auth/index.js';
 import { requireTenantContext } from '../../infrastructure/tenant/context.js';
 import { requirePermission } from '../../infrastructure/auth/rbac.js';
+import { Permission } from '../../infrastructure/auth/permissions.js';
 import { sendSuccess, sendCreated } from '../../infrastructure/http/response.js';
 import { webhookService } from './service.js';
 import { createWebhookSchema, updateWebhookSchema } from './validation.js';
+import type { WebhookEventType } from './types.js';
 import { auditLog } from '../../infrastructure/audit/index.js';
 
 export async function webhookRoutes(server: FastifyInstance) {
   // List all webhook endpoints
   server.get(
     '/api/webhooks',
-    { preHandler: [requireTenantContext(), requirePermission('ORG_MANAGE')] },
+    { preHandler: [requireTenantContext(), requirePermission(Permission.ORG_MANAGE_SETTINGS)] },
     async (request: FastifyRequest, reply) => {
       const endpoints = await webhookService.listByOrg(request.tenant!.organizationId);
       // Mask secrets in response
@@ -23,11 +25,17 @@ export async function webhookRoutes(server: FastifyInstance) {
   // Create webhook endpoint
   server.post(
     '/api/webhooks',
-    { preHandler: [requireTenantContext(), requirePermission('ORG_MANAGE')] },
+    { preHandler: [requireTenantContext(), requirePermission(Permission.ORG_MANAGE_SETTINGS)] },
     async (request: FastifyRequest, reply) => {
       const { url, events, description, enabled } = createWebhookSchema.parse(request.body);
       const orgId = request.tenant!.organizationId;
-      const endpoint = await webhookService.create(orgId, url, events, description, enabled);
+      const endpoint = await webhookService.create(
+        orgId,
+        url,
+        events as WebhookEventType[],
+        description,
+        enabled
+      );
       await auditLog.log({
         organizationId: orgId,
         userId: request.user!.id,
@@ -43,7 +51,7 @@ export async function webhookRoutes(server: FastifyInstance) {
   // Get single webhook endpoint
   server.get(
     '/api/webhooks/:id',
-    { preHandler: [requireTenantContext(), requirePermission('ORG_MANAGE')] },
+    { preHandler: [requireTenantContext(), requirePermission(Permission.ORG_MANAGE_SETTINGS)] },
     async (request: FastifyRequest, reply) => {
       const { id } = request.params as { id: string };
       const endpoint = await webhookService.getById(request.tenant!.organizationId, id);
@@ -54,10 +62,12 @@ export async function webhookRoutes(server: FastifyInstance) {
   // Update webhook endpoint
   server.patch(
     '/api/webhooks/:id',
-    { preHandler: [requireTenantContext(), requirePermission('ORG_MANAGE')] },
+    { preHandler: [requireTenantContext(), requirePermission(Permission.ORG_MANAGE_SETTINGS)] },
     async (request: FastifyRequest, reply) => {
       const { id } = request.params as { id: string };
-      const data = updateWebhookSchema.parse(request.body);
+      const data = updateWebhookSchema.parse(request.body) as Parameters<
+        typeof webhookService.update
+      >[2];
       const endpoint = await webhookService.update(request.tenant!.organizationId, id, data);
       await auditLog.log({
         organizationId: request.tenant!.organizationId,
@@ -74,7 +84,7 @@ export async function webhookRoutes(server: FastifyInstance) {
   // Delete webhook endpoint
   server.delete(
     '/api/webhooks/:id',
-    { preHandler: [requireTenantContext(), requirePermission('ORG_MANAGE')] },
+    { preHandler: [requireTenantContext(), requirePermission(Permission.ORG_MANAGE_SETTINGS)] },
     async (request: FastifyRequest, reply) => {
       const { id } = request.params as { id: string };
       await webhookService.delete(request.tenant!.organizationId, id);
@@ -92,7 +102,7 @@ export async function webhookRoutes(server: FastifyInstance) {
   // List delivery log for an endpoint
   server.get(
     '/api/webhooks/:id/deliveries',
-    { preHandler: [requireTenantContext(), requirePermission('ORG_MANAGE')] },
+    { preHandler: [requireTenantContext(), requirePermission(Permission.ORG_MANAGE_SETTINGS)] },
     async (request: FastifyRequest, reply) => {
       const { id } = request.params as { id: string };
       const deliveries = await webhookService.listDeliveries(id);
@@ -103,7 +113,7 @@ export async function webhookRoutes(server: FastifyInstance) {
   // Replay a failed/dead delivery
   server.post(
     '/api/webhooks/:id/deliveries/:deliveryId/retry',
-    { preHandler: [requireTenantContext(), requirePermission('ORG_MANAGE')] },
+    { preHandler: [requireTenantContext(), requirePermission(Permission.ORG_MANAGE_SETTINGS)] },
     async (request: FastifyRequest, reply) => {
       const { id, deliveryId } = request.params as { id: string; deliveryId: string };
       const result = await webhookService.replayDelivery(
@@ -131,7 +141,7 @@ export async function webhookRoutes(server: FastifyInstance) {
   // Send a test payload to a webhook endpoint
   server.post(
     '/api/webhooks/:id/test',
-    { preHandler: [requireTenantContext(), requirePermission('ORG_MANAGE')] },
+    { preHandler: [requireTenantContext(), requirePermission(Permission.ORG_MANAGE_SETTINGS)] },
     async (request: FastifyRequest, reply) => {
       const { id } = request.params as { id: string };
       const result = await webhookService.sendTest(request.tenant!.organizationId, id);

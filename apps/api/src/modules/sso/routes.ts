@@ -88,9 +88,9 @@ export async function ssoRoutes(app: FastifyInstance): Promise<void> {
         requirePermission(Permission.ORG_MANAGE_SETTINGS),
       ],
     },
-    async (request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
+    async (request: FastifyRequest, reply: FastifyReply) => {
       const { organizationId } = request.tenant!;
-      const { id } = request.params;
+      const { id } = request.params as { id: string };
       const input = updateSsoConfigSchema.parse(request.body);
       const config = await service.updateConfig(id, organizationId, input);
       if (!config) return sendNotFound(reply, 'SSO configuration not found');
@@ -110,9 +110,9 @@ export async function ssoRoutes(app: FastifyInstance): Promise<void> {
         requirePermission(Permission.ORG_MANAGE_SETTINGS),
       ],
     },
-    async (request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
+    async (request: FastifyRequest, reply: FastifyReply) => {
       const { organizationId } = request.tenant!;
-      const { id } = request.params;
+      const { id } = request.params as { id: string };
       await service.deleteConfig(id, organizationId);
       return sendSuccess(reply, { deleted: true });
     }
@@ -127,9 +127,9 @@ export async function ssoRoutes(app: FastifyInstance): Promise<void> {
         requirePermission(Permission.ORG_MANAGE_SETTINGS),
       ],
     },
-    async (request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
+    async (request: FastifyRequest, reply: FastifyReply) => {
       const { organizationId } = request.tenant!;
-      const { id } = request.params;
+      const { id } = request.params as { id: string };
       const result = await service.testConnection(id, organizationId);
       return sendSuccess(reply, result);
     }
