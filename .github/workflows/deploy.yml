@@ -35,6 +35,8 @@ jobs:
   ci-check:
     name: Verify CI Status
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
     if: github.event.inputs.rollback != 'true' && (github.event_name == 'push' || github.event.inputs.confirm == 'deploy')
     steps:
       - name: Check CI workflow status
