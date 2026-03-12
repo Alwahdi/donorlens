@@ -18,7 +18,13 @@ import {
   Zap,
 } from 'lucide-react';
 import { Button } from '@dl/ui/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@dl/ui/components/ui/card';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@dl/ui/components/ui/card';
 import { Input } from '@dl/ui/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@dl/ui/components/ui/tabs';
 import { Badge } from '@dl/ui/components/ui/badge';
@@ -74,8 +80,7 @@ const faqCategories = [
       },
       {
         question: 'What payment methods do you accept?',
-        answer:
-          'We accept all major credit cards (Visa, MasterCard, American Express) and PayPal.',
+        answer: 'We accept all major credit cards (Visa, MasterCard, American Express) and PayPal.',
       },
     ],
   },
@@ -118,8 +123,7 @@ const faqCategories = [
       },
       {
         question: 'Can I use two-factor authentication?',
-        answer:
-          'Yes, enable 2FA in your Account Settings for enhanced security.',
+        answer: 'Yes, enable 2FA in your Account Settings for enhanced security.',
       },
     ],
   },
@@ -162,7 +166,10 @@ export default function HelpPage() {
 
         {/* Quick Actions */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-          <Card className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => setIsCreateTicketOpen(true)}>
+          <Card
+            className="hover:shadow-md transition-shadow cursor-pointer"
+            onClick={() => setIsCreateTicketOpen(true)}
+          >
             <CardContent className="flex items-center gap-4 p-4">
               <div className="p-3 bg-blue-100 rounded-lg">
                 <Ticket className="h-6 w-6 text-blue-600" />
@@ -174,7 +181,10 @@ export default function HelpPage() {
             </CardContent>
           </Card>
 
-          <Card className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => setIsChatOpen(true)}>
+          <Card
+            className="hover:shadow-md transition-shadow cursor-pointer"
+            onClick={() => setIsChatOpen(true)}
+          >
             <CardContent className="flex items-center gap-4 p-4">
               <div className="p-3 bg-green-100 rounded-lg">
                 <MessageSquare className="h-6 w-6 text-green-600" />
@@ -193,7 +203,7 @@ export default function HelpPage() {
               </div>
               <div>
                 <h3 className="font-medium">Email Support</h3>
-                <p className="text-sm text-muted-foreground">support@donorlens.com</p>
+                <p className="text-sm text-muted-foreground">support@donorlens.ai</p>
               </div>
             </CardContent>
           </Card>
@@ -262,7 +272,9 @@ export default function HelpPage() {
             {/* FAQ List */}
             <Card>
               <CardHeader>
-                <CardTitle>{faqCategories.find((c) => c.id === selectedCategory)?.label} FAQs</CardTitle>
+                <CardTitle>
+                  {faqCategories.find((c) => c.id === selectedCategory)?.label} FAQs
+                </CardTitle>
               </CardHeader>
               <CardContent>
                 <div className="space-y-6">
@@ -294,7 +306,11 @@ export default function HelpPage() {
                   <p className="text-sm text-muted-foreground mb-4">
                     Our support team typically responds within 24 hours.
                   </p>
-                  <Button variant="outline" className="w-full" onClick={() => setIsCreateTicketOpen(true)}>
+                  <Button
+                    variant="outline"
+                    className="w-full"
+                    onClick={() => setIsCreateTicketOpen(true)}
+                  >
                     Submit a Request
                   </Button>
                 </CardContent>
@@ -362,9 +378,7 @@ export default function HelpPage() {
           <DialogContent className="max-w-lg h-[600px] p-0">
             <DialogHeader className="p-4 border-b">
               <DialogTitle>Live Chat Support</DialogTitle>
-              <DialogDescription>
-                Chat with our support team in real-time
-              </DialogDescription>
+              <DialogDescription>Chat with our support team in real-time</DialogDescription>
             </DialogHeader>
             <SupportChat onClose={() => setIsChatOpen(false)} />
           </DialogContent>
@@ -388,9 +402,7 @@ function FAQItem({ question, answer }: { question: string; answer: string }) {
           className={`h-5 w-5 text-muted-foreground transition-transform ${isOpen ? 'rotate-90' : ''}`}
         />
       </button>
-      {isOpen && (
-        <p className="pb-4 text-sm text-muted-foreground">{answer}</p>
-      )}
+      {isOpen && <p className="pb-4 text-sm text-muted-foreground">{answer}</p>}
     </div>
   );
 }

@@ -17,7 +17,7 @@ INSERT INTO platform_settings (key, value, description) VALUES
   ('require_email_verification', 'true', 'Require email verification for new users'),
   ('max_orgs_per_user', '5', 'Maximum organizations a user can create'),
   ('platform_name', '"DonorLens"', 'Platform display name'),
-  ('support_email', '"support@donorlens.com"', 'Platform support email')
+  ('support_email', '"support@donorlens.ai"', 'Platform support email')
 ON CONFLICT (key) DO NOTHING;
 
 -- Feature Flags v2 (keyed table) — only create if key column doesn't exist on feature_flags

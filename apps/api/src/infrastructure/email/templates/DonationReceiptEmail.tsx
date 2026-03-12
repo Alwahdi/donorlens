@@ -92,7 +92,7 @@ export function DonationReceiptEmail({
 
       <Text style={styles.paragraphSmall}>
         Questions about your donation? Contact{' '}
-        <Link href={`mailto:support@donorlens.com`} style={styles.link}>
+        <Link href={`mailto:support@donorlens.ai`} style={styles.link}>
           {organizationName}
         </Link>{' '}
         directly for assistance.

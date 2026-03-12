@@ -5,11 +5,12 @@ import { DomainEvents } from '../../domain-events.js';
 import { pool } from '../../../database/client.js';
 import { env } from '../../../env.js';
 
-async function getOrgEmailAndName(organizationId: string): Promise<{ email: string; name: string } | null> {
-  const result = await pool.query(
-    `SELECT o.email, o.name FROM organizations o WHERE o.id = $1`,
-    [organizationId]
-  );
+async function getOrgEmailAndName(
+  organizationId: string
+): Promise<{ email: string; name: string } | null> {
+  const result = await pool.query(`SELECT o.email, o.name FROM organizations o WHERE o.id = $1`, [
+    organizationId,
+  ]);
   return result.rows[0] ?? null;
 }
 
@@ -17,7 +18,7 @@ async function getAdminEmail(): Promise<string> {
   const result = await pool.query(
     `SELECT u.email FROM platform_admins pa JOIN users u ON u.id = pa.user_id LIMIT 1`
   );
-  return result.rows[0]?.email ?? env.SENDGRID_FROM_EMAIL ?? 'admin@donorlens.com';
+  return result.rows[0]?.email ?? env.SENDGRID_FROM_EMAIL ?? 'admin@donorlens.ai';
 }
 
 const frontendUrl = () => env.FRONTEND_URL ?? 'http://localhost:3000';

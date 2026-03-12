@@ -52,8 +52,8 @@ k6 run apps/api/test/load/scenarios/load.k6.js
 Against production:
 
 ```bash
-BASE_URL=https://api.donorlens.com \
-LOAD_TEST_EMAIL=loadtest@donorlens.com \
+BASE_URL=https://api.donorlens.ai \
+LOAD_TEST_EMAIL=loadtest@donorlens.ai \
 k6 run apps/api/test/load/scenarios/load.k6.js
 ```
 

@@ -10,7 +10,7 @@ const inter = Inter({ subsets: ['latin'] });
 const APP_NAME = 'DonorLens';
 const APP_DESCRIPTION =
   'Enterprise nonprofit CRM and fundraising platform. Manage donors, campaigns, events, and payments in one place.';
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://app.donorlens.com';
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://app.donorlens.ai';
 
 export const metadata: Metadata = {
   title: {
@@ -28,7 +28,7 @@ export const metadata: Metadata = {
     'event management',
     'nonprofit software',
   ],
-  authors: [{ name: 'DonorLens', url: 'https://donorlens.com' }],
+  authors: [{ name: 'DonorLens', url: 'https://donorlens.ai' }],
   creator: 'DonorLens',
   publisher: 'DonorLens',
   metadataBase: new URL(APP_URL),

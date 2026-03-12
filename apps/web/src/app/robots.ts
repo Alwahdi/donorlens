@@ -9,6 +9,6 @@ export default function robots(): MetadataRoute.Robots {
         allow: ['/', '/login', '/register', '/events', '/campaigns'],
       },
     ],
-    sitemap: `${process.env.NEXT_PUBLIC_APP_URL || 'https://app.donorlens.com'}/sitemap.xml`,
+    sitemap: `${process.env.NEXT_PUBLIC_APP_URL || 'https://app.donorlens.ai'}/sitemap.xml`,
   };
 }

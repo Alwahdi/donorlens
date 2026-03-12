@@ -29,19 +29,22 @@ export function PasswordChangedEmail({ name }: PasswordChangedEmailProps) {
     >
       <Text style={securityIcon}>{'\u{1F512}'}</Text>
 
-      <Text style={{ ...styles.heading, textAlign: 'center' as const }}>
-        Password Changed
-      </Text>
+      <Text style={{ ...styles.heading, textAlign: 'center' as const }}>Password Changed</Text>
 
       <Text style={timestampText}>
-        {new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+        {new Date().toLocaleDateString('en-US', {
+          weekday: 'long',
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+        })}
       </Text>
 
       <Text style={styles.greeting}>Hi {name},</Text>
 
       <Text style={styles.paragraph}>
-        Your DonorLens password was successfully changed. As a security precaution,
-        all other active sessions have been signed out.
+        Your DonorLens password was successfully changed. As a security precaution, all other active
+        sessions have been signed out.
       </Text>
 
       <Section style={styles.warningBox}>
@@ -60,17 +63,16 @@ export function PasswordChangedEmail({ name }: PasswordChangedEmailProps) {
           Didn't make this change?
         </Text>
         <Text style={{ margin: '8px 0 0', fontSize: '13px', lineHeight: 1.6 }}>
-          If you did not change your password, your account may be compromised.
-          Reset your password immediately and contact our support team at{' '}
-          <strong>support@donorlens.com</strong>.
+          If you did not change your password, your account may be compromised. Reset your password
+          immediately and contact our support team at <strong>support@donorlens.ai</strong>.
         </Text>
       </Section>
 
       <Hr style={styles.hr} />
 
       <Text style={styles.paragraphSmall}>
-        This is an automated security notification from DonorLens.
-        This email cannot be unsubscribed from as it relates to your account security.
+        This is an automated security notification from DonorLens. This email cannot be unsubscribed
+        from as it relates to your account security.
       </Text>
     </EmailLayout>
   );

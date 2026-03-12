@@ -221,17 +221,17 @@ await server.register(swagger, {
       version: env.APP_VERSION || '2.0.0',
       contact: {
         name: 'DonorLens Engineering',
-        email: 'engineering@donorlens.com',
-        url: 'https://donorlens.com/docs',
+        email: 'engineering@donorlens.ai',
+        url: 'https://donorlens.ai/docs',
       },
       license: {
         name: 'Proprietary',
-        url: 'https://donorlens.com/terms',
+        url: 'https://donorlens.ai/terms',
       },
     },
     externalDocs: {
       description: 'DonorLens Developer Guide',
-      url: 'https://donorlens.com/docs/api',
+      url: 'https://donorlens.ai/docs/api',
     },
     servers: [
       {

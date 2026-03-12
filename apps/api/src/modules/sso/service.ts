@@ -361,7 +361,7 @@ export function generateSPMetadata(orgSlug: string): string {
   <md:Organization>
     <md:OrganizationName xml:lang="en">DonorLens</md:OrganizationName>
     <md:OrganizationDisplayName xml:lang="en">DonorLens</md:OrganizationDisplayName>
-    <md:OrganizationURL xml:lang="en">${env.FRONTEND_URL || 'https://donorlens.com'}</md:OrganizationURL>
+    <md:OrganizationURL xml:lang="en">${env.FRONTEND_URL || 'https://donorlens.ai'}</md:OrganizationURL>
   </md:Organization>
 </md:EntityDescriptor>`;
 }

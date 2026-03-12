@@ -1,7 +1,7 @@
 import type { Page, BrowserContext } from '@playwright/test';
 
 const API_URL = process.env.E2E_API_URL || 'http://localhost:4000';
-const TEST_EMAIL = process.env.E2E_USER_EMAIL || 'test@donorlens.com';
+const TEST_EMAIL = process.env.E2E_USER_EMAIL || 'test@donorlens.ai';
 const TEST_PASSWORD = process.env.E2E_USER_PASSWORD || 'TestPassword123!';
 
 export { TEST_EMAIL, TEST_PASSWORD, API_URL };

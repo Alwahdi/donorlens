@@ -35,9 +35,11 @@ export function generateIcsContent(event: CalendarEvent): string {
     `DTSTART:${start}`,
     `DTEND:${end}`,
     `SUMMARY:${event.name}`,
-    ...(event.description ? [`DESCRIPTION:${event.description.replace(/\n/g, '\\n').slice(0, 500)}`] : []),
+    ...(event.description
+      ? [`DESCRIPTION:${event.description.replace(/\n/g, '\\n').slice(0, 500)}`]
+      : []),
     `LOCATION:${location}`,
-    `UID:${Date.now()}@donorlens.com`,
+    `UID:${Date.now()}@donorlens.ai`,
     'END:VEVENT',
     'END:VCALENDAR',
   ].join('\r\n');

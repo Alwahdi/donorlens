@@ -175,7 +175,7 @@ export function VerificationPendingView() {
 
       <div className="text-center">
         <a
-          href="mailto:support@donorlens.com"
+          href="mailto:support@donorlens.ai"
           className="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
         >
           <HelpCircle className="h-4 w-4" />

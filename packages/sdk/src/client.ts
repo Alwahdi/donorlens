@@ -1,5 +1,5 @@
 export interface DonorLensConfig {
-  /** Base URL of the DonorLens API (e.g. https://api.donorlens.com) */
+  /** Base URL of the DonorLens API (e.g. https://api.donorlens.ai) */
   baseUrl: string;
   /** Bearer token for authentication */
   token?: string;

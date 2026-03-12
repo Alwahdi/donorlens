@@ -42,17 +42,17 @@ async function generate() {
         version: env.APP_VERSION || '2.0.0',
         contact: {
           name: 'DonorLens Engineering',
-          email: 'engineering@donorlens.com',
-          url: 'https://donorlens.com/docs',
+          email: 'engineering@donorlens.ai',
+          url: 'https://donorlens.ai/docs',
         },
         license: {
           name: 'Proprietary',
-          url: 'https://donorlens.com/terms',
+          url: 'https://donorlens.ai/terms',
         },
       },
       servers: [
         { url: 'http://localhost:3001', description: 'Local development' },
-        { url: 'https://api.donorlens.com', description: 'Production' },
+        { url: 'https://api.donorlens.ai', description: 'Production' },
       ],
       tags: [
         { name: 'Auth', description: 'Authentication, registration, and session management' },

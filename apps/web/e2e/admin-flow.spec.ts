@@ -10,7 +10,7 @@ async function mockSuperAdmin(page: Page): Promise<void> {
       body: JSON.stringify({
         data: {
           id: 'admin-user-id',
-          email: 'admin@donorlens.com',
+          email: 'admin@donorlens.ai',
           name: 'Platform Admin',
           role: 'super_admin',
           organizationId: 'admin-org-id',

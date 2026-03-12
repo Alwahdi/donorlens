@@ -8,7 +8,7 @@ set -euo pipefail
 
 APP_DIR="/opt/donorlens"
 DEPLOY_USER="deploy"
-DOMAINS=("app.donorlens.com" "api.donorlens.com")
+DOMAINS=("app.donorlens.ai" "api.donorlens.ai")
 CERTBOT_EMAIL="${CERTBOT_EMAIL:-}"
 
 echo "==> DonorLens v2 — Droplet Setup"
@@ -141,7 +141,7 @@ if [ -n "$CERTBOT_EMAIL" ]; then
   echo "==> SSL certificates obtained. Now install production Nginx configs."
 else
   echo "!!! CERTBOT_EMAIL not set. Skipping SSL setup."
-  echo "!!! Run manually: certbot --nginx -d app.donorlens.com -d api.donorlens.com --agree-tos -m you@example.com"
+  echo "!!! Run manually: certbot --nginx -d app.donorlens.ai -d api.donorlens.ai --agree-tos -m you@example.com"
 fi
 
 # ---- .env template -----------------------------------------------------------
@@ -161,9 +161,9 @@ POSTGRES_PASSWORD=CHANGE_ME
 PORT=3001
 NODE_ENV=production
 LOG_LEVEL=info
-API_URL=https://api.donorlens.com
-FRONTEND_URL=https://app.donorlens.com
-CORS_ORIGINS=https://app.donorlens.com
+API_URL=https://api.donorlens.ai
+FRONTEND_URL=https://app.donorlens.ai
+CORS_ORIGINS=https://app.donorlens.ai
 
 SUPABASE_URL=
 SUPABASE_ANON_KEY=
@@ -175,7 +175,7 @@ STRIPE_WEBHOOK_SECRET=
 STRIPE_CONNECT_WEBHOOK_SECRET=
 
 SENDGRID_API_KEY=
-SENDGRID_FROM_EMAIL=noreply@donorlens.com
+SENDGRID_FROM_EMAIL=noreply@donorlens.ai
 SENDGRID_FROM_NAME=DonorLens
 
 ANTHROPIC_API_KEY=

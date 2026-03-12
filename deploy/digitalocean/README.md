@@ -5,8 +5,8 @@
 ```
 Internet → DO Droplet (Ubuntu 24.04, 4GB RAM)
   ├── Nginx (SSL via Certbot)
-  │   ├── app.donorlens.com → web:3000
-  │   └── api.donorlens.com → api:3001
+  │   ├── app.donorlens.ai → web:3000
+  │   └── api.donorlens.ai → api:3001
   └── Docker Compose
       ├── api (GHCR image)
       ├── web (GHCR image)
@@ -29,10 +29,10 @@ cp deploy.sh backup.sh /opt/donorlens/
 chmod +x /opt/donorlens/deploy.sh /opt/donorlens/backup.sh
 
 # 4. Install Nginx configs
-cp nginx/api.conf /etc/nginx/sites-available/api.donorlens.com
-cp nginx/web.conf /etc/nginx/sites-available/app.donorlens.com
-ln -sf /etc/nginx/sites-available/api.donorlens.com /etc/nginx/sites-enabled/
-ln -sf /etc/nginx/sites-available/app.donorlens.com /etc/nginx/sites-enabled/
+cp nginx/api.conf /etc/nginx/sites-available/api.donorlens.ai
+cp nginx/web.conf /etc/nginx/sites-available/app.donorlens.ai
+ln -sf /etc/nginx/sites-available/api.donorlens.ai /etc/nginx/sites-enabled/
+ln -sf /etc/nginx/sites-available/app.donorlens.ai /etc/nginx/sites-enabled/
 nginx -t && systemctl reload nginx
 
 # 5. Edit production secrets

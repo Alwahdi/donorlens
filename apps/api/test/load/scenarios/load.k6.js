@@ -4,7 +4,7 @@
  * Simulates expected production traffic. All SLA thresholds must pass.
  *
  * Usage: k6 run apps/api/test/load/scenarios/load.k6.js
- * With env: BASE_URL=https://api.donorlens.com k6 run ...
+ * With env: BASE_URL=https://api.donorlens.ai k6 run ...
  */
 
 import http from 'k6/http';

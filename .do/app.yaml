@@ -62,7 +62,7 @@ services:
         type: SECRET
       - key: SENDGRID_FROM_EMAIL
         scope: RUN_TIME
-        value: noreply@donorlens.com
+        value: noreply@donorlens.ai
       - key: SENDGRID_FROM_NAME
         scope: RUN_TIME
         value: DonorLens

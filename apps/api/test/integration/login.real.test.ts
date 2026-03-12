@@ -471,8 +471,7 @@ describe('1.2.8 — IP address deployment cookies', () => {
     // Import the module to access the function (it's not exported, but we can test via getCookieDomain behavior)
     // Since isIpAddress is not exported, we test via the cookie behavior pattern
     for (const tc of testCases) {
-      const isIp =
-        /^\d{1,3}(\.\d{1,3}){3}$/.test(tc.input) || tc.input === 'localhost';
+      const isIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(tc.input) || tc.input === 'localhost';
       expect(isIp).toBe(tc.expected);
     }
   });
@@ -524,7 +523,7 @@ describe('1.2.8 — IP address deployment cookies', () => {
 
   it('getCookieDomain returns parent domain for real domains', () => {
     const testUrls = [
-      { url: 'https://app.donorlens.com', expectedDomain: '.donorlens.com' },
+      { url: 'https://app.donorlens.ai', expectedDomain: '.donorlens.ai' },
       { url: 'https://donate.example.org', expectedDomain: '.example.org' },
     ];
 
@@ -646,10 +645,9 @@ describe('1.2.10 — Login after password reset', () => {
     expect(orgId1).toBe(orgId2);
 
     // Only one org should exist for this user
-    const orgs = await pool.query(
-      'SELECT COUNT(*) FROM organization_members WHERE user_id = $1',
-      [newUserId]
-    );
+    const orgs = await pool.query('SELECT COUNT(*) FROM organization_members WHERE user_id = $1', [
+      newUserId,
+    ]);
     expect(Number(orgs.rows[0].count)).toBe(1);
   });
 });

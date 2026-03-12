@@ -22,7 +22,7 @@ async function getOrCreateSupabaseUser(email: string, password: string): Promise
   if (error) {
     if (error.message.includes('already') || error.status === 422) {
       const { data: listData } = await supabase.auth.admin.listUsers();
-      const existing = listData?.users?.find(u => u.email === email);
+      const existing = listData?.users?.find((u) => u.email === email);
       if (existing) {
         await supabase.auth.admin.updateUserById(existing.id, { password });
         return existing.id;
@@ -48,7 +48,7 @@ export async function seedDevelopment() {
 
     // ── 1. Find admin user ──────────────────────────────────────────────────
     const adminResult = await client.query(
-      `SELECT id, organization_id FROM users WHERE email = 'yusuf@donorlens.com' LIMIT 1`
+      `SELECT id, organization_id FROM users WHERE email = 'yusuf@donorlens.ai' LIMIT 1`
     );
     const adminUser = adminResult.rows[0] ?? null;
     const adminUserId = adminUser?.id;
@@ -57,21 +57,38 @@ export async function seedDevelopment() {
     // ── 2. Clean all non-admin data ─────────────────────────────────────────
     // Delete child tables first (FK order)
     const tablesToClean = [
-      'payment_records', 'stripe_webhook_events', 'subscriptions', 'stripe_accounts',
-      'event_attendees', 'event_tickets', 'events',
+      'payment_records',
+      'stripe_webhook_events',
+      'subscriptions',
+      'stripe_accounts',
+      'event_attendees',
+      'event_tickets',
+      'events',
       'donations',
-      'organization_leadership', 'organization_onboarding', 'organization_verifications',
-      'audit_logs', 'idempotency_keys',
-      'report_exports', 'report_runs', 'report_schedules', 'report_definitions',
-      'webhook_deliveries', 'webhooks', 'api_keys',
+      'organization_leadership',
+      'organization_onboarding',
+      'organization_verifications',
+      'audit_logs',
+      'idempotency_keys',
+      'report_exports',
+      'report_runs',
+      'report_schedules',
+      'report_definitions',
+      'webhook_deliveries',
+      'webhooks',
+      'api_keys',
       'notifications',
     ];
 
     for (const table of tablesToClean) {
       if (adminOrgId) {
-        await client.query(`DELETE FROM ${table} WHERE organization_id != $1`, [adminOrgId]).catch(() => {});
+        await client
+          .query(`DELETE FROM ${table} WHERE organization_id != $1`, [adminOrgId])
+          .catch(() => {});
         // Also clean admin org's demo data so it's fresh
-        await client.query(`DELETE FROM ${table} WHERE organization_id = $1`, [adminOrgId]).catch(() => {});
+        await client
+          .query(`DELETE FROM ${table} WHERE organization_id = $1`, [adminOrgId])
+          .catch(() => {});
       } else {
         await client.query(`DELETE FROM ${table}`).catch(() => {});
       }
@@ -210,21 +227,186 @@ export async function seedDevelopment() {
 
     // ── 7. Contacts / Donors ────────────────────────────────────────────────
     const contacts = [
-      { first: 'James', last: 'Morrison', email: 'james.morrison@gmail.com', phone: '(555) 201-0001', city: 'San Francisco', state: 'CA', status: 'active', given: 12500, gifts: 15, lastGift: daysAgo(5) },
-      { first: 'Emily', last: 'Nakamura', email: 'emily.n@outlook.com', phone: '(555) 201-0002', city: 'Portland', state: 'OR', status: 'active', given: 8750, gifts: 10, lastGift: daysAgo(12) },
-      { first: 'Robert', last: 'Fitzgerald', email: 'rfitzgerald@yahoo.com', phone: '(555) 201-0003', city: 'Seattle', state: 'WA', status: 'active', given: 25000, gifts: 8, lastGift: daysAgo(20) },
-      { first: 'Maria', last: 'Santos', email: 'maria.santos@icloud.com', phone: '(555) 201-0004', city: 'Los Angeles', state: 'CA', status: 'active', given: 5200, gifts: 12, lastGift: daysAgo(30) },
-      { first: 'David', last: 'Kim', email: 'david.kim@gmail.com', phone: '(555) 201-0005', city: 'Austin', state: 'TX', status: 'active', given: 15000, gifts: 6, lastGift: daysAgo(8) },
-      { first: 'Priya', last: 'Patel', email: 'priya.patel@hotmail.com', phone: '(555) 201-0006', city: 'Chicago', state: 'IL', status: 'active', given: 3800, gifts: 9, lastGift: daysAgo(45) },
-      { first: 'Michael', last: 'O\'Brien', email: 'mobrien@gmail.com', phone: '(555) 201-0007', city: 'Denver', state: 'CO', status: 'active', given: 7600, gifts: 7, lastGift: daysAgo(15) },
-      { first: 'Lisa', last: 'Chang', email: 'lisa.chang@proton.me', phone: '(555) 201-0008', city: 'New York', state: 'NY', status: 'lapsed', given: 2400, gifts: 4, lastGift: daysAgo(200) },
-      { first: 'William', last: 'Drayton', email: 'wdrayton@gmail.com', phone: '(555) 201-0009', city: 'Boston', state: 'MA', status: 'lapsed', given: 1500, gifts: 3, lastGift: daysAgo(180) },
-      { first: 'Angela', last: 'Reeves', email: 'areeves@outlook.com', phone: '(555) 201-0010', city: 'Miami', state: 'FL', status: 'lapsed', given: 900, gifts: 2, lastGift: daysAgo(250) },
-      { first: 'Thomas', last: 'Hartley', email: 'thartley@yahoo.com', phone: null, city: 'Phoenix', state: 'AZ', status: 'prospect', given: 0, gifts: 0, lastGift: null },
-      { first: 'Samantha', last: 'Nguyen', email: 'snguyen@gmail.com', phone: '(555) 201-0012', city: 'Dallas', state: 'TX', status: 'prospect', given: 0, gifts: 0, lastGift: null },
-      { first: 'Karen', last: 'Williams', email: 'kwilliams@icloud.com', phone: '(555) 201-0013', city: 'Atlanta', state: 'GA', status: 'prospect', given: 0, gifts: 0, lastGift: null },
-      { first: 'Andrew', last: 'Russo', email: 'arusso@proton.me', phone: '(555) 201-0014', city: 'Minneapolis', state: 'MN', status: 'inactive', given: 500, gifts: 1, lastGift: daysAgo(400) },
-      { first: 'Jennifer', last: 'Marshall', email: 'jmarshall@gmail.com', phone: '(555) 201-0015', city: 'Nashville', state: 'TN', status: 'active', given: 6100, gifts: 11, lastGift: daysAgo(3) },
+      {
+        first: 'James',
+        last: 'Morrison',
+        email: 'james.morrison@gmail.com',
+        phone: '(555) 201-0001',
+        city: 'San Francisco',
+        state: 'CA',
+        status: 'active',
+        given: 12500,
+        gifts: 15,
+        lastGift: daysAgo(5),
+      },
+      {
+        first: 'Emily',
+        last: 'Nakamura',
+        email: 'emily.n@outlook.com',
+        phone: '(555) 201-0002',
+        city: 'Portland',
+        state: 'OR',
+        status: 'active',
+        given: 8750,
+        gifts: 10,
+        lastGift: daysAgo(12),
+      },
+      {
+        first: 'Robert',
+        last: 'Fitzgerald',
+        email: 'rfitzgerald@yahoo.com',
+        phone: '(555) 201-0003',
+        city: 'Seattle',
+        state: 'WA',
+        status: 'active',
+        given: 25000,
+        gifts: 8,
+        lastGift: daysAgo(20),
+      },
+      {
+        first: 'Maria',
+        last: 'Santos',
+        email: 'maria.santos@icloud.com',
+        phone: '(555) 201-0004',
+        city: 'Los Angeles',
+        state: 'CA',
+        status: 'active',
+        given: 5200,
+        gifts: 12,
+        lastGift: daysAgo(30),
+      },
+      {
+        first: 'David',
+        last: 'Kim',
+        email: 'david.kim@gmail.com',
+        phone: '(555) 201-0005',
+        city: 'Austin',
+        state: 'TX',
+        status: 'active',
+        given: 15000,
+        gifts: 6,
+        lastGift: daysAgo(8),
+      },
+      {
+        first: 'Priya',
+        last: 'Patel',
+        email: 'priya.patel@hotmail.com',
+        phone: '(555) 201-0006',
+        city: 'Chicago',
+        state: 'IL',
+        status: 'active',
+        given: 3800,
+        gifts: 9,
+        lastGift: daysAgo(45),
+      },
+      {
+        first: 'Michael',
+        last: "O'Brien",
+        email: 'mobrien@gmail.com',
+        phone: '(555) 201-0007',
+        city: 'Denver',
+        state: 'CO',
+        status: 'active',
+        given: 7600,
+        gifts: 7,
+        lastGift: daysAgo(15),
+      },
+      {
+        first: 'Lisa',
+        last: 'Chang',
+        email: 'lisa.chang@proton.me',
+        phone: '(555) 201-0008',
+        city: 'New York',
+        state: 'NY',
+        status: 'lapsed',
+        given: 2400,
+        gifts: 4,
+        lastGift: daysAgo(200),
+      },
+      {
+        first: 'William',
+        last: 'Drayton',
+        email: 'wdrayton@gmail.com',
+        phone: '(555) 201-0009',
+        city: 'Boston',
+        state: 'MA',
+        status: 'lapsed',
+        given: 1500,
+        gifts: 3,
+        lastGift: daysAgo(180),
+      },
+      {
+        first: 'Angela',
+        last: 'Reeves',
+        email: 'areeves@outlook.com',
+        phone: '(555) 201-0010',
+        city: 'Miami',
+        state: 'FL',
+        status: 'lapsed',
+        given: 900,
+        gifts: 2,
+        lastGift: daysAgo(250),
+      },
+      {
+        first: 'Thomas',
+        last: 'Hartley',
+        email: 'thartley@yahoo.com',
+        phone: null,
+        city: 'Phoenix',
+        state: 'AZ',
+        status: 'prospect',
+        given: 0,
+        gifts: 0,
+        lastGift: null,
+      },
+      {
+        first: 'Samantha',
+        last: 'Nguyen',
+        email: 'snguyen@gmail.com',
+        phone: '(555) 201-0012',
+        city: 'Dallas',
+        state: 'TX',
+        status: 'prospect',
+        given: 0,
+        gifts: 0,
+        lastGift: null,
+      },
+      {
+        first: 'Karen',
+        last: 'Williams',
+        email: 'kwilliams@icloud.com',
+        phone: '(555) 201-0013',
+        city: 'Atlanta',
+        state: 'GA',
+        status: 'prospect',
+        given: 0,
+        gifts: 0,
+        lastGift: null,
+      },
+      {
+        first: 'Andrew',
+        last: 'Russo',
+        email: 'arusso@proton.me',
+        phone: '(555) 201-0014',
+        city: 'Minneapolis',
+        state: 'MN',
+        status: 'inactive',
+        given: 500,
+        gifts: 1,
+        lastGift: daysAgo(400),
+      },
+      {
+        first: 'Jennifer',
+        last: 'Marshall',
+        email: 'jmarshall@gmail.com',
+        phone: '(555) 201-0015',
+        city: 'Nashville',
+        state: 'TN',
+        status: 'active',
+        given: 6100,
+        gifts: 11,
+        lastGift: daysAgo(3),
+      },
     ];
 
     const contactIds: string[] = [];
@@ -235,7 +417,19 @@ export async function seedDevelopment() {
           city, state, country, donor_status, total_given, total_gifts, last_gift_date
         ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'US', $8, $9, $10, $11)
         RETURNING id`,
-        [orgId, c.first, c.last, c.email, c.phone, c.city, c.state, c.status, c.given, c.gifts, c.lastGift]
+        [
+          orgId,
+          c.first,
+          c.last,
+          c.email,
+          c.phone,
+          c.city,
+          c.state,
+          c.status,
+          c.given,
+          c.gifts,
+          c.lastGift,
+        ]
       );
       contactIds.push(res.rows[0].id);
     }
@@ -243,10 +437,54 @@ export async function seedDevelopment() {
 
     // ── 8. Campaigns ────────────────────────────────────────────────────────
     const campaignsData = [
-      { name: 'Annual Fund Drive 2025', slug: 'annual-fund-2025', desc: 'Our flagship annual campaign supporting all program areas. Every dollar helps us continue our mission of community empowerment.', goal: 100000, raised: 67850, donors: 42, status: 'active', type: 'fundraising', start: daysAgo(90), end: null },
-      { name: 'Youth Education Program', slug: 'youth-education', desc: 'Providing scholarships, tutoring, and after-school programs for underprivileged youth in the Bay Area.', goal: 50000, raised: 31200, donors: 28, status: 'active', type: 'program', start: daysAgo(60), end: null },
-      { name: 'Emergency Relief Fund', slug: 'emergency-relief', desc: 'Rapid response funding for families affected by natural disasters and community emergencies.', goal: 25000, raised: 26800, donors: 35, status: 'completed', type: 'emergency', start: daysAgo(180), end: daysAgo(30) },
-      { name: 'Holiday Giving Campaign', slug: 'holiday-giving-2025', desc: 'Spread holiday joy with gifts, meals, and warm clothing for families in need.', goal: 75000, raised: 0, donors: 0, status: 'draft', type: 'seasonal', start: null, end: null },
+      {
+        name: 'Annual Fund Drive 2025',
+        slug: 'annual-fund-2025',
+        desc: 'Our flagship annual campaign supporting all program areas. Every dollar helps us continue our mission of community empowerment.',
+        goal: 100000,
+        raised: 67850,
+        donors: 42,
+        status: 'active',
+        type: 'fundraising',
+        start: daysAgo(90),
+        end: null,
+      },
+      {
+        name: 'Youth Education Program',
+        slug: 'youth-education',
+        desc: 'Providing scholarships, tutoring, and after-school programs for underprivileged youth in the Bay Area.',
+        goal: 50000,
+        raised: 31200,
+        donors: 28,
+        status: 'active',
+        type: 'program',
+        start: daysAgo(60),
+        end: null,
+      },
+      {
+        name: 'Emergency Relief Fund',
+        slug: 'emergency-relief',
+        desc: 'Rapid response funding for families affected by natural disasters and community emergencies.',
+        goal: 25000,
+        raised: 26800,
+        donors: 35,
+        status: 'completed',
+        type: 'emergency',
+        start: daysAgo(180),
+        end: daysAgo(30),
+      },
+      {
+        name: 'Holiday Giving Campaign',
+        slug: 'holiday-giving-2025',
+        desc: 'Spread holiday joy with gifts, meals, and warm clothing for families in need.',
+        goal: 75000,
+        raised: 0,
+        donors: 0,
+        status: 'draft',
+        type: 'seasonal',
+        start: null,
+        end: null,
+      },
     ];
 
     const campaignIds: string[] = [];
@@ -255,7 +493,20 @@ export async function seedDevelopment() {
         `INSERT INTO campaigns (organization_id, name, slug, description, goal_amount, raised_amount, donor_count, status, type, start_date, end_date, created_by)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
          RETURNING id`,
-        [orgId, c.name, c.slug, c.desc, c.goal, c.raised, c.donors, c.status, c.type, c.start, c.end, demoUserId]
+        [
+          orgId,
+          c.name,
+          c.slug,
+          c.desc,
+          c.goal,
+          c.raised,
+          c.donors,
+          c.status,
+          c.type,
+          c.start,
+          c.end,
+          demoUserId,
+        ]
       );
       campaignIds.push(res.rows[0].id);
     }
@@ -263,57 +514,432 @@ export async function seedDevelopment() {
 
     // ── 9. Donations ────────────────────────────────────────────────────────
     const donationsData: Array<{
-      contactIdx: number; campaignIdx: number; amount: number; status: string;
-      method: string; date: string; isRecurring: boolean; freq: string | null;
+      contactIdx: number;
+      campaignIdx: number;
+      amount: number;
+      status: string;
+      method: string;
+      date: string;
+      isRecurring: boolean;
+      freq: string | null;
     }> = [
       // Annual Fund Drive — active donors
-      { contactIdx: 0, campaignIdx: 0, amount: 2500, status: 'completed', method: 'card', date: daysAgo(5), isRecurring: false, freq: null },
-      { contactIdx: 0, campaignIdx: 0, amount: 1000, status: 'completed', method: 'card', date: daysAgo(65), isRecurring: true, freq: 'monthly' },
-      { contactIdx: 0, campaignIdx: 0, amount: 1000, status: 'completed', method: 'card', date: daysAgo(35), isRecurring: true, freq: 'monthly' },
-      { contactIdx: 1, campaignIdx: 0, amount: 500, status: 'completed', method: 'card', date: daysAgo(12), isRecurring: true, freq: 'monthly' },
-      { contactIdx: 1, campaignIdx: 0, amount: 500, status: 'completed', method: 'card', date: daysAgo(42), isRecurring: true, freq: 'monthly' },
-      { contactIdx: 1, campaignIdx: 0, amount: 500, status: 'completed', method: 'card', date: daysAgo(72), isRecurring: true, freq: 'monthly' },
-      { contactIdx: 2, campaignIdx: 0, amount: 10000, status: 'completed', method: 'bank_transfer', date: daysAgo(20), isRecurring: false, freq: null },
-      { contactIdx: 3, campaignIdx: 0, amount: 250, status: 'completed', method: 'card', date: daysAgo(30), isRecurring: true, freq: 'monthly' },
-      { contactIdx: 3, campaignIdx: 0, amount: 250, status: 'completed', method: 'card', date: daysAgo(60), isRecurring: true, freq: 'monthly' },
-      { contactIdx: 4, campaignIdx: 0, amount: 5000, status: 'completed', method: 'bank_transfer', date: daysAgo(8), isRecurring: false, freq: null },
-      { contactIdx: 5, campaignIdx: 0, amount: 200, status: 'completed', method: 'card', date: daysAgo(45), isRecurring: false, freq: null },
-      { contactIdx: 6, campaignIdx: 0, amount: 1500, status: 'completed', method: 'card', date: daysAgo(15), isRecurring: false, freq: null },
-      { contactIdx: 14, campaignIdx: 0, amount: 750, status: 'completed', method: 'card', date: daysAgo(3), isRecurring: false, freq: null },
-      { contactIdx: 14, campaignIdx: 0, amount: 500, status: 'pending', method: 'bank_transfer', date: daysAgo(1), isRecurring: false, freq: null },
+      {
+        contactIdx: 0,
+        campaignIdx: 0,
+        amount: 2500,
+        status: 'completed',
+        method: 'card',
+        date: daysAgo(5),
+        isRecurring: false,
+        freq: null,
+      },
+      {
+        contactIdx: 0,
+        campaignIdx: 0,
+        amount: 1000,
+        status: 'completed',
+        method: 'card',
+        date: daysAgo(65),
+        isRecurring: true,
+        freq: 'monthly',
+      },
+      {
+        contactIdx: 0,
+        campaignIdx: 0,
+        amount: 1000,
+        status: 'completed',
+        method: 'card',
+        date: daysAgo(35),
+        isRecurring: true,
+        freq: 'monthly',
+      },
+      {
+        contactIdx: 1,
+        campaignIdx: 0,
+        amount: 500,
+        status: 'completed',
+        method: 'card',
+        date: daysAgo(12),
+        isRecurring: true,
+        freq: 'monthly',
+      },
+      {
+        contactIdx: 1,
+        campaignIdx: 0,
+        amount: 500,
+        status: 'completed',
+        method: 'card',
+        date: daysAgo(42),
+        isRecurring: true,
+        freq: 'monthly',
+      },
+      {
+        contactIdx: 1,
+        campaignIdx: 0,
+        amount: 500,
+        status: 'completed',
+        method: 'card',
+        date: daysAgo(72),
+        isRecurring: true,
+        freq: 'monthly',
+      },
+      {
+        contactIdx: 2,
+        campaignIdx: 0,
+        amount: 10000,
+        status: 'completed',
+        method: 'bank_transfer',
+        date: daysAgo(20),
+        isRecurring: false,
+        freq: null,
+      },
+      {
+        contactIdx: 3,
+        campaignIdx: 0,
+        amount: 250,
+        status: 'completed',
+        method: 'card',
+        date: daysAgo(30),
+        isRecurring: true,
+        freq: 'monthly',
+      },
+      {
+        contactIdx: 3,
+        campaignIdx: 0,
+        amount: 250,
+        status: 'completed',
+        method: 'card',
+        date: daysAgo(60),
+        isRecurring: true,
+        freq: 'monthly',
+      },
+      {
+        contactIdx: 4,
+        campaignIdx: 0,
+        amount: 5000,
+        status: 'completed',
+        method: 'bank_transfer',
+        date: daysAgo(8),
+        isRecurring: false,
+        freq: null,
+      },
+      {
+        contactIdx: 5,
+        campaignIdx: 0,
+        amount: 200,
+        status: 'completed',
+        method: 'card',
+        date: daysAgo(45),
+        isRecurring: false,
+        freq: null,
+      },
+      {
+        contactIdx: 6,
+        campaignIdx: 0,
+        amount: 1500,
+        status: 'completed',
+        method: 'card',
+        date: daysAgo(15),
+        isRecurring: false,
+        freq: null,
+      },
+      {
+        contactIdx: 14,
+        campaignIdx: 0,
+        amount: 750,
+        status: 'completed',
+        method: 'card',
+        date: daysAgo(3),
+        isRecurring: false,
+        freq: null,
+      },
+      {
+        contactIdx: 14,
+        campaignIdx: 0,
+        amount: 500,
+        status: 'pending',
+        method: 'bank_transfer',
+        date: daysAgo(1),
+        isRecurring: false,
+        freq: null,
+      },
 
       // Youth Education Program
-      { contactIdx: 0, campaignIdx: 1, amount: 2000, status: 'completed', method: 'card', date: daysAgo(50), isRecurring: false, freq: null },
-      { contactIdx: 1, campaignIdx: 1, amount: 1000, status: 'completed', method: 'card', date: daysAgo(40), isRecurring: false, freq: null },
-      { contactIdx: 2, campaignIdx: 1, amount: 5000, status: 'completed', method: 'check', date: daysAgo(35), isRecurring: false, freq: null },
-      { contactIdx: 3, campaignIdx: 1, amount: 200, status: 'completed', method: 'card', date: daysAgo(55), isRecurring: true, freq: 'monthly' },
-      { contactIdx: 4, campaignIdx: 1, amount: 3000, status: 'completed', method: 'bank_transfer', date: daysAgo(25), isRecurring: false, freq: null },
-      { contactIdx: 5, campaignIdx: 1, amount: 150, status: 'completed', method: 'card', date: daysAgo(48), isRecurring: false, freq: null },
-      { contactIdx: 6, campaignIdx: 1, amount: 1000, status: 'completed', method: 'card', date: daysAgo(18), isRecurring: false, freq: null },
-      { contactIdx: 14, campaignIdx: 1, amount: 850, status: 'completed', method: 'card', date: daysAgo(10), isRecurring: false, freq: null },
+      {
+        contactIdx: 0,
+        campaignIdx: 1,
+        amount: 2000,
+        status: 'completed',
+        method: 'card',
+        date: daysAgo(50),
+        isRecurring: false,
+        freq: null,
+      },
+      {
+        contactIdx: 1,
+        campaignIdx: 1,
+        amount: 1000,
+        status: 'completed',
+        method: 'card',
+        date: daysAgo(40),
+        isRecurring: false,
+        freq: null,
+      },
+      {
+        contactIdx: 2,
+        campaignIdx: 1,
+        amount: 5000,
+        status: 'completed',
+        method: 'check',
+        date: daysAgo(35),
+        isRecurring: false,
+        freq: null,
+      },
+      {
+        contactIdx: 3,
+        campaignIdx: 1,
+        amount: 200,
+        status: 'completed',
+        method: 'card',
+        date: daysAgo(55),
+        isRecurring: true,
+        freq: 'monthly',
+      },
+      {
+        contactIdx: 4,
+        campaignIdx: 1,
+        amount: 3000,
+        status: 'completed',
+        method: 'bank_transfer',
+        date: daysAgo(25),
+        isRecurring: false,
+        freq: null,
+      },
+      {
+        contactIdx: 5,
+        campaignIdx: 1,
+        amount: 150,
+        status: 'completed',
+        method: 'card',
+        date: daysAgo(48),
+        isRecurring: false,
+        freq: null,
+      },
+      {
+        contactIdx: 6,
+        campaignIdx: 1,
+        amount: 1000,
+        status: 'completed',
+        method: 'card',
+        date: daysAgo(18),
+        isRecurring: false,
+        freq: null,
+      },
+      {
+        contactIdx: 14,
+        campaignIdx: 1,
+        amount: 850,
+        status: 'completed',
+        method: 'card',
+        date: daysAgo(10),
+        isRecurring: false,
+        freq: null,
+      },
 
       // Emergency Relief Fund (completed campaign)
-      { contactIdx: 0, campaignIdx: 2, amount: 5000, status: 'completed', method: 'bank_transfer', date: daysAgo(170), isRecurring: false, freq: null },
-      { contactIdx: 1, campaignIdx: 2, amount: 2000, status: 'completed', method: 'card', date: daysAgo(165), isRecurring: false, freq: null },
-      { contactIdx: 2, campaignIdx: 2, amount: 5000, status: 'completed', method: 'bank_transfer', date: daysAgo(160), isRecurring: false, freq: null },
-      { contactIdx: 3, campaignIdx: 2, amount: 500, status: 'completed', method: 'card', date: daysAgo(155), isRecurring: false, freq: null },
-      { contactIdx: 4, campaignIdx: 2, amount: 2000, status: 'completed', method: 'card', date: daysAgo(150), isRecurring: false, freq: null },
-      { contactIdx: 5, campaignIdx: 2, amount: 300, status: 'completed', method: 'card', date: daysAgo(145), isRecurring: false, freq: null },
-      { contactIdx: 6, campaignIdx: 2, amount: 1000, status: 'completed', method: 'card', date: daysAgo(140), isRecurring: false, freq: null },
-      { contactIdx: 7, campaignIdx: 2, amount: 800, status: 'completed', method: 'card', date: daysAgo(135), isRecurring: false, freq: null },
-      { contactIdx: 8, campaignIdx: 2, amount: 500, status: 'completed', method: 'card', date: daysAgo(130), isRecurring: false, freq: null },
-      { contactIdx: 9, campaignIdx: 2, amount: 400, status: 'completed', method: 'card', date: daysAgo(125), isRecurring: false, freq: null },
-      { contactIdx: 13, campaignIdx: 2, amount: 500, status: 'refunded', method: 'card', date: daysAgo(170), isRecurring: false, freq: null },
+      {
+        contactIdx: 0,
+        campaignIdx: 2,
+        amount: 5000,
+        status: 'completed',
+        method: 'bank_transfer',
+        date: daysAgo(170),
+        isRecurring: false,
+        freq: null,
+      },
+      {
+        contactIdx: 1,
+        campaignIdx: 2,
+        amount: 2000,
+        status: 'completed',
+        method: 'card',
+        date: daysAgo(165),
+        isRecurring: false,
+        freq: null,
+      },
+      {
+        contactIdx: 2,
+        campaignIdx: 2,
+        amount: 5000,
+        status: 'completed',
+        method: 'bank_transfer',
+        date: daysAgo(160),
+        isRecurring: false,
+        freq: null,
+      },
+      {
+        contactIdx: 3,
+        campaignIdx: 2,
+        amount: 500,
+        status: 'completed',
+        method: 'card',
+        date: daysAgo(155),
+        isRecurring: false,
+        freq: null,
+      },
+      {
+        contactIdx: 4,
+        campaignIdx: 2,
+        amount: 2000,
+        status: 'completed',
+        method: 'card',
+        date: daysAgo(150),
+        isRecurring: false,
+        freq: null,
+      },
+      {
+        contactIdx: 5,
+        campaignIdx: 2,
+        amount: 300,
+        status: 'completed',
+        method: 'card',
+        date: daysAgo(145),
+        isRecurring: false,
+        freq: null,
+      },
+      {
+        contactIdx: 6,
+        campaignIdx: 2,
+        amount: 1000,
+        status: 'completed',
+        method: 'card',
+        date: daysAgo(140),
+        isRecurring: false,
+        freq: null,
+      },
+      {
+        contactIdx: 7,
+        campaignIdx: 2,
+        amount: 800,
+        status: 'completed',
+        method: 'card',
+        date: daysAgo(135),
+        isRecurring: false,
+        freq: null,
+      },
+      {
+        contactIdx: 8,
+        campaignIdx: 2,
+        amount: 500,
+        status: 'completed',
+        method: 'card',
+        date: daysAgo(130),
+        isRecurring: false,
+        freq: null,
+      },
+      {
+        contactIdx: 9,
+        campaignIdx: 2,
+        amount: 400,
+        status: 'completed',
+        method: 'card',
+        date: daysAgo(125),
+        isRecurring: false,
+        freq: null,
+      },
+      {
+        contactIdx: 13,
+        campaignIdx: 2,
+        amount: 500,
+        status: 'refunded',
+        method: 'card',
+        date: daysAgo(170),
+        isRecurring: false,
+        freq: null,
+      },
 
       // Misc donations not tied to campaigns
-      { contactIdx: 0, campaignIdx: -1, amount: 1000, status: 'completed', method: 'check', date: daysAgo(100), isRecurring: false, freq: null },
-      { contactIdx: 4, campaignIdx: -1, amount: 5000, status: 'completed', method: 'bank_transfer', date: daysAgo(200), isRecurring: false, freq: null },
-      { contactIdx: 7, campaignIdx: -1, amount: 800, status: 'completed', method: 'card', date: daysAgo(210), isRecurring: false, freq: null },
-      { contactIdx: 7, campaignIdx: -1, amount: 800, status: 'completed', method: 'card', date: daysAgo(270), isRecurring: false, freq: null },
-      { contactIdx: 8, campaignIdx: -1, amount: 500, status: 'completed', method: 'card', date: daysAgo(240), isRecurring: false, freq: null },
-      { contactIdx: 8, campaignIdx: -1, amount: 500, status: 'completed', method: 'card', date: daysAgo(300), isRecurring: false, freq: null },
-      { contactIdx: 9, campaignIdx: -1, amount: 500, status: 'completed', method: 'card', date: daysAgo(260), isRecurring: false, freq: null },
-      { contactIdx: 14, campaignIdx: -1, amount: 4000, status: 'completed', method: 'bank_transfer', date: daysAgo(90), isRecurring: false, freq: null },
+      {
+        contactIdx: 0,
+        campaignIdx: -1,
+        amount: 1000,
+        status: 'completed',
+        method: 'check',
+        date: daysAgo(100),
+        isRecurring: false,
+        freq: null,
+      },
+      {
+        contactIdx: 4,
+        campaignIdx: -1,
+        amount: 5000,
+        status: 'completed',
+        method: 'bank_transfer',
+        date: daysAgo(200),
+        isRecurring: false,
+        freq: null,
+      },
+      {
+        contactIdx: 7,
+        campaignIdx: -1,
+        amount: 800,
+        status: 'completed',
+        method: 'card',
+        date: daysAgo(210),
+        isRecurring: false,
+        freq: null,
+      },
+      {
+        contactIdx: 7,
+        campaignIdx: -1,
+        amount: 800,
+        status: 'completed',
+        method: 'card',
+        date: daysAgo(270),
+        isRecurring: false,
+        freq: null,
+      },
+      {
+        contactIdx: 8,
+        campaignIdx: -1,
+        amount: 500,
+        status: 'completed',
+        method: 'card',
+        date: daysAgo(240),
+        isRecurring: false,
+        freq: null,
+      },
+      {
+        contactIdx: 8,
+        campaignIdx: -1,
+        amount: 500,
+        status: 'completed',
+        method: 'card',
+        date: daysAgo(300),
+        isRecurring: false,
+        freq: null,
+      },
+      {
+        contactIdx: 9,
+        campaignIdx: -1,
+        amount: 500,
+        status: 'completed',
+        method: 'card',
+        date: daysAgo(260),
+        isRecurring: false,
+        freq: null,
+      },
+      {
+        contactIdx: 14,
+        campaignIdx: -1,
+        amount: 4000,
+        status: 'completed',
+        method: 'bank_transfer',
+        date: daysAgo(90),
+        isRecurring: false,
+        freq: null,
+      },
     ];
 
     const donationIds: string[] = [];
@@ -325,7 +951,18 @@ export async function seedDevelopment() {
           payment_method, date, is_recurring, recurring_frequency, created_by
         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
         RETURNING id`,
-        [orgId, contactIds[d.contactIdx], campaignId, d.amount, d.status, d.method, d.date, d.isRecurring, d.freq, demoUserId]
+        [
+          orgId,
+          contactIds[d.contactIdx],
+          campaignId,
+          d.amount,
+          d.status,
+          d.method,
+          d.date,
+          d.isRecurring,
+          d.freq,
+          demoUserId,
+        ]
       );
       donationIds.push(res.rows[0].id);
     }
@@ -358,30 +995,54 @@ export async function seedDevelopment() {
     // ── 11. Events ──────────────────────────────────────────────────────────
     const eventsData = [
       {
-        name: 'Annual Hope Gala 2025', slug: 'annual-gala-2025',
+        name: 'Annual Hope Gala 2025',
+        slug: 'annual-gala-2025',
         desc: 'Join us for an elegant evening of dinner, live music, and fundraising to support our community programs. Black-tie optional.',
-        type: 'gala', status: 'published', venueName: 'The Grand Ballroom at Fairmont', venueAddress: '950 Mason St, San Francisco, CA 94108',
-        isVirtual: false, virtualUrl: null,
-        startDate: futureDays(45), endDate: futureDays(45, 4),
-        capacity: 300, regRequired: true, regDeadline: futureDays(40),
+        type: 'gala',
+        status: 'published',
+        venueName: 'The Grand Ballroom at Fairmont',
+        venueAddress: '950 Mason St, San Francisco, CA 94108',
+        isVirtual: false,
+        virtualUrl: null,
+        startDate: futureDays(45),
+        endDate: futureDays(45, 4),
+        capacity: 300,
+        regRequired: true,
+        regDeadline: futureDays(40),
         campaignIdx: 0,
       },
       {
-        name: 'Virtual Fundraiser Webinar', slug: 'virtual-fundraiser-webinar',
+        name: 'Virtual Fundraiser Webinar',
+        slug: 'virtual-fundraiser-webinar',
         desc: 'An online event showcasing our impact stories and future plans. Includes a live Q&A with our leadership team.',
-        type: 'virtual', status: 'published', venueName: null, venueAddress: null,
-        isVirtual: true, virtualUrl: 'https://zoom.us/j/demo123456',
-        startDate: futureDays(20), endDate: futureDays(20, 2),
-        capacity: 500, regRequired: true, regDeadline: futureDays(19),
+        type: 'virtual',
+        status: 'published',
+        venueName: null,
+        venueAddress: null,
+        isVirtual: true,
+        virtualUrl: 'https://zoom.us/j/demo123456',
+        startDate: futureDays(20),
+        endDate: futureDays(20, 2),
+        capacity: 500,
+        regRequired: true,
+        regDeadline: futureDays(19),
         campaignIdx: 1,
       },
       {
-        name: 'Community 5K Run for Education', slug: 'community-5k-2025',
+        name: 'Community 5K Run for Education',
+        slug: 'community-5k-2025',
         desc: 'A family-friendly 5K run through Golden Gate Park. All proceeds go to our Youth Education Program.',
-        type: 'walk_run', status: 'completed', venueName: 'Golden Gate Park', venueAddress: 'Golden Gate Park, San Francisco, CA',
-        isVirtual: false, virtualUrl: null,
-        startDate: daysAgo(14), endDate: daysAgo(14),
-        capacity: 200, regRequired: true, regDeadline: daysAgo(15),
+        type: 'walk_run',
+        status: 'completed',
+        venueName: 'Golden Gate Park',
+        venueAddress: 'Golden Gate Park, San Francisco, CA',
+        isVirtual: false,
+        virtualUrl: null,
+        startDate: daysAgo(14),
+        endDate: daysAgo(14),
+        capacity: 200,
+        regRequired: true,
+        regDeadline: daysAgo(15),
         campaignIdx: 1,
       },
     ];
@@ -397,10 +1058,23 @@ export async function seedDevelopment() {
         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
         RETURNING id`,
         [
-          orgId, e.name, e.slug, e.desc, e.type, e.status,
-          e.venueName, e.venueAddress, e.isVirtual, e.virtualUrl,
-          e.startDate, e.endDate, e.capacity, e.regRequired, e.regDeadline,
-          e.campaignIdx >= 0 ? campaignIds[e.campaignIdx] : null, demoUserId,
+          orgId,
+          e.name,
+          e.slug,
+          e.desc,
+          e.type,
+          e.status,
+          e.venueName,
+          e.venueAddress,
+          e.isVirtual,
+          e.virtualUrl,
+          e.startDate,
+          e.endDate,
+          e.capacity,
+          e.regRequired,
+          e.regDeadline,
+          e.campaignIdx >= 0 ? campaignIds[e.campaignIdx] : null,
+          demoUserId,
         ]
       );
       eventIds.push(res.rows[0].id);
@@ -410,16 +1084,80 @@ export async function seedDevelopment() {
     // ── 12. Event Tickets ───────────────────────────────────────────────────
     const ticketsData = [
       // Gala
-      { eventIdx: 0, name: 'VIP Table (10 seats)', desc: 'Premium front-row table with champagne reception and meet-and-greet.', price: 5000, capacity: 10, sold: 6, order: 1 },
-      { eventIdx: 0, name: 'General Admission', desc: 'Dinner, drinks, and live entertainment.', price: 250, capacity: 200, sold: 142, order: 2 },
-      { eventIdx: 0, name: 'Young Professional', desc: 'Discounted admission for ages 21-30.', price: 125, capacity: 50, sold: 38, order: 3 },
+      {
+        eventIdx: 0,
+        name: 'VIP Table (10 seats)',
+        desc: 'Premium front-row table with champagne reception and meet-and-greet.',
+        price: 5000,
+        capacity: 10,
+        sold: 6,
+        order: 1,
+      },
+      {
+        eventIdx: 0,
+        name: 'General Admission',
+        desc: 'Dinner, drinks, and live entertainment.',
+        price: 250,
+        capacity: 200,
+        sold: 142,
+        order: 2,
+      },
+      {
+        eventIdx: 0,
+        name: 'Young Professional',
+        desc: 'Discounted admission for ages 21-30.',
+        price: 125,
+        capacity: 50,
+        sold: 38,
+        order: 3,
+      },
       // Webinar
-      { eventIdx: 1, name: 'Free Registration', desc: 'Complimentary access to the live webinar.', price: 0, capacity: 400, sold: 156, order: 1 },
-      { eventIdx: 1, name: 'Supporter Pass', desc: 'Includes exclusive recording and bonus Q&A session.', price: 25, capacity: 100, sold: 44, order: 2 },
+      {
+        eventIdx: 1,
+        name: 'Free Registration',
+        desc: 'Complimentary access to the live webinar.',
+        price: 0,
+        capacity: 400,
+        sold: 156,
+        order: 1,
+      },
+      {
+        eventIdx: 1,
+        name: 'Supporter Pass',
+        desc: 'Includes exclusive recording and bonus Q&A session.',
+        price: 25,
+        capacity: 100,
+        sold: 44,
+        order: 2,
+      },
       // 5K Run
-      { eventIdx: 2, name: 'Adult Runner', desc: 'Standard 5K entry with t-shirt and medal.', price: 35, capacity: 150, sold: 120, order: 1 },
-      { eventIdx: 2, name: 'Family Pack (4)', desc: 'Entry for 2 adults + 2 children under 12.', price: 80, capacity: 30, sold: 22, order: 2 },
-      { eventIdx: 2, name: 'Virtual Runner', desc: 'Run from anywhere and get a medal shipped to you.', price: 20, capacity: null, sold: 35, order: 3 },
+      {
+        eventIdx: 2,
+        name: 'Adult Runner',
+        desc: 'Standard 5K entry with t-shirt and medal.',
+        price: 35,
+        capacity: 150,
+        sold: 120,
+        order: 1,
+      },
+      {
+        eventIdx: 2,
+        name: 'Family Pack (4)',
+        desc: 'Entry for 2 adults + 2 children under 12.',
+        price: 80,
+        capacity: 30,
+        sold: 22,
+        order: 2,
+      },
+      {
+        eventIdx: 2,
+        name: 'Virtual Runner',
+        desc: 'Run from anywhere and get a medal shipped to you.',
+        price: 20,
+        capacity: null,
+        sold: 35,
+        order: 3,
+      },
     ];
 
     const ticketIds: string[] = [];
@@ -473,9 +1211,16 @@ export async function seedDevelopment() {
           phone, status, registration_date, check_in_date
         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
         [
-          eventIds[a.eventIdx], contactIds[a.contactIdx], ticketIds[a.ticketIdx],
-          contact.first, contact.last, contact.email,
-          contact.phone, a.status, a.regDate, checkInDate,
+          eventIds[a.eventIdx],
+          contactIds[a.contactIdx],
+          ticketIds[a.ticketIdx],
+          contact.first,
+          contact.last,
+          contact.email,
+          contact.phone,
+          a.status,
+          a.regDate,
+          checkInDate,
         ]
       );
     }
@@ -486,10 +1231,12 @@ export async function seedDevelopment() {
 
     // ── 15. Make admin a platform admin if exists ───────────────────────────
     if (adminUserId) {
-      await client.query(
-        `INSERT INTO platform_admins (user_id, notes) VALUES ($1, 'Seed: primary admin') ON CONFLICT DO NOTHING`,
-        [adminUserId]
-      ).catch(() => {});
+      await client
+        .query(
+          `INSERT INTO platform_admins (user_id, notes) VALUES ($1, 'Seed: primary admin') ON CONFLICT DO NOTHING`,
+          [adminUserId]
+        )
+        .catch(() => {});
 
       // Also add admin as member of demo org so they can view it
       await client.query(
@@ -515,7 +1262,9 @@ export async function seedDevelopment() {
     console.log(`   Contacts: ${contacts.length}`);
     console.log(`   Campaigns: ${campaignsData.length}`);
     console.log(`   Donations: ${donationsData.length}`);
-    console.log(`   Events: ${eventsData.length} (${ticketsData.length} tickets, ${attendeesData.length} attendees)`);
+    console.log(
+      `   Events: ${eventsData.length} (${ticketsData.length} tickets, ${attendeesData.length} attendees)`
+    );
   } catch (error) {
     await client.query('ROLLBACK');
     console.error('❌ Seed error:', error);
