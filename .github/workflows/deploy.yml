@@ -31,7 +31,7 @@ env:
   IMAGE_PREFIX: ${{ github.repository }}
 
 jobs:
-  # Gate: require CI to pass before deploying
+  # Gate: wait for CI to pass before deploying
   ci-check:
     name: Verify CI Status
     runs-on: ubuntu-latest
@@ -39,7 +39,7 @@ jobs:
       actions: read
     if: github.event.inputs.rollback != 'true' && (github.event_name == 'push' || github.event.inputs.confirm == 'deploy')
     steps:
-      - name: Check CI workflow status
+      - name: Wait for CI workflow to complete
         uses: actions/github-script@v7
         with:
           script: |
@@ -47,16 +47,27 @@ jobs:
               core.info('Manual deploy — skipping CI gate');
               return;
             }
-            const runs = await github.rest.actions.listWorkflowRunsForRepo({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              head_sha: context.sha,
-              status: 'completed',
-            });
-            const ciRun = runs.data.workflow_runs.find(r => r.name === 'CI');
-            if (!ciRun || ciRun.conclusion !== 'success') {
-              core.setFailed('CI workflow has not passed for this commit');
+            const maxAttempts = 30;
+            const intervalMs = 20000; // 20s between checks, ~10min max
+            for (let i = 0; i < maxAttempts; i++) {
+              const runs = await github.rest.actions.listWorkflowRunsForRepo({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                head_sha: context.sha,
+              });
+              const ciRun = runs.data.workflow_runs.find(r => r.name === 'CI');
+              if (ciRun && ciRun.status === 'completed') {
+                if (ciRun.conclusion === 'success') {
+                  core.info(`CI passed (attempt ${i + 1})`);
+                  return;
+                }
+                core.setFailed(`CI failed with conclusion: ${ciRun.conclusion}`);
+                return;
+              }
+              core.info(`CI not yet complete (attempt ${i + 1}/${maxAttempts}), waiting...`);
+              await new Promise(r => setTimeout(r, intervalMs));
             }
+            core.setFailed('Timed out waiting for CI workflow to complete');
 
   build-and-push:
     name: Build & Push Images
