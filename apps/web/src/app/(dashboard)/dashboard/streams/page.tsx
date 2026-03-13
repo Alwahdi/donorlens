@@ -28,7 +28,9 @@ import {
 } from '@dl/ui/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import { useStreams } from '@/hooks/useStreams';
+import { AnimatePresence } from 'framer-motion';
 import { StreamMessage } from '@/components/streams/StreamMessage';
+import { ThinkingIndicator } from '@/components/streams/ThinkingIndicator';
 import { ModuleSelector } from '@/components/streams/ModuleSelector';
 import type { Module, ModuleAction } from '@/components/streams/ModuleActionMenu';
 import { useCurrentUser } from '@/hooks/useAuth';
@@ -425,6 +427,19 @@ export default function StreamDashboardPage() {
                   <StreamMessage message={msg as any} />
                 </div>
               ))}
+
+              {/* Thinking indicator */}
+              <AnimatePresence>
+                {isStreaming &&
+                  (() => {
+                    const lastMsg = messages[messages.length - 1];
+                    const showThinking =
+                      lastMsg?.role === 'assistant' &&
+                      !lastMsg.content &&
+                      !(lastMsg as any).toolCalls?.length;
+                    return showThinking ? <ThinkingIndicator key="thinking" /> : null;
+                  })()}
+              </AnimatePresence>
 
               {/* Suggestions from last assistant message */}
               {(() => {

@@ -9,6 +9,7 @@ import { useStreamContext } from '@/hooks/useStreamContext';
 import type { UseStreamChatReturn } from '@/hooks/useStreamChat';
 import { StreamMessage } from './StreamMessage';
 import { StreamAgentTimeline } from './StreamAgentTimeline';
+import { ThinkingIndicator } from './ThinkingIndicator';
 import { ErrorBoundary } from '@/components/ui/error-boundary';
 import { ConversationSidebar } from './ConversationSidebar';
 import { QuotaWarningBanner } from './QuotaWarningBanner';
@@ -299,6 +300,13 @@ export function StreamPanelInner({ chat }: StreamPanelInnerProps) {
                         Retry
                       </button>
                     )}
+
+                  {/* Thinking indicator */}
+                  <AnimatePresence>
+                    {isStreaming && !streamingText && activeToolCalls.length === 0 && (
+                      <ThinkingIndicator key="thinking" />
+                    )}
+                  </AnimatePresence>
 
                   {/* Active agent timeline (in-progress) */}
                   {activeToolCalls.length > 0 && (
