@@ -45,8 +45,9 @@ export function TicketsList({ onCreateNew }: TicketsListProps) {
   const fetchTickets = async () => {
     setIsLoading(true);
     try {
-      const { data } = await supportApi.getTickets();
-      setTickets(data);
+      const response = await supportApi.getTickets();
+      const ticketData = response?.data;
+      setTickets(Array.isArray(ticketData) ? ticketData : ((ticketData as any)?.data ?? []));
     } catch (error) {
       console.error('Failed to fetch tickets:', error);
     } finally {
@@ -57,8 +58,9 @@ export function TicketsList({ onCreateNew }: TicketsListProps) {
   const selectTicket = async (ticket: SupportTicket) => {
     setSelectedTicket(ticket);
     try {
-      const { data } = await supportApi.getTicket(ticket.id);
-      setMessages(data.messages);
+      const response = await supportApi.getTicket(ticket.id);
+      const detail = response?.data;
+      setMessages(Array.isArray(detail?.messages) ? detail.messages : []);
     } catch (error) {
       console.error('Failed to fetch ticket details:', error);
     }
@@ -69,8 +71,9 @@ export function TicketsList({ onCreateNew }: TicketsListProps) {
     setIsReplying(true);
     try {
       await supportApi.addTicketMessage(selectedTicket.id, replyMessage);
-      const { data } = await supportApi.getTicket(selectedTicket.id);
-      setMessages(data.messages);
+      const response = await supportApi.getTicket(selectedTicket.id);
+      const detail = response?.data;
+      setMessages(Array.isArray(detail?.messages) ? detail.messages : []);
       setReplyMessage('');
     } catch (error) {
       console.error('Failed to send reply:', error);
@@ -138,7 +141,10 @@ export function TicketsList({ onCreateNew }: TicketsListProps) {
                   </Badge>
                 </div>
                 <div className="flex items-center gap-3 text-sm text-muted-foreground">
-                  <Badge variant="outline" className={cn('text-xs', priorityColors[ticket.priority])}>
+                  <Badge
+                    variant="outline"
+                    className={cn('text-xs', priorityColors[ticket.priority])}
+                  >
                     {ticket.priority}
                   </Badge>
                   <span className="flex items-center gap-1">
@@ -165,9 +171,7 @@ export function TicketsList({ onCreateNew }: TicketsListProps) {
                 <Badge variant="outline" className={cn(priorityColors[selectedTicket.priority])}>
                   {selectedTicket.priority}
                 </Badge>
-                <span className="text-sm text-muted-foreground">
-                  {selectedTicket.category}
-                </span>
+                <span className="text-sm text-muted-foreground">{selectedTicket.category}</span>
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -185,9 +189,7 @@ export function TicketsList({ onCreateNew }: TicketsListProps) {
                     key={message.id}
                     className={cn(
                       'rounded-lg p-3',
-                      message.isAdminReply
-                        ? 'bg-muted'
-                        : 'bg-primary/5 border border-primary/10'
+                      message.isAdminReply ? 'bg-muted' : 'bg-primary/5 border border-primary/10'
                     )}
                   >
                     <div className="flex items-center gap-2 mb-1">
