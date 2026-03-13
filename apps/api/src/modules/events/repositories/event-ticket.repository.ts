@@ -55,6 +55,16 @@ export class EventTicketRepository {
     }
   }
 
+  async tryIncrementSoldCount(id: string, delta: number = 1): Promise<boolean> {
+    const result = await db
+      .updateTable('event_tickets')
+      .set((eb: any) => ({ sold_count: eb('sold_count', '+', delta) }))
+      .where('id', '=', id)
+      .where(sql<boolean>`(capacity IS NULL OR sold_count + ${delta} <= capacity)`)
+      .executeTakeFirst();
+    return (result?.numUpdatedRows ?? 0n) > 0n;
+  }
+
   async getRemainingCapacity(id: string): Promise<number | null> {
     const ticket = await this.findById(id);
     if (!ticket) return null;
@@ -63,10 +73,7 @@ export class EventTicketRepository {
   }
 
   async delete(id: string): Promise<boolean> {
-    const result = await db
-      .deleteFrom('event_tickets')
-      .where('id', '=', id)
-      .executeTakeFirst();
+    const result = await db.deleteFrom('event_tickets').where('id', '=', id).executeTakeFirst();
     return (result?.numDeletedRows ?? 0n) > 0n;
   }
 

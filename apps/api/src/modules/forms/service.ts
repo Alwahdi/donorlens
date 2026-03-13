@@ -52,13 +52,11 @@ export class FormService {
         });
       } catch (err: any) {
         const isUniqueViolation = err.code === '23505' || err.constraint?.includes('slug');
-        if (!isUniqueViolation || i === MAX_RETRIES) {
-          if (isUniqueViolation) {
-            throw new ConflictError(
-              `A form with slug '${baseSlug}' already exists. Please choose a different name.`
-            );
-          }
-          throw err;
+        if (!isUniqueViolation) throw err;
+        if (i === MAX_RETRIES) {
+          throw new ConflictError(
+            `A form with slug '${baseSlug}' already exists. Please choose a different name.`
+          );
         }
       }
     }
@@ -81,7 +79,7 @@ export class FormService {
 
     const result = await this.repo.update(id, organizationId, update);
     if (!result) throw new NotFoundError('Form not found');
-    cache.delete(`form:public:${(existing as any).slug}`);
+    await cache.delete(`form:public:${(existing as any).slug}`);
     return result;
   }
 

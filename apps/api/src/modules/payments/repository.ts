@@ -46,14 +46,19 @@ export const paymentRepository = {
     return row ? mapPaymentRecord(row) : null;
   },
 
-  async findByDonationId(donationId: string): Promise<PaymentRecord | null> {
-    const row = await db
+  async findByDonationId(
+    donationId: string,
+    organizationId?: string
+  ): Promise<PaymentRecord | null> {
+    let query = db
       .selectFrom('payment_records')
       .selectAll()
       .where('reference_type', '=', 'donation')
-      .where('reference_id', '=', donationId)
-      .orderBy('created_at', 'asc')
-      .executeTakeFirst();
+      .where('reference_id', '=', donationId);
+    if (organizationId) {
+      query = query.where('organization_id', '=', organizationId);
+    }
+    const row = await query.orderBy('created_at', 'asc').executeTakeFirst();
     return row ? mapPaymentRecord(row) : null;
   },
 

@@ -164,7 +164,7 @@ export class SegmentService {
   }
 
   private async invalidateListCache(organizationId: string): Promise<void> {
-    await cache.clear(`segments:list:${organizationId}:*`);
+    await cache.deletePattern(`segments:list:${organizationId}:*`);
   }
 }
 

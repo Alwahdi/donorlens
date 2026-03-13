@@ -380,7 +380,7 @@ export class CampaignService {
 
   private async invalidateListCache(organizationId: string): Promise<void> {
     const pattern = `campaigns:list:${organizationId}:*`;
-    await cache.clear(pattern);
+    await cache.deletePattern(pattern);
   }
 }
 

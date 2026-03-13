@@ -150,7 +150,7 @@ describe('ContactService', () => {
     it('creates contact and returns it', async () => {
       mockRepo.create.mockResolvedValueOnce(mockContact);
       mockBus.publish.mockResolvedValueOnce(undefined);
-      mockCache.clear.mockResolvedValueOnce(undefined);
+      mockCache.deletePattern.mockResolvedValueOnce(undefined);
 
       const result = await service.createContact(ORG_ID, createDto as any, USER_ID);
 
@@ -164,7 +164,7 @@ describe('ContactService', () => {
     it('publishes contact.created event', async () => {
       mockRepo.create.mockResolvedValueOnce(mockContact);
       mockBus.publish.mockResolvedValueOnce(undefined);
-      mockCache.clear.mockResolvedValueOnce(undefined);
+      mockCache.deletePattern.mockResolvedValueOnce(undefined);
 
       await service.createContact(ORG_ID, createDto as any, USER_ID);
 
@@ -179,11 +179,11 @@ describe('ContactService', () => {
     it('invalidates list cache after create', async () => {
       mockRepo.create.mockResolvedValueOnce(mockContact);
       mockBus.publish.mockResolvedValueOnce(undefined);
-      mockCache.clear.mockResolvedValueOnce(undefined);
+      mockCache.deletePattern.mockResolvedValueOnce(undefined);
 
       await service.createContact(ORG_ID, createDto as any, USER_ID);
 
-      expect(mockCache.clear).toHaveBeenCalledWith(
+      expect(mockCache.deletePattern).toHaveBeenCalledWith(
         expect.stringContaining(`contacts:list:${ORG_ID}`)
       );
     });
@@ -200,7 +200,7 @@ describe('ContactService', () => {
       mockRepo.findById.mockResolvedValueOnce(mockContact);
       mockRepo.update.mockResolvedValueOnce(updated);
       mockBus.publish.mockResolvedValueOnce(undefined);
-      mockCache.clear.mockResolvedValueOnce(undefined);
+      mockCache.deletePattern.mockResolvedValueOnce(undefined);
 
       const result = await service.updateContact(ORG_ID, CONTACT_ID, updateDto as any, USER_ID);
 
@@ -221,7 +221,7 @@ describe('ContactService', () => {
       mockRepo.findById.mockResolvedValueOnce(mockContact);
       mockRepo.update.mockResolvedValueOnce(updated);
       mockBus.publish.mockResolvedValueOnce(undefined);
-      mockCache.clear.mockResolvedValueOnce(undefined);
+      mockCache.deletePattern.mockResolvedValueOnce(undefined);
 
       await service.updateContact(ORG_ID, CONTACT_ID, updateDto as any, USER_ID);
 
@@ -243,7 +243,7 @@ describe('ContactService', () => {
       mockRepo.findById.mockResolvedValueOnce(mockContact);
       mockRepo.softDelete.mockResolvedValueOnce(true);
       mockBus.publish.mockResolvedValueOnce(undefined);
-      mockCache.clear.mockResolvedValueOnce(undefined);
+      mockCache.deletePattern.mockResolvedValueOnce(undefined);
 
       await service.deleteContact(ORG_ID, CONTACT_ID, USER_ID);
 

@@ -216,19 +216,14 @@ export class EventService {
         'ATTENDEE_DUPLICATE'
       );
 
-    if (data.ticket_id) {
-      const remaining = await this.ticketRepo.getRemainingCapacity(data.ticket_id);
-      if (remaining !== null && remaining <= 0) {
-        throw new BadRequestError('Ticket tier is sold out', 'TICKET_SOLD_OUT');
-      }
-    }
-
     const attendee = await withTransaction(async (trx) => {
-      const row = await this.attendeeRepo.create({ ...data, event_id: eventId }, userId);
       if (data.ticket_id) {
-        await this.ticketRepo.incrementSoldCount(data.ticket_id, 1);
+        const reserved = await this.ticketRepo.tryIncrementSoldCount(data.ticket_id, 1);
+        if (!reserved) {
+          throw new BadRequestError('Ticket tier is sold out', 'TICKET_SOLD_OUT');
+        }
       }
-      return row;
+      return this.attendeeRepo.create({ ...data, event_id: eventId }, userId);
     });
 
     await eventBus.publish('event.attendee_registered', {

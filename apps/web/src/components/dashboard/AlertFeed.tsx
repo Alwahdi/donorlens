@@ -65,10 +65,11 @@ export function AlertFeed({ onClose }: AlertFeedProps) {
 
   const markReadMutation = useMutation({
     mutationFn: async (alertId: string) => {
-      await fetch(`${API_URL}/api/ai/alerts/${alertId}/read`, {
+      const res = await fetch(`${API_URL}/api/ai/alerts/${alertId}/read`, {
         method: 'PATCH',
         credentials: 'include',
       });
+      if (!res.ok) throw new Error('Failed to mark alert as read');
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['ai-alerts'] });
@@ -78,10 +79,11 @@ export function AlertFeed({ onClose }: AlertFeedProps) {
 
   const dismissMutation = useMutation({
     mutationFn: async (alertId: string) => {
-      await fetch(`${API_URL}/api/ai/alerts/${alertId}/dismiss`, {
+      const res = await fetch(`${API_URL}/api/ai/alerts/${alertId}/dismiss`, {
         method: 'PATCH',
         credentials: 'include',
       });
+      if (!res.ok) throw new Error('Failed to dismiss alert');
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['ai-alerts'] });

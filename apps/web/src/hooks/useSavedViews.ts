@@ -65,8 +65,12 @@ export function useSavedViews(module: string, getCurrentState: () => ViewState) 
 
   const onDeleteView = useCallback(
     (viewId: string) => {
-      remove.mutate(viewId);
-      if (activeViewId === viewId) setActiveViewId(null);
+      const shouldClearActive = activeViewId === viewId;
+      remove.mutate(viewId, {
+        onSuccess: () => {
+          if (shouldClearActive) setActiveViewId(null);
+        },
+      });
     },
     [remove, activeViewId]
   );

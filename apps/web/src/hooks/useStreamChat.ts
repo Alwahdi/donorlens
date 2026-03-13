@@ -102,6 +102,8 @@ export function useStreamChat(): UseStreamChatReturn {
   const [quotaWarning, setQuotaWarning] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const lastUserMessage = useRef<string>('');
+  const conversationIdRef = useRef<string | null>(conversationId);
+  conversationIdRef.current = conversationId;
 
   const sendMessage = useCallback(
     async (
@@ -111,6 +113,7 @@ export function useStreamChat(): UseStreamChatReturn {
       if (isStreaming || !text.trim()) return;
 
       lastUserMessage.current = text;
+      const currentConversationId = conversationIdRef.current;
 
       const userMsg: ChatMessage = {
         id: `user-${Date.now()}`,
@@ -135,7 +138,7 @@ export function useStreamChat(): UseStreamChatReturn {
           credentials: 'include',
           body: JSON.stringify({
             message: text,
-            ...(conversationId ? { conversationId } : {}),
+            ...(currentConversationId ? { conversationId: currentConversationId } : {}),
             ...(context ? { context } : {}),
           }),
           signal: abortRef.current.signal,
@@ -232,7 +235,7 @@ export function useStreamChat(): UseStreamChatReturn {
         abortRef.current = null;
       }
     },
-    [isStreaming, conversationId]
+    [isStreaming]
   );
 
   const clearConversation = useCallback(() => {

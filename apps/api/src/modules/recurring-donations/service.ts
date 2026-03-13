@@ -82,7 +82,7 @@ export class RecurringDonationService {
       paused_at: new Date(),
       resume_at: resumeAt ? new Date(resumeAt) : null,
     });
-    this.invalidateCache(organizationId);
+    await this.invalidateCache(organizationId);
     return { success: true };
   }
 
@@ -97,7 +97,7 @@ export class RecurringDonationService {
       paused_at: null,
       resume_at: null,
     });
-    this.invalidateCache(organizationId);
+    await this.invalidateCache(organizationId);
     return { success: true };
   }
 
@@ -124,7 +124,7 @@ export class RecurringDonationService {
     }
 
     await this.repo.update(id, updateData);
-    this.invalidateCache(organizationId);
+    await this.invalidateCache(organizationId);
     return { success: true };
   }
 
@@ -239,7 +239,7 @@ export class RecurringDonationService {
       status: 'incomplete',
     });
 
-    this.invalidateCache(organizationId);
+    await this.invalidateCache(organizationId);
     return { subscription, clientSecret, stripeAccountId: connectedAccount.stripeAccountId };
   }
 

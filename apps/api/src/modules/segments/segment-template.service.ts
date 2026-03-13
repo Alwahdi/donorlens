@@ -18,9 +18,12 @@ export class SegmentTemplateService {
     return cache.getOrSet(cacheKey, () => this.repository.findAll(organizationId, filters), 300);
   }
 
-  async getTemplate(id: string) {
+  async getTemplate(id: string, organizationId?: string) {
     const template = await this.repository.findById(id);
     if (!template) {
+      throw new NotFoundError('Segment template not found', 'SEGMENT_TEMPLATE_NOT_FOUND');
+    }
+    if (organizationId && !template.is_global && template.organization_id !== organizationId) {
       throw new NotFoundError('Segment template not found', 'SEGMENT_TEMPLATE_NOT_FOUND');
     }
     return template;
@@ -44,8 +47,8 @@ export class SegmentTemplateService {
   }
 
   async updateTemplate(id: string, organizationId: string, data: UpdateSegmentTemplateDto) {
-    const existing = await this.getTemplate(id);
-    if (existing.is_global || existing.organization_id !== organizationId) {
+    const existing = await this.getTemplate(id, organizationId);
+    if (existing.is_global) {
       throw new NotFoundError('Segment template not found', 'SEGMENT_TEMPLATE_NOT_FOUND');
     }
 
@@ -66,8 +69,8 @@ export class SegmentTemplateService {
   }
 
   async deleteTemplate(id: string, organizationId: string) {
-    const existing = await this.getTemplate(id);
-    if (existing.is_global || existing.organization_id !== organizationId) {
+    const existing = await this.getTemplate(id, organizationId);
+    if (existing.is_global) {
       throw new NotFoundError('Segment template not found', 'SEGMENT_TEMPLATE_NOT_FOUND');
     }
 
@@ -88,7 +91,7 @@ export class SegmentTemplateService {
   }
 
   private async invalidateListCache(organizationId: string) {
-    await cache.clear(`segment-templates:list:${organizationId}:*`);
+    await cache.deletePattern(`segment-templates:list:${organizationId}:*`);
   }
 }
 

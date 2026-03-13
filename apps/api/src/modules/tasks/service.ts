@@ -8,10 +8,7 @@ import type { PaginationResult } from '../../infrastructure/database/base-reposi
 export class TaskService {
   constructor(private readonly repository: TaskRepository = taskRepository) {}
 
-  async listTasks(
-    organizationId: string,
-    filters: TaskFiltersDto
-  ): Promise<PaginationResult<any>> {
+  async listTasks(organizationId: string, filters: TaskFiltersDto): Promise<PaginationResult<any>> {
     const cacheKey = `tasks:list:${organizationId}:${JSON.stringify(filters)}`;
 
     return cache.getOrSet(
@@ -102,11 +99,7 @@ export class TaskService {
     return updated;
   }
 
-  async completeTask(
-    organizationId: string,
-    taskId: string,
-    userId: string
-  ): Promise<any> {
+  async completeTask(organizationId: string, taskId: string, userId: string): Promise<any> {
     await this.getTask(organizationId, taskId);
 
     const completed = await this.repository.markCompleted(taskId);
@@ -126,11 +119,7 @@ export class TaskService {
     return completed;
   }
 
-  async deleteTask(
-    organizationId: string,
-    taskId: string,
-    userId: string
-  ): Promise<void> {
+  async deleteTask(organizationId: string, taskId: string, userId: string): Promise<void> {
     const existing = await this.getTask(organizationId, taskId);
 
     const deleted = await this.repository.hardDelete(taskId);
@@ -163,8 +152,8 @@ export class TaskService {
   }
 
   private async invalidateListCache(organizationId: string): Promise<void> {
-    await cache.clear(`tasks:list:${organizationId}:*`);
-    await cache.clear(`tasks:contact:${organizationId}:*`);
+    await cache.deletePattern(`tasks:list:${organizationId}:*`);
+    await cache.deletePattern(`tasks:contact:${organizationId}:*`);
   }
 }
 

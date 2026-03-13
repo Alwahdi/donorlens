@@ -5,7 +5,8 @@ export type PaymentStatus =
   | 'succeeded'
   | 'failed'
   | 'refunded'
-  | 'partially_refunded';
+  | 'partially_refunded'
+  | 'disputed';
 export type RecurringFrequency = 'monthly' | 'quarterly' | 'annually';
 export type SubscriptionPlan = 'free' | 'starter' | 'growth' | 'enterprise';
 export type SubscriptionStatus = 'active' | 'past_due' | 'canceled' | 'trialing' | 'unpaid';

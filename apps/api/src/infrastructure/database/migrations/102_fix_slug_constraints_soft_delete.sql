@@ -58,8 +58,7 @@ BEGIN
 END $$;
 
 CREATE UNIQUE INDEX IF NOT EXISTS event_tickets_event_name_unique
-  ON event_tickets (event_id, name)
-  WHERE deleted_at IS NULL;
+  ON event_tickets (event_id, name);
 
 -- Event attendees: allow re-registration after cancellation
 DO $$

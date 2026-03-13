@@ -138,7 +138,7 @@ export class ContactService {
   }
 
   private async invalidateListCache(organizationId: string): Promise<void> {
-    await cache.clear(`contacts:list:${organizationId}:*`);
+    await cache.deletePattern(`contacts:list:${organizationId}:*`);
   }
 }
 

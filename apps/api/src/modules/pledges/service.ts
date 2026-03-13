@@ -56,7 +56,7 @@ export class PledgeService {
       await this.repo.createInstallments(installments);
     }
 
-    cache.delete(`pledges:stats:${organizationId}`);
+    await cache.delete(`pledges:stats:${organizationId}`);
     return this.repo.findWithInstallments(organizationId, p.id);
   }
 
@@ -78,13 +78,13 @@ export class PledgeService {
     }
 
     await this.repo.update(id, organizationId, update);
-    cache.delete(`pledges:stats:${organizationId}`);
+    await cache.delete(`pledges:stats:${organizationId}`);
     return this.repo.findWithInstallments(organizationId, id);
   }
 
   async deletePledge(organizationId: string, id: string, userId: string) {
     await this.repo.softDelete(id, organizationId, userId);
-    cache.delete(`pledges:stats:${organizationId}`);
+    await cache.delete(`pledges:stats:${organizationId}`);
   }
 
   async recordPayment(
@@ -122,7 +122,7 @@ export class PledgeService {
       await this.repo.update(pledgeId, organizationId, { status: 'fulfilled', updated_by: userId });
     }
 
-    cache.delete(`pledges:stats:${organizationId}`);
+    await cache.delete(`pledges:stats:${organizationId}`);
     return this.repo.findWithInstallments(organizationId, pledgeId);
   }
 
@@ -223,7 +223,7 @@ export class PledgeService {
       await this.repo.update(pledgeId, organizationId, { status: 'fulfilled' });
     }
 
-    cache.delete(`pledges:stats:${organizationId}`);
+    await cache.delete(`pledges:stats:${organizationId}`);
     return this.repo.findByPortalTokenHash(tokenHash);
   }
 
@@ -348,7 +348,7 @@ export class PledgeService {
     // Mark payment record as succeeded
     await paymentRepository.markSucceeded(stripePaymentIntentId);
 
-    cache.delete(`pledges:stats:${organizationId}`);
+    await cache.delete(`pledges:stats:${organizationId}`);
     return this.repo.findByPortalTokenHash(tokenHash);
   }
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import { toast } from 'sonner';
 import { Card, CardContent } from '@dl/ui/components/ui/card';
 import { Button } from '@dl/ui/components/ui/button';
@@ -48,7 +48,7 @@ import type {
   SmartImportPreview,
 } from '@dl/api';
 
-type Step = 'drop' | 'review' | 'result';
+type Step = 'drop' | 'review' | 'processing' | 'result';
 
 const ENTITY_META: Record<
   ImportEntityType,
@@ -95,10 +95,36 @@ export function ImportWizard() {
   );
   const [qualityExpanded, setQualityExpanded] = useState(false);
   const [hasAnalyzed, setHasAnalyzed] = useState(false);
+  const [backgroundJobId, setBackgroundJobId] = useState<string | null>(null);
+  const [backgroundTotal, setBackgroundTotal] = useState(0);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { upload, applyMapping, execute, analyze } = useImportExportMutations();
   const { data: presets } = useImportPresetsQuery();
+  const { data: progress } = useImportProgressQuery(backgroundJobId, step === 'processing');
+
+  useEffect(() => {
+    if (!progress || step !== 'processing') return;
+    if (progress.status === 'completed' || progress.status === 'failed') {
+      setImportResult({
+        jobId: progress.jobId,
+        status: progress.status,
+        totalRows: backgroundTotal,
+        importedRows: progress.importedRows,
+        skippedRows: progress.skippedRows,
+        updatedRows: progress.updatedRows,
+        errorRows: progress.errorRows,
+        errors: [],
+      });
+      setBackgroundJobId(null);
+      setStep('result');
+      if (progress.status === 'completed') {
+        toast.success(`Imported ${progress.importedRows} records`);
+      } else {
+        toast.error('Import failed');
+      }
+    }
+  }, [progress, step, backgroundTotal]);
 
   const handleFileDrop = useCallback(
     async (file: File) => {
@@ -206,12 +232,19 @@ export function ImportWizard() {
 
     try {
       const result = await execute.mutateAsync(preview.jobId);
-      setImportResult(result);
-      setStep('result');
-      if (result.status === 'completed') {
-        toast.success(`Imported ${result.importedRows} records`);
+      if (result.background) {
+        setBackgroundJobId(preview.jobId);
+        setBackgroundTotal(preview.totalRows);
+        setStep('processing');
+        toast.info('Large import running in background...');
       } else {
-        toast.error('Import completed with errors');
+        setImportResult(result);
+        setStep('result');
+        if (result.status === 'completed') {
+          toast.success(`Imported ${result.importedRows} records`);
+        } else {
+          toast.error('Import completed with errors');
+        }
       }
     } catch (err: any) {
       toast.error(err.message || 'Import failed');
@@ -248,7 +281,47 @@ export function ImportWizard() {
     setQualitySuggestions(null);
     setQualityExpanded(false);
     setHasAnalyzed(false);
+    setBackgroundJobId(null);
+    setBackgroundTotal(0);
   };
+
+  // ─── Processing Step (background import) ─────────────────────────────────
+  if (step === 'processing' && entityType) {
+    const pct = progress?.progress ?? 0;
+    const meta = ENTITY_META[entityType];
+    return (
+      <div className="space-y-6">
+        <div className="text-center py-8">
+          <div className="relative mb-6 inline-block">
+            <div className="h-16 w-16 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto">
+              <AgentDots size="sm" />
+            </div>
+          </div>
+          <h3 className="text-lg font-semibold">Importing {meta.label}...</h3>
+          <p className="text-sm text-muted-foreground mt-1">
+            {progress
+              ? `${progress.processedRows.toLocaleString()} of ${backgroundTotal.toLocaleString()} rows processed`
+              : 'Starting import...'}
+          </p>
+        </div>
+        <div className="w-full bg-muted rounded-full h-3 overflow-hidden">
+          <div
+            className="bg-primary h-3 rounded-full transition-all duration-500"
+            style={{ width: `${pct}%` }}
+          />
+        </div>
+        <p className="text-center text-sm text-muted-foreground">{pct}% complete</p>
+        {progress && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <StatCard label="Imported" value={progress.importedRows} color="text-green-600" />
+            <StatCard label="Updated" value={progress.updatedRows} color="text-blue-600" />
+            <StatCard label="Skipped" value={progress.skippedRows} color="text-amber-600" />
+            <StatCard label="Errors" value={progress.errorRows} color="text-red-500" />
+          </div>
+        )}
+      </div>
+    );
+  }
 
   // ─── Drop Step ────────────────────────────────────────────────────────────
   if (step === 'drop') {

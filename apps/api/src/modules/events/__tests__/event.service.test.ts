@@ -26,6 +26,7 @@ vi.mock('../repositories/event-ticket.repository.js', () => ({
     update: vi.fn(),
     getRemainingCapacity: vi.fn(),
     incrementSoldCount: vi.fn(),
+    tryIncrementSoldCount: vi.fn(),
   },
   EventTicketRepository: class {},
 }));
@@ -268,9 +269,8 @@ describe('EventService', () => {
     it('registers attendee and publishes event', async () => {
       mockEventRepo.findById.mockResolvedValueOnce(mockEvent);
       mockAttendeeRepo.findByEmail.mockResolvedValueOnce(null);
-      mockTicketRepo.getRemainingCapacity.mockResolvedValueOnce(50);
+      mockTicketRepo.tryIncrementSoldCount.mockResolvedValueOnce(true);
       mockAttendeeRepo.create.mockResolvedValueOnce(mockAttendee);
-      mockTicketRepo.incrementSoldCount.mockResolvedValueOnce(undefined);
       mockBus.publish.mockResolvedValueOnce(undefined);
 
       const result = await service.registerAttendee(
@@ -281,6 +281,7 @@ describe('EventService', () => {
       );
 
       expect(result).toEqual(mockAttendee);
+      expect(mockTicketRepo.tryIncrementSoldCount).toHaveBeenCalledWith(TICKET_ID, 1);
       expect(mockBus.publish).toHaveBeenCalledWith('event.attendee_registered', expect.any(Object));
     });
 
@@ -301,7 +302,7 @@ describe('EventService', () => {
     it('throws BadRequestError when ticket is sold out', async () => {
       mockEventRepo.findById.mockResolvedValueOnce(mockEvent);
       mockAttendeeRepo.findByEmail.mockResolvedValueOnce(null);
-      mockTicketRepo.getRemainingCapacity.mockResolvedValueOnce(0);
+      mockTicketRepo.tryIncrementSoldCount.mockResolvedValueOnce(false);
 
       await expect(
         service.registerAttendee(

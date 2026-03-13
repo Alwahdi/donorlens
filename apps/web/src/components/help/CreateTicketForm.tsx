@@ -213,7 +213,7 @@ export function CreateTicketForm({ onSuccess }: { onSuccess?: () => void }) {
               const Icon = getFileIcon(file.type);
               return (
                 <div
-                  key={index}
+                  key={`${file.name}-${file.size}-${file.lastModified}`}
                   className="flex items-center gap-2 p-2 border rounded-md bg-muted/30"
                 >
                   <Icon className="h-4 w-4 text-muted-foreground shrink-0" />

@@ -10,7 +10,7 @@ export function useAutoAnimate<T extends HTMLElement>(
     if (ref.current) {
       const cleanup = autoAnimate(ref.current, options);
       return () => {
-        cleanup?.enable();
+        cleanup?.disable();
       };
     }
   }, [options]);

@@ -477,7 +477,7 @@ export function StreamsProvider({ children }: { children: ReactNode }) {
         abortRef.current = null;
       }
     },
-    [state.activeStreamId, state.streams, setStreamingFlag]
+    [state.activeStreamId, state.streams, setStreamingFlag, dispatch]
   );
 
   const value = useMemo<StreamsContextValue>(

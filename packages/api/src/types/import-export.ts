@@ -1,5 +1,11 @@
 export type ImportEntityType = 'contacts' | 'donations' | 'campaigns' | 'events';
-export type ImportStatus = 'pending' | 'validating' | 'ready' | 'processing' | 'completed' | 'failed';
+export type ImportStatus =
+  | 'pending'
+  | 'validating'
+  | 'ready'
+  | 'processing'
+  | 'completed'
+  | 'failed';
 export type DuplicateStrategy = 'skip' | 'update' | 'create';
 export type ImportExportFormat = 'csv' | 'xlsx';
 
@@ -80,7 +86,13 @@ export interface PlatformPreset {
 }
 
 export interface DataQualitySuggestion {
-  type: 'mixed_dates' | 'duplicates' | 'outliers' | 'inconsistent_casing' | 'empty_values' | 'ai_pattern';
+  type:
+    | 'mixed_dates'
+    | 'duplicates'
+    | 'outliers'
+    | 'inconsistent_casing'
+    | 'empty_values'
+    | 'ai_pattern';
   severity: 'info' | 'warning' | 'error';
   field?: string;
   message: string;
@@ -97,6 +109,7 @@ export interface ImportResult {
   updatedRows: number;
   errorRows: number;
   errors: ValidationError[];
+  background?: boolean;
 }
 
 export interface ApplyMappingInput {

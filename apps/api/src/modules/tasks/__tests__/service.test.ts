@@ -129,7 +129,7 @@ describe('TaskService', () => {
     it('creates task and publishes task.created', async () => {
       mockRepo.create.mockResolvedValueOnce(mockTask);
       mockBus.publish.mockResolvedValueOnce(undefined);
-      mockCache.clear.mockResolvedValue(undefined);
+      mockCache.deletePattern.mockResolvedValue(undefined);
 
       const result = await service.createTask(
         ORG_ID,
@@ -157,21 +157,25 @@ describe('TaskService', () => {
     it('sets default source to manual', async () => {
       mockRepo.create.mockResolvedValueOnce(mockTask);
       mockBus.publish.mockResolvedValueOnce(undefined);
-      mockCache.clear.mockResolvedValue(undefined);
+      mockCache.deletePattern.mockResolvedValue(undefined);
 
       await service.createTask(ORG_ID, { title: 'T', priority: 'low' } as any, USER_ID);
 
-      expect(mockRepo.create).toHaveBeenCalledWith(
-        expect.objectContaining({ source: 'manual' })
-      );
+      expect(mockRepo.create).toHaveBeenCalledWith(expect.objectContaining({ source: 'manual' }));
     });
 
     it('accepts custom source and sourceRef', async () => {
       mockRepo.create.mockResolvedValueOnce(mockTask);
       mockBus.publish.mockResolvedValueOnce(undefined);
-      mockCache.clear.mockResolvedValue(undefined);
+      mockCache.deletePattern.mockResolvedValue(undefined);
 
-      await service.createTask(ORG_ID, { title: 'T', priority: 'low' } as any, USER_ID, 'automation', 'wf-123');
+      await service.createTask(
+        ORG_ID,
+        { title: 'T', priority: 'low' } as any,
+        USER_ID,
+        'automation',
+        'wf-123'
+      );
 
       expect(mockRepo.create).toHaveBeenCalledWith(
         expect.objectContaining({ source: 'automation', source_ref: 'wf-123' })
@@ -181,11 +185,13 @@ describe('TaskService', () => {
     it('invalidates list cache after creation', async () => {
       mockRepo.create.mockResolvedValueOnce(mockTask);
       mockBus.publish.mockResolvedValueOnce(undefined);
-      mockCache.clear.mockResolvedValue(undefined);
+      mockCache.deletePattern.mockResolvedValue(undefined);
 
       await service.createTask(ORG_ID, { title: 'T', priority: 'low' } as any, USER_ID);
 
-      expect(mockCache.clear).toHaveBeenCalledWith(expect.stringContaining(`tasks:list:${ORG_ID}`));
+      expect(mockCache.deletePattern).toHaveBeenCalledWith(
+        expect.stringContaining(`tasks:list:${ORG_ID}`)
+      );
     });
   });
 
@@ -195,9 +201,14 @@ describe('TaskService', () => {
       mockRepo.findById.mockResolvedValueOnce(mockTask);
       mockRepo.update.mockResolvedValueOnce(updated);
       mockBus.publish.mockResolvedValueOnce(undefined);
-      mockCache.clear.mockResolvedValue(undefined);
+      mockCache.deletePattern.mockResolvedValue(undefined);
 
-      const result = await service.updateTask(ORG_ID, TASK_ID, { title: 'New Title' } as any, USER_ID);
+      const result = await service.updateTask(
+        ORG_ID,
+        TASK_ID,
+        { title: 'New Title' } as any,
+        USER_ID
+      );
 
       expect(result.title).toBe('New Title');
       expect(mockBus.publish).toHaveBeenCalledWith(
@@ -219,7 +230,7 @@ describe('TaskService', () => {
       mockRepo.findById.mockResolvedValueOnce(mockTask);
       mockRepo.update.mockResolvedValueOnce(mockTask);
       mockBus.publish.mockResolvedValueOnce(undefined);
-      mockCache.clear.mockResolvedValue(undefined);
+      mockCache.deletePattern.mockResolvedValue(undefined);
 
       await service.updateTask(ORG_ID, TASK_ID, { priority: 'urgent' } as any, USER_ID);
 
@@ -235,7 +246,7 @@ describe('TaskService', () => {
       mockRepo.findById.mockResolvedValueOnce(mockTask);
       mockRepo.markCompleted.mockResolvedValueOnce(completed);
       mockBus.publish.mockResolvedValueOnce(undefined);
-      mockCache.clear.mockResolvedValue(undefined);
+      mockCache.deletePattern.mockResolvedValue(undefined);
 
       const result = await service.completeTask(ORG_ID, TASK_ID, USER_ID);
 
@@ -260,7 +271,7 @@ describe('TaskService', () => {
       mockRepo.findById.mockResolvedValueOnce(mockTask);
       mockRepo.hardDelete.mockResolvedValueOnce(true);
       mockBus.publish.mockResolvedValueOnce(undefined);
-      mockCache.clear.mockResolvedValue(undefined);
+      mockCache.deletePattern.mockResolvedValue(undefined);
 
       await service.deleteTask(ORG_ID, TASK_ID, USER_ID);
 

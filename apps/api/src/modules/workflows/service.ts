@@ -108,7 +108,7 @@ export class WorkflowService {
 
   async activateWorkflow(organizationId: string, workflowId: string, userId: string): Promise<any> {
     const workflow = await this.getWorkflow(organizationId, workflowId);
-    const status = workflow.status ?? workflow.status;
+    const status = workflow.status;
     if (status === 'active') return workflow;
     if (status === 'archived') {
       throw new BadRequestError('Cannot activate an archived workflow', 'WORKFLOW_ARCHIVED');
@@ -122,7 +122,7 @@ export class WorkflowService {
 
   async pauseWorkflow(organizationId: string, workflowId: string, userId: string): Promise<any> {
     const workflow = await this.getWorkflow(organizationId, workflowId);
-    const status = workflow.status ?? workflow.status;
+    const status = workflow.status;
     if (status !== 'active') {
       throw new BadRequestError('Only active workflows can be paused', 'WORKFLOW_NOT_ACTIVE');
     }
@@ -141,7 +141,7 @@ export class WorkflowService {
     opts?: { contactIds?: string[] }
   ): Promise<any> {
     const workflow = await this.getWorkflow(organizationId, workflowId);
-    const status = workflow.status ?? workflow.status;
+    const status = workflow.status;
     if (status !== 'active') {
       throw new BadRequestError('Workflow must be active to trigger', 'WORKFLOW_NOT_ACTIVE');
     }

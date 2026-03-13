@@ -354,7 +354,7 @@ async function dispatchWebhookEvent(event: Stripe.Event) {
 
       // Check if the original payment had coverFees — use base amount for donation
       const originalPaymentRecord = originalDonationId
-        ? await paymentRepository.findByDonationId(originalDonationId)
+        ? await paymentRepository.findByDonationId(originalDonationId, organizationId)
         : null;
       const originalAmountCents = originalPaymentRecord?.metadata?.originalAmountCents as
         | number

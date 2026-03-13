@@ -2,7 +2,14 @@ import { matchingGiftRepository, MatchingGiftRepository } from './repository.js'
 import { cache } from '../../infrastructure/cache/redis.js';
 import { NotFoundError, badRequest } from '../../infrastructure/errors/index.js';
 import { db } from '../../infrastructure/database/kysely.js';
-import type { CreateMatchRequestDto, UpdateMatchStatusDto, RecordMatchReceivedDto, MatchRequestFiltersDto, CreateCompanyDto, UpdateCompanyDto } from './validation.js';
+import type {
+  CreateMatchRequestDto,
+  UpdateMatchStatusDto,
+  RecordMatchReceivedDto,
+  MatchRequestFiltersDto,
+  CreateCompanyDto,
+  UpdateCompanyDto,
+} from './validation.js';
 
 export class MatchingGiftService {
   constructor(private readonly repo: MatchingGiftRepository = matchingGiftRepository) {}
@@ -30,7 +37,8 @@ export class MatchingGiftService {
 
   async createMatchRequest(organizationId: string, data: CreateMatchRequestDto, userId: string) {
     // Validate donation exists
-    const donation = await db.selectFrom('donations')
+    const donation = await db
+      .selectFrom('donations')
       .select(['id', 'amount', 'contact_id'])
       .where('id', '=', data.donationId)
       .where('organization_id', '=', organizationId)
@@ -65,17 +73,23 @@ export class MatchingGiftService {
       created_by: userId,
     });
 
-    cache.delete(`mg:stats:${organizationId}`);
+    await cache.delete(`mg:stats:${organizationId}`);
     return request;
   }
 
-  async updateMatchRequestStatus(organizationId: string, requestId: string, data: UpdateMatchStatusDto, userId: string) {
+  async updateMatchRequestStatus(
+    organizationId: string,
+    requestId: string,
+    data: UpdateMatchStatusDto,
+    userId: string
+  ) {
     const request = await this.repo.getRequestById(organizationId, requestId);
     if (!request) throw new NotFoundError('Match request not found');
     const r = request as any;
 
     if (r.status === 'received') throw badRequest('Cannot update a received match request');
-    if (r.status === 'denied' && data.status !== 'submitted') throw badRequest('Denied requests can only be resubmitted');
+    if (r.status === 'denied' && data.status !== 'submitted')
+      throw badRequest('Denied requests can only be resubmitted');
 
     const update: Record<string, any> = { status: data.status, updated_by: userId };
     if (data.notes) update.notes = data.notes;
@@ -88,18 +102,24 @@ export class MatchingGiftService {
     }
 
     const result = await this.repo.updateRequest(requestId, update);
-    cache.delete(`mg:stats:${organizationId}`);
+    await cache.delete(`mg:stats:${organizationId}`);
     return result;
   }
 
-  async recordMatchReceived(organizationId: string, requestId: string, data: RecordMatchReceivedDto, userId: string) {
+  async recordMatchReceived(
+    organizationId: string,
+    requestId: string,
+    data: RecordMatchReceivedDto,
+    userId: string
+  ) {
     const request = await this.repo.getRequestById(organizationId, requestId);
     if (!request) throw new NotFoundError('Match request not found');
     const r = request as any;
     if (r.status === 'received') throw badRequest('Match already recorded as received');
 
     // Create a linked donation for the matched amount
-    const matchedDonation = await db.insertInto('donations')
+    const matchedDonation = await db
+      .insertInto('donations')
       .values({
         organization_id: organizationId,
         contact_id: r.contactId ?? r.contact_id,
@@ -123,32 +143,46 @@ export class MatchingGiftService {
       notes: data.notes || r.notes,
     });
 
-    cache.delete(`mg:stats:${organizationId}`);
+    await cache.delete(`mg:stats:${organizationId}`);
     return this.repo.getRequestById(organizationId, requestId);
   }
 
   async getStats(organizationId: string) {
     const cacheKey = `mg:stats:${organizationId}`;
-    return cache.getOrSet(cacheKey, async () => {
-      const raw = await this.repo.getStats(organizationId);
-      if (!raw) return { totalPending: 0, totalPendingAmount: 0, totalReceived: 0, totalReceivedAmount: 0, totalEstimatedAmount: 0, conversionRate: 0, topCompanies: [] };
-      const r = raw as any;
-      const received = Number(r.totalReceived ?? r.total_received ?? 0);
-      const totalProcessed = received + Number(r.totalPending ?? r.total_pending ?? 0);
-      return {
-        totalPending: r.totalPending ?? r.total_pending ?? 0,
-        totalPendingAmount: Number(r.totalPendingAmount ?? r.total_pending_amount ?? 0),
-        totalReceived: received,
-        totalReceivedAmount: Number(r.totalReceivedAmount ?? r.total_received_amount ?? 0),
-        totalEstimatedAmount: Number(r.totalEstimatedAmount ?? r.total_estimated_amount ?? 0),
-        conversionRate: totalProcessed > 0 ? Math.round((received / totalProcessed) * 10000) / 100 : 0,
-        topCompanies: (r.topCompanies ?? []).map((tc: any) => ({
-          companyName: tc.companyName ?? tc.company_name,
-          requestCount: tc.requestCount ?? tc.request_count,
-          totalReceived: Number(tc.totalReceived ?? tc.total_received ?? 0),
-        })),
-      };
-    }, 300);
+    return cache.getOrSet(
+      cacheKey,
+      async () => {
+        const raw = await this.repo.getStats(organizationId);
+        if (!raw)
+          return {
+            totalPending: 0,
+            totalPendingAmount: 0,
+            totalReceived: 0,
+            totalReceivedAmount: 0,
+            totalEstimatedAmount: 0,
+            conversionRate: 0,
+            topCompanies: [],
+          };
+        const r = raw as any;
+        const received = Number(r.totalReceived ?? r.total_received ?? 0);
+        const totalProcessed = received + Number(r.totalPending ?? r.total_pending ?? 0);
+        return {
+          totalPending: r.totalPending ?? r.total_pending ?? 0,
+          totalPendingAmount: Number(r.totalPendingAmount ?? r.total_pending_amount ?? 0),
+          totalReceived: received,
+          totalReceivedAmount: Number(r.totalReceivedAmount ?? r.total_received_amount ?? 0),
+          totalEstimatedAmount: Number(r.totalEstimatedAmount ?? r.total_estimated_amount ?? 0),
+          conversionRate:
+            totalProcessed > 0 ? Math.round((received / totalProcessed) * 10000) / 100 : 0,
+          topCompanies: (r.topCompanies ?? []).map((tc: any) => ({
+            companyName: tc.companyName ?? tc.company_name,
+            requestCount: tc.requestCount ?? tc.request_count,
+            totalReceived: Number(tc.totalReceived ?? tc.total_received ?? 0),
+          })),
+        };
+      },
+      300
+    );
   }
 
   // Admin company management
@@ -176,7 +210,8 @@ export class MatchingGiftService {
     if (data.annualMax !== undefined) update.annual_max = data.annualMax;
     if (data.eligibilityNotes !== undefined) update.eligibility_notes = data.eligibilityNotes;
     if (data.submissionUrl !== undefined) update.submission_url = data.submissionUrl;
-    if (data.verificationRequired !== undefined) update.verification_required = data.verificationRequired;
+    if (data.verificationRequired !== undefined)
+      update.verification_required = data.verificationRequired;
     if (data.isActive !== undefined) update.is_active = data.isActive;
     return this.repo.updateCompany(id, update);
   }

@@ -1,6 +1,11 @@
 import * as repo from './repository.js';
+import { cache } from '../../infrastructure/cache/redis.js';
 import { DEFAULT_LAYOUT, BUILT_IN_TEMPLATES } from './types.js';
 import type { WidgetInstance, DashboardLayout, DashboardTemplate } from './types.js';
+
+function layoutCacheKey(userId: string, organizationId: string) {
+  return `dashboard:layout:${userId}:${organizationId}`;
+}
 
 function rowToLayout(row: any): DashboardLayout {
   return {
@@ -59,6 +64,7 @@ export async function saveLayout(
   globalFilters: Record<string, unknown>
 ): Promise<DashboardLayout> {
   const row = await repo.upsertLayout(userId, organizationId, widgets, globalFilters);
+  await cache.delete(layoutCacheKey(userId, organizationId));
   return rowToLayout(row);
 }
 
@@ -67,6 +73,7 @@ export async function resetToDefault(
   organizationId: string
 ): Promise<DashboardLayout> {
   await repo.deleteLayout(userId, organizationId);
+  await cache.delete(layoutCacheKey(userId, organizationId));
   return {
     id: 'default',
     userId,
