@@ -192,6 +192,7 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
       // Retry also failed — if still 401, redirect to login
       if (retryResponse.status === 401) {
         redirectToLogin();
+        throw new ApiError('Session expired', 401, 'SESSION_EXPIRED');
       }
 
       let error;
@@ -212,6 +213,7 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
 
     // Refresh failed — redirect to login
     redirectToLogin();
+    throw new ApiError('Session expired', 401, 'SESSION_EXPIRED');
   }
 
   if (!response.ok) {
