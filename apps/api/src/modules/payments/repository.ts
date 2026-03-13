@@ -304,13 +304,13 @@ export const webhookEventRepository = {
     return !!row;
   },
 
-  async record(data: {
+  async recordIfNew(data: {
     stripeEventId: string;
     eventType: string;
     livemode: boolean;
     payload: Record<string, any>;
-  }): Promise<void> {
-    await db
+  }): Promise<boolean> {
+    const result = await db
       .insertInto('stripe_webhook_events')
       .values({
         stripe_event_id: data.stripeEventId,
@@ -319,7 +319,8 @@ export const webhookEventRepository = {
         payload: data.payload as any,
       })
       .onConflict((oc) => oc.column('stripe_event_id').doNothing())
-      .execute();
+      .executeTakeFirst();
+    return BigInt((result as any).numInsertedOrUpdatedRows ?? 0) > 0n;
   },
 
   async markFailed(stripeEventId: string, error: string): Promise<void> {

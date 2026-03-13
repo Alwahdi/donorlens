@@ -1,5 +1,10 @@
-import { apiClient, API_BASE_URL } from '../client.js';
-import type { Donation, CreateDonationInput, UpdateDonationInput, DonationListFilters } from '../types/donations.js';
+import { apiClient } from '../client.js';
+import type {
+  Donation,
+  CreateDonationInput,
+  UpdateDonationInput,
+  DonationListFilters,
+} from '../types/donations.js';
 
 const BASE = '/api/donations';
 
@@ -44,11 +49,7 @@ export const donationApi = {
   },
 
   async getReceipt(id: string): Promise<string> {
-    const response = await fetch(`${API_BASE_URL}${BASE}/${id}/receipt.pdf`, {
-      credentials: 'include',
-    });
-    if (!response.ok) throw new Error('Failed to download receipt');
-    const blob = await response.blob();
+    const blob = await apiClient.getBlob(`${BASE}/${id}/receipt.pdf`);
     return URL.createObjectURL(blob);
   },
 };

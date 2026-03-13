@@ -38,19 +38,17 @@ export async function handleStripeWebhook(request: FastifyRequest, reply: Fastif
     return reply.status(400).send({ error: 'Webhook signature verification failed' });
   }
 
-  // Idempotency check
-  const alreadyProcessed = await webhookEventRepository.isProcessed(event.id);
-  if (alreadyProcessed) {
-    return reply.status(200).send({ received: true, duplicate: true });
-  }
-
-  // Record before processing to prevent double-processing on retry
-  await webhookEventRepository.record({
+  // Atomic idempotency: INSERT ... ON CONFLICT DO NOTHING, then check if we won the race
+  const inserted = await webhookEventRepository.recordIfNew({
     stripeEventId: event.id,
     eventType: event.type,
     livemode: event.livemode,
     payload: event as unknown as Record<string, any>,
   });
+
+  if (!inserted) {
+    return reply.status(200).send({ received: true, duplicate: true });
+  }
 
   try {
     await dispatchWebhookEvent(event);

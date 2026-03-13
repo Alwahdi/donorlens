@@ -188,11 +188,21 @@ function StepIndicator({
 // ---------------------------------------------------------------------------
 // Step 1: Org Profile
 // ---------------------------------------------------------------------------
-function StepOrgProfile({ onNext }: { onNext: () => void }) {
+function StepOrgProfile({
+  onNext,
+  savedData,
+}: {
+  onNext: () => void;
+  savedData?: Record<string, any>;
+}) {
   const saveProfile = useSaveOrgProfile(onNext);
   const form = useForm({
     resolver: zodResolver(orgProfileSchema),
-    defaultValues: { name: '', website: '', phone: '' },
+    defaultValues: {
+      name: savedData?.name ?? '',
+      website: savedData?.website ?? '',
+      phone: savedData?.phone ?? '',
+    },
   });
 
   return (
@@ -336,7 +346,15 @@ function EINVerificationBadge({
 // ---------------------------------------------------------------------------
 // Step 2: Nonprofit Details
 // ---------------------------------------------------------------------------
-function StepNonprofitDetails({ onNext, onBack }: { onNext: () => void; onBack: () => void }) {
+function StepNonprofitDetails({
+  onNext,
+  onBack,
+  savedData,
+}: {
+  onNext: () => void;
+  onBack: () => void;
+  savedData?: Record<string, any>;
+}) {
   const saveDetails = useSaveNonprofitDetails(onNext);
   const { verify, result: einResult, isVerifying, reset: resetEIN } = useVerifyEIN();
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -344,15 +362,13 @@ function StepNonprofitDetails({ onNext, onBack }: { onNext: () => void; onBack: 
   const form = useForm({
     resolver: zodResolver(nonprofitSchema),
     defaultValues: {
-      einNumber: '',
-      nonprofitType: undefined,
-      missionStatement: '',
-      foundedYear: '',
-      annualBudgetRange: undefined,
+      einNumber: savedData?.einNumber ?? '',
+      nonprofitType: savedData?.nonprofitType ?? undefined,
+      missionStatement: savedData?.missionStatement ?? '',
+      foundedYear: savedData?.foundedYear ? String(savedData.foundedYear) : '',
+      annualBudgetRange: savedData?.annualBudgetRange ?? undefined,
     },
   });
-
-  const orgName = form.watch('name' as any) as string | undefined;
 
   function handleEINChange(value: string) {
     if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -369,7 +385,7 @@ function StepNonprofitDetails({ onNext, onBack }: { onNext: () => void; onBack: 
 
     if (digits.length === 9) {
       debounceRef.current = setTimeout(() => {
-        verify(digits, orgName);
+        verify(digits);
       }, 500);
     }
   }
@@ -536,15 +552,23 @@ function StepNonprofitDetails({ onNext, onBack }: { onNext: () => void; onBack: 
 // ---------------------------------------------------------------------------
 // Step 3: Address
 // ---------------------------------------------------------------------------
-function StepAddress({ onNext, onBack }: { onNext: () => void; onBack: () => void }) {
+function StepAddress({
+  onNext,
+  onBack,
+  savedData,
+}: {
+  onNext: () => void;
+  onBack: () => void;
+  savedData?: Record<string, any>;
+}) {
   const saveAddress = useSaveAddress(onNext);
   const [addressValue, setAddressValue] = useState<AddressInput>({
-    street1: '',
-    street2: undefined,
-    city: '',
-    state: '',
-    zip: '',
-    country: 'US',
+    street1: savedData?.addressLine1 ?? '',
+    street2: savedData?.addressLine2 ?? undefined,
+    city: savedData?.city ?? '',
+    state: savedData?.state ?? '',
+    zip: savedData?.postalCode ?? '',
+    country: savedData?.country ?? 'US',
   });
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
@@ -605,11 +629,25 @@ function StepAddress({ onNext, onBack }: { onNext: () => void; onBack: () => voi
 // ---------------------------------------------------------------------------
 // Step 4: Leadership
 // ---------------------------------------------------------------------------
-function StepLeadership({ onNext, onBack }: { onNext: () => void; onBack: () => void }) {
+function StepLeadership({
+  onNext,
+  onBack,
+  savedData,
+}: {
+  onNext: () => void;
+  onBack: () => void;
+  savedData?: Record<string, any>;
+}) {
   const saveLeadership = useSaveLeadership(onNext);
   const form = useForm({
     resolver: zodResolver(leadershipSchema),
-    defaultValues: { title: '', firstName: '', lastName: '', email: '', phone: '' },
+    defaultValues: {
+      title: savedData?.title ?? '',
+      firstName: savedData?.firstName ?? '',
+      lastName: savedData?.lastName ?? '',
+      email: savedData?.email ?? '',
+      phone: savedData?.phone ?? '',
+    },
   });
 
   return (
@@ -888,6 +926,8 @@ function StepReview({ onBack }: { onBack: () => void }) {
 // ---------------------------------------------------------------------------
 export function OrgOnboardingWizard() {
   const [currentStep, setCurrentStep] = useState(1);
+  const { data: status } = useOnboardingStatus();
+  const draftData = status?.draftData ?? {};
   const completedSteps = new Set(STEPS.slice(0, currentStep - 1).map((s) => s.id));
 
   const goNext = () => setCurrentStep((s) => Math.min(s + 1, STEPS.length));
@@ -906,10 +946,20 @@ export function OrgOnboardingWizard() {
             exit={{ opacity: 0, x: -20 }}
             transition={{ duration: 0.2, ease: 'easeInOut' }}
           >
-            {currentStep === 1 && <StepOrgProfile onNext={goNext} />}
-            {currentStep === 2 && <StepNonprofitDetails onNext={goNext} onBack={goBack} />}
-            {currentStep === 3 && <StepAddress onNext={goNext} onBack={goBack} />}
-            {currentStep === 4 && <StepLeadership onNext={goNext} onBack={goBack} />}
+            {currentStep === 1 && <StepOrgProfile onNext={goNext} savedData={draftData.profile} />}
+            {currentStep === 2 && (
+              <StepNonprofitDetails
+                onNext={goNext}
+                onBack={goBack}
+                savedData={draftData.nonprofit}
+              />
+            )}
+            {currentStep === 3 && (
+              <StepAddress onNext={goNext} onBack={goBack} savedData={draftData.address} />
+            )}
+            {currentStep === 4 && (
+              <StepLeadership onNext={goNext} onBack={goBack} savedData={draftData.leadership} />
+            )}
             {currentStep === 5 && <StepReview onBack={goBack} />}
           </motion.div>
         </AnimatePresence>

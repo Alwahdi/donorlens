@@ -1,4 +1,4 @@
-import { apiClient, API_BASE_URL } from '../client';
+import { apiClient } from '../client';
 import type {
   PaymentRecord,
   StripeConnectAccount,
@@ -81,15 +81,9 @@ export const paymentApi = {
   setDefaultPaymentMethod: (id: string, contactId: string): Promise<void> =>
     apiClient.patch(`/api/payment-methods/${id}/set-default`, { contactId }),
 
-  // PDF receipt download — creates a temporary blob URL, triggers download, then revokes
   downloadReceipt: async (donationId: string): Promise<string> => {
-    const response = await fetch(`${API_BASE_URL}/api/donations/${donationId}/receipt.pdf`, {
-      credentials: 'include',
-    });
-    if (!response.ok) throw new Error('Failed to download receipt');
-    const blob = await response.blob();
+    const blob = await apiClient.getBlob(`/api/donations/${donationId}/receipt.pdf`);
     const url = URL.createObjectURL(blob);
-    // Schedule revocation to prevent memory leak; give browser time to start download
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
     return url;
   },

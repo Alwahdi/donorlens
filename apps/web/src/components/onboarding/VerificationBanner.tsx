@@ -89,7 +89,24 @@ const BANNER_CONFIGS: Record<VerificationStatus, BannerConfig> = {
 };
 
 export function VerificationBanner({ status, rejectionReason }: VerificationBannerProps) {
-  const [dismissed, setDismissed] = useState(false);
+  const storageKey = `dl:banner-dismissed:${status}`;
+  const [dismissed, setDismissed] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    const stored = localStorage.getItem(storageKey);
+    if (!stored) return false;
+    // Expire after 24 hours
+    const ts = parseInt(stored, 10);
+    if (Date.now() - ts > 24 * 60 * 60 * 1000) {
+      localStorage.removeItem(storageKey);
+      return false;
+    }
+    return true;
+  });
+
+  const handleDismiss = () => {
+    setDismissed(true);
+    localStorage.setItem(storageKey, String(Date.now()));
+  };
 
   // Don't render if verified (or already dismissed)
   if (status === 'verified' || dismissed) return null;
@@ -129,7 +146,7 @@ export function VerificationBanner({ status, rejectionReason }: VerificationBann
           )}
           {config.dismissible && (
             <button
-              onClick={() => setDismissed(true)}
+              onClick={handleDismiss}
               className="h-6 w-6 flex items-center justify-center rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
               aria-label="Dismiss"
             >

@@ -151,6 +151,7 @@ export function useGlobalShortcuts(onShowHelp: () => void) {
 
   useEffect(() => {
     let awaitingSecondKey = false;
+    let sequenceTimer: ReturnType<typeof setTimeout> | null = null;
 
     const handleKeyDownWithSequence = (e: KeyboardEvent) => {
       if (isInputFocused()) {
@@ -160,6 +161,10 @@ export function useGlobalShortcuts(onShowHelp: () => void) {
 
       if (awaitingSecondKey) {
         awaitingSecondKey = false;
+        if (sequenceTimer) {
+          clearTimeout(sequenceTimer);
+          sequenceTimer = null;
+        }
         switch (e.key.toLowerCase()) {
           case 'd':
             e.preventDefault();
@@ -191,9 +196,9 @@ export function useGlobalShortcuts(onShowHelp: () => void) {
 
       if (e.key === 'g' && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
         awaitingSecondKey = true;
-        // Auto-reset if no second key arrives
-        setTimeout(() => {
+        sequenceTimer = setTimeout(() => {
           awaitingSecondKey = false;
+          sequenceTimer = null;
         }, 1000);
         return;
       }
@@ -202,6 +207,9 @@ export function useGlobalShortcuts(onShowHelp: () => void) {
     };
 
     document.addEventListener('keydown', handleKeyDownWithSequence);
-    return () => document.removeEventListener('keydown', handleKeyDownWithSequence);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDownWithSequence);
+      if (sequenceTimer) clearTimeout(sequenceTimer);
+    };
   }, [handleKeyDown, router]);
 }

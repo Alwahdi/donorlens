@@ -10,6 +10,7 @@ import type { CreateDonationDto, UpdateDonationDto, DonationFiltersDto } from '.
 import type { PaginationResult } from '../../infrastructure/database/base-repository.js';
 import type { Donation, InsertDonation } from '@dl/shared/types';
 import { randomUUID } from 'crypto';
+import { logger } from '../../infrastructure/observability/index.js';
 
 interface DonationWithRelations extends Donation {
   first_name: string | null;
@@ -35,7 +36,7 @@ export class DonationService {
     organizationId: string,
     filters: DonationFiltersDto
   ): Promise<PaginationResult<any>> {
-    const cacheKey = `donations:list:${organizationId}:${JSON.stringify(filters)}`;
+    const cacheKey = `donations:list:${organizationId}:${JSON.stringify(filters, Object.keys(filters).sort())}`;
 
     return cache.getOrSet(
       cacheKey,
@@ -246,7 +247,7 @@ export class DonationService {
         userId,
         data: donation,
       })
-      .catch(() => {});
+      .catch((err) => logger.warn({ err }, 'Event publish failed'));
 
     await this.invalidateListCache(organizationId);
     await cache.deletePattern(`campaigns:*:${organizationId}:*`);
@@ -281,7 +282,7 @@ export class DonationService {
         after: updated,
         changes: data,
       })
-      .catch(() => {});
+      .catch((err) => logger.warn({ err }, 'Event publish failed'));
 
     await this.invalidateListCache(organizationId);
     await cache.deletePattern(`campaigns:*:${organizationId}:*`);
@@ -308,7 +309,7 @@ export class DonationService {
         userId,
         data: existing,
       })
-      .catch(() => {});
+      .catch((err) => logger.warn({ err }, 'Event publish failed'));
 
     await this.invalidateListCache(organizationId);
     await cache.deletePattern(`campaigns:*:${organizationId}:*`);

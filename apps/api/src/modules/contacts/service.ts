@@ -17,7 +17,7 @@ export class ContactService {
     organizationId: string,
     filters: ContactFiltersDto
   ): Promise<PaginationResult<any>> {
-    const cacheKey = `contacts:list:${organizationId}:${JSON.stringify(filters)}`;
+    const cacheKey = `contacts:list:${organizationId}:${JSON.stringify(filters, Object.keys(filters).sort())}`;
 
     return cache.getOrSet(
       cacheKey,

@@ -31,7 +31,7 @@ export class CampaignService {
     organizationId: string,
     filters: CampaignFiltersDto
   ): Promise<PaginationResult<any>> {
-    const cacheKey = `campaigns:list:${organizationId}:${JSON.stringify(filters)}`;
+    const cacheKey = `campaigns:list:${organizationId}:${JSON.stringify(filters, Object.keys(filters).sort())}`;
 
     return cache.getOrSet(
       cacheKey,
