@@ -55,14 +55,12 @@ export function useDonations() {
     queryKey: donationKeys.list({}),
     queryFn: async () => {
       const res = await donationApi.list({ limit: 100 });
-      const items = Array.isArray(res) ? res : (res as any).data ?? [];
-      return items.map(enrich);
+      return res.map(enrich);
     },
   });
 
   const createMutation = useMutation({
-    mutationFn: (data: CreateDonationValues) =>
-      donationApi.create(data as CreateDonationInput),
+    mutationFn: (data: CreateDonationValues) => donationApi.create(data as CreateDonationInput),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: donationKeys.all });
       queryClient.invalidateQueries({ queryKey: ['campaigns'] });
@@ -112,8 +110,7 @@ export function useDonationsByContact(contactId: string | undefined) {
     queryKey: donationKeys.byContact(contactId!),
     queryFn: async () => {
       const res = await donationApi.list({ contactId: contactId!, limit: 100 });
-      const items = Array.isArray(res) ? res : (res as any).data ?? [];
-      return items.map(enrich);
+      return res.map(enrich);
     },
     enabled: !!contactId,
   });
@@ -124,8 +121,7 @@ export function useDonationsByCampaign(campaignId: string | undefined) {
     queryKey: donationKeys.byCampaign(campaignId!),
     queryFn: async () => {
       const res = await donationApi.list({ campaignId: campaignId!, limit: 100 });
-      const items = Array.isArray(res) ? res : (res as any).data ?? [];
-      return items.map(enrich);
+      return res.map(enrich);
     },
     enabled: !!campaignId,
   });
@@ -136,8 +132,7 @@ export function useRecurringDonations() {
     queryKey: donationKeys.recurring(),
     queryFn: async () => {
       const res = await donationApi.list({ isRecurring: true, limit: 100 });
-      const items = Array.isArray(res) ? res : (res as any).data ?? [];
-      return items.map(enrich);
+      return res.map(enrich);
     },
   });
 }
@@ -146,8 +141,7 @@ export function useCancelRecurringDonation() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (subscriptionId: string) =>
-      paymentApi.cancelRecurringDonation(subscriptionId),
+    mutationFn: (subscriptionId: string) => paymentApi.cancelRecurringDonation(subscriptionId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: donationKeys.all });
       toast.success('Recurring donation cancelled');

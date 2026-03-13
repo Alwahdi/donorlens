@@ -182,7 +182,13 @@ function CampaignCard({
       variants={itemVariants}
       className="group flex flex-col rounded-lg border border-border/60 bg-card transition-colors hover:border-border hover:shadow-sm"
     >
-      <div className="flex-1 cursor-pointer p-5 space-y-3" onClick={onView}>
+      <div
+        role="button"
+        tabIndex={0}
+        className="flex-1 cursor-pointer p-5 space-y-3"
+        onClick={onView}
+        onKeyDown={(e) => e.key === 'Enter' && onView()}
+      >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <h3 className="text-[14px] font-semibold text-foreground truncate">{campaign.name}</h3>

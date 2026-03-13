@@ -83,12 +83,6 @@ export function EmailPreview({
     return `<div style="display:flex;align-items:center;justify-content:center;min-height:200px;color:${fgMuted};font-size:13px">No content to preview</div>`;
   }, [isDark]);
 
-  // Initial srcDoc for the first render only
-  const initialSrcDoc = useMemo(() => {
-    return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>${styles}</style></head><body>${sanitizedHtml || emptyMsg}</body></html>`;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   // Sanitize HTML to prevent XSS in email previews
   const sanitizedHtml = useMemo(() => {
     if (!html) return '';

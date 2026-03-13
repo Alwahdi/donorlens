@@ -13,6 +13,15 @@ interface TourSpotlightProps {
 export function TourSpotlight({ target, active, onRectChange, onClick }: TourSpotlightProps) {
   const [rect, setRect] = useState<DOMRect | null>(null);
 
+  useEffect(() => {
+    if (!active) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClick();
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [active, onClick]);
+
   const updateRect = useCallback(() => {
     const el = document.querySelector(target);
     if (el) {

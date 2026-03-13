@@ -1,6 +1,12 @@
 import { db, withTransaction } from '../../infrastructure/database/kysely.js';
 import { importJobRepository, mappingTemplateRepository } from './repository.js';
-import { fieldMaps, autoDetectMapping, detectEntityTypeFromHeaders, isCustomFieldTarget, isDirectColumn } from './field-maps.js';
+import {
+  fieldMaps,
+  autoDetectMapping,
+  detectEntityTypeFromHeaders,
+  isCustomFieldTarget,
+  isDirectColumn,
+} from './field-maps.js';
 import { filterCoreHeaders, summarizeClassification } from './column-classifier.js';
 import { parseCsv } from './parsers/csv-parser.js';
 import { parseXlsx } from './parsers/xlsx-parser.js';
@@ -13,6 +19,7 @@ import { getPresetMapping } from './platform-presets.js';
 import { aiDetectMapping, aiDetectEntityType } from './ai-mapper.js';
 import { cache } from '../../infrastructure/cache/redis.js';
 import { queues } from '../../infrastructure/jobs/queues.js';
+import { env } from '../../infrastructure/env.js';
 import { emitToOrg } from '../../infrastructure/socket.js';
 import type {
   EntityType,
@@ -39,7 +46,7 @@ const MAX_ROWS = 50_000;
 const BATCH_SIZE = 500;
 const PREVIEW_ROWS = 50;
 const IMPORT_STORE_TTL = 1800; // 30min in seconds
-const BACKGROUND_THRESHOLD = 1000; // rows above this threshold run in background
+const BACKGROUND_THRESHOLD = 5000; // rows above this threshold run in background
 
 interface StoredJob {
   rows: Record<string, string>[];
@@ -70,7 +77,12 @@ export class ImportExportService {
     fileName: string,
     buffer: Buffer,
     presetId?: string
-  ): Promise<ImportPreview & { detectedType?: EntityTypeDetection; columnClassification?: ColumnClassificationSummary }> {
+  ): Promise<
+    ImportPreview & {
+      detectedType?: EntityTypeDetection;
+      columnClassification?: ColumnClassificationSummary;
+    }
+  > {
     if (buffer.length > MAX_FILE_SIZE) {
       throw new BadRequestError('File exceeds 10MB limit', 'FILE_TOO_LARGE');
     }
@@ -90,20 +102,26 @@ export class ImportExportService {
       throw new BadRequestError('File is empty', 'EMPTY_FILE');
     }
     if (parsed.rows.length > MAX_ROWS) {
-      throw new BadRequestError(`File exceeds ${MAX_ROWS.toLocaleString()} row limit`, 'TOO_MANY_ROWS');
+      throw new BadRequestError(
+        `File exceeds ${MAX_ROWS.toLocaleString()} row limit`,
+        'TOO_MANY_ROWS'
+      );
     }
 
     // Step 1: Classify columns — filter noise before detection/mapping
     const classification = summarizeClassification(parsed.headers);
     const { coreHeaders } = filterCoreHeaders(parsed.headers);
 
-    logger.info({
-      fileName,
-      totalHeaders: parsed.headers.length,
-      coreHeaders: coreHeaders.length,
-      skippedHeaders: classification.skipped,
-      breakdown: classification.breakdown,
-    }, 'Column classification complete');
+    logger.info(
+      {
+        fileName,
+        totalHeaders: parsed.headers.length,
+        coreHeaders: coreHeaders.length,
+        skippedHeaders: classification.skipped,
+        breakdown: classification.breakdown,
+      },
+      'Column classification complete'
+    );
 
     // Step 2: Auto-detect entity type if not provided (using core headers only)
     let detectedType: EntityTypeDetection | undefined;
@@ -211,14 +229,20 @@ export class ImportExportService {
     columnMapping: Record<string, string>,
     duplicateStrategy: DuplicateStrategy,
     entityTypeOverride?: EntityType
-  ): Promise<{ validRows: number; invalidRows: number; preview: PreviewRow[]; errors: ValidationError[]; availableFields?: ImportFieldDef[] }> {
+  ): Promise<{
+    validRows: number;
+    invalidRows: number;
+    preview: PreviewRow[];
+    errors: ValidationError[];
+    availableFields?: ImportFieldDef[];
+  }> {
     const job = await importJobRepository.findById(orgId, jobId);
     if (!job) throw new NotFoundError('Import job not found', 'IMPORT_JOB_NOT_FOUND');
 
     const stored = await getJobData(jobId);
     if (!stored) throw new BadRequestError('File data expired. Please re-upload.', 'DATA_EXPIRED');
 
-    const entityType = entityTypeOverride || job.entityType as EntityType;
+    const entityType = entityTypeOverride || (job.entityType as EntityType);
     const entityTypeChanged = entityTypeOverride && entityTypeOverride !== job.entityType;
 
     let finalMapping = columnMapping;
@@ -252,28 +276,42 @@ export class ImportExportService {
     };
   }
 
-  async executeImport(orgId: string, jobId: string, userId: string): Promise<ImportResult & { background?: boolean }> {
+  async executeImport(
+    orgId: string,
+    jobId: string,
+    userId: string
+  ): Promise<ImportResult & { background?: boolean }> {
     const job = await importJobRepository.findById(orgId, jobId);
     if (!job) throw new NotFoundError('Import job not found', 'IMPORT_JOB_NOT_FOUND');
     if (job.status !== 'ready' && job.status !== 'pending') {
-      throw new BadRequestError('Import job is not in a valid state for execution', 'INVALID_JOB_STATE');
+      throw new BadRequestError(
+        'Import job is not in a valid state for execution',
+        'INVALID_JOB_STATE'
+      );
     }
 
     const hasActive = await importJobRepository.hasActiveImport(orgId);
     if (hasActive) {
-      throw new BadRequestError('Another import is already in progress. Please wait for it to complete.', 'IMPORT_IN_PROGRESS');
+      throw new BadRequestError(
+        'Another import is already in progress. Please wait for it to complete.',
+        'IMPORT_IN_PROGRESS'
+      );
     }
 
     const stored = await getJobData(jobId);
     if (!stored) throw new BadRequestError('File data expired. Please re-upload.', 'DATA_EXPIRED');
 
-    // Large imports run in background via Bull queue
-    if (stored.rows.length > BACKGROUND_THRESHOLD) {
+    // Large imports run in background via Bull queue (only if Redis is available)
+    if (stored.rows.length > BACKGROUND_THRESHOLD && env.REDIS_URL) {
       await importJobRepository.updateStatus(jobId, 'processing');
-      await queues.reports.add('run-import', { orgId, jobId, userId }, {
-        attempts: 1,
-        removeOnComplete: true,
-      });
+      await queues.reports.add(
+        'run-import',
+        { orgId, jobId, userId },
+        {
+          attempts: 1,
+          removeOnComplete: true,
+        }
+      );
       return {
         jobId,
         status: 'processing',
@@ -291,10 +329,16 @@ export class ImportExportService {
     return this.runImport(orgId, jobId, userId, stored);
   }
 
-  async runImport(orgId: string, jobId: string, userId: string, stored?: StoredJob | null): Promise<ImportResult> {
+  async runImport(
+    orgId: string,
+    jobId: string,
+    userId: string,
+    stored?: StoredJob | null
+  ): Promise<ImportResult> {
     if (!stored) {
       stored = await getJobData(jobId);
-      if (!stored) throw new BadRequestError('File data expired. Please re-upload.', 'DATA_EXPIRED');
+      if (!stored)
+        throw new BadRequestError('File data expired. Please re-upload.', 'DATA_EXPIRED');
     }
 
     const job = await importJobRepository.findById(orgId, jobId);
@@ -344,7 +388,10 @@ export class ImportExportService {
         const progress = Math.round((batchNum / totalBatches) * 100);
 
         await importJobRepository.updateProgress(jobId, progress, processedRows, {
-          importedRows, skippedRows, updatedRows, errorRows,
+          importedRows,
+          skippedRows,
+          updatedRows,
+          errorRows,
         });
 
         // Emit real-time progress via Socket.IO
@@ -360,7 +407,7 @@ export class ImportExportService {
         } satisfies Omit<ImportProgress, 'status'>);
       }
 
-      const finalStatus = errorRows === 0 ? 'completed' : (importedRows > 0 ? 'completed' : 'failed');
+      const finalStatus = errorRows === 0 ? 'completed' : importedRows > 0 ? 'completed' : 'failed';
       await importJobRepository.updateStatus(
         jobId,
         finalStatus,
@@ -372,7 +419,12 @@ export class ImportExportService {
 
       // Emit completion event
       emitToOrg(orgId, 'import:complete', {
-        jobId, status: finalStatus, importedRows, skippedRows, updatedRows, errorRows,
+        jobId,
+        status: finalStatus,
+        importedRows,
+        skippedRows,
+        updatedRows,
+        errorRows,
       });
 
       return {
@@ -430,7 +482,10 @@ export class ImportExportService {
     return { deletedCount };
   }
 
-  async getErrorReport(orgId: string, jobId: string): Promise<{ buffer: Buffer; fileName: string }> {
+  async getErrorReport(
+    orgId: string,
+    jobId: string
+  ): Promise<{ buffer: Buffer; fileName: string }> {
     const job = await importJobRepository.findById(orgId, jobId);
     if (!job) throw new NotFoundError('Import job not found', 'IMPORT_JOB_NOT_FOUND');
 
@@ -452,10 +507,14 @@ export class ImportExportService {
 
   private getTableName(entityType: EntityType): string {
     switch (entityType) {
-      case 'contacts': return 'contacts';
-      case 'donations': return 'donations';
-      case 'campaigns': return 'campaigns';
-      case 'events': return 'events';
+      case 'contacts':
+        return 'contacts';
+      case 'donations':
+        return 'donations';
+      case 'campaigns':
+        return 'campaigns';
+      case 'events':
+        return 'events';
     }
   }
 
@@ -525,13 +584,21 @@ export class ImportExportService {
     mapping: Record<string, string>,
     entityType: EntityType,
     _offset: number
-  ): { validRows: number; invalidRows: number; previewRows: PreviewRow[]; errors: ValidationError[] } {
+  ): {
+    validRows: number;
+    invalidRows: number;
+    previewRows: PreviewRow[];
+    errors: ValidationError[];
+  } {
     const fields = fieldMaps[entityType];
     const realFields = fields.filter((f) => !f.virtual);
     const fieldMap = new Map(fields.map((f) => [f.key, f]));
 
     const mappedTargets = new Set(Object.values(mapping));
-    const needsNameSplit = mappedTargets.has('fullName') && !mappedTargets.has('firstName') && !mappedTargets.has('lastName');
+    const needsNameSplit =
+      mappedTargets.has('fullName') &&
+      !mappedTargets.has('firstName') &&
+      !mappedTargets.has('lastName');
 
     // For contacts: require at least one identifying field (email OR firstName+lastName)
     const isContactImport = entityType === 'contacts';
@@ -569,9 +636,15 @@ export class ImportExportService {
       // Flexible validation for contacts: need email OR name
       if (isContactImport) {
         const hasEmail = mapped.email && mapped.email !== '';
-        const hasName = (mapped.firstName && mapped.firstName !== '') || (mapped.lastName && mapped.lastName !== '');
+        const hasName =
+          (mapped.firstName && mapped.firstName !== '') ||
+          (mapped.lastName && mapped.lastName !== '');
         if (!hasEmail && !hasName) {
-          rowErrors.push({ row: i + 1, field: 'email', message: 'Contact needs at least an email or a name' });
+          rowErrors.push({
+            row: i + 1,
+            field: 'email',
+            message: 'Contact needs at least an email or a name',
+          });
         }
       } else {
         for (const req of requiredFields) {
@@ -586,7 +659,12 @@ export class ImportExportService {
         if (!val || val === '') continue;
 
         if (field.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) {
-          rowErrors.push({ row: i + 1, field: field.key, message: 'Invalid email format', value: val });
+          rowErrors.push({
+            row: i + 1,
+            field: field.key,
+            message: 'Invalid email format',
+            value: val,
+          });
         }
         if (field.type === 'number' && isNaN(Number(val))) {
           rowErrors.push({ row: i + 1, field: field.key, message: 'Must be a number', value: val });
@@ -597,7 +675,11 @@ export class ImportExportService {
             rowErrors.push({ row: i + 1, field: field.key, message: 'Invalid date', value: val });
           }
         }
-        if (field.type === 'enum' && field.enumValues && !field.enumValues.includes(val.toLowerCase())) {
+        if (
+          field.type === 'enum' &&
+          field.enumValues &&
+          !field.enumValues.includes(val.toLowerCase())
+        ) {
           rowErrors.push({
             row: i + 1,
             field: field.key,
@@ -637,7 +719,10 @@ export class ImportExportService {
     const realFields = fields.filter((f) => !f.virtual);
     const fieldMap = new Map(fields.map((f) => [f.key, f]));
     const mappedTargets = new Set(Object.values(mapping));
-    const needsNameSplit = mappedTargets.has('fullName') && !mappedTargets.has('firstName') && !mappedTargets.has('lastName');
+    const needsNameSplit =
+      mappedTargets.has('fullName') &&
+      !mappedTargets.has('firstName') &&
+      !mappedTargets.has('lastName');
     const isContactImport = entityType === 'contacts';
     const requiredFields = realFields.filter((f) => f.required);
     const validMapped: Record<string, any>[] = [];
@@ -678,7 +763,9 @@ export class ImportExportService {
       // Flexible validation: contacts need email OR name
       if (isContactImport) {
         const hasEmail = mapped.email && mapped.email !== '';
-        const hasName = (mapped.firstName && mapped.firstName !== '') || (mapped.lastName && mapped.lastName !== '');
+        const hasName =
+          (mapped.firstName && mapped.firstName !== '') ||
+          (mapped.lastName && mapped.lastName !== '');
         if (hasEmail || hasName) validMapped.push(mapped);
       } else {
         const hasRequired = requiredFields.every((f) => mapped[f.key] && mapped[f.key] !== '');
@@ -773,9 +860,10 @@ export class ImportExportService {
     if (existing) {
       if (strategy === 'skip') return { action: 'skipped' };
       if (strategy === 'update') {
-        const existingCustom = typeof existing.customFields === 'string'
-          ? JSON.parse(existing.customFields)
-          : (existing.customFields ?? existing.custom_fields ?? {});
+        const existingCustom =
+          typeof existing.customFields === 'string'
+            ? JSON.parse(existing.customFields)
+            : (existing.customFields ?? existing.custom_fields ?? {});
         const mergedCustom = { ...existingCustom, ...(row._customFields || {}) };
 
         await trx
@@ -802,28 +890,37 @@ export class ImportExportService {
       }
     }
 
-    const tags = row.tags ? row.tags.split(',').map((t: string) => t.trim()).filter(Boolean) : [];
+    const tags = row.tags
+      ? row.tags
+          .split(',')
+          .map((t: string) => t.trim())
+          .filter(Boolean)
+      : [];
     const customFields = row._customFields || {};
 
-    const inserted = await trx.insertInto('contacts').values({
-      organization_id: orgId,
-      first_name: row.firstName || null,
-      last_name: row.lastName || null,
-      email: row.email || null,
-      phone: row.phone || null,
-      address_line1: row.addressLine1 || null,
-      address_line2: row.addressLine2 || null,
-      city: row.city || null,
-      state: row.state || null,
-      postal_code: row.postalCode || null,
-      country: row.country || null,
-      donor_status: row.donorStatus || 'prospect',
-      notes: row.notes || null,
-      tags,
-      custom_fields: JSON.stringify(customFields),
-      created_by: userId,
-      updated_by: userId,
-    }).returning('id').executeTakeFirst();
+    const inserted = await trx
+      .insertInto('contacts')
+      .values({
+        organization_id: orgId,
+        first_name: row.firstName || null,
+        last_name: row.lastName || null,
+        email: row.email || null,
+        phone: row.phone || null,
+        address_line1: row.addressLine1 || null,
+        address_line2: row.addressLine2 || null,
+        city: row.city || null,
+        state: row.state || null,
+        postal_code: row.postalCode || null,
+        country: row.country || null,
+        donor_status: row.donorStatus || 'prospect',
+        notes: row.notes || null,
+        tags,
+        custom_fields: JSON.stringify(customFields),
+        created_by: userId,
+        updated_by: userId,
+      })
+      .returning('id')
+      .executeTakeFirst();
 
     return { action: 'imported', id: inserted?.id };
   }
@@ -902,18 +999,22 @@ export class ImportExportService {
       }
     }
 
-    const inserted = await trx.insertInto('donations').values({
-      organization_id: orgId,
-      contact_id: contactId,
-      campaign_id: campaignId,
-      amount,
-      currency: row.currency || 'USD',
-      donation_date: donationDate,
-      payment_method: row.paymentMethod || null,
-      notes: row.notes || null,
-      is_recurring: ['true', 'yes'].includes((row.isRecurring || '').toLowerCase()),
-      created_by: userId,
-    }).returning('id').executeTakeFirst();
+    const inserted = await trx
+      .insertInto('donations')
+      .values({
+        organization_id: orgId,
+        contact_id: contactId,
+        campaign_id: campaignId,
+        amount,
+        currency: row.currency || 'USD',
+        donation_date: donationDate,
+        payment_method: row.paymentMethod || null,
+        notes: row.notes || null,
+        is_recurring: ['true', 'yes'].includes((row.isRecurring || '').toLowerCase()),
+        created_by: userId,
+      })
+      .returning('id')
+      .executeTakeFirst();
 
     return { action: 'imported', id: inserted?.id };
   }
@@ -956,18 +1057,22 @@ export class ImportExportService {
       }
     }
 
-    const inserted = await trx.insertInto('campaigns').values({
-      organization_id: orgId,
-      name: row.name,
-      description: row.description || null,
-      type: row.type || 'fundraising',
-      goal_amount: row.goalAmount ? Number(row.goalAmount) : null,
-      start_date: row.startDate ? new Date(row.startDate) : null,
-      end_date: row.endDate ? new Date(row.endDate) : null,
-      status: row.status || 'draft',
-      created_by: userId,
-      updated_by: userId,
-    }).returning('id').executeTakeFirst();
+    const inserted = await trx
+      .insertInto('campaigns')
+      .values({
+        organization_id: orgId,
+        name: row.name,
+        description: row.description || null,
+        type: row.type || 'fundraising',
+        goal_amount: row.goalAmount ? Number(row.goalAmount) : null,
+        start_date: row.startDate ? new Date(row.startDate) : null,
+        end_date: row.endDate ? new Date(row.endDate) : null,
+        status: row.status || 'draft',
+        created_by: userId,
+        updated_by: userId,
+      })
+      .returning('id')
+      .executeTakeFirst();
 
     return { action: 'imported', id: inserted?.id };
   }
@@ -1017,30 +1122,36 @@ export class ImportExportService {
       }
     }
 
-    const slug = (row.name || 'event')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/(^-|-$)/g, '')
-      + '-' + Date.now();
+    const slug =
+      (row.name || 'event')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)/g, '') +
+      '-' +
+      Date.now();
 
-    const inserted = await trx.insertInto('events').values({
-      organization_id: orgId,
-      name: row.name,
-      slug,
-      description: row.description || null,
-      type: row.type || 'other',
-      status: 'draft',
-      venue_name: row.venueName || null,
-      venue_address: row.venueAddress || null,
-      is_virtual: ['true', 'yes'].includes((row.isVirtual || '').toLowerCase()),
-      virtual_url: row.virtualUrl || null,
-      start_date: row.startDate ? new Date(row.startDate) : new Date(),
-      end_date: row.endDate ? new Date(row.endDate) : null,
-      capacity: row.capacity ? Number(row.capacity) : null,
-      registration_required: false,
-      created_by: userId,
-      updated_by: userId,
-    }).returning('id').executeTakeFirst();
+    const inserted = await trx
+      .insertInto('events')
+      .values({
+        organization_id: orgId,
+        name: row.name,
+        slug,
+        description: row.description || null,
+        type: row.type || 'other',
+        status: 'draft',
+        venue_name: row.venueName || null,
+        venue_address: row.venueAddress || null,
+        is_virtual: ['true', 'yes'].includes((row.isVirtual || '').toLowerCase()),
+        virtual_url: row.virtualUrl || null,
+        start_date: row.startDate ? new Date(row.startDate) : new Date(),
+        end_date: row.endDate ? new Date(row.endDate) : null,
+        capacity: row.capacity ? Number(row.capacity) : null,
+        registration_required: false,
+        created_by: userId,
+        updated_by: userId,
+      })
+      .returning('id')
+      .executeTakeFirst();
 
     return { action: 'imported', id: inserted?.id };
   }
@@ -1082,7 +1193,12 @@ export class ImportExportService {
   async createMappingTemplate(
     orgId: string,
     userId: string,
-    data: { name: string; entityType: string; columnMapping: Record<string, string>; sourcePlatform?: string }
+    data: {
+      name: string;
+      entityType: string;
+      columnMapping: Record<string, string>;
+      sourcePlatform?: string;
+    }
   ): Promise<MappingTemplate> {
     return mappingTemplateRepository.create({
       organizationId: orgId,
@@ -1176,10 +1292,7 @@ export class ImportExportService {
         };
       }
       case 'donations': {
-        let dQuery = db
-          .selectFrom('donations')
-          .selectAll()
-          .where('organization_id', '=', orgId);
+        let dQuery = db.selectFrom('donations').selectAll().where('organization_id', '=', orgId);
         if (from) dQuery = dQuery.where('donation_date' as any, '>=', from);
         if (to) dQuery = dQuery.where('donation_date' as any, '<=', to);
         if (status) dQuery = dQuery.where('payment_method', '=', status);

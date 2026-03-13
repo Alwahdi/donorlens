@@ -5,27 +5,66 @@ import { toast } from 'sonner';
 import { Card, CardContent } from '@dl/ui/components/ui/card';
 import { Button } from '@dl/ui/components/ui/button';
 import { Badge } from '@dl/ui/components/ui/badge';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@dl/ui/components/ui/select';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@dl/ui/components/ui/select';
 import { Label } from '@dl/ui/components/ui/label';
 import {
-  Upload, FileSpreadsheet, Sparkles, FileStack, ArrowRight,
-  CheckCircle2, XCircle, AlertTriangle, MinusCircle, Info, ShieldAlert,
-  RefreshCw, ChevronDown, ChevronUp, Users, DollarSign, Megaphone,
-  CalendarDays, X, Wand2,
+  Upload,
+  FileSpreadsheet,
+  Sparkles,
+  FileStack,
+  ArrowRight,
+  CheckCircle2,
+  XCircle,
+  AlertTriangle,
+  MinusCircle,
+  Info,
+  ShieldAlert,
+  RefreshCw,
+  ChevronDown,
+  ChevronUp,
+  Users,
+  DollarSign,
+  Megaphone,
+  CalendarDays,
+  X,
+  Wand2,
 } from 'lucide-react';
 import { AgentDots } from '@/components/ui/agent-loader';
-import { useImportExportMutations, useImportPresetsQuery } from '@dl/api';
+import { useImportExportMutations, useImportPresetsQuery, useImportProgressQuery } from '@dl/api';
 import type {
-  ImportEntityType, DuplicateStrategy, ImportFieldDef, ImportResult,
-  PreviewRow, MappingConfidence, DataQualitySuggestion, SmartImportPreview,
+  ImportEntityType,
+  DuplicateStrategy,
+  ImportFieldDef,
+  ImportResult,
+  PreviewRow,
+  MappingConfidence,
+  DataQualitySuggestion,
+  SmartImportPreview,
 } from '@dl/api';
 
 type Step = 'drop' | 'review' | 'result';
 
-const ENTITY_META: Record<ImportEntityType, { label: string; icon: React.ReactNode; color: string }> = {
+const ENTITY_META: Record<
+  ImportEntityType,
+  { label: string; icon: React.ReactNode; color: string }
+> = {
   contacts: { label: 'Contacts', icon: <Users className="h-4 w-4" />, color: 'text-blue-600' },
-  donations: { label: 'Donations', icon: <DollarSign className="h-4 w-4" />, color: 'text-green-600' },
-  campaigns: { label: 'Campaigns', icon: <Megaphone className="h-4 w-4" />, color: 'text-purple-600' },
+  donations: {
+    label: 'Donations',
+    icon: <DollarSign className="h-4 w-4" />,
+    color: 'text-green-600',
+  },
+  campaigns: {
+    label: 'Campaigns',
+    icon: <Megaphone className="h-4 w-4" />,
+    color: 'text-purple-600',
+  },
   events: { label: 'Events', icon: <CalendarDays className="h-4 w-4" />, color: 'text-orange-600' },
 };
 
@@ -40,7 +79,9 @@ export function ImportWizard() {
   const [preview, setPreview] = useState<SmartImportPreview | null>(null);
   const [entityType, setEntityType] = useState<ImportEntityType | null>(null);
   const [mapping, setMapping] = useState<Record<string, string>>({});
-  const [mappingConfidence, setMappingConfidence] = useState<Record<string, MappingConfidence> | undefined>();
+  const [mappingConfidence, setMappingConfidence] = useState<
+    Record<string, MappingConfidence> | undefined
+  >();
   const [mappingSource, setMappingSource] = useState<'ai' | 'preset' | 'alias' | undefined>();
   const [availableFields, setAvailableFields] = useState<ImportFieldDef[]>([]);
   const [duplicateStrategy, setDuplicateStrategy] = useState<DuplicateStrategy>('skip');
@@ -49,7 +90,9 @@ export function ImportWizard() {
   const [previewRows, setPreviewRows] = useState<PreviewRow[]>([]);
   const [importResult, setImportResult] = useState<ImportResult | null>(null);
   const [showMapping, setShowMapping] = useState(false);
-  const [qualitySuggestions, setQualitySuggestions] = useState<DataQualitySuggestion[] | null>(null);
+  const [qualitySuggestions, setQualitySuggestions] = useState<DataQualitySuggestion[] | null>(
+    null
+  );
   const [qualityExpanded, setQualityExpanded] = useState(false);
   const [hasAnalyzed, setHasAnalyzed] = useState(false);
 
@@ -82,7 +125,9 @@ export function ImportWizard() {
         if (detConf !== undefined && detConf < 0.7) {
           toast.info('Data type auto-detected — please verify below');
         } else {
-          toast.success(`Detected ${ENTITY_META[result.entityType].label} — ${result.totalRows} rows parsed`);
+          toast.success(
+            `Detected ${ENTITY_META[result.entityType].label} — ${result.totalRows} rows parsed`
+          );
         }
       } catch (err: any) {
         toast.error(err.message || 'Failed to process file');
@@ -210,7 +255,10 @@ export function ImportWizard() {
     return (
       <div className="space-y-4">
         <div
-          onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragOver(true);
+          }}
           onDragLeave={() => setDragOver(false)}
           onDrop={handleDrop}
           onClick={() => fileInputRef.current?.click()}
@@ -259,17 +307,25 @@ export function ImportWizard() {
                 </div>
                 <p className="text-lg font-semibold">Drop your file here</p>
                 <p className="text-sm text-muted-foreground mt-1 text-center max-w-md">
-                  Just drop any CSV or Excel file — we'll automatically detect what's in it
-                  and map your columns. Contacts, donations, campaigns, events — all in one place.
+                  Just drop any CSV or Excel file — we'll automatically detect what's in it and map
+                  your columns. Contacts, donations, campaigns, events — all in one place.
                 </p>
                 <div className="flex items-center gap-3 mt-6 text-xs text-muted-foreground">
-                  <span className="flex items-center gap-1"><Users className="h-3 w-3" /> Contacts</span>
+                  <span className="flex items-center gap-1">
+                    <Users className="h-3 w-3" /> Contacts
+                  </span>
                   <span className="text-border">|</span>
-                  <span className="flex items-center gap-1"><DollarSign className="h-3 w-3" /> Donations</span>
+                  <span className="flex items-center gap-1">
+                    <DollarSign className="h-3 w-3" /> Donations
+                  </span>
                   <span className="text-border">|</span>
-                  <span className="flex items-center gap-1"><Megaphone className="h-3 w-3" /> Campaigns</span>
+                  <span className="flex items-center gap-1">
+                    <Megaphone className="h-3 w-3" /> Campaigns
+                  </span>
                   <span className="text-border">|</span>
-                  <span className="flex items-center gap-1"><CalendarDays className="h-3 w-3" /> Events</span>
+                  <span className="flex items-center gap-1">
+                    <CalendarDays className="h-3 w-3" /> Events
+                  </span>
                 </div>
                 <p className="text-xs text-muted-foreground mt-4">CSV or XLSX up to 50,000 rows</p>
               </>
@@ -410,7 +466,9 @@ export function ImportWizard() {
           <CardContent className="pt-5 pb-4">
             <div className="flex items-center justify-between gap-4 flex-wrap">
               <div className="flex items-center gap-3">
-                <div className={`h-10 w-10 rounded-xl flex items-center justify-center bg-primary/10 ${meta.color}`}>
+                <div
+                  className={`h-10 w-10 rounded-xl flex items-center justify-center bg-primary/10 ${meta.color}`}
+                >
                   {meta.icon}
                 </div>
                 <div>
@@ -419,7 +477,9 @@ export function ImportWizard() {
                     {preview.detectedType && (
                       <Badge variant="secondary" className="text-xs gap-1">
                         <Wand2 className="h-3 w-3" />
-                        {detectedConf !== undefined && detectedConf >= 0.8 ? 'Auto-detected' : 'Best guess'}
+                        {detectedConf !== undefined && detectedConf >= 0.8
+                          ? 'Auto-detected'
+                          : 'Best guess'}
                       </Badge>
                     )}
                   </div>
@@ -432,14 +492,19 @@ export function ImportWizard() {
               </div>
               <div className="flex items-center gap-2">
                 <Label className="text-xs text-muted-foreground">Not right?</Label>
-                <Select value={entityType} onValueChange={(v) => handleEntityTypeChange(v as ImportEntityType)}>
+                <Select
+                  value={entityType}
+                  onValueChange={(v) => handleEntityTypeChange(v as ImportEntityType)}
+                >
                   <SelectTrigger className="h-8 w-[140px] text-sm">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     {(Object.keys(ENTITY_META) as ImportEntityType[]).map((et) => (
                       <SelectItem key={et} value={et}>
-                        <span className="flex items-center gap-2">{ENTITY_META[et].icon} {ENTITY_META[et].label}</span>
+                        <span className="flex items-center gap-2">
+                          {ENTITY_META[et].icon} {ENTITY_META[et].label}
+                        </span>
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -516,7 +581,10 @@ export function ImportWizard() {
                   const isMapped = !!mapping[header];
                   const confidence = mappingConfidence?.[header];
                   return (
-                    <div key={header} className="flex items-center gap-3 p-2 rounded-md bg-muted/30">
+                    <div
+                      key={header}
+                      className="flex items-center gap-3 p-2 rounded-md bg-muted/30"
+                    >
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-mono truncate">{header}</p>
                       </div>
@@ -537,7 +605,9 @@ export function ImportWizard() {
                               <SelectItem
                                 key={field.key}
                                 value={field.key}
-                                disabled={mappedFields.has(field.key) && mapping[header] !== field.key}
+                                disabled={
+                                  mappedFields.has(field.key) && mapping[header] !== field.key
+                                }
                               >
                                 {field.label}
                                 {field.required && ' *'}
@@ -600,14 +670,21 @@ export function ImportWizard() {
               {analyze.isPending && <AgentDots size="sm" />}
               {qualitySuggestions && qualitySuggestions.length > 0 && (
                 <Badge variant="secondary" className="text-xs">
-                  {qualitySuggestions.length} {qualitySuggestions.length === 1 ? 'suggestion' : 'suggestions'}
+                  {qualitySuggestions.length}{' '}
+                  {qualitySuggestions.length === 1 ? 'suggestion' : 'suggestions'}
                 </Badge>
               )}
               {qualitySuggestions && qualitySuggestions.length === 0 && (
-                <Badge variant="secondary" className="text-xs text-green-600">No issues</Badge>
+                <Badge variant="secondary" className="text-xs text-green-600">
+                  No issues
+                </Badge>
               )}
             </span>
-            {qualityExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+            {qualityExpanded ? (
+              <ChevronUp className="h-4 w-4" />
+            ) : (
+              <ChevronDown className="h-4 w-4" />
+            )}
           </button>
           {qualityExpanded && (
             <div className="border-t px-3 pb-3">
@@ -629,11 +706,16 @@ export function ImportWizard() {
                     const config = severityConfig[s.severity];
                     const Icon = config.icon;
                     return (
-                      <div key={i} className={`flex items-start gap-2 p-2 rounded-md text-sm ${config.bg} border ${config.border}`}>
+                      <div
+                        key={i}
+                        className={`flex items-start gap-2 p-2 rounded-md text-sm ${config.bg} border ${config.border}`}
+                      >
                         <Icon className={`h-4 w-4 mt-0.5 shrink-0 ${config.color}`} />
                         <div className="min-w-0">
                           <p>{s.message}</p>
-                          {s.suggestion && <p className="text-xs text-muted-foreground mt-0.5">{s.suggestion}</p>}
+                          {s.suggestion && (
+                            <p className="text-xs text-muted-foreground mt-0.5">{s.suggestion}</p>
+                          )}
                         </div>
                       </div>
                     );
@@ -714,7 +796,9 @@ export function ImportWizard() {
               Importing...
             </>
           ) : (
-            <>Import {validRows.toLocaleString()} {ENTITY_META[entityType].label}</>
+            <>
+              Import {validRows.toLocaleString()} {ENTITY_META[entityType].label}
+            </>
           )}
         </Button>
       </div>
@@ -741,13 +825,28 @@ function ConfidenceDot({ level }: { level: MappingConfidence }) {
     medium: 'bg-yellow-500',
     low: 'bg-orange-500',
   };
-  return <span className={`inline-block w-2 h-2 rounded-full ${colors[level]}`} title={`${level} confidence`} />;
+  return (
+    <span
+      className={`inline-block w-2 h-2 rounded-full ${colors[level]}`}
+      title={`${level} confidence`}
+    />
+  );
 }
 
 const severityConfig = {
   info: { icon: Info, color: 'text-blue-500', bg: 'bg-blue-500/10', border: 'border-blue-500/30' },
-  warning: { icon: AlertTriangle, color: 'text-amber-500', bg: 'bg-amber-500/10', border: 'border-amber-500/30' },
-  error: { icon: ShieldAlert, color: 'text-red-500', bg: 'bg-red-500/10', border: 'border-red-500/30' },
+  warning: {
+    icon: AlertTriangle,
+    color: 'text-amber-500',
+    bg: 'bg-amber-500/10',
+    border: 'border-amber-500/30',
+  },
+  error: {
+    icon: ShieldAlert,
+    color: 'text-red-500',
+    bg: 'bg-red-500/10',
+    border: 'border-red-500/30',
+  },
 };
 
 function isValidFile(file: File): boolean {

@@ -118,6 +118,15 @@ export function ProductTour({ sidebarCollapsed = false }: { sidebarCollapsed?: b
     return () => window.removeEventListener('resize', updateTarget);
   }, [active, updateTarget]);
 
+  useEffect(() => {
+    if (!active) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') finish();
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [active]);
+
   const next = () => {
     if (step < TOUR_STEPS.length - 1) {
       setStep(step + 1);

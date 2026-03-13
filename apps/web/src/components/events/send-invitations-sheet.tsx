@@ -22,15 +22,7 @@ import {
 } from '@dl/ui/components/ui/sheet';
 import { toast } from 'sonner';
 import { cn } from '@dl/ui/lib/utils';
-import {
-  Search,
-  Check,
-  Mail,
-  Phone,
-  X,
-  SendHorizonal,
-  Plus,
-} from 'lucide-react';
+import { Search, Check, Mail, Phone, X, SendHorizonal, Plus } from 'lucide-react';
 import { AgentDots } from '@/components/ui/agent-loader';
 import { useInvitationMutations, useDonorListQuery } from '@dl/api';
 import type { EventTicket, Donor } from '@dl/api';
@@ -98,7 +90,8 @@ export function SendInvitationsSheet({
   );
 
   const addContact = (contact: Donor) => {
-    if (!contact.email || isAlreadySelected(contact.email) || isAlreadyInvited(contact.email)) return;
+    if (!contact.email || isAlreadySelected(contact.email) || isAlreadyInvited(contact.email))
+      return;
     setSelected((prev) => [
       ...prev,
       {
@@ -123,10 +116,7 @@ export function SendInvitationsSheet({
       toast.error('This email has already been added or invited');
       return;
     }
-    setSelected((prev) => [
-      ...prev,
-      { type: 'manual', id: `manual-${email}`, email },
-    ]);
+    setSelected((prev) => [...prev, { type: 'manual', id: `manual-${email}`, email }]);
     setManualEmail('');
   };
 
@@ -142,9 +132,7 @@ export function SendInvitationsSheet({
   };
 
   const handleSend = async () => {
-    console.log('[SendInvitations] handleSend called, selected:', selected.length, selected);
     if (selected.length === 0) {
-      console.log('[SendInvitations] No recipients selected, aborting');
       return;
     }
 
@@ -155,7 +143,8 @@ export function SendInvitationsSheet({
       const payload = {
         eventId,
         data: {
-          contact_ids: contactRecipients.length > 0 ? contactRecipients.map((s) => s.contactId!) : undefined,
+          contact_ids:
+            contactRecipients.length > 0 ? contactRecipients.map((s) => s.contactId!) : undefined,
           emails:
             manualRecipients.length > 0
               ? manualRecipients.map((s) => ({
@@ -168,13 +157,10 @@ export function SendInvitationsSheet({
           ticket_id: ticketId || undefined,
         },
       };
-      console.log('[SendInvitations] Calling API with payload:', JSON.stringify(payload));
       const result = await send.mutateAsync(payload);
-      console.log('[SendInvitations] API response:', result);
       toast.success(`${selected.length} invitation${selected.length !== 1 ? 's' : ''} sent`);
       onClose();
     } catch (err) {
-      console.error('[SendInvitations] Error:', err);
       toast.error(err instanceof Error ? err.message : 'Failed to send invitations');
     }
   };
@@ -238,9 +224,7 @@ export function SendInvitationsSheet({
                       key={r.id}
                       className="inline-flex items-center gap-1 rounded-full bg-primary/10 text-primary border border-primary/20 px-2.5 py-1 text-[11px] font-medium"
                     >
-                      {r.firstName && r.lastName
-                        ? `${r.firstName} ${r.lastName}`
-                        : r.email}
+                      {r.firstName && r.lastName ? `${r.firstName} ${r.lastName}` : r.email}
                       <button
                         type="button"
                         onClick={() => removeRecipient(r.id)}
@@ -279,7 +263,9 @@ export function SendInvitationsSheet({
                     <div className="max-h-[200px] overflow-y-auto">
                       {filteredContacts.map((contact) => {
                         const invited = isAlreadyInvited(contact.email);
-                        const alreadySelected = contact.email ? isAlreadySelected(contact.email) : false;
+                        const alreadySelected = contact.email
+                          ? isAlreadySelected(contact.email)
+                          : false;
                         const disabled = invited || alreadySelected || !contact.email;
 
                         return (
@@ -403,7 +389,8 @@ export function SendInvitationsSheet({
             ) : (
               <>
                 <SendHorizonal className="h-3.5 w-3.5" />
-                Send {selected.length > 0 ? `${selected.length} ` : ''}Invitation{selected.length !== 1 ? 's' : ''}
+                Send {selected.length > 0 ? `${selected.length} ` : ''}Invitation
+                {selected.length !== 1 ? 's' : ''}
               </>
             )}
           </Button>

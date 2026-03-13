@@ -15,7 +15,7 @@ vi.mock('../repository.js', () => ({
   paymentRepository: { updateStatus: vi.fn(), create: vi.fn() },
   stripeAccountRepository: { updateCapabilities: vi.fn(), findByStripeId: vi.fn() },
   subscriptionRepository: { upsert: vi.fn() },
-  webhookEventRepository: { isProcessed: vi.fn(), record: vi.fn(), markFailed: vi.fn() },
+  webhookEventRepository: { recordIfNew: vi.fn(), markFailed: vi.fn() },
 }));
 
 vi.mock('../../events/repositories/event-attendee.repository.js', () => ({
@@ -139,7 +139,7 @@ describe('handleStripeWebhook', () => {
   it('returns 200 with duplicate flag when event already processed', async () => {
     const event = makeStripeEvent('payment_intent.succeeded', { id: 'pi_test' });
     mockStripe.webhooks.constructEvent.mockReturnValue(event);
-    mockWebhookEvents.isProcessed.mockResolvedValue(true);
+    mockWebhookEvents.recordIfNew.mockResolvedValue(false);
 
     const req = createMockRequest({ signature: 'sig_test' });
     const reply = createMockReply();
@@ -153,28 +153,28 @@ describe('handleStripeWebhook', () => {
   it('records event before dispatching handler', async () => {
     const event = makeStripeEvent('checkout.session.completed', { id: 'cs_test' });
     mockStripe.webhooks.constructEvent.mockReturnValue(event);
-    mockWebhookEvents.isProcessed.mockResolvedValue(false);
+    mockWebhookEvents.recordIfNew.mockResolvedValue(true);
 
     const req = createMockRequest({ signature: 'sig_test' });
     const reply = createMockReply();
 
     await handleStripeWebhook(req, reply);
 
-    expect(mockWebhookEvents.record).toHaveBeenCalledWith(
+    expect(mockWebhookEvents.recordIfNew).toHaveBeenCalledWith(
       expect.objectContaining({
         stripeEventId: event.id,
         eventType: event.type,
         livemode: false,
       })
     );
-    expect(mockWebhookEvents.record).toHaveBeenCalledBefore(reply.send);
+    expect(mockWebhookEvents.recordIfNew).toHaveBeenCalledBefore(reply.send);
   });
 
   it('updates status to succeeded on payment_intent.succeeded', async () => {
     const intent = { id: 'pi_success', latest_charge: 'ch_test', metadata: {} };
     const event = makeStripeEvent('payment_intent.succeeded', intent);
     mockStripe.webhooks.constructEvent.mockReturnValue(event);
-    mockWebhookEvents.isProcessed.mockResolvedValue(false);
+    mockWebhookEvents.recordIfNew.mockResolvedValue(true);
 
     const req = createMockRequest({ signature: 'sig_test' });
     const reply = createMockReply();
@@ -194,7 +194,7 @@ describe('handleStripeWebhook', () => {
     };
     const event = makeStripeEvent('payment_intent.payment_failed', intent);
     mockStripe.webhooks.constructEvent.mockReturnValue(event);
-    mockWebhookEvents.isProcessed.mockResolvedValue(false);
+    mockWebhookEvents.recordIfNew.mockResolvedValue(true);
 
     const req = createMockRequest({ signature: 'sig_test' });
     const reply = createMockReply();
@@ -211,7 +211,7 @@ describe('handleStripeWebhook', () => {
     const intent = { id: 'pi_fail_no_err', last_payment_error: null };
     const event = makeStripeEvent('payment_intent.payment_failed', intent);
     mockStripe.webhooks.constructEvent.mockReturnValue(event);
-    mockWebhookEvents.isProcessed.mockResolvedValue(false);
+    mockWebhookEvents.recordIfNew.mockResolvedValue(true);
 
     const req = createMockRequest({ signature: 'sig_test' });
     const reply = createMockReply();
@@ -228,7 +228,7 @@ describe('handleStripeWebhook', () => {
     const intent = { id: 'pi_processing' };
     const event = makeStripeEvent('payment_intent.processing', intent);
     mockStripe.webhooks.constructEvent.mockReturnValue(event);
-    mockWebhookEvents.isProcessed.mockResolvedValue(false);
+    mockWebhookEvents.recordIfNew.mockResolvedValue(true);
 
     const req = createMockRequest({ signature: 'sig_test' });
     const reply = createMockReply();
@@ -247,7 +247,7 @@ describe('handleStripeWebhook', () => {
     };
     const event = makeStripeEvent('account.updated', account);
     mockStripe.webhooks.constructEvent.mockReturnValue(event);
-    mockWebhookEvents.isProcessed.mockResolvedValue(false);
+    mockWebhookEvents.recordIfNew.mockResolvedValue(true);
     mockStripeAccounts.findByStripeId.mockResolvedValue({ onboardingComplete: false });
 
     const req = createMockRequest({ signature: 'sig_test' });
@@ -277,7 +277,7 @@ describe('handleStripeWebhook', () => {
     };
     const event = makeStripeEvent('customer.subscription.created', sub);
     mockStripe.webhooks.constructEvent.mockReturnValue(event);
-    mockWebhookEvents.isProcessed.mockResolvedValue(false);
+    mockWebhookEvents.recordIfNew.mockResolvedValue(true);
 
     const req = createMockRequest({ signature: 'sig_test' });
     const reply = createMockReply();
@@ -308,7 +308,7 @@ describe('handleStripeWebhook', () => {
     };
     const event = makeStripeEvent('customer.subscription.updated', sub);
     mockStripe.webhooks.constructEvent.mockReturnValue(event);
-    mockWebhookEvents.isProcessed.mockResolvedValue(false);
+    mockWebhookEvents.recordIfNew.mockResolvedValue(true);
 
     const req = createMockRequest({ signature: 'sig_test' });
     const reply = createMockReply();
@@ -333,7 +333,7 @@ describe('handleStripeWebhook', () => {
     };
     const event = makeStripeEvent('customer.subscription.created', sub);
     mockStripe.webhooks.constructEvent.mockReturnValue(event);
-    mockWebhookEvents.isProcessed.mockResolvedValue(false);
+    mockWebhookEvents.recordIfNew.mockResolvedValue(true);
 
     const req = createMockRequest({ signature: 'sig_test' });
     const reply = createMockReply();
@@ -352,7 +352,7 @@ describe('handleStripeWebhook', () => {
     };
     const event = makeStripeEvent('customer.subscription.deleted', sub);
     mockStripe.webhooks.constructEvent.mockReturnValue(event);
-    mockWebhookEvents.isProcessed.mockResolvedValue(false);
+    mockWebhookEvents.recordIfNew.mockResolvedValue(true);
 
     const req = createMockRequest({ signature: 'sig_test' });
     const reply = createMockReply();
@@ -372,7 +372,7 @@ describe('handleStripeWebhook', () => {
     const intent = { id: 'pi_throw', latest_charge: null, metadata: {} };
     const event = makeStripeEvent('payment_intent.succeeded', intent);
     mockStripe.webhooks.constructEvent.mockReturnValue(event);
-    mockWebhookEvents.isProcessed.mockResolvedValue(false);
+    mockWebhookEvents.recordIfNew.mockResolvedValue(true);
     mockPayments.updateStatus.mockRejectedValue(new Error('DB down'));
 
     const req = createMockRequest({ signature: 'sig_test' });
@@ -387,7 +387,7 @@ describe('handleStripeWebhook', () => {
   it('returns 200 for unhandled event types', async () => {
     const event = makeStripeEvent('some.unknown.event', { id: 'obj_test' });
     mockStripe.webhooks.constructEvent.mockReturnValue(event);
-    mockWebhookEvents.isProcessed.mockResolvedValue(false);
+    mockWebhookEvents.recordIfNew.mockResolvedValue(true);
 
     const req = createMockRequest({ signature: 'sig_test' });
     const reply = createMockReply();
@@ -413,7 +413,7 @@ describe('handleStripeWebhook', () => {
     };
     const event = makeStripeEvent('payment_intent.succeeded', intent);
     mockStripe.webhooks.constructEvent.mockReturnValue(event);
-    mockWebhookEvents.isProcessed.mockResolvedValue(false);
+    mockWebhookEvents.recordIfNew.mockResolvedValue(true);
 
     const req = createMockRequest({ signature: 'sig_test' });
     const reply = createMockReply();
@@ -435,7 +435,7 @@ describe('handleStripeWebhook', () => {
     };
     const event = makeStripeEvent('customer.subscription.deleted', sub);
     mockStripe.webhooks.constructEvent.mockReturnValue(event);
-    mockWebhookEvents.isProcessed.mockResolvedValue(false);
+    mockWebhookEvents.recordIfNew.mockResolvedValue(true);
 
     const req = createMockRequest({ signature: 'sig_test' });
     const reply = createMockReply();
