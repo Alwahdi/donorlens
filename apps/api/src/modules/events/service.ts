@@ -19,6 +19,7 @@ import {
   NotFoundError,
   ConflictError,
   BadRequestError,
+  ForbiddenError,
 } from '../../infrastructure/errors/index.js';
 import type {
   CreateEventDto,
@@ -81,7 +82,8 @@ export class EventService {
   }
 
   async createEvent(organizationId: string, data: CreateEventDto, userId: string): Promise<any> {
-    const event = await this.repository.create(
+    const event = await this.createWithUniqueSlug(
+      organizationId,
       { ...data, organization_id: organizationId } as any,
       userId
     );
@@ -339,7 +341,12 @@ export class EventService {
   ): Promise<{ sent: number; skipped: number; invitations: any[] }> {
     const event = await this.getEvent(organizationId, eventId);
 
-    const emailEntries: Array<{ email: string; first_name?: string; last_name?: string; contact_id?: string }> = [];
+    const emailEntries: Array<{
+      email: string;
+      first_name?: string;
+      last_name?: string;
+      contact_id?: string;
+    }> = [];
 
     if (data.contact_ids && data.contact_ids.length > 0) {
       const contacts = await db
@@ -373,7 +380,7 @@ export class EventService {
       }
     }
 
-    const uniqueEmails = new Map<string, typeof emailEntries[0]>();
+    const uniqueEmails = new Map<string, (typeof emailEntries)[0]>();
     for (const entry of emailEntries) {
       const key = entry.email.toLowerCase();
       if (!uniqueEmails.has(key)) uniqueEmails.set(key, entry);
@@ -385,7 +392,9 @@ export class EventService {
       .where('status', '!=', 'cancelled')
       .select(['email'])
       .execute();
-    const attendeeEmails = new Set(existingAttendees.map((a: any) => (a.email ?? '').toLowerCase()));
+    const attendeeEmails = new Set(
+      existingAttendees.map((a: any) => (a.email ?? '').toLowerCase())
+    );
 
     const toInsert: any[] = [];
     let skipped = 0;
@@ -605,13 +614,19 @@ export class EventService {
 
   // ── Clone & Templates ────────────────────────────────────────────────────
 
-  async cloneEvent(organizationId: string, eventId: string, data: { name?: string }, userId: string): Promise<any> {
+  async cloneEvent(
+    organizationId: string,
+    eventId: string,
+    data: { name?: string },
+    userId: string
+  ): Promise<any> {
     const source = await this.getEvent(organizationId, eventId);
     const timestamp = Date.now().toString(36);
     const cloneName = data.name ?? `${source.name} (Copy)`;
-    const cloneSlug = `${(source.slug ?? source.name.toLowerCase().replace(/\s+/g, '-'))}-${timestamp}`;
+    const cloneSlug = `${source.slug ?? source.name.toLowerCase().replace(/\s+/g, '-')}-${timestamp}`;
 
-    const event = await this.repository.create(
+    const event = await this.createWithUniqueSlug(
+      organizationId,
       {
         organization_id: organizationId,
         name: cloneName,
@@ -658,7 +673,12 @@ export class EventService {
     return event;
   }
 
-  async saveAsTemplate(organizationId: string, eventId: string, templateName: string, userId: string): Promise<any> {
+  async saveAsTemplate(
+    organizationId: string,
+    eventId: string,
+    templateName: string,
+    userId: string
+  ): Promise<any> {
     const event = await this.getEvent(organizationId, eventId);
     const updated = await this.repository.update(
       eventId,
@@ -677,13 +697,27 @@ export class EventService {
   async createFromTemplate(
     organizationId: string,
     templateId: string,
-    overrides: { name: string; start_date: Date; end_date?: Date; venue_name?: string; venue_address?: string },
+    overrides: {
+      name: string;
+      start_date: Date;
+      end_date?: Date;
+      venue_name?: string;
+      venue_address?: string;
+    },
     userId: string
   ): Promise<any> {
     const template = await this.getEvent(organizationId, templateId);
-    const slug = overrides.name.toLowerCase().replace(/[^a-z0-9\s-]/g, '').replace(/\s+/g, '-').slice(0, 80) + '-' + Date.now().toString(36);
+    const slug =
+      overrides.name
+        .toLowerCase()
+        .replace(/[^a-z0-9\s-]/g, '')
+        .replace(/\s+/g, '-')
+        .slice(0, 80) +
+      '-' +
+      Date.now().toString(36);
 
-    const event = await this.repository.create(
+    const event = await this.createWithUniqueSlug(
+      organizationId,
       {
         organization_id: organizationId,
         name: overrides.name,
@@ -692,14 +726,16 @@ export class EventService {
         type: template.type,
         status: 'draft',
         venue_name: overrides.venue_name ?? template.venueName ?? template.venue_name ?? null,
-        venue_address: overrides.venue_address ?? template.venueAddress ?? template.venue_address ?? null,
+        venue_address:
+          overrides.venue_address ?? template.venueAddress ?? template.venue_address ?? null,
         is_virtual: template.isVirtual ?? template.is_virtual ?? false,
         virtual_url: template.virtualUrl ?? template.virtual_url ?? null,
         start_date: overrides.start_date,
         end_date: overrides.end_date ?? null,
         capacity: template.capacity,
         cover_image_url: template.coverImageUrl ?? template.cover_image_url ?? null,
-        registration_required: template.registrationRequired ?? template.registration_required ?? false,
+        registration_required:
+          template.registrationRequired ?? template.registration_required ?? false,
         campaign_id: template.campaignId ?? template.campaign_id ?? null,
       } as any,
       userId
@@ -877,6 +913,33 @@ export class EventService {
   }
 
   // ── Helpers ────────────────────────────────────────────────────────────────
+
+  private async createWithUniqueSlug(
+    organizationId: string,
+    data: Record<string, any>,
+    userId: string
+  ): Promise<any> {
+    const baseSlug = data.slug;
+    const MAX_RETRIES = 5;
+
+    for (let i = 0; i <= MAX_RETRIES; i++) {
+      const slug = i === 0 ? baseSlug : `${baseSlug}-${i}`;
+      try {
+        return await this.repository.create({ ...data, slug } as any, userId);
+      } catch (err: any) {
+        const isUniqueViolation = err.code === '23505' || err.constraint?.includes('slug');
+        if (!isUniqueViolation || i === MAX_RETRIES) {
+          if (isUniqueViolation) {
+            throw new ConflictError(
+              `An event with slug '${baseSlug}' already exists. Please choose a different name.`
+            );
+          }
+          throw err;
+        }
+      }
+    }
+    throw new ConflictError(`An event with slug '${baseSlug}' already exists.`);
+  }
 
   private async invalidateListCache(organizationId: string): Promise<void> {
     // deletePattern is optional on CacheService (Redis-only)

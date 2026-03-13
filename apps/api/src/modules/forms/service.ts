@@ -1,12 +1,14 @@
 import { formRepository, FormRepository } from './repository.js';
 import { cache } from '../../infrastructure/cache/redis.js';
-import { NotFoundError, badRequest } from '../../infrastructure/errors/index.js';
+import { NotFoundError, ConflictError, badRequest } from '../../infrastructure/errors/index.js';
 import { db } from '../../infrastructure/database/kysely.js';
 import { env } from '../../infrastructure/env.js';
 import type { CreateFormDto, UpdateFormDto, FormFiltersDto, SubmitFormDto } from './validation.js';
 
 function slugify(text: string): string {
-  return text.toLowerCase().trim()
+  return text
+    .toLowerCase()
+    .trim()
     .replace(/[^\w\s-]/g, '')
     .replace(/[\s_]+/g, '-')
     .replace(/-+/g, '-')
@@ -28,27 +30,39 @@ export class FormService {
 
   async createForm(organizationId: string, data: CreateFormDto, userId: string) {
     const baseSlug = slugify(data.name);
-    let slug = baseSlug;
-    let counter = 1;
-    while (await this.repo.findBySlug(slug)) {
-      slug = `${baseSlug}-${counter++}`;
-    }
+    const MAX_RETRIES = 10;
 
-    return this.repo.create({
-      organization_id: organizationId,
-      name: data.name,
-      slug,
-      description: data.description || null,
-      type: data.type,
-      status: 'draft',
-      fields: JSON.stringify(data.fields),
-      settings: JSON.stringify(data.settings),
-      branding: JSON.stringify(data.branding),
-      campaign_id: data.campaignId || null,
-      event_id: data.eventId || null,
-      created_by: userId,
-      updated_by: userId,
-    });
+    for (let i = 0; i <= MAX_RETRIES; i++) {
+      const slug = i === 0 ? baseSlug : `${baseSlug}-${i}`;
+      try {
+        return await this.repo.create({
+          organization_id: organizationId,
+          name: data.name,
+          slug,
+          description: data.description || null,
+          type: data.type,
+          status: 'draft',
+          fields: JSON.stringify(data.fields),
+          settings: JSON.stringify(data.settings),
+          branding: JSON.stringify(data.branding),
+          campaign_id: data.campaignId || null,
+          event_id: data.eventId || null,
+          created_by: userId,
+          updated_by: userId,
+        });
+      } catch (err: any) {
+        const isUniqueViolation = err.code === '23505' || err.constraint?.includes('slug');
+        if (!isUniqueViolation || i === MAX_RETRIES) {
+          if (isUniqueViolation) {
+            throw new ConflictError(
+              `A form with slug '${baseSlug}' already exists. Please choose a different name.`
+            );
+          }
+          throw err;
+        }
+      }
+    }
+    throw new ConflictError(`A form with slug '${baseSlug}' already exists.`);
   }
 
   async updateForm(organizationId: string, id: string, data: UpdateFormDto, userId: string) {
@@ -80,25 +94,33 @@ export class FormService {
     if (!original) throw new NotFoundError('Form not found');
     const o = original as any;
 
-    return this.createForm(organizationId, {
-      name: `${o.name} (Copy)`,
-      type: o.type,
-      description: o.description,
-      fields: typeof o.fields === 'string' ? JSON.parse(o.fields) : o.fields,
-      settings: typeof o.settings === 'string' ? JSON.parse(o.settings) : o.settings,
-      branding: typeof o.branding === 'string' ? JSON.parse(o.branding) : o.branding,
-      campaignId: o.campaignId ?? o.campaign_id,
-      eventId: o.eventId ?? o.event_id,
-    }, userId);
+    return this.createForm(
+      organizationId,
+      {
+        name: `${o.name} (Copy)`,
+        type: o.type,
+        description: o.description,
+        fields: typeof o.fields === 'string' ? JSON.parse(o.fields) : o.fields,
+        settings: typeof o.settings === 'string' ? JSON.parse(o.settings) : o.settings,
+        branding: typeof o.branding === 'string' ? JSON.parse(o.branding) : o.branding,
+        campaignId: o.campaignId ?? o.campaign_id,
+        eventId: o.eventId ?? o.event_id,
+      },
+      userId
+    );
   }
 
   async getPublicForm(slug: string) {
     const cacheKey = `form:public:${slug}`;
-    return cache.getOrSet(cacheKey, async () => {
-      const form = await this.repo.findBySlug(slug);
-      if (!form) throw new NotFoundError('Form not found');
-      return form;
-    }, 300);
+    return cache.getOrSet(
+      cacheKey,
+      async () => {
+        const form = await this.repo.findBySlug(slug);
+        if (!form) throw new NotFoundError('Form not found');
+        return form;
+      },
+      300
+    );
   }
 
   async trackView(slug: string) {
@@ -106,14 +128,26 @@ export class FormService {
     if (form) await this.repo.incrementViewCount((form as any).id);
   }
 
-  async submitForm(slug: string, data: SubmitFormDto, meta: { ipAddress?: string; userAgent?: string; referrer?: string; utmSource?: string; utmMedium?: string; utmCampaign?: string }) {
+  async submitForm(
+    slug: string,
+    data: SubmitFormDto,
+    meta: {
+      ipAddress?: string;
+      userAgent?: string;
+      referrer?: string;
+      utmSource?: string;
+      utmMedium?: string;
+      utmCampaign?: string;
+    }
+  ) {
     const form = await this.repo.findBySlug(slug);
     if (!form) throw new NotFoundError('Form not found');
     const f = form as any;
 
     let contactId: string | null = null;
     if (data.donorEmail) {
-      const existing = await db.selectFrom('contacts')
+      const existing = await db
+        .selectFrom('contacts')
         .select('id')
         .where('organization_id', '=', f.organizationId ?? f.organization_id)
         .where('email', '=', data.donorEmail)

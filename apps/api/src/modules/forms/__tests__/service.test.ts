@@ -28,6 +28,12 @@ vi.mock('../../../infrastructure/errors/index.js', () => ({
       this.name = 'NotFoundError';
     }
   },
+  ConflictError: class ConflictError extends Error {
+    constructor(m: string) {
+      super(m);
+      this.name = 'ConflictError';
+    }
+  },
   badRequest: (m: string) => {
     const e = new Error(m);
     (e as any).statusCode = 400;
@@ -103,7 +109,6 @@ describe('FormService', () => {
 
   describe('createForm', () => {
     it('creates form with unique slug', async () => {
-      mockRepo.findBySlug.mockResolvedValueOnce(null);
       mockRepo.create.mockResolvedValue(mockForm);
       const result = await service.createForm(
         ORG_ID,
@@ -116,8 +121,8 @@ describe('FormService', () => {
     });
 
     it('increments slug on collision', async () => {
-      mockRepo.findBySlug.mockResolvedValueOnce({ id: 'existing' }).mockResolvedValueOnce(null);
-      mockRepo.create.mockResolvedValue(mockForm);
+      const pgError = Object.assign(new Error('unique violation'), { code: '23505' });
+      mockRepo.create.mockRejectedValueOnce(pgError).mockResolvedValueOnce(mockForm);
       await service.createForm(
         ORG_ID,
         { name: 'Donation Form', type: 'donation', fields: [], settings: {}, branding: {} } as any,
@@ -170,7 +175,6 @@ describe('FormService', () => {
   describe('cloneForm', () => {
     it('clones existing form with (Copy) suffix', async () => {
       mockRepo.findById.mockResolvedValueOnce(mockForm);
-      mockRepo.findBySlug.mockResolvedValueOnce(null);
       mockRepo.create.mockResolvedValue({
         ...mockForm,
         id: 'form-2',
@@ -409,7 +413,6 @@ describe('FormService', () => {
 
   describe('createForm - slug generation', () => {
     it('handles special characters in name', async () => {
-      mockRepo.findBySlug.mockResolvedValue(null);
       mockRepo.create.mockResolvedValue(mockForm);
 
       await service.createForm(
@@ -422,11 +425,11 @@ describe('FormService', () => {
     });
 
     it('handles multiple slug collisions', async () => {
-      mockRepo.findBySlug
-        .mockResolvedValueOnce({ id: 'existing-1' })
-        .mockResolvedValueOnce({ id: 'existing-2' })
-        .mockResolvedValueOnce(null);
-      mockRepo.create.mockResolvedValue(mockForm);
+      const pgError = Object.assign(new Error('unique violation'), { code: '23505' });
+      mockRepo.create
+        .mockRejectedValueOnce(pgError)
+        .mockRejectedValueOnce(pgError)
+        .mockResolvedValueOnce(mockForm);
 
       await service.createForm(
         ORG_ID,
