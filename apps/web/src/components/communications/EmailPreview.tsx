@@ -13,6 +13,7 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import { cn } from '@dl/ui/lib/utils';
+import DOMPurify from 'dompurify';
 
 type Viewport = 'desktop' | 'mobile';
 
@@ -84,9 +85,20 @@ export function EmailPreview({
 
   // Initial srcDoc for the first render only
   const initialSrcDoc = useMemo(() => {
-    return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>${styles}</style></head><body>${html || emptyMsg}</body></html>`;
+    return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>${styles}</style></head><body>${sanitizedHtml || emptyMsg}</body></html>`;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Sanitize HTML to prevent XSS in email previews
+  const sanitizedHtml = useMemo(() => {
+    if (!html) return '';
+    return DOMPurify.sanitize(html, {
+      ADD_TAGS: ['style'],
+      ADD_ATTR: ['target', 'style'],
+      FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form', 'input'],
+      FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover'],
+    });
+  }, [html]);
 
   // Write directly into the iframe document to avoid full reload flashing
   const updateIframeContent = useCallback(() => {
@@ -100,7 +112,7 @@ export function EmailPreview({
         // First time — write the full document
         doc.open();
         doc.write(
-          `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style id="preview-styles">${styles}</style></head><body>${html || emptyMsg}</body></html>`
+          `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style id="preview-styles">${styles}</style></head><body>${sanitizedHtml || emptyMsg}</body></html>`
         );
         doc.close();
         initializedRef.current = true;
@@ -108,12 +120,12 @@ export function EmailPreview({
         // Subsequent updates — only update body and styles (no flash)
         const styleEl = doc.getElementById('preview-styles');
         if (styleEl) styleEl.textContent = styles;
-        if (doc.body) doc.body.innerHTML = html || emptyMsg;
+        if (doc.body) doc.body.innerHTML = sanitizedHtml || emptyMsg;
       }
     } catch {
       /* sandbox */
     }
-  }, [html, styles, emptyMsg]);
+  }, [sanitizedHtml, styles, emptyMsg]);
 
   // Update content when html or theme changes
   useEffect(() => {

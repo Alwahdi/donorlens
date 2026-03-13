@@ -410,7 +410,6 @@ server.addHook(
     publicPaths: [
       '/health/live',
       '/health/ready',
-      '/health/deep',
       '/metrics',
       '/docs',
       '/swagger',
@@ -622,7 +621,6 @@ server.setErrorHandler((error, request, reply) => {
 // Liveness probe — process alive, no I/O
 server.get('/health/live', async () => ({
   status: 'ok',
-  uptime: process.uptime(),
 }));
 
 // Readiness probe — checks DB pool + Redis
@@ -633,21 +631,10 @@ server.get('/health/ready', async (request, reply) => {
 
   const dbHealth = await checkDatabaseHealth();
   const poolStats = getPoolStats();
-  const redisConnected = redis ? redis.status === 'ready' : false;
   const healthy = dbHealth.healthy && poolStats.healthy;
 
   return reply.status(healthy ? 200 : 503).send({
     status: healthy ? 'ok' : 'degraded',
-    timestamp: new Date().toISOString(),
-    database: {
-      healthy: dbHealth.healthy,
-      latency: `${dbHealth.latency}ms`,
-      error: dbHealth.error,
-      pool: poolStats,
-    },
-    redis: {
-      connected: redisConnected,
-    },
   });
 });
 

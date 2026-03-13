@@ -159,6 +159,26 @@ export const supportApi = {
     ticketId: string,
     files: File[]
   ): Promise<{ data: SupportAttachment[] }> => {
+    const ALLOWED_TYPES = new Set([
+      'image/png',
+      'image/jpeg',
+      'image/gif',
+      'image/webp',
+      'application/pdf',
+      'text/csv',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    ]);
+    const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+
+    for (const file of files) {
+      if (!ALLOWED_TYPES.has(file.type)) {
+        throw new Error(`File type "${file.type || 'unknown'}" is not allowed`);
+      }
+      if (file.size > MAX_FILE_SIZE) {
+        throw new Error(`File "${file.name}" exceeds the 5MB size limit`);
+      }
+    }
+
     const formData = new FormData();
     files.forEach((file) => formData.append('file', file));
 

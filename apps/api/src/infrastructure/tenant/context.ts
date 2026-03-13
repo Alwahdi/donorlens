@@ -64,6 +64,11 @@ export function requireTenantContext() {
       userId: membership.userId,
       role: membership.role,
     };
+
+    // Set PostgreSQL session variable for Row-Level Security
+    await pool.query(`SELECT set_config('app.current_organization_id', $1, true)`, [
+      membership.organizationId,
+    ]);
   };
 }
 

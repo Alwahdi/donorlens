@@ -50,7 +50,7 @@ export function buildCsrfCookie(token: string, domain?: string, secure?: boolean
   const parts = [
     `${CSRF_COOKIE_NAME}=${token}`,
     'Path=/',
-    `Max-Age=${60 * 60 * 24 * 30}`, // 30 days
+    `Max-Age=${60 * 60 * 24}`, // 24 hours
   ];
   if (useSecure) {
     parts.push('Secure', domain ? 'SameSite=None' : 'SameSite=Lax');

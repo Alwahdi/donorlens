@@ -295,7 +295,7 @@ export default function AdminVerificationsPage() {
     mutationFn: ({ orgId, action, reason }: { orgId: string; action: string; reason?: string }) =>
       adminApi.reviewVerification(orgId, { action, rejectionReason: reason }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: adminKeys.verifications() });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'verifications'] });
       queryClient.invalidateQueries({ queryKey: adminKeys.stats() });
       setExpandedId(null);
       toast.success('Verification reviewed');

@@ -141,12 +141,12 @@ export const authService = {
       logger.warn({ code: error.code, message: error.message }, 'Registration failed');
 
       if (error.code === 'user_already_exists' || error.message?.includes('already registered')) {
+        // Return generic message to prevent email enumeration
         return {
           error: {
-            status: 409,
-            message:
-              'An account with this email already exists. Please sign in or reset your password.',
-            code: 'USER_ALREADY_EXISTS',
+            status: 400,
+            message: 'Unable to create account. Please check your details or try signing in.',
+            code: 'REGISTRATION_FAILED',
           },
         };
       }

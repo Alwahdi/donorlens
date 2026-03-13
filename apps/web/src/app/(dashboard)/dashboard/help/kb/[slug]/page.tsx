@@ -2,6 +2,7 @@
 
 import { useState, useEffect, use } from 'react';
 import { useRouter } from 'next/navigation';
+import DOMPurify from 'dompurify';
 import {
   ChevronLeft,
   Eye,
@@ -104,15 +105,19 @@ function renderMarkdown(content: string) {
           /`(.+?)`/g,
           '<code class="bg-muted px-1.5 py-0.5 rounded text-sm font-mono">$1</code>'
         )
-        .replace(
-          /\[(.+?)\]\((.+?)\)/g,
-          '<a href="$2" class="text-primary underline hover:no-underline" target="_blank" rel="noopener noreferrer">$1</a>'
-        );
+        .replace(/\[(.+?)\]\((.+?)\)/g, (_: string, text: string, url: string) => {
+          if (/^(javascript|data|vbscript):/i.test(url.trim())) return text;
+          return `<a href="${url}" class="text-primary underline hover:no-underline" target="_blank" rel="noopener noreferrer">${text}</a>`;
+        });
+      const sanitized = DOMPurify.sanitize(rendered, {
+        ALLOWED_TAGS: ['strong', 'em', 'code', 'a'],
+        ALLOWED_ATTR: ['href', 'class', 'target', 'rel'],
+      });
       elements.push(
         <p
           key={i}
           className="text-foreground mb-3 leading-relaxed"
-          dangerouslySetInnerHTML={{ __html: rendered }}
+          dangerouslySetInnerHTML={{ __html: sanitized }}
         />
       );
     }
