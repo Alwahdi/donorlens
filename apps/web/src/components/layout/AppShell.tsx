@@ -134,7 +134,7 @@ export function AppShell({ children, verificationBanner }: AppShellProps) {
                 id="main-content"
                 className="min-h-0 flex-1 overflow-y-auto bg-transparent scrollbar-thin"
               >
-                <div className="mx-auto max-w-[1680px] px-4 py-4 sm:px-5 sm:py-5 lg:px-7">
+                <div className="mx-auto max-w-[1680px] px-4 py-4 pb-20 sm:px-5 sm:py-5 lg:px-7">
                   <ErrorBoundary onError={reportError}>{children}</ErrorBoundary>
                 </div>
               </main>
