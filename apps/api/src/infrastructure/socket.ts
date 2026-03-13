@@ -138,6 +138,27 @@ export async function initSocketIO(fastify: FastifyInstance) {
       broadcastPresence(orgId);
     });
 
+    // ── Support chat: join/leave session room ──────────────────
+    socket.on('support:join-chat', (sessionId: string) => {
+      if (!sessionId) return;
+      socket.join(`support-chat:${sessionId}`);
+      logger.info({ socketId: socket.id, sessionId }, 'Client joined support chat room');
+    });
+
+    socket.on('support:leave-chat', (sessionId: string) => {
+      if (!sessionId) return;
+      socket.leave(`support-chat:${sessionId}`);
+    });
+
+    socket.on('support:typing', (data: { sessionId: string; isTyping: boolean }) => {
+      if (!data.sessionId) return;
+      socket.to(`support-chat:${data.sessionId}`).emit('support:typing', {
+        userId: user?.id,
+        userName: user?.name || user?.email || 'Unknown',
+        isTyping: data.isTyping,
+      });
+    });
+
     socket.on('presence:leave', () => {
       const orgId = user?.organizationId;
       if (!orgId) return;
@@ -216,6 +237,12 @@ export function emitEntityChange(
       action,
       timestamp: new Date().toISOString(),
     });
+  }
+}
+
+export function emitToSupportChat(sessionId: string, event: string, data: unknown) {
+  if (io) {
+    io.to(`support-chat:${sessionId}`).emit(event, data);
   }
 }
 

@@ -172,12 +172,22 @@ export function LoginForm() {
     }
   }, [rateLimitSeconds]);
 
-  // Load remembered email from localStorage
+  // Load remembered email from sessionStorage (safer than localStorage against XSS)
   useEffect(() => {
-    const rememberedEmail = localStorage.getItem('rememberedEmail');
+    const rememberedEmail = sessionStorage.getItem('rememberedEmail');
     if (rememberedEmail) {
       form.setValue('email', rememberedEmail);
       form.setValue('rememberMe', true);
+    }
+    // Migrate from old localStorage if present
+    const old = localStorage.getItem('rememberedEmail');
+    if (old) {
+      localStorage.removeItem('rememberedEmail');
+      sessionStorage.setItem('rememberedEmail', old);
+      if (!rememberedEmail) {
+        form.setValue('email', old);
+        form.setValue('rememberMe', true);
+      }
     }
   }, [form]);
 
@@ -194,14 +204,19 @@ export function LoginForm() {
       {
         onSuccess: (response) => {
           if (data.rememberMe) {
-            localStorage.setItem('rememberedEmail', data.email);
+            sessionStorage.setItem('rememberedEmail', data.email);
           } else {
-            localStorage.removeItem('rememberedEmail');
+            sessionStorage.removeItem('rememberedEmail');
           }
           setIsNavigating(true);
           const explicit = searchParams.get('redirect');
           const defaultRedirect = response?.data?.user?.isPlatformAdmin ? '/admin' : '/dashboard';
-          window.location.href = explicit || defaultRedirect;
+          // Prevent open redirect — only allow same-origin paths
+          const safeRedirect =
+            explicit && explicit.startsWith('/') && !explicit.startsWith('//')
+              ? explicit
+              : defaultRedirect;
+          window.location.href = safeRedirect;
         },
         onError: (error: any) => {
           // Simulate rate limiting (in production, this would come from the API)

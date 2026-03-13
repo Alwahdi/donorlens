@@ -117,6 +117,13 @@ export const DomainEvents = {
   MATCHING_GIFT_REQUEST_CREATED: 'matching_gift.request_created',
   MATCHING_GIFT_STATUS_UPDATED: 'matching_gift.status_updated',
   MATCHING_GIFT_RECEIVED: 'matching_gift.received',
+
+  // Support
+  SUPPORT_TICKET_CREATED: 'support.ticket_created',
+  SUPPORT_TICKET_REPLY: 'support.ticket_reply',
+  SUPPORT_TICKET_STATUS_CHANGED: 'support.ticket_status_changed',
+  SUPPORT_CHAT_SESSION_CREATED: 'support.chat_session_created',
+  SUPPORT_CHAT_MESSAGE: 'support.chat_message',
 } as const;
 
 export type DomainEvent = (typeof DomainEvents)[keyof typeof DomainEvents];

@@ -34,6 +34,7 @@ import {
   Target,
   FileText,
   Workflow,
+  ArrowLeftRight,
 } from 'lucide-react';
 import { useInsightUnreadCountQuery, Permission } from '@dl/api';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -130,6 +131,7 @@ const MAIN_NAV: NavEntry[] = [
 ];
 
 const BOTTOM_NAV: NavItem[] = [
+  { tKey: 'importExport', href: '/dashboard/import-export', icon: ArrowLeftRight },
   { tKey: 'settings', href: '/dashboard/settings', icon: Settings },
   { tKey: 'help', href: '/dashboard/help', icon: HelpCircle },
 ];

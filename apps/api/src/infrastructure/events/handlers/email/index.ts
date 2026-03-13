@@ -7,3 +7,4 @@ import './member-email-handlers.js';
 import './billing-email-handlers.js';
 import './campaign-email-handlers.js';
 import './event-invitation-email-handlers.js';
+import './support-email-handlers.js';

@@ -14,7 +14,7 @@ import { Separator } from '@dl/ui/components/ui/separator';
 import { Bell, LogOut, User, Settings, Search, Moon, Sun } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { cn } from '@/lib/utils';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useSocket } from '@/providers/SocketProvider';
 import { useCommandPalette } from '@/components/command-palette/command-palette-provider';
 import { NotificationPanel } from '@/components/notifications/NotificationPanel';
@@ -42,6 +42,7 @@ const PAGE_LABELS: Record<string, string> = {
   '/dashboard/insights': 'Insights',
   '/dashboard/reports': 'Reports',
   '/dashboard/command-center': 'Command Center',
+  '/dashboard/profile': 'Profile',
   '/dashboard/settings': 'Settings',
   '/dashboard/help': 'Help & Support',
   '/dashboard/import-export': 'Import / Export',
@@ -78,6 +79,7 @@ export function DashboardHeader() {
   const { user } = useAuth();
   const logout = useLogout();
   const pathname = usePathname();
+  const router = useRouter();
   const { toggle: toggleCommandPalette } = useCommandPalette();
   const [isDark, setIsDark] = useState(false);
   const { unreadCount } = useSocket();
@@ -177,11 +179,17 @@ export function DashboardHeader() {
               </div>
             </div>
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="text-[13px]">
+            <DropdownMenuItem
+              className="text-[13px]"
+              onClick={() => router.push('/dashboard/profile')}
+            >
               <User className="mr-2 h-3.5 w-3.5" />
               Profile
             </DropdownMenuItem>
-            <DropdownMenuItem className="text-[13px]">
+            <DropdownMenuItem
+              className="text-[13px]"
+              onClick={() => router.push('/dashboard/settings')}
+            >
               <Settings className="mr-2 h-3.5 w-3.5" />
               Settings
             </DropdownMenuItem>

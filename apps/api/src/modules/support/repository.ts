@@ -37,11 +37,7 @@ async function getTicketWithMessages(id: string, organizationId: string) {
   return { ticket, messages };
 }
 
-async function createTicket(
-  organizationId: string,
-  userId: string,
-  dto: CreateTicketDto
-) {
+async function createTicket(organizationId: string, userId: string, dto: CreateTicketDto) {
   const [ticket] = await db
     .insertInto('supportTickets')
     .values({
@@ -186,6 +182,18 @@ async function addChatMessage(sessionId: string, userId: string, message: string
   return chatMessage;
 }
 
+async function setFirstResponse(ticketId: string) {
+  const [ticket] = await db
+    .updateTable('supportTickets')
+    .set({ first_response_at: new Date() })
+    .where('id', '=', ticketId)
+    .where('first_response_at', 'is', null)
+    .returningAll()
+    .execute();
+
+  return ticket ?? null;
+}
+
 async function endChatSession(id: string) {
   const [session] = await db
     .updateTable('supportChatSessions')
@@ -204,6 +212,7 @@ export const supportRepository = {
   createTicket,
   updateTicket,
   addTicketMessage,
+  setFirstResponse,
   listChatSessions,
   getActiveSession,
   getChatSession,

@@ -460,6 +460,45 @@ queues.emails.process('send-email', async (job: Job<EmailJob>) => {
         break;
       }
 
+      case 'support-ticket-created': {
+        const { SupportTicketCreatedEmail } =
+          await import('../../email/templates/SupportTicketCreatedEmail.js');
+        const { to, ...data } = payload;
+        const html = await render(SupportTicketCreatedEmail(data));
+        await emailService.send({
+          to,
+          subject: `Support ticket received: ${data.ticketTitle}`,
+          html,
+        });
+        break;
+      }
+
+      case 'support-ticket-reply': {
+        const { SupportTicketReplyEmail } =
+          await import('../../email/templates/SupportTicketReplyEmail.js');
+        const { to, ...data } = payload;
+        const html = await render(SupportTicketReplyEmail(data));
+        await emailService.send({
+          to,
+          subject: `New reply on: ${data.ticketTitle}`,
+          html,
+        });
+        break;
+      }
+
+      case 'support-ticket-status': {
+        const { SupportTicketStatusEmail } =
+          await import('../../email/templates/SupportTicketStatusEmail.js');
+        const { to, ...data } = payload;
+        const html = await render(SupportTicketStatusEmail(data));
+        await emailService.send({
+          to,
+          subject: `Ticket "${data.ticketTitle}" — ${data.newStatus.replace('_', ' ')}`,
+          html,
+        });
+        break;
+      }
+
       default: {
         const _exhaustive: never = type;
         logger.warn({ type: _exhaustive }, 'Unknown email job type');

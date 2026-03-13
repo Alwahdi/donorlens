@@ -319,6 +319,38 @@ export interface OverdueTasksEmailPayload {
   tasks: Array<{ title: string; dueDate: string }>;
 }
 
+export interface SupportTicketCreatedEmailPayload {
+  to: string;
+  userName: string;
+  ticketId: string;
+  ticketTitle: string;
+  ticketCategory: string;
+  ticketPriority: string;
+  organizationName: string;
+  ticketUrl: string;
+}
+
+export interface SupportTicketReplyEmailPayload {
+  to: string;
+  userName: string;
+  ticketTitle: string;
+  replyPreview: string;
+  replierName: string;
+  isAdminReply: boolean;
+  organizationName: string;
+  ticketUrl: string;
+}
+
+export interface SupportTicketStatusEmailPayload {
+  to: string;
+  userName: string;
+  ticketTitle: string;
+  oldStatus: string;
+  newStatus: string;
+  organizationName: string;
+  ticketUrl: string;
+}
+
 export type EmailJob =
   | { type: 'welcome'; payload: WelcomeEmailPayload }
   | { type: 'password-changed'; payload: PasswordChangedEmailPayload }
@@ -356,4 +388,7 @@ export type EmailJob =
   | { type: 'pledge-reminder'; payload: PledgeReminderEmailPayload }
   | { type: 'event-invitation'; payload: EventInvitationEmailPayload }
   | { type: 'notification'; payload: NotificationEmailPayload }
-  | { type: 'notification-digest'; payload: NotificationDigestEmailPayload };
+  | { type: 'notification-digest'; payload: NotificationDigestEmailPayload }
+  | { type: 'support-ticket-created'; payload: SupportTicketCreatedEmailPayload }
+  | { type: 'support-ticket-reply'; payload: SupportTicketReplyEmailPayload }
+  | { type: 'support-ticket-status'; payload: SupportTicketStatusEmailPayload };

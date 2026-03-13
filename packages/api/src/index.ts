@@ -81,6 +81,7 @@ export { aiScoringApi } from './api/ai-scoring';
 export type { DonorScore, DonorScoreListParams } from './api/ai-scoring';
 export { sessionApi } from './api/sessions';
 export { auditApi } from './api/audit';
+export { supportApi, adminSupportApi } from './api/support';
 
 // Query Hooks
 export * from './hooks/useDashboardQuery';
@@ -172,6 +173,8 @@ export * from './hooks/useSessionMutations';
 export * from './hooks/useAuditQuery';
 export * from './hooks/useConversationQuery';
 export * from './hooks/useConversationMutations';
+export * from './hooks/useSupportQuery';
+export * from './hooks/useSupportMutations';
 
 // Types
 export * from './types/dashboard';
@@ -225,3 +228,4 @@ export * from './types/api-keys';
 export * from './types/sessions';
 export * from './types/audit';
 export * from './types/ai-conversations';
+export * from './types/support';

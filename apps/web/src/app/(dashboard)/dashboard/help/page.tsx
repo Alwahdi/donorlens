@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { toast } from 'sonner';
+import { useId, useState } from 'react';
+import Link from 'next/link';
 import {
   HelpCircle,
   MessageSquare,
@@ -13,9 +13,10 @@ import {
   Search,
   FileText,
   CreditCard,
-  Settings,
   Users,
   Zap,
+  ArrowRight,
+  Sparkles,
 } from 'lucide-react';
 import { Button } from '@dl/ui/components/ui/button';
 import {
@@ -34,7 +35,6 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from '@dl/ui/components/ui/dialog';
 import { SupportChat } from '@/components/help/SupportChat';
 import { CreateTicketForm } from '@/components/help/CreateTicketForm';
@@ -130,9 +130,10 @@ const faqCategories = [
 ];
 
 const quickLinks = [
-  { label: 'Knowledge Base', href: '/dashboard/help', icon: BookOpen },
+  { label: 'Knowledge Base', href: '/dashboard/help/kb', icon: BookOpen },
   { label: 'Submit a Ticket', href: '/dashboard/help?tab=tickets', icon: FileText },
   { label: 'Live Chat', href: '/dashboard/help?tab=chat', icon: Zap },
+  { label: "What's New", href: '/dashboard/help/whats-new', icon: Sparkles },
 ];
 
 export default function HelpPage() {
@@ -249,6 +250,7 @@ export default function HelpPage() {
         <Tabs defaultValue="faq" className="space-y-6">
           <TabsList>
             <TabsTrigger value="faq">FAQ</TabsTrigger>
+            <TabsTrigger value="kb">Knowledge Base</TabsTrigger>
             <TabsTrigger value="tickets">My Tickets</TabsTrigger>
             <TabsTrigger value="contact">Contact Us</TabsTrigger>
           </TabsList>
@@ -284,6 +286,48 @@ export default function HelpPage() {
                       <FAQItem key={index} question={faq.question} answer={faq.answer} />
                     ))}
                 </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className="flex items-center justify-between p-4">
+                <div className="flex items-center gap-3">
+                  <BookOpen className="h-5 w-5 text-primary" />
+                  <span className="text-sm font-medium text-foreground">
+                    Looking for more detailed guides?
+                  </span>
+                </div>
+                <Link href="/dashboard/help/kb">
+                  <Button variant="outline" size="sm" className="gap-1.5">
+                    Browse our full Knowledge Base
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Button>
+                </Link>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="kb" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <BookOpen className="h-5 w-5" />
+                  Knowledge Base
+                </CardTitle>
+                <CardDescription>Browse detailed articles, guides, and tutorials</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-muted-foreground mb-4">
+                  Our Knowledge Base contains in-depth articles covering every aspect of DonorLens,
+                  from getting started to advanced configuration.
+                </p>
+                <Link href="/dashboard/help/kb">
+                  <Button className="gap-2">
+                    <BookOpen className="h-4 w-4" />
+                    Open Knowledge Base
+                    <ArrowRight className="h-4 w-4" />
+                  </Button>
+                </Link>
               </CardContent>
             </Card>
           </TabsContent>
@@ -340,7 +384,7 @@ export default function HelpPage() {
                 <CardTitle>Quick Links</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
                   {quickLinks.map((link) => (
                     <Button
                       key={link.label}
@@ -375,7 +419,7 @@ export default function HelpPage() {
 
         {/* Support Chat Dialog */}
         <Dialog open={isChatOpen} onOpenChange={setIsChatOpen}>
-          <DialogContent className="max-w-lg h-[600px] p-0">
+          <DialogContent className="max-w-lg max-h-[80vh] h-[600px] p-0">
             <DialogHeader className="p-4 border-b">
               <DialogTitle>Live Chat Support</DialogTitle>
               <DialogDescription>Chat with our support team in real-time</DialogDescription>
@@ -390,10 +434,14 @@ export default function HelpPage() {
 
 function FAQItem({ question, answer }: { question: string; answer: string }) {
   const [isOpen, setIsOpen] = useState(false);
+  const panelId = useId();
 
   return (
     <div className="border-b last:border-0">
       <button
+        role="button"
+        aria-expanded={isOpen}
+        aria-controls={panelId}
         onClick={() => setIsOpen(!isOpen)}
         className="w-full flex items-center justify-between py-4 text-left"
       >
@@ -402,7 +450,11 @@ function FAQItem({ question, answer }: { question: string; answer: string }) {
           className={`h-5 w-5 text-muted-foreground transition-transform ${isOpen ? 'rotate-90' : ''}`}
         />
       </button>
-      {isOpen && <p className="pb-4 text-sm text-muted-foreground">{answer}</p>}
+      {isOpen && (
+        <p id={panelId} className="pb-4 text-sm text-muted-foreground">
+          {answer}
+        </p>
+      )}
     </div>
   );
 }

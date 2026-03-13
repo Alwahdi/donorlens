@@ -13,6 +13,7 @@ export const NOTIFICATION_CATEGORIES = [
   'workflows',
   'communications',
   'ai',
+  'support',
   'system',
 ] as const;
 

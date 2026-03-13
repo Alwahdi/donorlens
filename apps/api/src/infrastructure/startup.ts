@@ -63,6 +63,7 @@ export async function initializeJobWorkers(): Promise<void> {
   await import('./jobs/workers/summarize-stale-conversations.worker.js');
   await import('./jobs/workers/run-scoring-pipeline.worker.js');
   await import('./jobs/workers/build-relationships.worker.js');
+  await import('./jobs/workers/auto-close-support-tickets.worker.js');
 
   // Initialize scheduled/repeatable jobs
   const { initializeScheduledJobs } = await import('./jobs/scheduled-jobs.js');

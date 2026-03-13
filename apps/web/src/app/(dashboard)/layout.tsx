@@ -12,6 +12,7 @@
 import { AppShell } from '@/components/layout/AppShell';
 import { OnboardingGuard } from '@/components/onboarding/OnboardingGuard';
 import { VerificationBanner } from '@/components/onboarding/VerificationBanner';
+import { ProductTour } from '@/components/onboarding/ProductTour';
 import { AppUpdatesModal } from '@/components/updates/AppUpdatesModal';
 import { useCurrentUser } from '@/hooks/useAuth';
 
@@ -27,6 +28,7 @@ function DashboardWithBanner({ children }: { children: React.ReactNode }) {
     >
       {children}
       <AppUpdatesModal />
+      <ProductTour />
     </AppShell>
   );
 }

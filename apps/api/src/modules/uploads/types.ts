@@ -18,4 +18,5 @@ export type UploadPurpose =
   | 'branding_favicon'
   | 'branding_cover'
   | 'campaign_cover'
-  | 'event_cover';
+  | 'event_cover'
+  | 'support_attachment';

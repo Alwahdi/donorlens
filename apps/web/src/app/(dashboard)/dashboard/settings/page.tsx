@@ -1257,7 +1257,7 @@ export default function SettingsPage() {
 
       <motion.div variants={itemVariants}>
         <Tabs defaultValue="general" className="space-y-6">
-          <TabsList className="flex w-full max-w-lg">
+          <TabsList className="flex w-full max-w-2xl">
             <TabsTrigger value="general" className="gap-1.5">
               <Settings2 className="h-3.5 w-3.5 hidden sm:block" />
               General

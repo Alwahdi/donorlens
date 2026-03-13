@@ -84,6 +84,8 @@ export interface Database {
   supportTicketMessages: SupportTicketMessageRow;
   supportChatSessions: SupportChatSessionRow;
   supportChatMessages: SupportChatMessageRow;
+  supportSlaPolicies: SupportSlaPolicyRow;
+  supportAgents: SupportAgentRow;
 
   // Contact Interactions
   contact_interactions: ContactInteractionRow;
@@ -177,6 +179,18 @@ export interface Database {
   // SSO
   sso_configurations: SsoConfigurationRow;
   sso_sessions: SsoSessionRow;
+
+  // Knowledge Base
+  knowledgeBaseCategories: KBCategoryRow;
+  knowledgeBaseArticles: KBArticleRow;
+
+  // Support Extended
+  supportAttachments: SupportAttachmentRow;
+  supportTags: SupportTagRow;
+  supportTicketTags: SupportTicketTagRow;
+  supportAuditLog: SupportAuditLogRow;
+  supportSatisfactionSurveys: SupportSatisfactionSurveyRow;
+  supportCannedResponses: SupportCannedResponseRow;
 }
 
 export interface NotificationRow {
@@ -219,6 +233,30 @@ export interface SupportTicketRow {
   created_at: Date;
   updated_at: Date;
   resolved_at: Date | null;
+  first_response_at: Date | null;
+  escalation_level: Generated<number>;
+  escalated_at: Date | null;
+}
+
+export interface SupportSlaPolicyRow {
+  id: string;
+  name: string;
+  priority: string;
+  first_response_minutes: number;
+  resolution_minutes: number;
+  business_hours_only: Generated<boolean>;
+  created_at: Generated<Date>;
+}
+
+export interface SupportAgentRow {
+  id: Generated<string>;
+  user_id: string;
+  role: string;
+  is_available: Generated<boolean>;
+  max_concurrent_chats: Generated<number>;
+  specialties: Generated<string[]>;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
 }
 
 export interface SupportTicketMessageRow {
@@ -226,6 +264,7 @@ export interface SupportTicketMessageRow {
   ticket_id: string;
   user_id: string;
   is_admin_reply: boolean;
+  is_internal: Generated<boolean>;
   message: string;
   created_at: Date;
 }
@@ -246,6 +285,62 @@ export interface SupportChatMessageRow {
   is_admin_message: boolean;
   message: string;
   created_at: Date;
+}
+
+export interface SupportAttachmentRow {
+  id: string;
+  entity_type: string;
+  entity_id: string;
+  file_name: string;
+  storage_key: string;
+  file_url: string;
+  file_size: number;
+  mime_type: string;
+  uploaded_by: string;
+  created_at: Generated<Date>;
+}
+
+export interface SupportTagRow {
+  id: string;
+  name: string;
+  color: Generated<string>;
+  created_at: Generated<Date>;
+}
+
+export interface SupportTicketTagRow {
+  ticket_id: string;
+  tag_id: string;
+}
+
+export interface SupportAuditLogRow {
+  id: string;
+  ticket_id: string | null;
+  admin_user_id: string;
+  action: string;
+  old_value: string | null;
+  new_value: string | null;
+  created_at: Generated<Date>;
+}
+
+export interface SupportSatisfactionSurveyRow {
+  id: string;
+  ticket_id: string;
+  user_id: string;
+  rating: number;
+  comment: string | null;
+  created_at: Generated<Date>;
+}
+
+export interface SupportCannedResponseRow {
+  id: string;
+  title: string;
+  content: string;
+  category: string | null;
+  shortcut_code: string | null;
+  created_by: string;
+  is_shared: Generated<boolean>;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
 }
 
 export interface EventRow {
@@ -1443,6 +1538,36 @@ export interface SsoSessionRow {
   attributes: Generated<Record<string, any>>;
   created_at: Generated<Date>;
   expires_at: Generated<Date>;
+}
+
+// ── Knowledge Base Row Types ──────────────────────────────────────────────────
+
+export interface KBCategoryRow {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  icon: string | null;
+  sort_order: number;
+  created_at: Date;
+}
+
+export interface KBArticleRow {
+  id: string;
+  category_id: string | null;
+  title: string;
+  slug: string;
+  content: string;
+  excerpt: string | null;
+  author_id: string | null;
+  status: string;
+  tags: string[];
+  view_count: number;
+  helpful_count: number;
+  not_helpful_count: number;
+  created_at: Date;
+  updated_at: Date;
+  published_at: Date | null;
 }
 
 // Initialize Kysely with connection pool

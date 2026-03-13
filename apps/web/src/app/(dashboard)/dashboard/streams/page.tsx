@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useCallback, type KeyboardEvent } from 'react';
+import { useState, useEffect, useRef, useCallback, type KeyboardEvent } from 'react';
 import { motion } from 'framer-motion';
 import {
   Sparkles,
@@ -116,6 +116,43 @@ export default function StreamDashboardPage() {
     }
   }, [streams, activeStream, createStream]);
 
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState('');
+  const renameInputRef = useRef<HTMLInputElement>(null);
+
+  const handleStartRename = useCallback((streamId: string, currentName: string) => {
+    setRenamingId(streamId);
+    setRenameValue(currentName.slice(0, 40));
+  }, []);
+
+  const handleSubmitRename = useCallback(() => {
+    if (renamingId && renameValue.trim()) {
+      renameStream(renamingId, renameValue.trim());
+    }
+    setRenamingId(null);
+    setRenameValue('');
+  }, [renamingId, renameValue, renameStream]);
+
+  const handleRenameKeyDown = useCallback(
+    (e: KeyboardEvent<HTMLInputElement>) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        handleSubmitRename();
+      } else if (e.key === 'Escape') {
+        setRenamingId(null);
+        setRenameValue('');
+      }
+    },
+    [handleSubmitRename]
+  );
+
+  useEffect(() => {
+    if (renamingId && renameInputRef.current) {
+      renameInputRef.current.focus();
+      renameInputRef.current.select();
+    }
+  }, [renamingId]);
+
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const isEmpty = messages.length === 0;
@@ -204,78 +241,92 @@ export default function StreamDashboardPage() {
               .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
               .map((stream) => {
                 const isActive = stream.id === activeStreamId;
+                const isRenaming = renamingId === stream.id;
                 const firstUserMsg = stream.messages.find((m) => m.role === 'user');
                 const preview = firstUserMsg?.content ?? stream.name;
                 const msgCount = stream.messages.filter((m) => m.role === 'user').length;
 
                 return (
                   <div key={stream.id} className="group relative">
-                    <button
-                      onClick={() => switchStream(stream.id)}
-                      className={cn(
-                        'flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left',
-                        'transition-colors duration-100',
-                        isActive
-                          ? 'bg-primary/10 text-foreground'
-                          : 'text-muted-foreground hover:bg-accent hover:text-foreground'
-                      )}
-                    >
-                      <MessageSquare
-                        className={cn(
-                          'mt-0.5 h-3.5 w-3.5 shrink-0',
-                          isActive ? 'text-primary' : 'text-muted-foreground/50'
-                        )}
-                      />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-[12px] font-medium leading-snug">
-                          {preview.length > 40 ? preview.slice(0, 37) + '...' : preview}
-                        </p>
-                        <p className="mt-0.5 text-[10px] text-muted-foreground/60">
-                          {msgCount} message{msgCount !== 1 ? 's' : ''}
-                        </p>
+                    {isRenaming ? (
+                      <div className="flex items-center gap-2 rounded-lg bg-primary/10 px-2.5 py-2">
+                        <MessageSquare className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+                        <input
+                          ref={renameInputRef}
+                          value={renameValue}
+                          onChange={(e) => setRenameValue(e.target.value)}
+                          onKeyDown={handleRenameKeyDown}
+                          onBlur={handleSubmitRename}
+                          className="min-w-0 flex-1 rounded bg-background/80 px-1.5 py-0.5 text-[12px] font-medium leading-snug text-foreground outline-none ring-1 ring-primary/40 focus:ring-primary"
+                        />
                       </div>
-                    </button>
-                    {/* Three-dot menu */}
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <button
-                          onClick={(e) => e.stopPropagation()}
-                          className={cn(
-                            'absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded',
-                            'text-muted-foreground/40 transition-all',
-                            'hover:bg-accent hover:text-foreground',
-                            'opacity-0 group-hover:opacity-100',
-                            'focus:opacity-100 data-[state=open]:opacity-100'
-                          )}
-                        >
-                          <MoreHorizontal className="h-3.5 w-3.5" />
-                        </button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-40">
-                        <DropdownMenuItem
-                          className="text-[12px] cursor-pointer"
-                          onClick={() => {
-                            const name = prompt('Rename conversation:', preview.slice(0, 40));
-                            if (name?.trim()) renameStream(stream.id, name.trim());
-                          }}
-                        >
-                          <Pencil className="mr-2 h-3 w-3" />
-                          Rename
-                        </DropdownMenuItem>
-                        {stream.type !== 'home' && (
-                          <>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              className="text-[12px] cursor-pointer text-destructive focus:text-destructive"
-                              onClick={() => deleteStream(stream.id)}
-                            >
-                              <Trash2 className="mr-2 h-3 w-3" />
-                              Delete
-                            </DropdownMenuItem>
-                          </>
+                    ) : (
+                      <button
+                        onClick={() => switchStream(stream.id)}
+                        className={cn(
+                          'flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left',
+                          'transition-colors duration-100',
+                          isActive
+                            ? 'bg-primary/10 text-foreground'
+                            : 'text-muted-foreground hover:bg-accent hover:text-foreground'
                         )}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                      >
+                        <MessageSquare
+                          className={cn(
+                            'mt-0.5 h-3.5 w-3.5 shrink-0',
+                            isActive ? 'text-primary' : 'text-muted-foreground/50'
+                          )}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-[12px] font-medium leading-snug">
+                            {preview.length > 40 ? preview.slice(0, 37) + '...' : preview}
+                          </p>
+                          <p className="mt-0.5 text-[10px] text-muted-foreground/60">
+                            {msgCount} message{msgCount !== 1 ? 's' : ''}
+                          </p>
+                        </div>
+                      </button>
+                    )}
+                    {/* Three-dot menu */}
+                    {!isRenaming && (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <button
+                            onClick={(e) => e.stopPropagation()}
+                            className={cn(
+                              'absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded',
+                              'text-muted-foreground/40 transition-all',
+                              'hover:bg-accent hover:text-foreground',
+                              'opacity-0 group-hover:opacity-100',
+                              'focus:opacity-100 data-[state=open]:opacity-100'
+                            )}
+                          >
+                            <MoreHorizontal className="h-3.5 w-3.5" />
+                          </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-40">
+                          <DropdownMenuItem
+                            className="text-[12px] cursor-pointer"
+                            onClick={() => handleStartRename(stream.id, preview)}
+                          >
+                            <Pencil className="mr-2 h-3 w-3" />
+                            Rename
+                          </DropdownMenuItem>
+                          {stream.type !== 'home' && (
+                            <>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                className="text-[12px] cursor-pointer text-destructive focus:text-destructive"
+                                onClick={() => deleteStream(stream.id)}
+                              >
+                                <Trash2 className="mr-2 h-3 w-3" />
+                                Delete
+                              </DropdownMenuItem>
+                            </>
+                          )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    )}
                   </div>
                 );
               })}

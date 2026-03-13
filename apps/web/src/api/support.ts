@@ -98,6 +98,18 @@ export interface SupportChatMessage {
   createdAt: string;
 }
 
+export interface SupportAttachment {
+  id: string;
+  entityType: string;
+  entityId: string;
+  fileName: string;
+  fileUrl: string;
+  fileSize: number;
+  mimeType: string;
+  uploadedBy: string;
+  createdAt: string;
+}
+
 export interface CreateTicketInput {
   title: string;
   description: string;
@@ -120,7 +132,9 @@ export const supportApi = {
   getTickets: (): Promise<{ data: SupportTicket[] }> =>
     fetchWithCredentials('/api/support/tickets'),
 
-  getTicket: (id: string): Promise<{ data: { ticket: SupportTicket; messages: SupportTicketMessage[] } }> =>
+  getTicket: (
+    id: string
+  ): Promise<{ data: { ticket: SupportTicket; messages: SupportTicketMessage[] } }> =>
     fetchWithCredentials(`/api/support/tickets/${id}`),
 
   createTicket: (data: CreateTicketInput): Promise<{ data: SupportTicket }> =>
@@ -141,11 +155,43 @@ export const supportApi = {
       body: JSON.stringify({ message }),
     }),
 
+  uploadAttachments: async (
+    ticketId: string,
+    files: File[]
+  ): Promise<{ data: SupportAttachment[] }> => {
+    const formData = new FormData();
+    files.forEach((file) => formData.append('file', file));
+
+    const csrf = getCsrfToken();
+    const headers: Record<string, string> = {};
+    if (csrf) headers['x-csrf-token'] = csrf;
+
+    const url = new URL(`${API_BASE_URL}/api/support/tickets/${ticketId}/attachments`);
+    const response = await fetch(url.toString(), {
+      method: 'POST',
+      headers,
+      body: formData,
+      credentials: 'include',
+    });
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ error: 'Upload failed' }));
+      throw new Error(error.message || error.error || 'Upload failed');
+    }
+
+    return response.json();
+  },
+
+  getAttachments: (ticketId: string): Promise<{ data: SupportAttachment[] }> =>
+    fetchWithCredentials(`/api/support/tickets/${ticketId}/attachments`),
+
   // Chat
   getChatSessions: (): Promise<{ data: SupportChatSession[] }> =>
     fetchWithCredentials('/api/support/chat/sessions'),
 
-  getChatSession: (id: string): Promise<{ data: { session: SupportChatSession; messages: SupportChatMessage[] } }> =>
+  getChatSession: (
+    id: string
+  ): Promise<{ data: { session: SupportChatSession; messages: SupportChatMessage[] } }> =>
     fetchWithCredentials(`/api/support/chat/sessions/${id}`),
 
   createChatSession: (message?: string): Promise<{ data: SupportChatSession }> =>
@@ -163,6 +209,41 @@ export const supportApi = {
   endChatSession: (sessionId: string): Promise<{ data: SupportChatSession }> =>
     fetchWithCredentials(`/api/support/chat/sessions/${sessionId}/end`, {
       method: 'POST',
+    }),
+
+  getAIResponse: (sessionId: string, message: string): Promise<{ data: { response: string } }> =>
+    fetchWithCredentials(`/api/support/chat/sessions/${sessionId}/ai-response`, {
+      method: 'POST',
+      body: JSON.stringify({ message }),
+    }),
+
+  getTranscript: async (sessionId: string): Promise<string> => {
+    const csrf = getCsrfToken();
+    const headers: Record<string, string> = {};
+    if (csrf) headers['x-csrf-token'] = csrf;
+    const url = new URL(`${API_BASE_URL}/api/support/chat/sessions/${sessionId}/transcript`);
+    const response = await fetch(url.toString(), { headers, credentials: 'include' });
+    if (!response.ok) throw new Error('Failed to download transcript');
+    return response.text();
+  },
+
+  suggestArticles: (
+    query: string
+  ): Promise<{
+    data: Array<{ id: string; title: string; slug: string; excerpt: string | null }>;
+  }> =>
+    fetchWithCredentials('/api/support/ai/suggest-articles', {
+      method: 'POST',
+      body: JSON.stringify({ query }),
+    }),
+
+  classifyTicket: (
+    title: string,
+    description: string
+  ): Promise<{ data: { category: string; priority: string } }> =>
+    fetchWithCredentials('/api/support/ai/classify-ticket', {
+      method: 'POST',
+      body: JSON.stringify({ title, description }),
     }),
 };
 
@@ -199,7 +280,9 @@ export const adminSupportApi = {
   }): Promise<{ data: { tickets: AdminSupportTicket[]; pagination: PaginationMeta } }> =>
     fetchWithCredentials(`/api/admin/support/tickets${buildQueryString(params)}`),
 
-  getTicket: (id: string): Promise<{ data: { ticket: AdminSupportTicket; messages: SupportTicketMessage[] } }> =>
+  getTicket: (
+    id: string
+  ): Promise<{ data: { ticket: AdminSupportTicket; messages: SupportTicketMessage[] } }> =>
     fetchWithCredentials(`/api/admin/support/tickets/${id}`),
 
   updateTicket: (id: string, data: UpdateTicketInput): Promise<{ data: SupportTicket }> =>
@@ -222,7 +305,9 @@ export const adminSupportApi = {
   }): Promise<{ data: { sessions: SupportChatSession[] } }> =>
     fetchWithCredentials(`/api/admin/support/chat/sessions${buildQueryString(params)}`),
 
-  getChatSession: (id: string): Promise<{ data: { session: SupportChatSession; messages: SupportChatMessage[] } }> =>
+  getChatSession: (
+    id: string
+  ): Promise<{ data: { session: SupportChatSession; messages: SupportChatMessage[] } }> =>
     fetchWithCredentials(`/api/admin/support/chat/sessions/${id}`),
 
   sendChatMessage: (sessionId: string, message: string): Promise<{ data: SupportChatMessage }> =>

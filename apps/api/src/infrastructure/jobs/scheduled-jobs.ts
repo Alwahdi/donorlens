@@ -259,5 +259,16 @@ export async function initializeScheduledJobs(): Promise<void> {
     }
   );
 
+  // Auto-close resolved support tickets — daily at 2:00 AM UTC
+  await queues.emails.add(
+    'auto-close-support-tickets',
+    {},
+    {
+      repeat: { cron: '0 2 * * *' },
+      jobId: 'auto-close-support-tickets',
+      removeOnComplete: true,
+    }
+  );
+
   logger.info('Scheduled jobs initialized');
 }
