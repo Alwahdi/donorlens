@@ -52,6 +52,15 @@ vi.mock('../../../infrastructure/http/csrf.js', () => ({
   buildCsrfCookie: vi.fn(() => 'dl_csrf_token=test-csrf-token; SameSite=Lax; Path=/'),
 }));
 
+vi.mock('../../../infrastructure/security/turnstile.js', () => ({
+  verifyTurnstile: vi.fn(async () => {}),
+}));
+
+vi.mock('../../../infrastructure/cache/index.js', () => ({
+  cache: { get: vi.fn(), set: vi.fn(), delete: vi.fn(), getOrSet: vi.fn() },
+  createCacheService: vi.fn(),
+}));
+
 vi.mock('../../../infrastructure/http/rate-limit.js', () => ({
   authRateLimitConfig: {},
 }));
@@ -165,10 +174,10 @@ describe('auth routes', () => {
       expect(body.data.redirectTo).toBe('/verify-email');
     });
 
-    it('returns 409 when user already registered', async () => {
+    it('returns 400 with generic message when user already registered (prevents email enumeration)', async () => {
       mockSupabase.auth.signUp.mockResolvedValue({
         data: { user: null, session: null },
-        error: { message: 'User already registered' },
+        error: { message: 'User already registered', code: 'user_already_exists' },
       });
 
       const app = await buildApp();
@@ -178,8 +187,8 @@ describe('auth routes', () => {
         payload: { email: 'exists@example.com', password: 'StrongPass1' },
       });
 
-      expect(res.statusCode).toBe(409);
-      expect(res.json().code).toBe('USER_ALREADY_EXISTS');
+      expect(res.statusCode).toBe(400);
+      expect(res.json().code).toBe('REGISTRATION_FAILED');
     });
   });
 
