@@ -45,7 +45,7 @@ export const supportService = {
     if (dto.status && dto.status !== existing.status) {
       eventBus.publish(DomainEvents.SUPPORT_TICKET_STATUS_CHANGED, {
         organizationId,
-        userId: existing.userId ?? (existing as any).user_id,
+        userId: (existing as any).userId ?? existing.user_id,
         ticketTitle: existing.title,
         oldStatus: existing.status,
         newStatus: dto.status,
@@ -70,7 +70,7 @@ export const supportService = {
     if (!ticket) return null;
 
     const message = await supportRepository.addTicketMessage(ticketId, userId, dto);
-    const ticketUserId = ticket.userId ?? (ticket as any).user_id;
+    const ticketUserId = (ticket as any).userId ?? ticket.user_id;
 
     eventBus.publish(DomainEvents.SUPPORT_TICKET_REPLY, {
       organizationId,

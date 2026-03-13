@@ -61,8 +61,8 @@ async function adminSupportRoutes(fastify: FastifyInstance) {
 
       let query = db
         .selectFrom('supportTickets')
-        .leftJoin('users', 'users.id', 'supportTickets.userId')
-        .leftJoin('organizations', 'organizations.id', 'supportTickets.organizationId')
+        .leftJoin('users', 'users.id', 'supportTickets.user_id')
+        .leftJoin('organizations', 'organizations.id', 'supportTickets.organization_id')
         .select([
           'supportTickets.id',
           'supportTickets.title',
@@ -70,15 +70,15 @@ async function adminSupportRoutes(fastify: FastifyInstance) {
           'supportTickets.category',
           'supportTickets.priority',
           'supportTickets.status',
-          'supportTickets.assignedTo',
-          'supportTickets.createdAt',
-          'supportTickets.updatedAt',
-          'supportTickets.resolvedAt',
-          'supportTickets.userId',
-          'supportTickets.organizationId',
+          'supportTickets.assigned_to',
+          'supportTickets.created_at',
+          'supportTickets.updated_at',
+          'supportTickets.resolved_at',
+          'supportTickets.user_id',
+          'supportTickets.organization_id',
           'users.email as userEmail',
-          'users.firstName as userFirstName',
-          'users.lastName as userLastName',
+          'users.first_name as userFirstName',
+          'users.last_name as userLastName',
           'organizations.name as organizationName',
         ]);
 
@@ -98,7 +98,7 @@ async function adminSupportRoutes(fastify: FastifyInstance) {
       }
 
       const tickets = await query
-        .orderBy('supportTickets.createdAt', 'desc')
+        .orderBy('supportTickets.created_at', 'desc')
         .limit(limit)
         .offset(offset)
         .execute();
@@ -136,8 +136,8 @@ async function adminSupportRoutes(fastify: FastifyInstance) {
 
       const ticket = await db
         .selectFrom('supportTickets')
-        .leftJoin('users', 'users.id', 'supportTickets.userId')
-        .leftJoin('organizations', 'organizations.id', 'supportTickets.organizationId')
+        .leftJoin('users', 'users.id', 'supportTickets.user_id')
+        .leftJoin('organizations', 'organizations.id', 'supportTickets.organization_id')
         .select([
           'supportTickets.id',
           'supportTickets.title',
@@ -145,15 +145,15 @@ async function adminSupportRoutes(fastify: FastifyInstance) {
           'supportTickets.category',
           'supportTickets.priority',
           'supportTickets.status',
-          'supportTickets.assignedTo',
-          'supportTickets.createdAt',
-          'supportTickets.updatedAt',
-          'supportTickets.resolvedAt',
-          'supportTickets.userId',
-          'supportTickets.organizationId',
+          'supportTickets.assigned_to',
+          'supportTickets.created_at',
+          'supportTickets.updated_at',
+          'supportTickets.resolved_at',
+          'supportTickets.user_id',
+          'supportTickets.organization_id',
           'users.email as userEmail',
-          'users.firstName as userFirstName',
-          'users.lastName as userLastName',
+          'users.first_name as userFirstName',
+          'users.last_name as userLastName',
           'organizations.name as organizationName',
         ])
         .where('supportTickets.id', '=', id)
@@ -212,8 +212,8 @@ async function adminSupportRoutes(fastify: FastifyInstance) {
         .returningAll()
         .execute();
 
-      const orgId = existing.organizationId ?? (existing as any).organization_id;
-      const ticketUserId = existing.userId ?? (existing as any).user_id;
+      const orgId = (existing as any).organizationId ?? existing.organization_id;
+      const ticketUserId = (existing as any).userId ?? existing.user_id;
 
       if (status && status !== existing.status) {
         eventBus.publish(DomainEvents.SUPPORT_TICKET_STATUS_CHANGED, {
@@ -272,8 +272,8 @@ async function adminSupportRoutes(fastify: FastifyInstance) {
         .where('id', '=', id)
         .execute();
 
-      const orgId = existing.organizationId ?? (existing as any).organization_id;
-      const ticketUserId = existing.userId ?? (existing as any).user_id;
+      const orgId = (existing as any).organizationId ?? existing.organization_id;
+      const ticketUserId = (existing as any).userId ?? existing.user_id;
 
       eventBus.publish(DomainEvents.SUPPORT_TICKET_REPLY, {
         organizationId: orgId,
@@ -314,17 +314,17 @@ async function adminSupportRoutes(fastify: FastifyInstance) {
 
       let query = db
         .selectFrom('supportChatSessions')
-        .leftJoin('users', 'users.id', 'supportChatSessions.userId')
+        .leftJoin('users', 'users.id', 'supportChatSessions.user_id')
         .select([
           'supportChatSessions.id',
-          'supportChatSessions.organizationId',
-          'supportChatSessions.userId',
+          'supportChatSessions.organization_id',
+          'supportChatSessions.user_id',
           'supportChatSessions.status',
-          'supportChatSessions.startedAt',
-          'supportChatSessions.endedAt',
+          'supportChatSessions.started_at',
+          'supportChatSessions.ended_at',
           'users.email as userEmail',
-          'users.firstName as userFirstName',
-          'users.lastName as userLastName',
+          'users.first_name as userFirstName',
+          'users.last_name as userLastName',
         ]);
 
       if (status) {
@@ -332,7 +332,7 @@ async function adminSupportRoutes(fastify: FastifyInstance) {
       }
 
       const sessions = await query
-        .orderBy('supportChatSessions.startedAt', 'desc')
+        .orderBy('supportChatSessions.started_at', 'desc')
         .limit(limit)
         .offset(offset)
         .execute();
@@ -407,7 +407,7 @@ async function adminSupportRoutes(fastify: FastifyInstance) {
         .where('id', '=', id)
         .execute();
 
-      const orgId = session.organizationId ?? (session as any).organization_id;
+      const orgId = (session as any).organizationId ?? session.organization_id;
       emitToSupportChat(id, 'support:chat-message', {
         sessionId: id,
         message: chatMessage,
@@ -448,7 +448,7 @@ async function adminSupportRoutes(fastify: FastifyInstance) {
         .returningAll()
         .execute();
 
-      const orgId = session.organizationId ?? (session as any).organization_id;
+      const orgId = (session as any).organizationId ?? session.organization_id;
       emitToSupportChat(id, 'support:chat-ended', { sessionId: id });
       emitToOrg(orgId, 'support:chat-ended', { sessionId: id });
 
@@ -977,20 +977,20 @@ async function adminSupportRoutes(fastify: FastifyInstance) {
     async (request, reply) => {
       const agents = await db
         .selectFrom('supportAgents')
-        .leftJoin('users', 'users.id', 'supportAgents.userId')
+        .leftJoin('users', 'users.id', 'supportAgents.user_id')
         .select([
           'supportAgents.id',
-          'supportAgents.userId',
+          'supportAgents.user_id',
           'supportAgents.role',
-          'supportAgents.isAvailable',
-          'supportAgents.maxConcurrentChats',
+          'supportAgents.is_available',
+          'supportAgents.max_concurrent_chats',
           'supportAgents.specialties',
-          'supportAgents.createdAt',
+          'supportAgents.created_at',
           'users.email as userEmail',
-          'users.firstName as userFirstName',
-          'users.lastName as userLastName',
+          'users.first_name as userFirstName',
+          'users.last_name as userLastName',
         ])
-        .orderBy('supportAgents.createdAt', 'desc')
+        .orderBy('supportAgents.created_at', 'desc')
         .execute();
       return sendSuccess(reply, agents);
     }

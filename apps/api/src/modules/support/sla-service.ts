@@ -44,8 +44,8 @@ async function getSlaPolicy(priority: string) {
 
   if (policy) {
     return {
-      firstResponse: policy.firstResponseMinutes,
-      resolution: policy.resolutionMinutes,
+      firstResponse: (policy as any).firstResponseMinutes ?? (policy as any).first_response_minutes,
+      resolution: (policy as any).resolutionMinutes ?? (policy as any).resolution_minutes,
     };
   }
 
@@ -92,9 +92,9 @@ async function getSlaMetrics() {
       'supportTickets.id',
       'supportTickets.priority',
       'supportTickets.status',
-      'supportTickets.createdAt',
-      'supportTickets.firstResponseAt',
-      'supportTickets.resolvedAt',
+      'supportTickets.created_at',
+      'supportTickets.first_response_at',
+      'supportTickets.resolved_at',
     ])
     .execute();
 

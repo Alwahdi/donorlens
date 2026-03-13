@@ -36,10 +36,21 @@ export function SupportTicketCreatedEmail({
 
       <Section style={styles.dataCard}>
         <Text style={styles.label}>Ticket #{ticketId.slice(0, 8)}</Text>
-        <Text style={{ ...styles.value, marginTop: '4px' }}>{ticketTitle}</Text>
+        <Text style={{ ...styles.paragraph, fontWeight: 600, marginTop: '4px' }}>
+          {ticketTitle}
+        </Text>
         <Section style={{ marginTop: '12px', display: 'flex', gap: '8px' }}>
           <span style={styles.badgeAccent}>{ticketCategory}</span>
-          <span style={{ ...styles.badgeMuted, marginLeft: '8px' }}>{ticketPriority}</span>
+          <span
+            style={{
+              ...styles.badge,
+              backgroundColor: '#f1f5f9',
+              color: '#64748b',
+              marginLeft: '8px',
+            }}
+          >
+            {ticketPriority}
+          </span>
         </Section>
       </Section>
 

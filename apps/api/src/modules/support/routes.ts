@@ -9,7 +9,7 @@ import {
   sendConflict,
 } from '../../infrastructure/http/response.js';
 import { db } from '../../infrastructure/database/index.js';
-import { storageProvider } from '../../infrastructure/storage/index.js';
+import { storage as storageProvider } from '../../infrastructure/storage/index.js';
 import { supportService } from './service.js';
 import { csatService, ConflictError } from './csat-service.js';
 import { createTicketSchema, updateTicketSchema, createMessageSchema } from './validation.js';

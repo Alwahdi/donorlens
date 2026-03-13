@@ -1,4 +1,4 @@
-import { anthropicProvider } from '../../infrastructure/ai/providers/anthropic.js';
+import { anthropic as anthropicProvider } from '../../infrastructure/ai/providers/anthropic.js';
 import { db } from '../../infrastructure/database/index.js';
 import { logger } from '../../infrastructure/observability/index.js';
 
