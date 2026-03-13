@@ -280,8 +280,8 @@ export async function campaignRoutes(app: FastifyInstance) {
               default: 'draft',
             },
             goal_amount: { type: 'number', exclusiveMinimum: 0, maximum: 99999999 },
-            start_date: { type: 'string', format: 'date-time' },
-            end_date: { type: 'string', format: 'date-time' },
+            start_date: { type: 'string' },
+            end_date: { type: 'string' },
             image_url: { type: 'string', format: 'uri' },
             donation_tiers: {
               type: 'array',
