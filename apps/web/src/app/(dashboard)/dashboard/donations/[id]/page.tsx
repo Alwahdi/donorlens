@@ -334,7 +334,9 @@ export default function DonationDetailPage({ params }: { params: Promise<{ id: s
                 <span>from {donation.donorName}</span>
                 <span className="text-border">|</span>
                 <span className="tabular-nums">{formatDate(donation.date)}</span>
-                <span className="text-[11px]">({formatRelativeDate(donation.date)})</span>
+                <span className="text-[11px]">
+                  ({formatRelativeDate(donation.createdAt || donation.date)})
+                </span>
               </div>
             </div>
           </div>
@@ -473,7 +475,7 @@ export default function DonationDetailPage({ params }: { params: Promise<{ id: s
                 <DetailInfoRow label="Date" labelWidth="w-32">
                   <span className="tabular-nums">{formatDate(donation.date)}</span>
                   <span className="ml-2 text-[11px] text-muted-foreground">
-                    ({formatRelativeDate(donation.date)})
+                    ({formatRelativeDate(donation.createdAt || donation.date)})
                   </span>
                 </DetailInfoRow>
                 {donation.campaign && (
@@ -515,7 +517,8 @@ export default function DonationDetailPage({ params }: { params: Promise<{ id: s
                 <div className="flex-1 min-w-0">
                   <p className="text-[13px] font-semibold text-foreground">Payment pending</p>
                   <p className="text-[12px] text-muted-foreground mt-0.5">
-                    This donation was submitted {formatRelativeDate(donation.date)} and has not yet
+                    This donation was submitted{' '}
+                    {formatRelativeDate(donation.createdAt || donation.date)} and has not yet
                     cleared. You can mark it as paid once the payment is confirmed.
                   </p>
                 </div>

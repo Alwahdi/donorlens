@@ -27,8 +27,7 @@ import {
   Users,
 } from 'lucide-react';
 import { containerVariants, itemVariants } from '@/lib/motion';
-
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
+import { apiClient } from '@dl/api';
 
 type DateRange = '7d' | '30d' | '90d';
 
@@ -73,12 +72,7 @@ function formatMinutes(minutes: number): string {
 
 async function apiFetch<T>(path: string): Promise<T | null> {
   try {
-    const res = await fetch(`${API_BASE_URL}${path}`, {
-      credentials: 'include',
-    });
-    if (!res.ok) return null;
-    const json = await res.json();
-    return json.data ?? json;
+    return await apiClient.get<T>(path);
   } catch {
     return null;
   }
@@ -102,16 +96,17 @@ export default function SupportAnalyticsPage() {
 
   const fetchData = useCallback(async () => {
     setLoading(true);
+    const rangeParam = `?range=${range}`;
     const [statsData, slaData, csatData] = await Promise.all([
-      apiFetch<SupportStats>('/api/admin/support/stats'),
-      apiFetch<SlaMetrics>('/api/admin/support/sla/metrics'),
-      apiFetch<CsatStats>('/api/admin/support/csat/stats'),
+      apiFetch<SupportStats>(`/api/admin/support/stats${rangeParam}`),
+      apiFetch<SlaMetrics>(`/api/admin/support/sla/metrics${rangeParam}`),
+      apiFetch<CsatStats>(`/api/admin/support/csat/stats${rangeParam}`),
     ]);
     setStats(statsData);
     setSla(slaData);
     setCsat(csatData);
     setLoading(false);
-  }, []);
+  }, [range]);
 
   useEffect(() => {
     fetchData();

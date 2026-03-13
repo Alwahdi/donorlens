@@ -10,9 +10,7 @@ import { Badge } from '@dl/ui/components/ui/badge';
 import { FileDown, Users, DollarSign, Building2, TrendingUp, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { containerVariants, itemVariants } from '@/lib/motion';
-import { adminApi } from '@/api/admin';
-
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
+import { apiClient } from '@dl/api';
 
 interface ReportDefinition {
   id: string;
@@ -69,10 +67,7 @@ export default function AdminReportsPage() {
   const handleDownload = async (report: ReportDefinition) => {
     setDownloading(report.id);
     try {
-      const url = `${API_BASE_URL}${report.endpoint}`;
-      const res = await fetch(url, { credentials: 'include' });
-      if (!res.ok) throw new Error('Export failed');
-      const blob = await res.blob();
+      const blob = await apiClient.getBlob(report.endpoint);
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = report.filename;

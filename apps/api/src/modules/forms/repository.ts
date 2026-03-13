@@ -58,6 +58,7 @@ export class FormRepository {
       .where('slug', '=', slug)
       .where('status', '=', 'active')
       .where('deleted_at', 'is', null)
+      .orderBy('created_at', 'desc')
       .executeTakeFirst();
   }
 

@@ -1,7 +1,7 @@
 import { FastifyInstance } from 'fastify';
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import multipart from '@fastify/multipart';
 import { requireAuth } from '../../infrastructure/auth/index.js';
 import { requireTenantContext } from '../../infrastructure/tenant/context.js';
@@ -99,11 +99,17 @@ export async function uploadRoutes(app: FastifyInstance) {
 
     app.get('/api/uploads/files/*', async (request, reply) => {
       const filePath = (request.params as any)['*'];
-      if (!filePath || filePath.includes('..')) {
+      if (!filePath) {
         return reply.status(400).send({ success: false, error: { message: 'Invalid path' } });
       }
 
-      const fullPath = join(basePath, filePath);
+      const resolvedBase = resolve(basePath);
+      const fullPath = resolve(basePath, filePath);
+
+      // Prevent path traversal — resolved path must be within the base directory
+      if (!fullPath.startsWith(resolvedBase + '/')) {
+        return reply.status(400).send({ success: false, error: { message: 'Invalid path' } });
+      }
       try {
         const fileStat = await stat(fullPath);
         if (!fileStat.isFile()) {

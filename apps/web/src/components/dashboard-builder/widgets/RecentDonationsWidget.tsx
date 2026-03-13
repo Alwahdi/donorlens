@@ -30,9 +30,7 @@ export function RecentDonationsWidget() {
             ))}
           </div>
         ) : donations.length === 0 ? (
-          <div className="text-sm text-muted-foreground text-center py-6">
-            No donations yet
-          </div>
+          <div className="text-sm text-muted-foreground text-center py-6">No donations yet</div>
         ) : (
           <div className="space-y-3">
             {donations.map((d: Donation) => (
@@ -47,7 +45,7 @@ export function RecentDonationsWidget() {
                   <div className="min-w-0">
                     <p className="text-sm font-medium truncate">{d.donorName}</p>
                     <p className="text-xs text-muted-foreground">
-                      {formatRelativeDate(d.date || d.createdAt)}
+                      {formatRelativeDate(d.createdAt || d.date)}
                     </p>
                   </div>
                 </div>

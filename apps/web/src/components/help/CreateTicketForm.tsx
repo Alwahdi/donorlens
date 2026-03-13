@@ -98,6 +98,8 @@ export function CreateTicketForm({ onSuccess }: { onSuccess?: () => void }) {
         await supportApi.uploadAttachments(ticket.id, files);
       }
 
+      setFormData({ title: '', description: '', category: '', priority: 'medium' });
+      setFiles([]);
       onSuccess?.();
       router.refresh();
     } catch (err) {

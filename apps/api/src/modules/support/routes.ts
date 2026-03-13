@@ -13,8 +13,28 @@ import { storage as storageProvider } from '../../infrastructure/storage/index.j
 import { supportService } from './service.js';
 import { csatService, ConflictError } from './csat-service.js';
 import { createTicketSchema, updateTicketSchema, createMessageSchema } from './validation.js';
-import { SUPPORT_ALLOWED_TYPES, MAX_SUPPORT_FILE_SIZE } from '../uploads/validation.js';
+import {
+  SUPPORT_ALLOWED_TYPES,
+  MAX_SUPPORT_FILE_SIZE,
+  validateMagicBytes,
+} from '../uploads/validation.js';
 import { generateAIResponse, suggestArticles, classifyTicket } from './ai-chatbot.js';
+
+const aiRateLimitConfig = {
+  max: 20,
+  timeWindow: '1 minute',
+  keyGenerator: (request: any) => {
+    const userId = request.user?.id;
+    return userId ? `ai:${userId}` : `ai:${request.ip}`;
+  },
+  errorResponseBuilder: (_request: any, context: any) => ({
+    error: {
+      message: 'Too many AI requests. Please try again later.',
+      code: 'AI_RATE_LIMIT_EXCEEDED',
+      retryAfter: context.after,
+    },
+  }),
+};
 
 function clampPagination(page?: string, limit?: string) {
   const p = Math.max(1, parseInt(page ?? '1') || 1);
@@ -148,11 +168,17 @@ export async function supportRoutes(fastify: FastifyInstance) {
 
       if (!ticket) return sendNotFound(reply, 'Ticket not found');
 
+      const MAX_ATTACHMENTS = 5;
       const parts = request.parts();
       const attachments: any[] = [];
 
       for await (const part of parts) {
         if (part.type !== 'file') continue;
+        if (attachments.length >= MAX_ATTACHMENTS) {
+          return reply
+            .status(422)
+            .send({ error: { message: `Maximum ${MAX_ATTACHMENTS} files per upload` } });
+        }
         if (!SUPPORT_ALLOWED_TYPES.includes(part.mimetype)) {
           return reply
             .status(422)
@@ -170,7 +196,27 @@ export async function supportRoutes(fastify: FastifyInstance) {
         }
         const buffer = Buffer.concat(chunks);
 
-        const storageKey = `support/${organizationId}/${randomUUID()}-${part.filename}`;
+        if (
+          validateMagicBytes(buffer, part.mimetype) === false &&
+          [
+            'image/png',
+            'image/jpeg',
+            'image/webp',
+            'image/gif',
+            'application/pdf',
+            'application/zip',
+          ].includes(part.mimetype)
+        ) {
+          return reply
+            .status(422)
+            .send({ error: { message: 'File content does not match declared type' } });
+        }
+
+        const ext = (
+          part.filename.includes('.') ? part.filename.slice(part.filename.lastIndexOf('.')) : ''
+        ).toLowerCase();
+        const safeFilename = `${randomUUID()}${ext}`;
+        const storageKey = `support/${organizationId}/${safeFilename}`;
         await storageProvider.put(storageKey, buffer, part.mimetype);
         const fileUrl = storageProvider.getPublicUrl(storageKey);
 
@@ -347,7 +393,7 @@ export async function supportRoutes(fastify: FastifyInstance) {
 
   fastify.post<{ Params: { id: string } }>(
     '/api/support/chat/sessions/:id/ai-response',
-    { preHandler },
+    { preHandler, config: { rateLimit: aiRateLimitConfig } },
     async (request, reply) => {
       const { organizationId } = request.tenant!;
       const { message } = createMessageSchema.parse(request.body);
@@ -368,20 +414,28 @@ export async function supportRoutes(fastify: FastifyInstance) {
     }
   );
 
-  fastify.post('/api/support/ai/suggest-articles', { preHandler }, async (request, reply) => {
-    const { query } = request.body as { query: string };
-    if (!query || query.length < 3) return sendSuccess(reply, []);
-    const articles = await suggestArticles(query);
-    return sendSuccess(reply, articles);
-  });
+  fastify.post(
+    '/api/support/ai/suggest-articles',
+    { preHandler, config: { rateLimit: aiRateLimitConfig } },
+    async (request, reply) => {
+      const { query } = request.body as { query: string };
+      if (!query || query.length < 3) return sendSuccess(reply, []);
+      const articles = await suggestArticles(query);
+      return sendSuccess(reply, articles);
+    }
+  );
 
-  fastify.post('/api/support/ai/classify-ticket', { preHandler }, async (request, reply) => {
-    const { title, description } = request.body as { title: string; description: string };
-    if (!title || !description)
-      return sendSuccess(reply, { category: 'other', priority: 'medium' });
-    const result = await classifyTicket(title, description);
-    return sendSuccess(reply, result);
-  });
+  fastify.post(
+    '/api/support/ai/classify-ticket',
+    { preHandler, config: { rateLimit: aiRateLimitConfig } },
+    async (request, reply) => {
+      const { title, description } = request.body as { title: string; description: string };
+      if (!title || !description)
+        return sendSuccess(reply, { category: 'other', priority: 'medium' });
+      const result = await classifyTicket(title, description);
+      return sendSuccess(reply, result);
+    }
+  );
 
   // ── Chat Transcript Export ─────────────────────────────────────────────
 

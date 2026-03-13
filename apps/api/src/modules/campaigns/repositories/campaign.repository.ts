@@ -119,11 +119,14 @@ export class CampaignRepository extends BaseRepository<'campaigns', any> {
   }
 
   async findBySlug(slug: string): Promise<any | null> {
+    // Slugs are unique per org — multiple orgs may share the same slug.
+    // Return the most recently created active match for determinism.
     const result = await this.query()
       .where('slug', '=', slug)
       .where('status', '=', 'active')
       .where('deleted_at', 'is', null)
       .selectAll()
+      .orderBy('created_at', 'desc')
       .executeTakeFirst();
     return result || null;
   }
@@ -133,6 +136,7 @@ export class CampaignRepository extends BaseRepository<'campaigns', any> {
       .where('slug', '=', slugOrId)
       .where('deleted_at', 'is', null)
       .selectAll()
+      .orderBy('created_at', 'desc')
       .executeTakeFirst();
     if (bySlug) return bySlug;
 

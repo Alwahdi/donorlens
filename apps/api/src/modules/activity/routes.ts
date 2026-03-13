@@ -35,11 +35,15 @@ export async function activityRoutes(app: FastifyInstance) {
     let userMap: Record<string, string> = {};
 
     if (userIds.length > 0) {
-      const result = await pool.query(
-        `SELECT id, COALESCE(first_name, email) AS name FROM users WHERE id = ANY($1)`,
-        [userIds]
-      );
-      userMap = Object.fromEntries(result.rows.map((r: any) => [r.id, r.name]));
+      try {
+        const result = await pool.query(
+          `SELECT id, COALESCE(first_name, email) AS name FROM users WHERE id = ANY($1)`,
+          [userIds]
+        );
+        userMap = Object.fromEntries(result.rows.map((r: any) => [r.id, r.name]));
+      } catch {
+        // User lookup is best-effort — fall back to 'Unknown'
+      }
     }
 
     const entries = logs.map((l: any) => {

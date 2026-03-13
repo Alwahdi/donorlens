@@ -26,7 +26,7 @@ export async function handleStripeWebhook(request: FastifyRequest, reply: Fastif
 
   if (!env.STRIPE_WEBHOOK_SECRET) {
     logger.error('STRIPE_WEBHOOK_SECRET not configured - rejecting webhook');
-    return reply.status(500).send({ error: 'Webhook not configured' });
+    return reply.status(503).send({ error: 'Webhook not configured' });
   }
 
   let event: Stripe.Event;
@@ -55,8 +55,11 @@ export async function handleStripeWebhook(request: FastifyRequest, reply: Fastif
   try {
     await dispatchWebhookEvent(event);
   } catch (err) {
-    // Log but return 200 — Stripe will retry if we return non-2xx
     logger.error({ err, eventType: event.type, eventId: event.id }, 'Webhook handler error');
+    await webhookEventRepository.markFailed(
+      event.id,
+      err instanceof Error ? err.message : 'Unknown error'
+    );
   }
 
   return reply.status(200).send({ received: true });
@@ -77,17 +80,73 @@ async function dispatchWebhookEvent(event: Stripe.Event) {
 
       // Handle donation completion
       if (intent.metadata?.referenceType === 'donation') {
+        // Validate the org owns this Stripe account
+        const intentAccount =
+          typeof (intent as any).account === 'string' ? (intent as any).account : undefined;
+        if (intentAccount && intent.metadata?.organizationId) {
+          const knownAccount = await stripeAccountRepository.findByStripeId(intentAccount);
+          if (
+            knownAccount &&
+            (knownAccount.organizationId ?? (knownAccount as any).organization_id) !==
+              intent.metadata.organizationId
+          ) {
+            logger.warn(
+              { organizationId: intent.metadata.organizationId, stripeAccount: intentAccount },
+              'Payment intent metadata.organizationId does not match Stripe account owner'
+            );
+            break;
+          }
+        }
+
         let donationId: string | undefined = intent.metadata.donationId;
 
         // Public donations don't have a donationId — create the donation row now
         if (!donationId && intent.metadata.donationRef) {
-          donationId = await handlePublicDonationCreation(intent).catch((err): undefined => {
-            logger.error({ err, intentId: intent.id }, 'Failed to create public donation record');
-            return undefined;
-          });
+          donationId = await handlePublicDonationCreation(intent).catch(
+            async (err): Promise<undefined> => {
+              logger.error({ err, intentId: intent.id }, 'Failed to create public donation record');
+              // Flag payment record so it can be resolved manually
+              await paymentRepository
+                .updateStatus(intent.id, 'succeeded', {
+                  failureMessage: `Donation record creation failed: ${err instanceof Error ? err.message : 'unknown error'}`,
+                })
+                .catch(() => {});
+              return undefined;
+            }
+          );
         }
 
         if (donationId) {
+          // Mark donation as completed now that payment succeeded
+          await db
+            .updateTable('donations')
+            .set({ status: 'completed' } as any)
+            .where('id', '=', donationId)
+            .where('status', '=', 'pending')
+            .execute();
+
+          // Update contact totals ONLY for non-public donations.
+          // Public donations already have their totals updated in handlePublicDonationCreation.
+          if (!intent.metadata.donationRef) {
+            const donation: any = await db
+              .selectFrom('donations')
+              .select(['contact_id', 'amount', 'date', 'campaign_id'])
+              .where('id', '=', donationId)
+              .executeTakeFirst();
+            const donorContactId = donation?.contactId ?? donation?.contact_id;
+            if (donorContactId) {
+              await db
+                .updateTable('contacts')
+                .set((eb: any) => ({
+                  total_given: eb('total_given', '+', Number(donation.amount)),
+                  total_gifts: eb('total_gifts', '+', 1),
+                  last_gift_date: donation.date,
+                }))
+                .where('id', '=', donorContactId)
+                .execute();
+            }
+          }
+
           await handleDonationReceipt(donationId, intent.metadata.organizationId).catch((err) =>
             logger.error({ err, donationId }, 'Failed to generate donation receipt')
           );
@@ -170,6 +229,23 @@ async function dispatchWebhookEvent(event: Stripe.Event) {
       const organizationId = sub.metadata?.organizationId;
       if (!organizationId) break;
 
+      // Validate the org actually owns this Stripe account
+      const subAccount =
+        typeof (sub as any).account === 'string' ? (sub as any).account : undefined;
+      if (subAccount) {
+        const knownAccount = await stripeAccountRepository.findByStripeId(subAccount);
+        if (
+          knownAccount &&
+          (knownAccount.organizationId ?? (knownAccount as any).organization_id) !== organizationId
+        ) {
+          logger.warn(
+            { organizationId, stripeAccount: subAccount },
+            'Subscription metadata.organizationId does not match Stripe account owner'
+          );
+          break;
+        }
+      }
+
       const plan = (sub.metadata?.plan as string) ?? 'starter';
       const periodStart = (sub as any).current_period_start as number | undefined;
       const periodEnd = (sub as any).current_period_end as number | undefined;
@@ -222,11 +298,11 @@ async function dispatchWebhookEvent(event: Stripe.Event) {
           .catch((err) => logger.warn({ err }, 'Event publish failed'));
       }
 
-      // Recurring donor subscription — mark donation(s) as failed
+      // Recurring donor subscription — mark donation(s) as cancelled
       if (sub.metadata?.referenceType === 'donation') {
         await db
           .updateTable('donations')
-          .set({ status: 'failed' } as any)
+          .set({ status: 'cancelled' } as any)
           .where('stripe_subscription_id' as any, '=', sub.id)
           .where('organization_id', '=', organizationId)
           .execute();
@@ -278,6 +354,15 @@ async function dispatchWebhookEvent(event: Stripe.Event) {
             .executeTakeFirst()
         : null;
 
+      // Check if the original payment had coverFees — use base amount for donation
+      const originalPaymentRecord = originalDonationId
+        ? await paymentRepository.findByDonationId(originalDonationId)
+        : null;
+      const originalAmountCents = originalPaymentRecord?.metadata?.originalAmountCents as
+        | number
+        | undefined;
+      const donationAmountCents = originalAmountCents ?? invoice.amount_paid ?? 0;
+
       // Create donation + payment record atomically
       const newDonation = await withTransaction(async (trx) => {
         const donation = await trx
@@ -286,7 +371,7 @@ async function dispatchWebhookEvent(event: Stripe.Event) {
             organization_id: organizationId,
             campaign_id: (originalDonation as any)?.campaignId ?? null,
             contact_id: (originalDonation as any)?.contactId ?? null,
-            amount: (invoice.amount_paid ?? 0) / 100,
+            amount: donationAmountCents / 100,
             currency: invoice.currency ?? 'usd',
             status: 'completed',
             payment_method: 'card',
@@ -358,7 +443,10 @@ async function dispatchWebhookEvent(event: Stripe.Event) {
 
       // ── Dunning escalation for recurring donations ──
       const { recurringDonationRepository } = await import('../recurring-donations/repository.js');
-      const recurringSub = await recurringDonationRepository.findByStripeSubscriptionId(sub);
+      const recurringSub = await recurringDonationRepository.findByStripeSubscriptionId(
+        sub,
+        organizationId
+      );
       if (recurringSub) {
         const s = recurringSub as any;
         const retryCount = (s.retryCount ?? 0) + 1;
@@ -367,16 +455,20 @@ async function dispatchWebhookEvent(event: Stripe.Event) {
         else if (retryCount <= 3) dunningStage = 'urgent';
         else dunningStage = 'final_notice';
 
-        await recurringDonationRepository.update(s.id, {
-          status: 'past_due',
-          retry_count: retryCount,
-          last_failure_at: new Date(),
-          last_failure_code: (invoice as any).last_finalization_error?.code ?? 'unknown',
-          last_failure_message:
-            (invoice as any).last_finalization_error?.message ?? 'Payment failed',
-          dunning_stage: dunningStage,
-          dunning_started_at: s.dunningStartedAt ? undefined : new Date(),
-        });
+        await recurringDonationRepository.update(
+          s.id,
+          {
+            status: 'past_due',
+            retry_count: retryCount,
+            last_failure_at: new Date(),
+            last_failure_code: (invoice as any).last_finalization_error?.code ?? 'unknown',
+            last_failure_message:
+              (invoice as any).last_finalization_error?.message ?? 'Payment failed',
+            dunning_stage: dunningStage,
+            dunning_started_at: s.dunningStartedAt ? undefined : new Date(),
+          },
+          organizationId
+        );
 
         await recurringDonationRepository.createDunningEvent({
           recurring_subscription_id: s.id,
@@ -668,10 +760,10 @@ async function handlePublicDonationCreation(
 
   // Invalidate caches so dashboard/campaign pages reflect new data
   await Promise.all([
-    cache.clear(`donations:list:${organizationId}:*`),
-    cache.clear(`campaigns:list:${organizationId}:*`),
-    cache.clear(`contacts:list:${organizationId}:*`),
-    cache.clear(`dashboard:stats:${organizationId}*`),
+    cache.deletePattern(`donations:list:${organizationId}:*`),
+    cache.deletePattern(`campaigns:list:${organizationId}:*`),
+    cache.deletePattern(`contacts:list:${organizationId}:*`),
+    cache.deletePattern(`dashboard:stats:${organizationId}*`),
   ]).catch((err) => logger.warn({ err }, 'Cache invalidation failed'));
 
   logger.info(

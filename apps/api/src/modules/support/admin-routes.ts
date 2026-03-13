@@ -89,10 +89,11 @@ async function adminSupportRoutes(fastify: FastifyInstance) {
         query = query.where('supportTickets.priority', '=', priority);
       }
       if (search) {
+        const escaped = search.replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_');
         query = query.where((eb) =>
           eb.or([
-            eb('supportTickets.title', 'ilike', `%${search}%`),
-            eb('supportTickets.description', 'ilike', `%${search}%`),
+            eb('supportTickets.title', 'ilike', `%${escaped}%`),
+            eb('supportTickets.description', 'ilike', `%${escaped}%`),
           ])
         );
       }
@@ -111,17 +112,23 @@ async function adminSupportRoutes(fastify: FastifyInstance) {
       if (priority) {
         countQuery = countQuery.where('priority', '=', priority);
       }
+      if (search) {
+        const escaped = search.replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_');
+        countQuery = countQuery.where((eb) =>
+          eb.or([eb('title', 'ilike', `%${escaped}%`), eb('description', 'ilike', `%${escaped}%`)])
+        );
+      }
 
       const totalResult = await countQuery.executeTakeFirst();
       const total = totalResult?.count || 0;
 
       return sendSuccess(reply, {
         tickets,
-        pagination: {
+        meta: {
           page,
           limit,
           total,
-          pages: Math.ceil(Number(total) / limit),
+          totalPages: Math.ceil(Number(total) / limit),
         },
       });
     }
@@ -682,7 +689,7 @@ async function adminSupportRoutes(fastify: FastifyInstance) {
         })
         .execute();
 
-      const orgId = existing.organization_id;
+      const orgId = existing.organization_id ?? (existing as any).organizationId;
       emitToOrg(orgId, 'support:ticket-updated', {
         ticketId: id,
         escalationLevel: level,

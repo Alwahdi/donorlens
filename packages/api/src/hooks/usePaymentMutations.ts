@@ -1,6 +1,10 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { paymentApi } from '../api/payments';
-import type { CreateDonationIntentInput, CreateTicketIntentInput } from '../types/payments';
+import type {
+  CreateDonationIntentInput,
+  CreateTicketIntentInput,
+  SavedPaymentMethod,
+} from '../types/payments';
 
 export function usePaymentMutations() {
   const queryClient = useQueryClient();
@@ -54,6 +58,34 @@ export function usePaymentMutations() {
     },
   });
 
+  const createSetupIntent = useMutation({
+    mutationFn: (data: { contactId: string; contactEmail: string; contactName?: string }) =>
+      paymentApi.createSetupIntent(data),
+  });
+
+  const savePaymentMethod = useMutation({
+    mutationFn: (data: { contactId: string; stripePaymentMethodId: string }) =>
+      paymentApi.savePaymentMethod(data),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['saved-payment-methods', variables.contactId] });
+    },
+  });
+
+  const deleteSavedPaymentMethod = useMutation({
+    mutationFn: (id: string) => paymentApi.deleteSavedPaymentMethod(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['saved-payment-methods'] });
+    },
+  });
+
+  const setDefaultPaymentMethod = useMutation({
+    mutationFn: ({ id, contactId }: { id: string; contactId: string }) =>
+      paymentApi.setDefaultPaymentMethod(id, contactId),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['saved-payment-methods', variables.contactId] });
+    },
+  });
+
   return {
     createDonationIntent,
     createTicketIntent,
@@ -62,5 +94,18 @@ export function usePaymentMutations() {
     startSubscriptionCheckout,
     openBillingPortal,
     cancelRecurringDonation,
+    createSetupIntent,
+    savePaymentMethod,
+    deleteSavedPaymentMethod,
+    setDefaultPaymentMethod,
   };
+}
+
+export function useSavedPaymentMethodsQuery(contactId: string | undefined) {
+  return useQuery<SavedPaymentMethod[]>({
+    queryKey: ['saved-payment-methods', contactId],
+    queryFn: () => paymentApi.listSavedPaymentMethods(contactId!),
+    enabled: !!contactId,
+    staleTime: 60_000,
+  });
 }

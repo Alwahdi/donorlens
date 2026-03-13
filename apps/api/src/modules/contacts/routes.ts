@@ -2,7 +2,12 @@ import { FastifyInstance } from 'fastify';
 import { requireAuth, requirePermission } from '../../infrastructure/auth/index.js';
 import { requireTenantContext } from '../../infrastructure/tenant/context.js';
 import { Permission } from '../../infrastructure/auth/permissions.js';
-import { sendSuccess, sendPaginated, sendCreated } from '../../infrastructure/http/response.js';
+import {
+  sendSuccess,
+  sendPaginated,
+  sendCreated,
+  sendNotFound,
+} from '../../infrastructure/http/response.js';
 import { auditLog } from '../../infrastructure/audit/middleware.js';
 import { requireIdempotencyKey } from '../../infrastructure/http/idempotency.js';
 import { contactService } from './service.js';
@@ -113,6 +118,7 @@ export async function contactRoutes(app: FastifyInstance) {
       const { id } = request.params as { id: string };
 
       const contact = await contactService.getContact(organizationId, id);
+      if (!contact) return sendNotFound(reply, 'Contact not found');
 
       const upcomingFollowUps = await interactionService.getUpcomingFollowUpCount(
         organizationId,

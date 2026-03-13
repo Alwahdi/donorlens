@@ -213,13 +213,18 @@ export function SocketProvider({ children }: { children: ReactNode }) {
   // Load initial notifications
   useEffect(() => {
     if (!user) return;
+    let cancelled = false;
 
     notificationApi
       .list({ limit: 30 })
       .then((res) => {
-        if (res.data) setNotifications(res.data);
+        if (!cancelled && res.data) setNotifications(res.data);
       })
       .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
   }, [user]);
 
   const markAsRead = useCallback(

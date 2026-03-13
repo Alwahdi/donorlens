@@ -102,24 +102,22 @@ function DashboardBuilderInner() {
   } | null>(null);
 
   useEffect(() => {
-    if (initialData) return;
+    if (initialData || isLoading) return;
 
     // Load priority: API > localStorage > default
-    if (!isLoading) {
-      if (serverLayout && !serverLayout.isDefault) {
-        setInitialData({ widgets: serverLayout.widgets, filters: serverLayout.globalFilters });
-        return;
-      }
-
-      const cached = loadCachedLayout();
-      if (cached) {
-        setInitialData({ widgets: cached.widgets, filters: cached.globalFilters });
-        return;
-      }
-
-      setInitialData({ widgets: DEFAULT_WIDGETS, filters: {} });
+    if (serverLayout && !serverLayout.isDefault) {
+      setInitialData({ widgets: serverLayout.widgets, filters: serverLayout.globalFilters });
+      return;
     }
-  }, [isLoading, serverLayout, initialData]);
+
+    const cached = loadCachedLayout();
+    if (cached) {
+      setInitialData({ widgets: cached.widgets, filters: cached.globalFilters });
+      return;
+    }
+
+    setInitialData({ widgets: DEFAULT_WIDGETS, filters: {} });
+  }, [isLoading, serverLayout]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!initialData) {
     return (

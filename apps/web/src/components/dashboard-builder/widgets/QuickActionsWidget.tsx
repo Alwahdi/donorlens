@@ -44,7 +44,7 @@ export function QuickActionsWidget() {
           const Icon = action.icon;
           return (
             <button
-              key={action.title}
+              key={action.href}
               onClick={() => router.push(action.href)}
               className="group flex items-center gap-3 rounded-lg border border-border/70 bg-card px-3 py-2 text-left transition-all hover:border-border hover:bg-muted/30"
             >

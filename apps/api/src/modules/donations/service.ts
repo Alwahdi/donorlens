@@ -113,26 +113,42 @@ export class DonationService {
       if (existingContact) {
         contactId = existingContact.id;
       } else {
-        const newContact = await trx
-          .insertInto('contacts')
-          .values({
-            id: randomUUID(),
-            organization_id: organizationId,
-            first_name: firstName,
-            last_name: lastName,
-            donor_status: 'active',
-            total_given: 0,
-            total_gifts: 0,
-            tags: [],
-            custom_fields: {},
-            created_at: new Date(),
-            updated_at: new Date(),
-            created_by: userId,
-            updated_by: userId,
-          })
-          .returning('id')
-          .executeTakeFirstOrThrow();
-        contactId = newContact.id;
+        try {
+          const newContact = await trx
+            .insertInto('contacts')
+            .values({
+              id: randomUUID(),
+              organization_id: organizationId,
+              first_name: firstName,
+              last_name: lastName,
+              donor_status: 'active',
+              total_given: 0,
+              total_gifts: 0,
+              tags: [],
+              custom_fields: {},
+              created_at: new Date(),
+              updated_at: new Date(),
+              created_by: userId,
+              updated_by: userId,
+            })
+            .returning('id')
+            .executeTakeFirstOrThrow();
+          contactId = newContact.id;
+        } catch (err: any) {
+          // Handle race condition: another request created the same contact
+          if (err?.code === '23505') {
+            const retryContact = await trx
+              .selectFrom('contacts')
+              .where('organization_id', '=', organizationId)
+              .where('first_name', 'ilike', firstName)
+              .where('last_name', 'ilike', lastName)
+              .select('id')
+              .executeTakeFirst();
+            contactId = retryContact?.id ?? null;
+          } else {
+            throw err;
+          }
+        }
       }
 
       // 2. Resolve Campaign ID (accepts UUID or name)
@@ -161,7 +177,7 @@ export class DonationService {
           currency: 'USD',
           payment_method: data.paymentMethod,
           date: new Date(data.date),
-          status: 'completed',
+          status: data.paymentMethod.startsWith('stripe_') ? 'pending' : 'completed',
           notes: data.notes ?? null,
           receipt_number: `RCP-${new Date().getFullYear()}-${randomUUID().split('-')[0].toUpperCase()}`,
           is_recurring: data.isRecurring ?? false,
@@ -172,23 +188,27 @@ export class DonationService {
         .returningAll()
         .executeTakeFirstOrThrow();
 
-      // 4. Update Contact Totals
-      await trx
-        .updateTable('contacts')
-        .set((eb) => ({
-          total_given: eb('total_given', '+', data.amount),
-          total_gifts: eb('total_gifts', '+', 1),
-          last_gift_date: new Date(data.date),
-        }))
-        .where('id', '=', contactId)
-        .execute();
+      // 4. Update Contact Totals (skip for Stripe — webhook handles it on success)
+      const isStripePayment = data.paymentMethod.startsWith('stripe_');
+      if (!isStripePayment) {
+        await trx
+          .updateTable('contacts')
+          .set((eb) => ({
+            total_given: eb('total_given', '+', data.amount),
+            total_gifts: eb('total_gifts', '+', 1),
+            last_gift_date: new Date(data.date),
+          }))
+          .where('id', '=', contactId)
+          .execute();
+      }
 
-      // 5. Update Campaign Totals
-      if (campaignId) {
+      // 5. Update Campaign Totals (skip for Stripe — webhook handles it on success)
+      if (campaignId && !isStripePayment) {
         const uniqueDonors = await trx
           .selectFrom('donations')
           .where('campaign_id', '=', campaignId)
           .where('deleted_at', 'is', null)
+          .where('contact_id', 'is not', null)
           .select((eb) => eb.fn.count<number>('contact_id').distinct().as('count'))
           .executeTakeFirst();
 
@@ -219,12 +239,14 @@ export class DonationService {
     });
 
     // Fire-and-forget to in-memory bus for immediate processing
-    await eventBus.publish('donation.created', {
-      donationId: donation.id,
-      organizationId,
-      userId,
-      data: donation,
-    });
+    eventBus
+      .publish('donation.created', {
+        donationId: donation.id,
+        organizationId,
+        userId,
+        data: donation,
+      })
+      .catch(() => {});
 
     await this.invalidateListCache(organizationId);
     await cache.deletePattern(`campaigns:*:${organizationId}:*`);
@@ -249,15 +271,17 @@ export class DonationService {
       throw new NotFoundError('Donation not found', 'DONATION_NOT_FOUND');
     }
 
-    // Publish domain event
-    await eventBus.publish('donation.updated', {
-      donationId: updated.id,
-      organizationId,
-      userId,
-      before: existing,
-      after: updated,
-      changes: data,
-    });
+    // Publish domain event (fire-and-forget — outbox handles durable delivery)
+    eventBus
+      .publish('donation.updated', {
+        donationId: updated.id,
+        organizationId,
+        userId,
+        before: existing,
+        after: updated,
+        changes: data,
+      })
+      .catch(() => {});
 
     await this.invalidateListCache(organizationId);
     await cache.deletePattern(`campaigns:*:${organizationId}:*`);
@@ -276,13 +300,15 @@ export class DonationService {
       throw new NotFoundError('Donation not found', 'DONATION_NOT_FOUND');
     }
 
-    // Publish domain event
-    await eventBus.publish('donation.deleted', {
-      donationId,
-      organizationId,
-      userId,
-      data: existing,
-    });
+    // Publish domain event (fire-and-forget — outbox handles durable delivery)
+    eventBus
+      .publish('donation.deleted', {
+        donationId,
+        organizationId,
+        userId,
+        data: existing,
+      })
+      .catch(() => {});
 
     await this.invalidateListCache(organizationId);
     await cache.deletePattern(`campaigns:*:${organizationId}:*`);

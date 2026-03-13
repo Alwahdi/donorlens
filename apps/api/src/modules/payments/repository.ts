@@ -1,5 +1,5 @@
 import { db } from '../../infrastructure/database/kysely.js';
-import type { PaymentRecord, StripeAccount, Subscription } from './types.js';
+import type { PaymentRecord, StripeAccount, Subscription, SavedPaymentMethod } from './types.js';
 
 // ── Payment Records ──────────────────────────────────────────────────────────
 
@@ -42,6 +42,17 @@ export const paymentRepository = {
       .selectFrom('payment_records')
       .selectAll()
       .where('stripe_payment_intent_id', '=', stripePaymentIntentId)
+      .executeTakeFirst();
+    return row ? mapPaymentRecord(row) : null;
+  },
+
+  async findByDonationId(donationId: string): Promise<PaymentRecord | null> {
+    const row = await db
+      .selectFrom('payment_records')
+      .selectAll()
+      .where('reference_type', '=', 'donation')
+      .where('reference_id', '=', donationId)
+      .orderBy('created_at', 'asc')
       .executeTakeFirst();
     return row ? mapPaymentRecord(row) : null;
   },
@@ -106,6 +117,19 @@ export const paymentRepository = {
       .set({ status: 'succeeded' })
       .where('stripe_payment_intent_id', '=', stripePaymentIntentId)
       .execute();
+  },
+
+  async findByIntentIdForOrg(
+    stripePaymentIntentId: string,
+    organizationId: string
+  ): Promise<PaymentRecord | null> {
+    const row = await db
+      .selectFrom('payment_records')
+      .selectAll()
+      .where('stripe_payment_intent_id', '=', stripePaymentIntentId)
+      .where('organization_id', '=', organizationId)
+      .executeTakeFirst();
+    return row ? mapPaymentRecord(row) : null;
   },
 
   async markRefunded(
@@ -297,6 +321,129 @@ export const webhookEventRepository = {
       .onConflict((oc) => oc.column('stripe_event_id').doNothing())
       .execute();
   },
+
+  async markFailed(stripeEventId: string, error: string): Promise<void> {
+    await db
+      .updateTable('stripe_webhook_events')
+      .set({ processing_error: error, processed_at: new Date() } as any)
+      .where('stripe_event_id', '=', stripeEventId)
+      .execute()
+      .catch(() => {});
+  },
+};
+
+// ── Saved Payment Methods ────────────────────────────────────────────────────
+
+export const savedPaymentMethodRepository = {
+  async create(data: {
+    organizationId: string;
+    contactId: string;
+    stripeCustomerId: string;
+    stripePaymentMethodId: string;
+    stripeAccountId: string;
+    type?: string;
+    brand?: string | null;
+    last4?: string | null;
+    expMonth?: number | null;
+    expYear?: number | null;
+    isDefault?: boolean;
+  }): Promise<SavedPaymentMethod> {
+    if (data.isDefault) {
+      await db
+        .updateTable('saved_payment_methods')
+        .set({ is_default: false })
+        .where('organization_id', '=', data.organizationId)
+        .where('contact_id', '=', data.contactId)
+        .execute();
+    }
+    const row = await db
+      .insertInto('saved_payment_methods')
+      .values({
+        organization_id: data.organizationId,
+        contact_id: data.contactId,
+        stripe_customer_id: data.stripeCustomerId,
+        stripe_payment_method_id: data.stripePaymentMethodId,
+        stripe_account_id: data.stripeAccountId,
+        type: data.type ?? 'card',
+        brand: data.brand ?? null,
+        last4: data.last4 ?? null,
+        exp_month: data.expMonth ?? null,
+        exp_year: data.expYear ?? null,
+        is_default: data.isDefault ?? false,
+      })
+      .onConflict((oc) =>
+        oc.column('stripe_payment_method_id').doUpdateSet({
+          brand: data.brand ?? null,
+          last4: data.last4 ?? null,
+          exp_month: data.expMonth ?? null,
+          exp_year: data.expYear ?? null,
+        })
+      )
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    return mapSavedPaymentMethod(row);
+  },
+
+  async listByContact(organizationId: string, contactId: string): Promise<SavedPaymentMethod[]> {
+    const rows = await db
+      .selectFrom('saved_payment_methods')
+      .selectAll()
+      .where('organization_id', '=', organizationId)
+      .where('contact_id', '=', contactId)
+      .orderBy('is_default', 'desc')
+      .orderBy('created_at', 'desc')
+      .execute();
+    return rows.map(mapSavedPaymentMethod);
+  },
+
+  async findById(id: string, organizationId: string): Promise<SavedPaymentMethod | null> {
+    const row = await db
+      .selectFrom('saved_payment_methods')
+      .selectAll()
+      .where('id', '=', id)
+      .where('organization_id', '=', organizationId)
+      .executeTakeFirst();
+    return row ? mapSavedPaymentMethod(row) : null;
+  },
+
+  async delete(id: string, organizationId: string): Promise<boolean> {
+    const result = await db
+      .deleteFrom('saved_payment_methods')
+      .where('id', '=', id)
+      .where('organization_id', '=', organizationId)
+      .executeTakeFirst();
+    return (result.numDeletedRows ?? 0n) > 0n;
+  },
+
+  async setDefault(id: string, organizationId: string, contactId: string): Promise<void> {
+    await db.transaction().execute(async (trx) => {
+      await trx
+        .updateTable('saved_payment_methods')
+        .set({ is_default: false })
+        .where('organization_id', '=', organizationId)
+        .where('contact_id', '=', contactId)
+        .execute();
+      await trx
+        .updateTable('saved_payment_methods')
+        .set({ is_default: true })
+        .where('id', '=', id)
+        .where('organization_id', '=', organizationId)
+        .execute();
+    });
+  },
+
+  async findByStripeCustomer(
+    stripeCustomerId: string,
+    stripeAccountId: string
+  ): Promise<SavedPaymentMethod[]> {
+    const rows = await db
+      .selectFrom('saved_payment_methods')
+      .selectAll()
+      .where('stripe_customer_id', '=', stripeCustomerId)
+      .where('stripe_account_id', '=', stripeAccountId)
+      .execute();
+    return rows.map(mapSavedPaymentMethod);
+  },
 };
 
 // ── Mappers ──────────────────────────────────────────────────────────────────
@@ -355,6 +502,25 @@ function mapSubscription(row: any): Subscription {
     trialEndsAt: row.trialEndsAt,
     cancelAtPeriodEnd: row.cancelAtPeriodEnd,
     canceledAt: row.canceledAt,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+function mapSavedPaymentMethod(row: any): SavedPaymentMethod {
+  return {
+    id: row.id,
+    organizationId: row.organizationId,
+    contactId: row.contactId,
+    stripeCustomerId: row.stripeCustomerId,
+    stripePaymentMethodId: row.stripePaymentMethodId,
+    stripeAccountId: row.stripeAccountId,
+    type: row.type,
+    brand: row.brand,
+    last4: row.last4,
+    expMonth: row.expMonth,
+    expYear: row.expYear,
+    isDefault: row.isDefault,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };

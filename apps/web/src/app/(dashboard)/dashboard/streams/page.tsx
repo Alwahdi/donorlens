@@ -122,7 +122,7 @@ export default function StreamDashboardPage() {
 
   const handleStartRename = useCallback((streamId: string, currentName: string) => {
     setRenamingId(streamId);
-    setRenameValue(currentName.slice(0, 40));
+    setRenameValue(currentName);
   }, []);
 
   const handleSubmitRename = useCallback(() => {
@@ -307,7 +307,7 @@ export default function StreamDashboardPage() {
                         <DropdownMenuContent align="end" className="w-40">
                           <DropdownMenuItem
                             className="text-[12px] cursor-pointer"
-                            onClick={() => handleStartRename(stream.id, preview)}
+                            onClick={() => handleStartRename(stream.id, stream.name)}
                           >
                             <Pencil className="mr-2 h-3 w-3" />
                             Rename

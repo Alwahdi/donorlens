@@ -24,7 +24,7 @@ function rowToTemplate(row: any): DashboardTemplate {
   const rawName = layout.name.replace(/^template:/, '');
   const description =
     typeof layout.globalFilters === 'object' && layout.globalFilters !== null
-      ? (layout.globalFilters as any).description ?? ''
+      ? ((layout.globalFilters as any).description ?? '')
       : '';
   return {
     id: layout.id,
@@ -127,7 +127,7 @@ export async function applyTemplate(
 
   // Check user templates (templateId is the DB row id)
   const userTemplates = await repo.findUserTemplates(userId, organizationId);
-  const found = userTemplates.find((r: any) => (r.id ?? r.id) === templateId);
+  const found = userTemplates.find((r: any) => (r.id ?? (r as any).template_id) === templateId);
   if (found) {
     const template = rowToTemplate(found);
     return saveLayout(userId, organizationId, template.widgets, {});

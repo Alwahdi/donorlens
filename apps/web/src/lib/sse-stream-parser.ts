@@ -99,17 +99,18 @@ export function parseSSEBuffer(buffer: string): { events: SSEEvent[]; remaining:
     if (!part.trim()) continue;
 
     let eventName = 'message';
-    let dataLine = '';
+    const dataLines: string[] = [];
 
     for (const line of part.split('\n')) {
       if (line.startsWith('event: ')) {
         eventName = line.slice(7).trim();
       } else if (line.startsWith('data: ')) {
-        dataLine = line.slice(6).trim();
+        dataLines.push(line.slice(6));
       }
     }
 
-    if (!dataLine) continue;
+    if (dataLines.length === 0) continue;
+    const dataLine = dataLines.join('\n').trim();
 
     try {
       const data = JSON.parse(dataLine) as Record<string, unknown>;
@@ -256,16 +257,35 @@ export async function consumeSSEStream(
     suggestions: [] as string[],
   };
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
 
-    buffer += decoder.decode(value, { stream: true });
-    const { events, remaining } = parseSSEBuffer(buffer);
-    buffer = remaining;
+      buffer += decoder.decode(value, { stream: true });
+      const { events, remaining } = parseSSEBuffer(buffer);
+      buffer = remaining;
 
-    for (const event of events) {
-      processSSEEvent(event, state, callbacks);
+      for (const event of events) {
+        processSSEEvent(event, state, callbacks);
+      }
     }
+
+    // Final flush — decode any remaining partial UTF-8 bytes
+    buffer += decoder.decode();
+    if (buffer.trim()) {
+      const { events } = parseSSEBuffer(buffer + '\n\n');
+      for (const event of events) {
+        processSSEEvent(event, state, callbacks);
+      }
+    }
+  } catch (err) {
+    if ((err as Error).name !== 'AbortError') {
+      const message = err instanceof Error ? err.message : 'Stream connection lost';
+      callbacks.onError?.(message);
+    }
+    throw err;
+  } finally {
+    reader.releaseLock();
   }
 }

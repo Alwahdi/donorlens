@@ -86,20 +86,25 @@ function PaymentForm({
     setStatus('processing');
     setErrorMessage(null);
 
-    const { error } = await stripe.confirmPayment({
-      elements,
-      confirmParams: {
-        return_url: window.location.href,
-      },
-      redirect: 'if_required',
-    });
+    try {
+      const { error } = await stripe.confirmPayment({
+        elements,
+        confirmParams: {
+          return_url: window.location.href,
+        },
+        redirect: 'if_required',
+      });
 
-    if (error) {
+      if (error) {
+        setStatus('error');
+        setErrorMessage(error.message ?? 'Payment failed. Please try again.');
+      } else {
+        setStatus('success');
+        setTimeout(onSuccess, 1500);
+      }
+    } catch (err) {
       setStatus('error');
-      setErrorMessage(error.message ?? 'Payment failed. Please try again.');
-    } else {
-      setStatus('success');
-      setTimeout(onSuccess, 1500);
+      setErrorMessage(err instanceof Error ? err.message : 'Payment failed. Please try again.');
     }
   }
 
@@ -242,7 +247,16 @@ export function DonationCheckout({
         onSettled: () => setLoading(false),
       }
     );
-  }, [donationId, amountCents, donorEmail, donorName, campaignId, frequency, isRecurring, paymentType]);
+  }, [
+    donationId,
+    amountCents,
+    donorEmail,
+    donorName,
+    campaignId,
+    frequency,
+    isRecurring,
+    paymentType,
+  ]);
 
   if (!clientSecret) {
     return (

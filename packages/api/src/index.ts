@@ -156,7 +156,7 @@ export * from './hooks/useTourQuery';
 export * from './hooks/useTourMutations';
 export * from './hooks/useSearchQuery';
 export * from './hooks/useSSOQuery';
-export * from './hooks/useSSOmutations';
+export * from './hooks/useSSOMutations';
 export * from './hooks/useWebhookQuery';
 export * from './hooks/useWebhookMutations';
 export * from './hooks/useComplianceQuery';

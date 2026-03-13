@@ -90,12 +90,15 @@ export class RecurringDonationRepository {
       .executeTakeFirst();
   }
 
-  async findByStripeSubscriptionId(stripeSubId: string) {
-    return db
+  async findByStripeSubscriptionId(stripeSubId: string, organizationId?: string) {
+    let query = db
       .selectFrom('recurring_donation_subscriptions')
       .selectAll()
-      .where('stripe_subscription_id', '=', stripeSubId)
-      .executeTakeFirst();
+      .where('stripe_subscription_id', '=', stripeSubId);
+    if (organizationId) {
+      query = query.where('organization_id', '=', organizationId);
+    }
+    return query.executeTakeFirst();
   }
 
   async findByPortalTokenHash(tokenHash: string) {
@@ -117,13 +120,15 @@ export class RecurringDonationRepository {
       .executeTakeFirstOrThrow();
   }
 
-  async update(id: string, data: Record<string, any>) {
-    return db
+  async update(id: string, data: Record<string, any>, organizationId?: string) {
+    let query = db
       .updateTable('recurring_donation_subscriptions')
       .set({ ...data, updated_at: new Date() })
-      .where('id', '=', id)
-      .returningAll()
-      .executeTakeFirst();
+      .where('id', '=', id);
+    if (organizationId) {
+      query = query.where('organization_id', '=', organizationId);
+    }
+    return query.returningAll().executeTakeFirst();
   }
 
   async getMetrics(organizationId: string) {

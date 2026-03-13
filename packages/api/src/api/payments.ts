@@ -6,6 +6,8 @@ import type {
   CreateDonationIntentInput,
   CreateTicketIntentInput,
   PaymentIntentResult,
+  SavedPaymentMethod,
+  SetupIntentResult,
 } from '../types/payments';
 
 export const paymentApi = {
@@ -58,13 +60,37 @@ export const paymentApi = {
   cancelRecurringDonation: (subscriptionId: string): Promise<void> =>
     apiClient.delete(`/api/payments/recurring/${subscriptionId}`),
 
-  // PDF receipt download — returns a blob URL for the browser to open/download
+  // Saved Payment Methods
+  createSetupIntent: (data: {
+    contactId: string;
+    contactEmail: string;
+    contactName?: string;
+  }): Promise<SetupIntentResult> => apiClient.post('/api/payment-methods/setup-intent', data),
+
+  savePaymentMethod: (data: {
+    contactId: string;
+    stripePaymentMethodId: string;
+  }): Promise<SavedPaymentMethod> => apiClient.post('/api/payment-methods', data),
+
+  listSavedPaymentMethods: (contactId: string): Promise<SavedPaymentMethod[]> =>
+    apiClient.get(`/api/payment-methods/${contactId}`),
+
+  deleteSavedPaymentMethod: (id: string): Promise<void> =>
+    apiClient.delete(`/api/payment-methods/${id}`),
+
+  setDefaultPaymentMethod: (id: string, contactId: string): Promise<void> =>
+    apiClient.patch(`/api/payment-methods/${id}/set-default`, { contactId }),
+
+  // PDF receipt download — creates a temporary blob URL, triggers download, then revokes
   downloadReceipt: async (donationId: string): Promise<string> => {
     const response = await fetch(`${API_BASE_URL}/api/donations/${donationId}/receipt.pdf`, {
       credentials: 'include',
     });
     if (!response.ok) throw new Error('Failed to download receipt');
     const blob = await response.blob();
-    return URL.createObjectURL(blob);
+    const url = URL.createObjectURL(blob);
+    // Schedule revocation to prevent memory leak; give browser time to start download
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    return url;
   },
 };

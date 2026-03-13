@@ -15,7 +15,7 @@ vi.mock('../repository.js', () => ({
   paymentRepository: { updateStatus: vi.fn(), create: vi.fn() },
   stripeAccountRepository: { updateCapabilities: vi.fn(), findByStripeId: vi.fn() },
   subscriptionRepository: { upsert: vi.fn() },
-  webhookEventRepository: { isProcessed: vi.fn(), record: vi.fn() },
+  webhookEventRepository: { isProcessed: vi.fn(), record: vi.fn(), markFailed: vi.fn() },
 }));
 
 vi.mock('../../events/repositories/event-attendee.repository.js', () => ({

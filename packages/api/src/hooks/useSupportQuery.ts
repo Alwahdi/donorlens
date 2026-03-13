@@ -61,7 +61,7 @@ export function useSupportChatSessionQuery(id: string) {
 }
 
 export function useAdminSupportTicketsQuery(params?: TicketListFilters) {
-  return useQuery<{ tickets: SupportTicket[]; pagination: PaginationMeta }>({
+  return useQuery<{ tickets: SupportTicket[]; meta: PaginationMeta }>({
     queryKey: supportKeys.adminTickets(params),
     queryFn: () => adminSupportApi.listTickets(params),
     staleTime: 30 * 1000,

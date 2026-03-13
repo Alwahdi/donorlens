@@ -38,7 +38,7 @@ const config: NextConfig = {
               "default-src 'self'",
               "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com https://challenges.cloudflare.com",
               "style-src 'self' 'unsafe-inline'",
-              "img-src 'self' data: blob: https://*.supabase.co https://*.amazonaws.com https://*.cloudinary.com https://*.stripe.com",
+              `img-src 'self' data: blob: https://*.supabase.co https://*.amazonaws.com https://*.cloudinary.com https://*.stripe.com ${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000'}`,
               "font-src 'self' data:",
               `connect-src 'self' ${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000'} https://api.stripe.com https://*.supabase.co wss: ws:`,
               'frame-src https://js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com',

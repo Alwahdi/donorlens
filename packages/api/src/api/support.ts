@@ -209,14 +209,14 @@ export const supportApi = {
 export const adminSupportApi = {
   async listTickets(
     params?: TicketListFilters
-  ): Promise<{ tickets: SupportTicket[]; pagination: PaginationMeta }> {
+  ): Promise<{ tickets: SupportTicket[]; meta: PaginationMeta }> {
     const result = await apiClient.get<{
       tickets: SupportTicketRecord[];
-      pagination: PaginationMeta;
+      meta: PaginationMeta;
     }>(`${ADMIN_BASE}/tickets${buildQueryString(params as Record<string, unknown>)}`);
     return {
       tickets: Array.isArray(result.tickets) ? result.tickets.map(mapSupportTicket) : [],
-      pagination: result.pagination,
+      meta: result.meta,
     };
   },
 

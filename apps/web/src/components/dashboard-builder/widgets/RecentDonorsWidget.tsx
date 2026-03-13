@@ -1,7 +1,7 @@
 'use client';
 
 import { Card, CardHeader, CardTitle, CardContent } from '@dl/ui/components/ui/card';
-import { useDonorListQuery } from '@dl/api';
+import { useDonorListQuery, type Donor } from '@dl/api';
 
 export function RecentDonorsWidget() {
   const { data: donors = [], isLoading } = useDonorListQuery({ limit: 8 });
@@ -22,7 +22,7 @@ export function RecentDonorsWidget() {
           <div className="text-sm text-muted-foreground text-center py-6">No donors yet</div>
         ) : (
           <div className="space-y-1">
-            {donors.map((d: any) => (
+            {donors.map((d: Donor) => (
               <div
                 key={d.id}
                 className="flex items-center justify-between rounded-md px-2 py-1.5 text-sm hover:bg-muted/30"

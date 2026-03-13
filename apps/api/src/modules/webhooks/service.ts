@@ -1,7 +1,51 @@
 import crypto from 'node:crypto';
+import { URL } from 'node:url';
+import dns from 'node:dns/promises';
 import { webhookRepository } from './repository.js';
 import { logger } from '../../infrastructure/observability/index.js';
 import type { WebhookEventType, WebhookDeliveryStatus } from './types.js';
+
+async function validateWebhookUrl(url: string): Promise<void> {
+  const parsed = new URL(url);
+
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    throw new Error('Webhook URL must use http or https');
+  }
+
+  if (
+    parsed.hostname === 'localhost' ||
+    parsed.hostname === '127.0.0.1' ||
+    parsed.hostname === '::1'
+  ) {
+    throw new Error('Webhook URL must not target localhost');
+  }
+
+  const addresses = await dns.resolve4(parsed.hostname).catch(() => [] as string[]);
+  const addresses6 = await dns.resolve6(parsed.hostname).catch(() => [] as string[]);
+  const all = [...addresses, ...addresses6];
+
+  for (const addr of all) {
+    if (
+      addr.startsWith('10.') ||
+      addr.startsWith('127.') ||
+      addr.startsWith('169.254.') ||
+      addr.startsWith('172.16.') ||
+      addr.startsWith('172.17.') ||
+      addr.startsWith('172.18.') ||
+      addr.startsWith('172.19.') ||
+      addr.startsWith('172.2') ||
+      addr.startsWith('172.30.') ||
+      addr.startsWith('172.31.') ||
+      addr.startsWith('192.168.') ||
+      addr === '::1' ||
+      addr.startsWith('fc') ||
+      addr.startsWith('fd') ||
+      addr.startsWith('fe80:')
+    ) {
+      throw new Error('Webhook URL must not resolve to a private IP address');
+    }
+  }
+}
 
 function generateSecret(): string {
   return `whsec_${crypto.randomBytes(24).toString('hex')}`;
@@ -22,6 +66,7 @@ export const webhookService = {
     description?: string,
     enabled = true
   ) {
+    await validateWebhookUrl(url);
     const secret = generateSecret();
     return webhookRepository.create(orgId, url, secret, events, description ?? null, enabled);
   },
@@ -36,6 +81,7 @@ export const webhookService = {
       enabled: boolean;
     }>
   ) {
+    if (data.url) await validateWebhookUrl(data.url);
     return webhookRepository.update(orgId, id, data);
   },
 
@@ -69,6 +115,7 @@ export const webhookService = {
       const delivery = await webhookRepository.createDelivery(endpoint.id, eventType, payload);
 
       try {
+        await validateWebhookUrl(endpoint.url);
         const signature = signPayload(body, endpoint.secret);
         const response = await fetch(endpoint.url, {
           method: 'POST',
@@ -137,6 +184,7 @@ export const webhookService = {
     const signature = signPayload(body, endpoint.secret);
 
     try {
+      await validateWebhookUrl(endpoint.url);
       const response = await fetch(endpoint.url, {
         method: 'POST',
         headers: {
@@ -174,6 +222,7 @@ export const webhookService = {
       });
 
       try {
+        await validateWebhookUrl(delivery.url);
         const signature = signPayload(body, delivery.secret);
         const response = await fetch(delivery.url, {
           method: 'POST',

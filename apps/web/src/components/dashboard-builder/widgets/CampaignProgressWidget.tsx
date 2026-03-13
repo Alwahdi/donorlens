@@ -1,7 +1,7 @@
 'use client';
 
 import { Card, CardHeader, CardTitle, CardContent } from '@dl/ui/components/ui/card';
-import { useCampaignListQuery } from '@dl/api';
+import { useCampaignListQuery, type Campaign } from '@dl/api';
 import { formatCurrency } from '@/lib/format';
 
 export function CampaignProgressWidget() {
@@ -20,13 +20,12 @@ export function CampaignProgressWidget() {
             ))}
           </div>
         ) : campaigns.length === 0 ? (
-          <div className="text-sm text-muted-foreground text-center py-6">
-            No active campaigns
-          </div>
+          <div className="text-sm text-muted-foreground text-center py-6">No active campaigns</div>
         ) : (
           <div className="space-y-3">
-            {campaigns.map((c: any) => {
-              const pct = c.goalAmount > 0 ? Math.min(100, (c.raisedAmount / c.goalAmount) * 100) : 0;
+            {campaigns.map((c: Campaign) => {
+              const pct =
+                c.goalAmount > 0 ? Math.min(100, (c.raisedAmount / c.goalAmount) * 100) : 0;
               return (
                 <div key={c.id}>
                   <div className="flex items-center justify-between text-sm mb-1">

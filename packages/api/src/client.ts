@@ -146,8 +146,8 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     if (csrf) (headers as Record<string, string>)['x-csrf-token'] = csrf;
   }
 
-  // Auto-generate idempotency key for POST requests
-  if (method === 'POST') {
+  // Auto-generate idempotency key for POST requests (only if not already set)
+  if (method === 'POST' && !(headers as Record<string, string>)['idempotency-key']) {
     (headers as Record<string, string>)['idempotency-key'] = crypto.randomUUID();
   }
 
@@ -281,5 +281,12 @@ export const apiClient = {
 
   delete<T>(endpoint: string, options?: RequestInit): Promise<T> {
     return request<T>(endpoint, { ...options, method: 'DELETE' });
+  },
+
+  async getBlob(endpoint: string): Promise<Blob> {
+    const url = `${API_BASE_URL}${endpoint}`;
+    const res = await fetch(url, { credentials: 'include' });
+    if (!res.ok) throw new ApiError('Download failed', res.status);
+    return res.blob();
   },
 };

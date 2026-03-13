@@ -88,3 +88,26 @@ export interface PaymentIntentResult {
   paymentRecordId: string;
   stripeAccountId: string;
 }
+
+export interface SavedPaymentMethod {
+  id: string;
+  organizationId: string;
+  contactId: string;
+  stripeCustomerId: string;
+  stripePaymentMethodId: string;
+  stripeAccountId: string;
+  type: string;
+  brand: string | null;
+  last4: string | null;
+  expMonth: number | null;
+  expYear: number | null;
+  isDefault: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SetupIntentResult {
+  clientSecret: string;
+  stripeCustomerId: string;
+  stripeAccountId: string;
+}

@@ -15,7 +15,6 @@ import {
   Eye,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { ImageUpload } from '@/components/ui/image-upload';
 import { Button } from '@dl/ui/components/ui/button';
@@ -35,32 +34,8 @@ import { cn } from '@dl/ui/lib/utils';
 import { AgentDots } from '@/components/ui/agent-loader';
 import { ContentAssistButton } from '@/components/content-assist';
 import { containerVariants, itemVariants } from '@/lib/motion';
-
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
-interface OrgBranding {
-  primaryColor?: string;
-  secondaryColor?: string;
-  backgroundColor?: string;
-  textColor?: string;
-  fontFamily?: string;
-  logoUrl?: string;
-  faviconUrl?: string;
-  coverImageUrl?: string;
-  headerStyle?: 'minimal' | 'banner' | 'hero';
-  buttonStyle?: 'rounded' | 'pill' | 'square';
-  showPoweredBy?: boolean;
-  socialLinks?: {
-    facebook?: string;
-    twitter?: string;
-    instagram?: string;
-    linkedin?: string;
-  };
-  thankYouMessage?: string;
-  receiptMessage?: string;
-}
+import { useBrandingQuery, useBrandingMutations } from '@dl/api';
+import type { OrgBranding } from '@dl/api';
 
 const DEFAULT_BRANDING: OrgBranding = {
   primaryColor: '#6366f1',
@@ -93,47 +68,8 @@ const FONT_OPTIONS = [
 ] as const;
 
 // ---------------------------------------------------------------------------
-// API
+// API (via @dl/api hooks)
 // ---------------------------------------------------------------------------
-
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
-
-function getCsrfToken(): string | null {
-  if (typeof document === 'undefined') return null;
-  const match = document.cookie.match(/(?:^|;\s*)dl_csrf_token=([^;]+)/);
-  return match ? decodeURIComponent(match[1]!) : null;
-}
-
-async function fetchBranding(): Promise<OrgBranding> {
-  const res = await fetch(`${API_BASE_URL}/api/branding`, { credentials: 'include' });
-  if (!res.ok) {
-    if (res.status === 404) return { ...DEFAULT_BRANDING };
-    throw new Error('Failed to load branding');
-  }
-  const json = await res.json();
-  return json.data ?? json;
-}
-
-async function saveBranding(data: OrgBranding): Promise<OrgBranding> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  const csrf = getCsrfToken();
-  if (csrf) headers['x-csrf-token'] = csrf;
-
-  const res = await fetch(`${API_BASE_URL}/api/branding`, {
-    method: 'PUT',
-    headers,
-    credentials: 'include',
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ message: 'Failed to save branding' }));
-    throw new Error(err.message || 'Failed to save branding');
-  }
-  const json = await res.json();
-  return json.data ?? json;
-}
-
-const brandingKeys = { all: ['branding'] as const };
 
 // ---------------------------------------------------------------------------
 // Color Picker Field
@@ -421,13 +357,8 @@ function LivePreview({ branding }: { branding: OrgBranding }) {
 // ---------------------------------------------------------------------------
 
 export default function BrandingSettingsPage() {
-  const queryClient = useQueryClient();
-
-  const { data: serverBranding, isLoading } = useQuery({
-    queryKey: brandingKeys.all,
-    queryFn: fetchBranding,
-    staleTime: 60_000,
-  });
+  const { data: serverBranding, isLoading } = useBrandingQuery();
+  const { update: saveMutation } = useBrandingMutations();
 
   const [branding, setBranding] = useState<OrgBranding>({ ...DEFAULT_BRANDING });
   const [dirty, setDirty] = useState(false);
@@ -455,15 +386,15 @@ export default function BrandingSettingsPage() {
     setDirty(true);
   }, []);
 
-  const saveMutation = useMutation({
-    mutationFn: saveBranding,
-    onSuccess: (data: OrgBranding) => {
-      queryClient.setQueryData(brandingKeys.all, data);
-      setDirty(false);
-      toast.success('Branding settings saved');
-    },
-    onError: (err: Error) => toast.error(err.message || 'Failed to save branding'),
-  });
+  const handleSave = () => {
+    saveMutation.mutate(branding, {
+      onSuccess: () => {
+        setDirty(false);
+        toast.success('Branding settings saved');
+      },
+      onError: (err: Error) => toast.error(err.message || 'Failed to save branding'),
+    });
+  };
 
   function handleReset() {
     setBranding({ ...DEFAULT_BRANDING });
@@ -511,10 +442,7 @@ export default function BrandingSettingsPage() {
             <RotateCcw className="h-4 w-4 mr-2" />
             Reset to Defaults
           </Button>
-          <Button
-            onClick={() => saveMutation.mutate(branding)}
-            disabled={saveMutation.isPending || !dirty}
-          >
+          <Button onClick={handleSave} disabled={saveMutation.isPending || !dirty}>
             {saveMutation.isPending && <AgentDots size="sm" />}
             Save Changes
           </Button>
@@ -791,10 +719,7 @@ export default function BrandingSettingsPage() {
               <RotateCcw className="h-4 w-4 mr-2" />
               Reset
             </Button>
-            <Button
-              onClick={() => saveMutation.mutate(branding)}
-              disabled={saveMutation.isPending || !dirty}
-            >
+            <Button onClick={handleSave} disabled={saveMutation.isPending || !dirty}>
               {saveMutation.isPending && <AgentDots size="sm" />}
               Save Changes
             </Button>

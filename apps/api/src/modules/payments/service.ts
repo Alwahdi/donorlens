@@ -6,6 +6,7 @@ import {
   paymentRepository,
   stripeAccountRepository,
   subscriptionRepository,
+  savedPaymentMethodRepository,
 } from './repository.js';
 import { campaignRepository } from '../campaigns/repositories/campaign.repository.js';
 import { eventService } from '../events/service.js';
@@ -17,9 +18,16 @@ import type {
   StripeAccount,
   Subscription,
   PaymentRecord,
+  SavedPaymentMethod,
 } from './types.js';
 import { PLATFORM_FEE_PERCENT } from './types.js';
-import { forbidden, notFound, badRequest, conflict, externalServiceFailed } from '../../infrastructure/errors/index.js';
+import {
+  forbidden,
+  notFound,
+  badRequest,
+  conflict,
+  externalServiceFailed,
+} from '../../infrastructure/errors/index.js';
 import Stripe from 'stripe';
 
 // Plan → Stripe Price ID mapping (configure these in env or DB)
@@ -134,25 +142,33 @@ export const paymentService = {
       platformFeeCents = Math.round(chargeAmount * PLATFORM_FEE_PERCENT);
     }
 
-    const intent = await stripe.paymentIntents.create(
-      {
-        amount: chargeAmount,
-        currency: 'usd',
-        application_fee_amount: platformFeeCents,
-        receipt_email: input.donorEmail,
-        description: `Donation to organization`,
-        ...(input.paymentMethodTypes?.length
-          ? { payment_method_types: input.paymentMethodTypes }
-          : {}),
-        metadata: {
-          organizationId: input.organizationId,
-          donationId: input.donationId,
-          referenceType: 'donation',
-          ...(input.campaignId ? { campaignId: input.campaignId } : {}),
+    let intent: Stripe.PaymentIntent;
+    try {
+      intent = await stripe.paymentIntents.create(
+        {
+          amount: chargeAmount,
+          currency: 'usd',
+          application_fee_amount: platformFeeCents,
+          receipt_email: input.donorEmail,
+          description: `Donation to organization`,
+          ...(input.paymentMethodTypes?.length
+            ? { payment_method_types: input.paymentMethodTypes }
+            : {}),
+          metadata: {
+            organizationId: input.organizationId,
+            donationId: input.donationId,
+            referenceType: 'donation',
+            ...(input.campaignId ? { campaignId: input.campaignId } : {}),
+          },
         },
-      },
-      { stripeAccount: connectedAccount.stripeAccountId }
-    );
+        { stripeAccount: connectedAccount.stripeAccountId }
+      );
+    } catch (err) {
+      if (err instanceof Stripe.errors.StripeError) {
+        throw externalServiceFailed(`Stripe error: ${err.message}`, 'STRIPE_ERROR');
+      }
+      throw err;
+    }
 
     const record = await paymentRepository.create({
       organizationId: input.organizationId,
@@ -171,7 +187,11 @@ export const paymentService = {
       },
     });
 
-    return { clientSecret: intent.client_secret!, paymentRecordId: record.id, stripeAccountId: connectedAccount.stripeAccountId };
+    return {
+      clientSecret: intent.client_secret!,
+      paymentRecordId: record.id,
+      stripeAccountId: connectedAccount.stripeAccountId,
+    };
   },
 
   async createRecurringDonationSubscription(
@@ -214,13 +234,23 @@ export const paymentService = {
       customerId = customer.id;
     }
 
-    const platformFeeCents = Math.round(input.amountCents * PLATFORM_FEE_PERCENT);
+    const coverFees = input.coverFees ?? false;
+    let chargeAmount = input.amountCents;
+    let platformFeeCents = Math.round(input.amountCents * PLATFORM_FEE_PERCENT);
+    if (coverFees) {
+      const stripeFeeRate = 0.029;
+      const stripeFixedFee = 30;
+      chargeAmount = Math.round(
+        (input.amountCents + stripeFixedFee) / (1 - PLATFORM_FEE_PERCENT - stripeFeeRate)
+      );
+      platformFeeCents = Math.round(chargeAmount * PLATFORM_FEE_PERCENT);
+    }
 
     // Create a one-off price for this donation amount
     const price = await stripe.prices.create(
       {
         currency: 'usd',
-        unit_amount: input.amountCents,
+        unit_amount: chargeAmount,
         recurring: { interval, interval_count: intervalCount },
       },
       { stripeAccount: connectedAccount.stripeAccountId }
@@ -247,7 +277,12 @@ export const paymentService = {
 
     const latestInvoice = subscription.latest_invoice as any;
     const paymentIntent = latestInvoice?.payment_intent as any;
-    const clientSecret = paymentIntent?.client_secret as string;
+    const clientSecret = paymentIntent?.client_secret as string | undefined;
+    if (!clientSecret) {
+      throw badRequest(
+        'Failed to initialize payment — no client secret returned from Stripe. Please try again.'
+      );
+    }
 
     // Update donation row with subscription info
     await db
@@ -269,7 +304,7 @@ export const paymentService = {
       stripePaymentIntentId: paymentIntent?.id ?? null,
       stripeCustomerId: customerId,
       stripeAccountId: connectedAccount.stripeAccountId,
-      amountCents: input.amountCents,
+      amountCents: chargeAmount,
       currency: 'usd',
       platformFeeCents,
       status: 'pending',
@@ -278,10 +313,15 @@ export const paymentService = {
         donorName: input.donorName,
         stripeSubscriptionId: subscription.id,
         recurringFrequency: frequency,
+        ...(coverFees ? { coverFees: true, originalAmountCents: input.amountCents } : {}),
       },
     });
 
-    return { clientSecret, paymentRecordId: record.id, stripeAccountId: connectedAccount.stripeAccountId };
+    return {
+      clientSecret,
+      paymentRecordId: record.id,
+      stripeAccountId: connectedAccount.stripeAccountId,
+    };
   },
 
   async cancelRecurringDonation(organizationId: string, subscriptionId: string): Promise<void> {
@@ -294,7 +334,7 @@ export const paymentService = {
 
     await db
       .updateTable('donations')
-      .set({ status: 'failed' } as any)
+      .set({ status: 'cancelled' } as any)
       .where('stripe_subscription_id' as any, '=', subscriptionId)
       .where('organization_id', '=', organizationId)
       .execute();
@@ -312,23 +352,31 @@ export const paymentService = {
 
     const platformFeeCents = Math.round(input.amountCents * PLATFORM_FEE_PERCENT);
 
-    const intent = await stripe.paymentIntents.create(
-      {
-        amount: input.amountCents,
-        currency: 'usd',
-        application_fee_amount: platformFeeCents,
-        receipt_email: input.buyerEmail,
-        description: `Event ticket purchase`,
-        metadata: {
-          organizationId: input.organizationId,
-          attendeeId: input.attendeeId,
-          eventId: input.eventId,
-          ticketId: input.ticketId,
-          referenceType: 'ticket',
+    let intent: Stripe.PaymentIntent;
+    try {
+      intent = await stripe.paymentIntents.create(
+        {
+          amount: input.amountCents,
+          currency: 'usd',
+          application_fee_amount: platformFeeCents,
+          receipt_email: input.buyerEmail,
+          description: `Event ticket purchase`,
+          metadata: {
+            organizationId: input.organizationId,
+            attendeeId: input.attendeeId,
+            eventId: input.eventId,
+            ticketId: input.ticketId,
+            referenceType: 'ticket',
+          },
         },
-      },
-      { stripeAccount: connectedAccount.stripeAccountId }
-    );
+        { stripeAccount: connectedAccount.stripeAccountId }
+      );
+    } catch (err) {
+      if (err instanceof Stripe.errors.StripeError) {
+        throw externalServiceFailed(`Stripe error: ${err.message}`, 'STRIPE_ERROR');
+      }
+      throw err;
+    }
 
     const record = await paymentRepository.create({
       organizationId: input.organizationId,
@@ -348,7 +396,11 @@ export const paymentService = {
       },
     });
 
-    return { clientSecret: intent.client_secret!, paymentRecordId: record.id, stripeAccountId: connectedAccount.stripeAccountId };
+    return {
+      clientSecret: intent.client_secret!,
+      paymentRecordId: record.id,
+      stripeAccountId: connectedAccount.stripeAccountId,
+    };
   },
 
   // ── Public Donation (no auth — campaign page) ─────────────────────────────
@@ -380,22 +432,30 @@ export const paymentService = {
     }
     const donationRef = randomUUID();
 
-    const intent = await stripe.paymentIntents.create(
-      {
-        amount: chargeAmount,
-        currency: 'usd',
-        application_fee_amount: platformFeeCents,
-        receipt_email: input.donorEmail,
-        description: `Donation to campaign: ${campaign.name}`,
-        metadata: {
-          organizationId,
-          campaignId: campaign.id,
-          donationRef,
-          referenceType: 'donation',
+    let intent: Stripe.PaymentIntent;
+    try {
+      intent = await stripe.paymentIntents.create(
+        {
+          amount: chargeAmount,
+          currency: 'usd',
+          application_fee_amount: platformFeeCents,
+          receipt_email: input.donorEmail,
+          description: `Donation to campaign: ${campaign.name}`,
+          metadata: {
+            organizationId,
+            campaignId: campaign.id,
+            donationRef,
+            referenceType: 'donation',
+          },
         },
-      },
-      { stripeAccount: connectedAccount.stripeAccountId }
-    );
+        { stripeAccount: connectedAccount.stripeAccountId }
+      );
+    } catch (err) {
+      if (err instanceof Stripe.errors.StripeError) {
+        throw externalServiceFailed(`Stripe error: ${err.message}`, 'STRIPE_ERROR');
+      }
+      throw err;
+    }
 
     const record = await paymentRepository.create({
       organizationId,
@@ -416,7 +476,11 @@ export const paymentService = {
       },
     });
 
-    return { clientSecret: intent.client_secret!, paymentRecordId: record.id, stripeAccountId: connectedAccount.stripeAccountId };
+    return {
+      clientSecret: intent.client_secret!,
+      paymentRecordId: record.id,
+      stripeAccountId: connectedAccount.stripeAccountId,
+    };
   },
 
   // ── Public Ticket Intent (no auth — event page) ───────────────────────────
@@ -432,7 +496,12 @@ export const paymentService = {
       buyerEmail: string;
       buyerPhone?: string;
     }
-  ): Promise<{ clientSecret: string | null; paymentRecordId: string | null; attendeeId: string; stripeAccountId: string | null }> {
+  ): Promise<{
+    clientSecret: string | null;
+    paymentRecordId: string | null;
+    attendeeId: string;
+    stripeAccountId: string | null;
+  }> {
     const event = await eventService.getPublicEvent(orgSlug, eventSlug);
     const organizationId = event.organizationId;
 
@@ -473,14 +542,19 @@ export const paymentService = {
       throw err;
     }
 
-    await eventTicketRepository.incrementSoldCount(input.ticketId, 1);
-
-    // Free ticket: skip Stripe
+    // Free ticket: skip Stripe, increment sold count immediately
     const amountCents = Math.round((ticket.price ?? 0) * 100);
     if (amountCents === 0) {
-      return { clientSecret: null, paymentRecordId: null, attendeeId: attendee.id, stripeAccountId: null };
+      await eventTicketRepository.incrementSoldCount(input.ticketId, 1);
+      return {
+        clientSecret: null,
+        paymentRecordId: null,
+        attendeeId: attendee.id,
+        stripeAccountId: null,
+      };
     }
 
+    // Validate Stripe setup BEFORE incrementing sold count for paid tickets
     const connectedAccount = await stripeAccountRepository.findByOrg(organizationId);
     if (!connectedAccount?.chargesEnabled) {
       throw forbidden('This event is not set up to receive payments');
@@ -488,23 +562,34 @@ export const paymentService = {
 
     const platformFeeCents = Math.round(amountCents * PLATFORM_FEE_PERCENT);
 
-    const intent = await stripe.paymentIntents.create(
-      {
-        amount: amountCents,
-        currency: 'usd',
-        application_fee_amount: platformFeeCents,
-        receipt_email: input.buyerEmail,
-        description: `Ticket: ${ticket.name ?? 'Event ticket'} — ${event.name}`,
-        metadata: {
-          organizationId,
-          attendeeId: attendee.id,
-          eventId: event.id,
-          ticketId: input.ticketId,
-          referenceType: 'ticket',
+    let intent: Stripe.PaymentIntent;
+    try {
+      intent = await stripe.paymentIntents.create(
+        {
+          amount: amountCents,
+          currency: 'usd',
+          application_fee_amount: platformFeeCents,
+          receipt_email: input.buyerEmail,
+          description: `Ticket: ${ticket.name ?? 'Event ticket'} — ${event.name}`,
+          metadata: {
+            organizationId,
+            attendeeId: attendee.id,
+            eventId: event.id,
+            ticketId: input.ticketId,
+            referenceType: 'ticket',
+          },
         },
-      },
-      { stripeAccount: connectedAccount.stripeAccountId }
-    );
+        { stripeAccount: connectedAccount.stripeAccountId }
+      );
+    } catch (err) {
+      if (err instanceof Stripe.errors.StripeError) {
+        throw externalServiceFailed(`Stripe error: ${err.message}`, 'STRIPE_ERROR');
+      }
+      throw err;
+    }
+
+    // Increment sold count AFTER successful Stripe intent creation to avoid over-counting on failure
+    await eventTicketRepository.incrementSoldCount(input.ticketId, 1);
 
     const record = await paymentRepository.create({
       organizationId,
@@ -546,7 +631,13 @@ export const paymentService = {
     }
 
     const refundAmount = input.amountCents ?? record.amountCents;
-    const connectedAccount = await stripeAccountRepository.findByOrg(input.organizationId);
+
+    // Use the stripeAccountId stored on the payment record (the connected account
+    // the original charge was made on). Falling back to org lookup is wrong — it
+    // would refund from the platform account instead of the connected account.
+    const stripeAccountId =
+      record.stripeAccountId ??
+      (await stripeAccountRepository.findByOrg(input.organizationId))?.stripeAccountId;
 
     const refund = await stripe.refunds.create(
       {
@@ -554,10 +645,16 @@ export const paymentService = {
         amount: refundAmount,
         reason: input.reason ?? 'requested_by_customer',
       },
-      connectedAccount ? { stripeAccount: connectedAccount.stripeAccountId } : undefined
+      stripeAccountId ? { stripeAccount: stripeAccountId } : undefined
     );
 
-    await paymentRepository.markRefunded(record.id, input.organizationId, refundAmount, refund.id, record.amountCents);
+    await paymentRepository.markRefunded(
+      record.id,
+      input.organizationId,
+      refundAmount,
+      refund.id,
+      record.amountCents
+    );
 
     // Sync donation status
     if (record.referenceType === 'donation' && record.referenceId) {
@@ -638,5 +735,121 @@ export const paymentService = {
     const record = await paymentRepository.findById(id, organizationId);
     if (!record) throw notFound('Payment record not found');
     return record;
+  },
+
+  // ── Saved Payment Methods ──────────────────────────────────────────────────
+
+  async createSetupIntent(
+    organizationId: string,
+    contactId: string,
+    contactEmail: string,
+    contactName?: string
+  ): Promise<{ clientSecret: string; stripeCustomerId: string; stripeAccountId: string }> {
+    const connectedAccount = await stripeAccountRepository.findByOrg(organizationId);
+    if (!connectedAccount?.chargesEnabled) {
+      throw forbidden('Organization is not set up to receive payments');
+    }
+
+    // Get or create Stripe Customer on the connected account
+    let customerId: string;
+    const customers = await stripe.customers.list(
+      { email: contactEmail, limit: 1 },
+      { stripeAccount: connectedAccount.stripeAccountId }
+    );
+    if (customers.data.length > 0) {
+      customerId = customers.data[0].id;
+    } else {
+      const customer = await stripe.customers.create(
+        { email: contactEmail, name: contactName },
+        { stripeAccount: connectedAccount.stripeAccountId }
+      );
+      customerId = customer.id;
+    }
+
+    const setupIntent = await stripe.setupIntents.create(
+      {
+        customer: customerId,
+        payment_method_types: ['card'],
+        metadata: { organizationId, contactId },
+      },
+      { stripeAccount: connectedAccount.stripeAccountId }
+    );
+
+    if (!setupIntent.client_secret) {
+      throw badRequest('Failed to create setup intent — no client secret returned from Stripe');
+    }
+
+    return {
+      clientSecret: setupIntent.client_secret,
+      stripeCustomerId: customerId,
+      stripeAccountId: connectedAccount.stripeAccountId,
+    };
+  },
+
+  async savePaymentMethodFromStripe(
+    organizationId: string,
+    contactId: string,
+    stripePaymentMethodId: string
+  ): Promise<SavedPaymentMethod> {
+    const connectedAccount = await stripeAccountRepository.findByOrg(organizationId);
+    if (!connectedAccount?.chargesEnabled) {
+      throw forbidden('Organization is not set up to receive payments');
+    }
+    const stripeAccountId = connectedAccount.stripeAccountId;
+
+    const pm = await stripe.paymentMethods.retrieve(stripePaymentMethodId, {
+      stripeAccount: stripeAccountId,
+    });
+    const stripeCustomerId =
+      typeof pm.customer === 'string' ? pm.customer : (pm.customer?.id ?? '');
+
+    const existing = await savedPaymentMethodRepository.listByContact(organizationId, contactId);
+    const isFirst = existing.length === 0;
+
+    return savedPaymentMethodRepository.create({
+      organizationId,
+      contactId,
+      stripeCustomerId,
+      stripePaymentMethodId: pm.id,
+      stripeAccountId,
+      type: pm.type,
+      brand: pm.card?.brand ?? null,
+      last4: pm.card?.last4 ?? null,
+      expMonth: pm.card?.exp_month ?? null,
+      expYear: pm.card?.exp_year ?? null,
+      isDefault: isFirst,
+    });
+  },
+
+  async listSavedPaymentMethods(
+    organizationId: string,
+    contactId: string
+  ): Promise<SavedPaymentMethod[]> {
+    return savedPaymentMethodRepository.listByContact(organizationId, contactId);
+  },
+
+  async deleteSavedPaymentMethod(id: string, organizationId: string): Promise<void> {
+    const method = await savedPaymentMethodRepository.findById(id, organizationId);
+    if (!method) throw notFound('Payment method not found');
+
+    try {
+      await stripe.paymentMethods.detach(method.stripePaymentMethodId, {
+        stripeAccount: method.stripeAccountId,
+      });
+    } catch {
+      // Payment method may already be detached on Stripe side
+    }
+
+    await savedPaymentMethodRepository.delete(id, organizationId);
+  },
+
+  async setDefaultPaymentMethod(
+    id: string,
+    organizationId: string,
+    contactId: string
+  ): Promise<void> {
+    const method = await savedPaymentMethodRepository.findById(id, organizationId);
+    if (!method) throw notFound('Payment method not found');
+    await savedPaymentMethodRepository.setDefault(id, organizationId, contactId);
   },
 };

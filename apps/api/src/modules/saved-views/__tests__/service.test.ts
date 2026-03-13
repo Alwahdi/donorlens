@@ -122,8 +122,8 @@ describe('saved-views service', () => {
       );
     });
 
-    it('throws when different org', async () => {
-      mockRepo.findById.mockResolvedValueOnce({ ...mockRow, organizationId: 'other-org' });
+    it('throws when different org (findById filters by org)', async () => {
+      mockRepo.findById.mockResolvedValueOnce(null);
       const { updateView } = await import('../service.js');
       await expect(updateView(USER_ID, ORG_ID, VIEW_ID, {} as any)).rejects.toThrow(
         'View not found'
@@ -145,7 +145,7 @@ describe('saved-views service', () => {
       mockRepo.remove.mockResolvedValueOnce(undefined);
       const { deleteView } = await import('../service.js');
       await deleteView(USER_ID, ORG_ID, VIEW_ID);
-      expect(mockRepo.remove).toHaveBeenCalledWith(VIEW_ID);
+      expect(mockRepo.remove).toHaveBeenCalledWith(VIEW_ID, ORG_ID);
     });
 
     it('throws when view not found', async () => {
@@ -167,7 +167,7 @@ describe('saved-views service', () => {
       mockRepo.findByModule.mockResolvedValueOnce([mockRow]);
       const { reorderViews } = await import('../service.js');
       const result = await reorderViews(USER_ID, ORG_ID, 'contacts', ['view-1', 'view-2']);
-      expect(mockRepo.reorder).toHaveBeenCalledWith(['view-1', 'view-2']);
+      expect(mockRepo.reorder).toHaveBeenCalledWith(['view-1', 'view-2'], ORG_ID);
       expect(result).toHaveLength(1);
     });
   });

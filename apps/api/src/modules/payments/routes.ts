@@ -19,6 +19,9 @@ import {
   refundSchema,
   connectOnboardingSchema,
   subscriptionSchema,
+  createSetupIntentSchema,
+  savePaymentMethodSchema,
+  setDefaultPaymentMethodSchema,
 } from './validation.js';
 
 export async function paymentRoutes(app: FastifyInstance) {
@@ -213,6 +216,105 @@ export async function paymentRoutes(app: FastifyInstance) {
       const { subscriptionId } = request.params as { subscriptionId: string };
       await paymentService.cancelRecurringDonation(organizationId, subscriptionId);
       return reply.code(204).send();
+    }
+  );
+
+  // ── Saved Payment Methods ──────────────────────────────────────────────────
+
+  app.post(
+    '/api/payment-methods/setup-intent',
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.DONATION_CREATE),
+      ],
+    },
+    async (request, reply) => {
+      const { organizationId } = request.tenant!;
+      const body = createSetupIntentSchema.parse(request.body);
+      const result = await paymentService.createSetupIntent(
+        organizationId,
+        body.contactId,
+        body.contactEmail,
+        body.contactName
+      );
+      return sendSuccess(reply, result);
+    }
+  );
+
+  app.post(
+    '/api/payment-methods',
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.DONATION_CREATE),
+        auditLog('payment_method', 'create'),
+      ],
+    },
+    async (request, reply) => {
+      const { organizationId } = request.tenant!;
+      const body = savePaymentMethodSchema.parse(request.body);
+      const saved = await paymentService.savePaymentMethodFromStripe(
+        organizationId,
+        body.contactId,
+        body.stripePaymentMethodId
+      );
+      return sendCreated(reply, saved);
+    }
+  );
+
+  app.get(
+    '/api/payment-methods/:contactId',
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.DONATION_READ),
+      ],
+    },
+    async (request, reply) => {
+      const { organizationId } = request.tenant!;
+      const { contactId } = request.params as { contactId: string };
+      const methods = await paymentService.listSavedPaymentMethods(organizationId, contactId);
+      return sendSuccess(reply, methods);
+    }
+  );
+
+  app.delete(
+    '/api/payment-methods/:id',
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.DONATION_DELETE),
+        auditLog('payment_method', 'delete'),
+      ],
+    },
+    async (request, reply) => {
+      const { organizationId } = request.tenant!;
+      const { id } = request.params as { id: string };
+      await paymentService.deleteSavedPaymentMethod(id, organizationId);
+      return reply.code(204).send();
+    }
+  );
+
+  app.patch(
+    '/api/payment-methods/:id/set-default',
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.DONATION_CREATE),
+      ],
+    },
+    async (request, reply) => {
+      const { organizationId } = request.tenant!;
+      const { id } = request.params as { id: string };
+      const body = setDefaultPaymentMethodSchema.parse(request.body);
+      await paymentService.setDefaultPaymentMethod(id, organizationId, body.contactId);
+      return sendSuccess(reply, { ok: true });
     }
   );
 

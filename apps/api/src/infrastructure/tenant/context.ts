@@ -66,9 +66,16 @@ export function requireTenantContext() {
     };
 
     // Set PostgreSQL session variable for Row-Level Security
+    // set_config 3rd param `true` = transaction-local (cleared when transaction ends).
+    // Prevents leaking org context to subsequent requests sharing the same pooled connection.
     await pool.query(`SELECT set_config('app.current_organization_id', $1, true)`, [
       membership.organizationId,
     ]);
+
+    // Safety net: reset the session variable when the request completes
+    reply.raw.on('finish', () => {
+      pool.query(`SELECT set_config('app.current_organization_id', '', false)`).catch(() => {});
+    });
   };
 }
 
@@ -221,8 +228,24 @@ export function addTenantFilter(
 }
 
 /**
- * Validate resource belongs to tenant
+ * Validate resource belongs to tenant.
+ * Table/column pairs are whitelisted to prevent SQL injection.
  */
+const ALLOWED_TENANT_TABLES: Record<string, string> = {
+  contacts: 'organization_id',
+  donations: 'organization_id',
+  events: 'organization_id',
+  campaigns: 'organization_id',
+  payment_records: 'organization_id',
+  saved_payment_methods: 'organization_id',
+  tasks: 'organization_id',
+  segments: 'organization_id',
+  import_jobs: 'organization_id',
+  workflows: 'organization_id',
+  support_tickets: 'organization_id',
+  dashboard_layouts: 'organization_id',
+};
+
 export async function validateResourceTenant(
   request: FastifyRequest,
   table: string,
@@ -233,7 +256,12 @@ export async function validateResourceTenant(
     throw new ForbiddenError('No tenant context found');
   }
 
-  const result = await pool.query(`SELECT ${organizationIdColumn} FROM ${table} WHERE id = $1`, [
+  const allowedColumn = ALLOWED_TENANT_TABLES[table];
+  if (!allowedColumn || allowedColumn !== organizationIdColumn) {
+    throw new ForbiddenError('Invalid resource type for tenant validation');
+  }
+
+  const result = await pool.query(`SELECT ${allowedColumn} FROM ${table} WHERE id = $1`, [
     resourceId,
   ]);
 
@@ -241,7 +269,7 @@ export async function validateResourceTenant(
     throw new ForbiddenError('Resource not found');
   }
 
-  const resourceOrgId = result.rows[0][organizationIdColumn];
+  const resourceOrgId = result.rows[0][allowedColumn];
 
   if (resourceOrgId !== request.tenant.organizationId) {
     throw new ForbiddenError('Resource does not belong to your organization');

@@ -50,6 +50,7 @@ export interface Database {
   payment_records: PaymentRecordRow;
   stripe_webhook_events: StripeWebhookEventRow;
   subscriptions: SubscriptionRow;
+  saved_payment_methods: SavedPaymentMethodRow;
 
   // Reporting Engine
   report_definitions: ReportDefinitionRow;
@@ -568,6 +569,23 @@ export interface StripeWebhookEventRow {
   livemode: Generated<boolean>;
   processed_at: Generated<Date>;
   payload: Record<string, any>;
+}
+
+export interface SavedPaymentMethodRow {
+  id: Generated<string>;
+  organization_id: string;
+  contact_id: string;
+  stripe_customer_id: string;
+  stripe_payment_method_id: string;
+  stripe_account_id: string;
+  type: Generated<string>;
+  brand: string | null;
+  last4: string | null;
+  exp_month: number | null;
+  exp_year: number | null;
+  is_default: Generated<boolean>;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
 }
 
 export interface SubscriptionRow {

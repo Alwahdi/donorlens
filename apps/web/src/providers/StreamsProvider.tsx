@@ -230,6 +230,7 @@ export function StreamsProvider({ children }: { children: ReactNode }) {
   const isStreamingState = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
   const conversationIds = useRef<Record<string, string | null>>({});
+  const activeStreamIdRef = useRef<string | null>(null);
 
   // Load from localStorage after mount to avoid hydration mismatch
   useEffect(() => {
@@ -277,6 +278,8 @@ export function StreamsProvider({ children }: { children: ReactNode }) {
       if (persistTimer.current) clearTimeout(persistTimer.current);
     };
   }, [state]);
+
+  activeStreamIdRef.current = state.activeStreamId;
 
   const activeStream = useMemo(
     () => state.streams.find((s) => s.id === state.activeStreamId) ?? null,
@@ -364,8 +367,11 @@ export function StreamsProvider({ children }: { children: ReactNode }) {
 
   const sendMessage = useCallback(
     async (content: string, moduleHint?: StreamModuleContext) => {
-      const streamId = state.activeStreamId;
+      const streamId = activeStreamIdRef.current;
       if (!streamId || isStreamingState.current || !content.trim()) return;
+
+      // Look up current stream from state to avoid stale closure
+      const currentStream = state.streams.find((s) => s.id === streamId);
 
       // Add user message
       const userMsg: StreamMessage = {
@@ -400,11 +406,11 @@ export function StreamsProvider({ children }: { children: ReactNode }) {
             ...(conversationId ? { conversationId } : {}),
             ...(moduleHint
               ? { context: { module: moduleHint.module, action: moduleHint.action } }
-              : activeStream?.moduleContext
+              : currentStream?.moduleContext
                 ? {
                     context: {
-                      module: activeStream.moduleContext.module,
-                      action: activeStream.moduleContext.action,
+                      module: currentStream.moduleContext.module,
+                      action: currentStream.moduleContext.action,
                     },
                   }
                 : {}),
@@ -471,7 +477,7 @@ export function StreamsProvider({ children }: { children: ReactNode }) {
         abortRef.current = null;
       }
     },
-    [state.activeStreamId, setStreamingFlag]
+    [state.activeStreamId, state.streams, setStreamingFlag]
   );
 
   const value = useMemo<StreamsContextValue>(

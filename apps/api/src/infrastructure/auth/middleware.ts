@@ -162,18 +162,18 @@ export function createAuthMiddleware(
   const publicPaths = config.publicPaths ?? [];
   const publicPathSet = new Set(publicPaths);
 
-  // Helper to check if path should skip auth
-  // Supports both exact matches and prefix matches (paths ending with /*)
-  const isPublicPath = (urlPath: string): boolean => {
-    // Check exact match first
-    if (publicPathSet.has(urlPath)) {
-      return true;
+  // Separate explicit prefix patterns (ending with /*) from exact-match paths
+  const prefixPatterns: string[] = [];
+  for (const p of publicPaths) {
+    if (p.endsWith('/*')) {
+      prefixPatterns.push(p.slice(0, -1)); // '/public/*' → '/public/'
     }
-    // Check prefix matches - any path that starts with a public path prefix
-    for (const publicPath of publicPaths) {
-      if (urlPath.startsWith(publicPath + '/')) {
-        return true;
-      }
+  }
+
+  const isPublicPath = (urlPath: string): boolean => {
+    if (publicPathSet.has(urlPath)) return true;
+    for (const prefix of prefixPatterns) {
+      if (urlPath.startsWith(prefix)) return true;
     }
     return false;
   };
@@ -239,7 +239,8 @@ export function createAuthMiddleware(
       let effectiveUser = user;
       if (!user.organizationId) {
         const headerOrgId = request.headers['x-organization-id'] as string | undefined;
-        if (headerOrgId) {
+        const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        if (headerOrgId && uuidRegex.test(headerOrgId)) {
           effectiveUser = { ...user, organizationId: headerOrgId };
         } else {
           const primaryOrgId = await getPrimaryOrganization(user.id);

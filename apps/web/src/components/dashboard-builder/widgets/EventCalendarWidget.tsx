@@ -1,7 +1,7 @@
 'use client';
 
 import { Card, CardHeader, CardTitle, CardContent } from '@dl/ui/components/ui/card';
-import { useEventListQuery } from '@dl/api';
+import { useEventListQuery, type Event } from '@dl/api';
 import { formatShortDate } from '@/lib/format';
 import { CalendarDays, MapPin, Globe } from 'lucide-react';
 
@@ -21,12 +21,10 @@ export function EventCalendarWidget() {
             ))}
           </div>
         ) : events.length === 0 ? (
-          <div className="text-sm text-muted-foreground text-center py-6">
-            No upcoming events
-          </div>
+          <div className="text-sm text-muted-foreground text-center py-6">No upcoming events</div>
         ) : (
           <div className="space-y-2">
-            {events.map((e: any) => (
+            {events.map((e: Event) => (
               <div
                 key={e.id}
                 className="flex items-start gap-3 rounded-md px-2 py-2 hover:bg-muted/30"

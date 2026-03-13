@@ -53,12 +53,11 @@ export async function updateView(
   viewId: string,
   input: UpdateViewInput
 ): Promise<SavedView> {
-  const existing = await repo.findById(viewId);
+  const existing = await repo.findById(viewId, orgId);
   if (!existing) throw new Error('View not found');
 
   const ownerId = (existing as any).userId ?? (existing as any).user_id;
-  const existingOrgId = (existing as any).organizationId ?? (existing as any).organization_id;
-  if (ownerId !== userId || existingOrgId !== orgId) {
+  if (ownerId !== userId) {
     throw new Error('View not found');
   }
 
@@ -66,7 +65,7 @@ export async function updateView(
     await repo.clearDefaultForModule(userId, orgId, (existing as any).module);
   }
 
-  const row = await repo.update(viewId, {
+  const row = await repo.update(viewId, orgId, {
     name: input.name,
     description: input.description,
     state: input.state as Record<string, unknown> | undefined,
@@ -80,16 +79,15 @@ export async function updateView(
 }
 
 export async function deleteView(userId: string, orgId: string, viewId: string): Promise<void> {
-  const existing = await repo.findById(viewId);
+  const existing = await repo.findById(viewId, orgId);
   if (!existing) throw new Error('View not found');
 
   const ownerId = (existing as any).userId ?? (existing as any).user_id;
-  const existingOrgId = (existing as any).organizationId ?? (existing as any).organization_id;
-  if (ownerId !== userId || existingOrgId !== orgId) {
+  if (ownerId !== userId) {
     throw new Error('View not found');
   }
 
-  await repo.remove(viewId);
+  await repo.remove(viewId, orgId);
 }
 
 export async function reorderViews(
@@ -98,6 +96,6 @@ export async function reorderViews(
   module: string,
   viewIds: string[]
 ): Promise<SavedView[]> {
-  await repo.reorder(viewIds);
+  await repo.reorder(viewIds, orgId);
   return listViews(userId, orgId, module);
 }

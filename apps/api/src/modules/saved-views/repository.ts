@@ -23,8 +23,13 @@ export async function findByModule(userId: string, orgId: string, module: string
     .execute();
 }
 
-export async function findById(id: string) {
-  return db.selectFrom('saved_views').where('id', '=', id).selectAll().executeTakeFirst();
+export async function findById(id: string, orgId: string) {
+  return db
+    .selectFrom('saved_views')
+    .where('id', '=', id)
+    .where('organization_id', '=', orgId)
+    .selectAll()
+    .executeTakeFirst();
 }
 
 export async function create(
@@ -59,6 +64,7 @@ export async function create(
 
 export async function update(
   id: string,
+  orgId: string,
   data: {
     name?: string;
     description?: string | null;
@@ -84,12 +90,17 @@ export async function update(
     .updateTable('saved_views')
     .set(updateSet)
     .where('id', '=', id)
+    .where('organization_id', '=', orgId)
     .returningAll()
     .executeTakeFirstOrThrow();
 }
 
-export async function remove(id: string) {
-  return db.deleteFrom('saved_views').where('id', '=', id).executeTakeFirst();
+export async function remove(id: string, orgId: string) {
+  return db
+    .deleteFrom('saved_views')
+    .where('id', '=', id)
+    .where('organization_id', '=', orgId)
+    .executeTakeFirst();
 }
 
 export async function clearDefaultForModule(userId: string, orgId: string, module: string) {
@@ -103,12 +114,13 @@ export async function clearDefaultForModule(userId: string, orgId: string, modul
     .execute();
 }
 
-export async function reorder(viewIds: string[]) {
+export async function reorder(viewIds: string[], orgId: string) {
   for (let i = 0; i < viewIds.length; i++) {
     await db
       .updateTable('saved_views')
       .set({ sort_order: i, updated_at: new Date() })
       .where('id', '=', viewIds[i]!)
+      .where('organization_id', '=', orgId)
       .execute();
   }
 }

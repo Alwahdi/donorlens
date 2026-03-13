@@ -105,4 +105,21 @@ export interface RefundInput {
   reason?: 'duplicate' | 'fraudulent' | 'requested_by_customer';
 }
 
+export interface SavedPaymentMethod {
+  id: string;
+  organizationId: string;
+  contactId: string;
+  stripeCustomerId: string;
+  stripePaymentMethodId: string;
+  stripeAccountId: string;
+  type: string;
+  brand: string | null;
+  last4: string | null;
+  expMonth: number | null;
+  expYear: number | null;
+  isDefault: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 export const PLATFORM_FEE_PERCENT = 0.029; // 2.9% platform fee

@@ -94,6 +94,7 @@ import {
 import { DonorNarrative } from '@/components/donors/detail';
 import { PresenceAvatars } from '@/components/collaboration/PresenceAvatars';
 import { DonorScoreCard } from '@/components/donors/DonorScoreCard';
+import { SavedPaymentMethods } from '@/components/donors/SavedPaymentMethods';
 
 // ─── Status config ──────────────────────────────────────────────────────────────
 
@@ -1270,6 +1271,15 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
         <div className="space-y-5">
           {/* AI Donor Score */}
           <DonorScoreCard contactId={id} />
+
+          {/* Saved Payment Methods */}
+          {donor.email && (
+            <SavedPaymentMethods
+              contactId={id}
+              contactEmail={donor.email}
+              contactName={`${donor.firstName ?? ''} ${donor.lastName ?? ''}`.trim() || undefined}
+            />
+          )}
 
           {/* Next Best Actions */}
           {nlp && nlp.nextActions.length > 0 && (

@@ -344,8 +344,8 @@ export class RecurringDonationService {
     return { success: true };
   }
 
-  private invalidateCache(organizationId: string) {
-    cache.delete(`recurring:metrics:${organizationId}`);
+  private async invalidateCache(organizationId: string) {
+    await cache.delete(`recurring:metrics:${organizationId}`);
   }
 }
 
