@@ -77,6 +77,15 @@ vi.mock('../../src/infrastructure/http/rate-limit.js', () => ({
   globalRateLimitConfig: {},
 }));
 
+vi.mock('../../src/infrastructure/security/turnstile.js', () => ({
+  verifyTurnstile: vi.fn(async () => {}),
+}));
+
+vi.mock('../../src/infrastructure/cache/index.js', () => ({
+  cache: { get: vi.fn(), set: vi.fn(), delete: vi.fn(), getOrSet: vi.fn() },
+  createCacheService: vi.fn(),
+}));
+
 // ---------------------------------------------------------------------------
 // requireAuth mock — trusts the global createAuthMiddleware hook
 // ---------------------------------------------------------------------------
@@ -255,10 +264,10 @@ describe('POST /api/auth/register', () => {
     expect(body.data.message).toContain('Account created');
   });
 
-  it('409 when supabase returns user already registered', async () => {
+  it('400 with generic message when user already registered (prevents email enumeration)', async () => {
     mockSupabaseAuth.signUp.mockResolvedValueOnce({
       data: { user: null, session: null },
-      error: { message: 'User already registered' },
+      error: { message: 'User already registered', code: 'user_already_exists' },
     });
 
     const res = await app.inject({
@@ -268,7 +277,7 @@ describe('POST /api/auth/register', () => {
       body: JSON.stringify({ email: 'dupe@example.com', password: 'password123' }),
     });
 
-    expect(res.statusCode).toBe(409);
+    expect(res.statusCode).toBe(400);
   });
 });
 
