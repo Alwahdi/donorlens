@@ -216,7 +216,7 @@ describe('PUT /api/segments/:id', () => {
 
     const newRules = {
       combinator: 'and',
-      rules: [{ field: 'total_given', operator: '>', value: 1000 }],
+      rules: [{ field: 'totalGiven', operator: '>', value: 1000 }],
     };
 
     const res = await app.inject({
@@ -316,15 +316,14 @@ describe('POST /api/segments/:id/refresh', () => {
     const res = await app.inject({
       method: 'POST',
       url: `/api/segments/${segment.id}/refresh`,
-      headers: authHeaders(),
+      headers: { Authorization: `Bearer ${token}` },
     });
 
     expect(res.statusCode).toBe(200);
 
-    const dbResult = await pool.query(
-      'SELECT last_computed_at FROM segments WHERE id = $1',
-      [segment.id]
-    );
+    const dbResult = await pool.query('SELECT last_computed_at FROM segments WHERE id = $1', [
+      segment.id,
+    ]);
     expect(dbResult.rows[0].last_computed_at).not.toBeNull();
   });
 
@@ -332,7 +331,7 @@ describe('POST /api/segments/:id/refresh', () => {
     const res = await app.inject({
       method: 'POST',
       url: '/api/segments/00000000-0000-0000-0000-000000000000/refresh',
-      headers: authHeaders(),
+      headers: { Authorization: `Bearer ${token}` },
     });
     expect(res.statusCode).toBe(404);
   });

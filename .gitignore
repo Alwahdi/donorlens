@@ -2,6 +2,9 @@
 node_modules
 .pnpm-store
 
+# Screenshots
+image copy*.png
+
 # Build outputs
 dist
 .next

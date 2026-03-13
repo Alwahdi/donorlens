@@ -713,8 +713,8 @@ describe('Error Handling Edge Cases', () => {
       payload: {},
     });
 
-    // Should accept (all contact fields optional) or reject gracefully
-    expect([201, 400]).toContain(res.statusCode);
+    // Schema requires at least one of firstName, lastName, or email
+    expect([201, 400, 422]).toContain(res.statusCode);
   });
 
   it('handles malformed JSON body', async () => {

@@ -319,7 +319,7 @@ describe('POST /api/workflows/:id/activate', () => {
     const res = await app.inject({
       method: 'POST',
       url: `/api/workflows/${workflow.id}/activate`,
-      headers: authHeaders(),
+      headers: { Authorization: `Bearer ${token}` },
     });
 
     expect(res.statusCode).toBe(200);
@@ -334,7 +334,7 @@ describe('POST /api/workflows/:id/activate', () => {
     const res = await app.inject({
       method: 'POST',
       url: `/api/workflows/${workflow.id}/activate`,
-      headers: authHeaders(),
+      headers: { Authorization: `Bearer ${token}` },
     });
 
     expect(res.statusCode).toBe(200);
@@ -346,7 +346,7 @@ describe('POST /api/workflows/:id/activate', () => {
     const res = await app.inject({
       method: 'POST',
       url: `/api/workflows/${workflow.id}/activate`,
-      headers: authHeaders(),
+      headers: { Authorization: `Bearer ${token}` },
     });
 
     expect(res.statusCode).toBe(400);
@@ -360,7 +360,7 @@ describe('POST /api/workflows/:id/pause', () => {
     const res = await app.inject({
       method: 'POST',
       url: `/api/workflows/${workflow.id}/pause`,
-      headers: authHeaders(),
+      headers: { Authorization: `Bearer ${token}` },
     });
 
     expect(res.statusCode).toBe(200);
@@ -375,7 +375,7 @@ describe('POST /api/workflows/:id/pause', () => {
     const res = await app.inject({
       method: 'POST',
       url: `/api/workflows/${workflow.id}/pause`,
-      headers: authHeaders(),
+      headers: { Authorization: `Bearer ${token}` },
     });
 
     expect(res.statusCode).toBe(400);
@@ -398,9 +398,7 @@ describe('POST /api/workflows/:id/trigger', () => {
     const body = res.json();
     expect(body.data.id).toBeDefined();
 
-    const runResult = await pool.query('SELECT * FROM workflow_runs WHERE id = $1', [
-      body.data.id,
-    ]);
+    const runResult = await pool.query('SELECT * FROM workflow_runs WHERE id = $1', [body.data.id]);
     expect(runResult.rows).toHaveLength(1);
     expect(runResult.rows[0].workflow_id).toBe(workflow.id);
     expect(runResult.rows[0].contact_id).toBe(contact.id);

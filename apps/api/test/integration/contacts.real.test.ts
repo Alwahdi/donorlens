@@ -120,7 +120,6 @@ describe('POST /api/contacts', () => {
       body: JSON.stringify({
         firstName: 'New',
         lastName: 'Contact',
-        email: 'new@example.com',
       }),
     });
 

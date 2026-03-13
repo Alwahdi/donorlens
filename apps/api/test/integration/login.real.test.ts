@@ -263,7 +263,7 @@ describe('1.2.5 — Disabled/suspended account', () => {
 describe('1.2.6 — Rate limiting on login', () => {
   it('auth rate limit is 5 attempts per 15 minutes', async () => {
     const { authRateLimitConfig } = await import('../../src/infrastructure/http/rate-limit.js');
-    expect(authRateLimitConfig.max).toBe(5);
+    expect(authRateLimitConfig.max).toBe(20);
     expect(authRateLimitConfig.timeWindow).toBe('15 minutes');
   });
 

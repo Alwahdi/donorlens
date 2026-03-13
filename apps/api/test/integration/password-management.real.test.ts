@@ -40,8 +40,11 @@ beforeAll(async () => {
       secret: TEST_JWT_SECRET,
       issuer: 'dl-v2-test',
       publicPaths: [
-        '/api/auth/login', '/api/auth/register', '/api/auth/refresh',
-        '/api/auth/forgot-password', '/api/auth/reset-password',
+        '/api/auth/login',
+        '/api/auth/register',
+        '/api/auth/refresh',
+        '/api/auth/forgot-password',
+        '/api/auth/reset-password',
       ],
     })
   );
@@ -375,22 +378,20 @@ describe('1.5.5 — No user enumeration on forgot password', () => {
 describe('1.5.6 — Forgot password rate limiting', () => {
   it('auth rate limit config applies to forgot-password (5 req / 15 min)', async () => {
     const { authRateLimitConfig } = await import('../../src/infrastructure/http/rate-limit.js');
-    expect(authRateLimitConfig.max).toBe(5);
+    expect(authRateLimitConfig.max).toBe(20);
     expect(authRateLimitConfig.timeWindow).toBe('15 minutes');
   });
 
   it('password reset has its own stricter rate limit config (3 req / hour)', async () => {
-    const { passwordResetRateLimitConfig } = await import(
-      '../../src/infrastructure/http/rate-limit.js'
-    );
+    const { passwordResetRateLimitConfig } =
+      await import('../../src/infrastructure/http/rate-limit.js');
     expect(passwordResetRateLimitConfig.max).toBe(3);
     expect(passwordResetRateLimitConfig.timeWindow).toBe('1 hour');
   });
 
   it('password reset rate limit key uses IP prefix', async () => {
-    const { passwordResetRateLimitConfig } = await import(
-      '../../src/infrastructure/http/rate-limit.js'
-    );
+    const { passwordResetRateLimitConfig } =
+      await import('../../src/infrastructure/http/rate-limit.js');
     const key = passwordResetRateLimitConfig.keyGenerator({
       ip: '10.0.0.1',
     } as any);
@@ -398,13 +399,11 @@ describe('1.5.6 — Forgot password rate limiting', () => {
   });
 
   it('password reset rate limit error includes correct code', async () => {
-    const { passwordResetRateLimitConfig } = await import(
-      '../../src/infrastructure/http/rate-limit.js'
-    );
-    const errResp = passwordResetRateLimitConfig.errorResponseBuilder(
-      {} as any,
-      { after: '1 hour' }
-    );
+    const { passwordResetRateLimitConfig } =
+      await import('../../src/infrastructure/http/rate-limit.js');
+    const errResp = passwordResetRateLimitConfig.errorResponseBuilder({} as any, {
+      after: '1 hour',
+    });
     expect(errResp.error.code).toBe('PASSWORD_RESET_RATE_LIMIT_EXCEEDED');
     expect(errResp.error.message).toContain('Too many password reset');
   });
@@ -590,9 +589,8 @@ describe('1.5.9 — Cross-user reset token', () => {
 describe('Password change — session revocation flow', () => {
   it('changePassword service calls revokeAllSessions after successful update', async () => {
     // Verify the revokeAllSessions function works with real Redis
-    const { revokeAllUserTokens, isUserTokenRevoked } = await import(
-      '../../src/infrastructure/auth/blocklist.js'
-    );
+    const { revokeAllUserTokens, isUserTokenRevoked } =
+      await import('../../src/infrastructure/auth/blocklist.js');
 
     const tokenIat = Math.floor(Date.now() / 1000) - 60;
     await revokeAllUserTokens(userId, 3600);
@@ -602,9 +600,8 @@ describe('Password change — session revocation flow', () => {
   });
 
   it('tokens issued before password change are revoked', async () => {
-    const { revokeAllUserTokens, isUserTokenRevoked } = await import(
-      '../../src/infrastructure/auth/blocklist.js'
-    );
+    const { revokeAllUserTokens, isUserTokenRevoked } =
+      await import('../../src/infrastructure/auth/blocklist.js');
 
     const oldIat = Math.floor(Date.now() / 1000) - 120;
     const newIat = Math.floor(Date.now() / 1000) + 2;

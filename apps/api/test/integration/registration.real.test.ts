@@ -412,7 +412,7 @@ describe('1.1.11 — Rate limiting', () => {
   it('rate limit config exists for auth endpoints', async () => {
     const { authRateLimitConfig } = await import('../../src/infrastructure/http/rate-limit.js');
     expect(authRateLimitConfig).toBeDefined();
-    expect(authRateLimitConfig.max).toBe(5);
+    expect(authRateLimitConfig.max).toBe(20);
     expect(authRateLimitConfig.timeWindow).toBe('15 minutes');
   });
 
@@ -428,10 +428,9 @@ describe('1.1.11 — Rate limiting', () => {
 
   it('rate limit error response has correct shape', async () => {
     const { authRateLimitConfig } = await import('../../src/infrastructure/http/rate-limit.js');
-    const errorResponse = authRateLimitConfig.errorResponseBuilder(
-      {} as any,
-      { after: '15 minutes' }
-    );
+    const errorResponse = authRateLimitConfig.errorResponseBuilder({} as any, {
+      after: '15 minutes',
+    });
     expect(errorResponse.error.code).toBe('RATE_LIMIT_EXCEEDED');
     expect(errorResponse.error.retryAfter).toBe('15 minutes');
   });

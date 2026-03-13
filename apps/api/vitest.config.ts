@@ -65,6 +65,7 @@ export default defineConfig({
             JWT_REFRESH_SECRET: 'test-refresh-secret-at-least-32-chars-long',
             STRIPE_SECRET_KEY: 'sk_test_fake_key_for_testing_only',
             STRIPE_WEBHOOK_SECRET: 'whsec_test_fake_secret_for_testing',
+            TURNSTILE_SECRET_KEY: '',
             LOG_LEVEL: 'silent',
           },
         },
