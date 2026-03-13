@@ -46,8 +46,8 @@ export function EntityFormSheet({
         </form>
       </div>
 
-      {/* Footer */}
-      <div className="shrink-0 border-t border-border/60 px-5 py-4 flex items-center justify-end gap-2">
+      {/* Footer — extra bottom padding to clear floating AI/onboarding buttons */}
+      <div className="shrink-0 border-t border-border/60 px-5 pt-4 pb-16 flex items-center justify-end gap-2">
         <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={isSubmitting}>
           Cancel
         </Button>
