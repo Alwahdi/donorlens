@@ -3,24 +3,38 @@
 import { useEffect, useState, useCallback, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { createClient } from '@supabase/supabase-js';
-import type { EmailOtpType } from '@supabase/supabase-js';
 import { CheckCircle2, XCircle } from 'lucide-react';
 import { AuthLayout } from '../../../../components/auth/AuthLayout';
 import { AgentDots } from '@/components/ui/agent-loader';
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-);
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
 type Status = 'loading' | 'success' | 'error';
+
+async function verifyOtp(tokenHash: string, type: string): Promise<{ error?: string }> {
+  const res = await fetch(`${SUPABASE_URL}/auth/v1/verify`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      apikey: SUPABASE_ANON_KEY,
+    },
+    body: JSON.stringify({ token_hash: tokenHash, type }),
+  });
+
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({ error_description: 'Verification failed' }));
+    return { error: body.error_description || body.msg || 'Verification failed' };
+  }
+
+  return {};
+}
 
 function AuthConfirmContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const tokenHash = searchParams.get('token_hash');
-  const type = searchParams.get('type') as EmailOtpType | null;
+  const type = searchParams.get('type');
 
   const [status, setStatus] = useState<Status>('loading');
   const [errorMessage, setErrorMessage] = useState('');
@@ -32,11 +46,11 @@ function AuthConfirmContent() {
       return;
     }
 
-    const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
+    const result = await verifyOtp(tokenHash, type);
 
-    if (error) {
+    if (result.error) {
       setStatus('error');
-      setErrorMessage(error.message);
+      setErrorMessage(result.error);
     } else {
       setStatus('success');
       setTimeout(() => router.push('/login'), 3000);

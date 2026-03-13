@@ -88,7 +88,8 @@ export const kbApi = {
   ): Promise<{
     data: KBArticle[];
     meta: { total: number; page: number; limit: number; totalPages: number };
-  }> => fetchWithCredentials(`/api/kb/articles${buildQueryString(params)}`),
+  }> =>
+    fetchWithCredentials(`/api/kb/articles${buildQueryString(params as Record<string, unknown>)}`),
 
   getArticle: (slug: string): Promise<{ data: KBArticle }> =>
     fetchWithCredentials(`/api/kb/articles/${slug}`),
