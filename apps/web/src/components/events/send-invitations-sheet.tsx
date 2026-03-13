@@ -154,7 +154,7 @@ export function SendInvitationsSheet({
                 }))
               : undefined,
           custom_message: customMessage.trim() || undefined,
-          ticket_id: ticketId || undefined,
+          ticket_id: ticketId && ticketId !== 'none' ? ticketId : undefined,
         },
       };
       const result = await send.mutateAsync(payload);
@@ -228,6 +228,7 @@ export function SendInvitationsSheet({
                       <button
                         type="button"
                         onClick={() => removeRecipient(r.id)}
+                        aria-label="Remove recipient"
                         className="ml-0.5 rounded-full hover:bg-primary/20 p-0.5 transition-colors"
                       >
                         <X className="h-2.5 w-2.5" />

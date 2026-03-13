@@ -140,8 +140,7 @@ const ALLOWED_ORIGINS = new Set(
     'http://localhost:3003',
     env.FRONTEND_URL,
     env.ORG_WEB_URL,
-    ...(process.env.CORS_ORIGINS?.split(',').map((s) => s.trim()) ?? []),
-    ...(process.env.ALLOWED_ORIGINS?.split(',').map((s) => s.trim()) ?? []),
+    ...(env.CORS_ORIGINS?.split(',').map((s) => s.trim()) ?? []),
   ].filter(Boolean) as string[]
 );
 
@@ -180,8 +179,8 @@ await server.register(helmet, {
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'", "'unsafe-inline'", 'https://js.stripe.com'],
-      styleSrc: ["'self'", "'unsafe-inline'"],
+      scriptSrc: ["'self'", "'unsafe-inline'", 'https://js.stripe.com'], // unsafe-inline required by Stripe.js + Swagger UI
+      styleSrc: ["'self'", "'unsafe-inline'"], // unsafe-inline required by Swagger UI
       imgSrc: ["'self'", 'data:', 'https:'],
       connectSrc: ["'self'", 'https://api.stripe.com', 'https://*.supabase.co', 'wss:'],
       frameSrc: ['https://js.stripe.com', 'https://hooks.stripe.com'],

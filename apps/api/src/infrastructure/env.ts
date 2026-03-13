@@ -24,10 +24,18 @@ const envSchema = z.object({
   SUPABASE_URL: z.string().url().optional(),
   SUPABASE_ANON_KEY: z.string().optional(),
   SUPABASE_JWT_SECRET: z.string().optional(),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
 
   // Frontend URLs
   FRONTEND_URL: z.string().url().optional(),
   ORG_WEB_URL: z.string().url().optional(),
+  CORS_ORIGINS: z.string().optional(),
+
+  // Database Pool
+  DB_POOL_MAX: z.string().optional(),
+  DB_IDLE_TIMEOUT: z.string().optional(),
+  DB_CONNECT_TIMEOUT: z.string().optional(),
+  DB_STATEMENT_TIMEOUT: z.string().optional(),
 
   // Redis (optional)
   REDIS_URL: z.string().url().optional(),
@@ -39,6 +47,7 @@ const envSchema = z.object({
   STRIPE_SECRET_KEY: z.string(),
   STRIPE_PUBLISHABLE_KEY: z.string().optional(),
   STRIPE_WEBHOOK_SECRET: z.string(),
+  STRIPE_CONNECT_WEBHOOK_SECRET: z.string().optional(),
 
   // SendGrid
   SENDGRID_API_KEY: z.string().optional(),

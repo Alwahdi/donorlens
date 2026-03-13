@@ -108,7 +108,12 @@ async function dispatchWebhookEvent(event: Stripe.Event) {
                 .updateStatus(intent.id, 'succeeded', {
                   failureMessage: `Donation record creation failed: ${err instanceof Error ? err.message : 'unknown error'}`,
                 })
-                .catch(() => {});
+                .catch((e) =>
+                  logger.warn(
+                    { err: e, intentId: intent.id },
+                    'Failed to flag payment record after donation creation failure'
+                  )
+                );
               return undefined;
             }
           );
@@ -360,6 +365,32 @@ async function dispatchWebhookEvent(event: Stripe.Event) {
         | number
         | undefined;
       const donationAmountCents = originalAmountCents ?? invoice.amount_paid ?? 0;
+
+      if (donationAmountCents <= 0) {
+        logger.warn(
+          { invoiceId: invoice.id, subscriptionId: sub, organizationId },
+          'Skipping zero-amount recurring donation'
+        );
+        return;
+      }
+
+      // Guard against duplicate recurring donations from replayed webhooks
+      const paymentIntentId =
+        typeof invoiceAny.payment_intent === 'string'
+          ? invoiceAny.payment_intent
+          : invoiceAny.payment_intent?.id;
+      if (paymentIntentId) {
+        const existingDonation = await db
+          .selectFrom('donations')
+          .select('id')
+          .where('stripe_payment_intent_id', '=', paymentIntentId)
+          .where('organization_id', '=', organizationId)
+          .executeTakeFirst();
+        if (existingDonation) {
+          logger.info({ paymentIntentId, organizationId }, 'Duplicate recurring donation skipped');
+          break;
+        }
+      }
 
       // Create donation + payment record atomically
       const newDonation = await withTransaction(async (trx) => {
@@ -816,7 +847,13 @@ async function handleDonationReceipt(donationId: string, organizationId: string)
 
   const toEmail = (donation as any).donorEmail ?? (donation as any).contactEmail;
 
-  if (!toEmail) return;
+  if (!toEmail) {
+    logger.warn(
+      { donationId, organizationId },
+      'Skipping donation receipt — no email address on file'
+    );
+    return;
+  }
 
   const amount = (donation as any).amount ?? 0;
   const currency = (donation as any).currency ?? 'USD';

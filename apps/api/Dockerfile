@@ -18,9 +18,9 @@ COPY --from=deps /app .
 COPY packages ./packages
 COPY apps/api ./apps/api
 COPY turbo.json ./
-# Build workspace dependencies first, then the API server (allow TS errors but still emit)
+# Build workspace dependencies first, then the API server
 RUN pnpm --filter @dl/shared build && \
-    cd apps/api && npx tsc --noEmitOnError false || true
+    cd apps/api && npx tsc
 
 FROM node:20-alpine AS runtime
 WORKDIR /app

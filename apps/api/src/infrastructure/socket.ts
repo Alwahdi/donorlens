@@ -2,6 +2,7 @@ import { FastifyInstance } from 'fastify';
 import { Server } from 'socket.io';
 import { logger } from '../infrastructure/observability/index.js';
 import { verifyTokenAsync, mapPayloadToUser } from '../infrastructure/auth/jwt.js';
+import { env as validatedEnv } from './env.js';
 
 let io: Server | null = null;
 
@@ -42,15 +43,13 @@ function broadcastPresence(orgId: string) {
 
 // Reuse the same origins the HTTP server trusts
 function getAllowedOrigins(): string[] {
-  const env = process.env;
   return [
     'http://localhost:3000',
     'http://localhost:3002',
     'http://localhost:3003',
-    env.FRONTEND_URL,
-    env.ORG_WEB_URL,
-    ...(env.CORS_ORIGINS?.split(',').map((s) => s.trim()) ?? []),
-    ...(env.ALLOWED_ORIGINS?.split(',').map((s) => s.trim()) ?? []),
+    validatedEnv.FRONTEND_URL,
+    validatedEnv.ORG_WEB_URL,
+    ...(process.env.CORS_ORIGINS?.split(',').map((s) => s.trim()) ?? []),
   ].filter(Boolean) as string[];
 }
 

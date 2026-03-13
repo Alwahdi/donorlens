@@ -6,6 +6,7 @@ import { eventBus } from '../../infrastructure/events/bus.js';
 import { DomainEvents } from '../../infrastructure/events/domain-events.js';
 import { validateEmail, emailValidationMessage } from '../../infrastructure/validation/email.js';
 import { logger as rootLogger } from '../../infrastructure/observability/index.js';
+import { env } from '../../infrastructure/env.js';
 import { authRepository } from './repository.js';
 import type { RegisterDto, ChangePasswordDto } from './validation.js';
 
@@ -103,11 +104,10 @@ export async function getSupabaseClient() {
 
 async function getSupabaseAdminClient() {
   const { createClient } = await import('@supabase/supabase-js');
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!serviceRoleKey || !process.env.SUPABASE_URL) {
+  if (!env.SUPABASE_SERVICE_ROLE_KEY || !env.SUPABASE_URL) {
     throw new Error('Supabase service role configuration missing');
   }
-  return createClient(process.env.SUPABASE_URL, serviceRoleKey, {
+  return createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
 }

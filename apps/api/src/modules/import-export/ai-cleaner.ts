@@ -2,14 +2,14 @@ import { env } from '../../infrastructure/env.js';
 import { logger } from '../../infrastructure/observability/index.js';
 import { fieldMaps } from './field-maps.js';
 import { detectDateFormat } from './transforms.js';
-import type { EntityType, DataQualitySuggestion } from './types.js';
+import type { ImportEntityType, DataQualitySuggestion } from './types.js';
 
 const AI_ANALYSIS_TIMEOUT_MS = 5_000;
 
 export async function analyzeDataQuality(
   rows: Record<string, string>[],
   mapping: Record<string, string>,
-  entityType: EntityType
+  entityType: ImportEntityType
 ): Promise<DataQualitySuggestion[]> {
   const suggestions: DataQualitySuggestion[] = [];
   const fields = fieldMaps[entityType];
@@ -123,7 +123,7 @@ export async function analyzeDataQuality(
       else mixed++;
     }
     const total = allUpper + allLower + mixed;
-    if (total >= 5 && allUpper > 0 && (allUpper / total) > 0.1 && (allUpper / total) < 0.9) {
+    if (total >= 5 && allUpper > 0 && allUpper / total > 0.1 && allUpper / total < 0.9) {
       suggestions.push({
         type: 'inconsistent_casing',
         severity: 'info',
@@ -139,7 +139,7 @@ export async function analyzeDataQuality(
     if (!fieldDef || fieldDef.virtual) continue;
 
     const total = rows.length;
-    const empty = rows.filter((r) => !(r[srcCol]?.trim())).length;
+    const empty = rows.filter((r) => !r[srcCol]?.trim()).length;
     const emptyPct = total > 0 ? empty / total : 0;
 
     if (emptyPct > 0.5 && total > 5) {
@@ -169,7 +169,7 @@ export async function analyzeDataQuality(
 async function analyzeWithAI(
   rows: Record<string, string>[],
   mapping: Record<string, string>,
-  entityType: EntityType
+  entityType: ImportEntityType
 ): Promise<DataQualitySuggestion[]> {
   const sampleRows = rows.slice(0, 20).map((row) => {
     const mapped: Record<string, string> = {};

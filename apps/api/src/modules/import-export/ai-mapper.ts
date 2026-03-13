@@ -2,7 +2,7 @@ import { env } from '../../infrastructure/env.js';
 import { logger } from '../../infrastructure/observability/index.js';
 import { fieldMaps } from './field-maps.js';
 import { filterCoreHeaders } from './column-classifier.js';
-import type { EntityType, MappingConfidence, EntityTypeDetection } from './types.js';
+import type { ImportEntityType, MappingConfidence, EntityTypeDetection } from './types.js';
 
 export interface AIMappingResult {
   mapping: Record<string, string>;
@@ -21,20 +21,28 @@ export async function aiDetectEntityType(
   // Pre-filter: only send core headers to AI (saves tokens, reduces confusion)
   const { coreHeaders } = filterCoreHeaders(headers);
 
-  const entityTypes: EntityType[] = ['contacts', 'donations', 'campaigns', 'events'];
-  const fieldSummary = entityTypes.map((et) => {
-    const fields = fieldMaps[et].filter((f) => !f.virtual).map((f) => f.key).join(', ');
-    return `- ${et}: ${fields}`;
-  }).join('\n');
+  const entityTypes: ImportEntityType[] = ['contacts', 'donations', 'campaigns', 'events'];
+  const fieldSummary = entityTypes
+    .map((et) => {
+      const fields = fieldMaps[et]
+        .filter((f) => !f.virtual)
+        .map((f) => f.key)
+        .join(', ');
+      return `- ${et}: ${fields}`;
+    })
+    .join('\n');
 
   // Only include core header values in sample
-  const sampleText = sampleRows.slice(0, 3).map((row, i) => {
-    const filtered: Record<string, string> = {};
-    for (const h of coreHeaders) {
-      if (row[h]?.trim()) filtered[h] = row[h]!.trim();
-    }
-    return `Row ${i + 1}: ${JSON.stringify(filtered)}`;
-  }).join('\n');
+  const sampleText = sampleRows
+    .slice(0, 3)
+    .map((row, i) => {
+      const filtered: Record<string, string> = {};
+      for (const h of coreHeaders) {
+        if (row[h]?.trim()) filtered[h] = row[h]!.trim();
+      }
+      return `Row ${i + 1}: ${JSON.stringify(filtered)}`;
+    })
+    .join('\n');
 
   const prompt = `You are a data classification assistant for a nonprofit CRM. Given CSV headers and sample data, determine what type of data this file contains.
 
@@ -53,8 +61,14 @@ Respond with ONLY valid JSON:
 
   try {
     const { anthropic } = await import('../../infrastructure/ai/providers/anthropic.js');
-    const resultPromise = anthropic.complete({ messages: [{ role: 'user', content: prompt }], temperature: 0, maxTokens: 128 });
-    const timeoutPromise = new Promise<never>((_, reject) => setTimeout(() => reject(new Error('AI timeout')), AI_TIMEOUT_MS));
+    const resultPromise = anthropic.complete({
+      messages: [{ role: 'user', content: prompt }],
+      temperature: 0,
+      maxTokens: 128,
+    });
+    const timeoutPromise = new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('AI timeout')), AI_TIMEOUT_MS)
+    );
     const response = await Promise.race([resultPromise, timeoutPromise]);
 
     let jsonStr = response.trim();
@@ -62,12 +76,18 @@ Respond with ONLY valid JSON:
     if (codeBlockMatch) jsonStr = codeBlockMatch[1]!.trim();
 
     const parsed = JSON.parse(jsonStr) as { entityType: string; confidence: number };
-    if (!entityTypes.includes(parsed.entityType as EntityType)) return null;
+    if (!entityTypes.includes(parsed.entityType as ImportEntityType)) return null;
 
     return {
-      entityType: parsed.entityType as EntityType,
+      entityType: parsed.entityType as ImportEntityType,
       confidence: Math.min(1, Math.max(0, parsed.confidence)),
-      scores: { contacts: 0, donations: 0, campaigns: 0, events: 0, [parsed.entityType]: parsed.confidence * 10 },
+      scores: {
+        contacts: 0,
+        donations: 0,
+        campaigns: 0,
+        events: 0,
+        [parsed.entityType]: parsed.confidence * 10,
+      },
     };
   } catch (err) {
     logger.warn({ err }, 'AI entity type detection failed');
@@ -78,7 +98,7 @@ Respond with ONLY valid JSON:
 export async function aiDetectMapping(
   headers: string[],
   sampleRows: Record<string, string>[],
-  entityType: EntityType
+  entityType: ImportEntityType
 ): Promise<AIMappingResult | null> {
   if (!env.ANTHROPIC_API_KEY || env.ANTHROPIC_API_KEY.includes('your-')) {
     return null;
@@ -98,7 +118,10 @@ export async function aiDetectMapping(
 
   const virtualFields = fields
     .filter((f) => f.virtual)
-    .map((f) => `- ${f.key}: ${f.label} (virtual — auto-processed, e.g. fullName splits to firstName+lastName)`)
+    .map(
+      (f) =>
+        `- ${f.key}: ${f.label} (virtual — auto-processed, e.g. fullName splits to firstName+lastName)`
+    )
     .join('\n');
 
   // Only include core header values in sample to save tokens

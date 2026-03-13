@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import { Button } from '@dl/ui/components/ui/button';
 import { Input } from '@dl/ui/components/ui/input';
 import {
@@ -190,7 +190,11 @@ function RuleRow({ rule, onChange, onRemove }: RuleRowProps) {
       <Select
         value={rule.field}
         onValueChange={(field) =>
-          onChange({ field, operator: getFieldOption(field)?.operators[0]?.value ?? '=', value: '' })
+          onChange({
+            field,
+            operator: getFieldOption(field)?.operators[0]?.value ?? '=',
+            value: '',
+          })
         }
       >
         <SelectTrigger className="w-[140px] h-8 text-[13px]">
@@ -205,10 +209,7 @@ function RuleRow({ rule, onChange, onRemove }: RuleRowProps) {
         </SelectContent>
       </Select>
 
-      <Select
-        value={rule.operator}
-        onValueChange={(operator) => onChange({ ...rule, operator })}
-      >
+      <Select value={rule.operator} onValueChange={(operator) => onChange({ ...rule, operator })}>
         <SelectTrigger className="w-[130px] h-8 text-[13px]">
           <SelectValue placeholder="Operator" />
         </SelectTrigger>
@@ -245,11 +246,11 @@ function RuleRow({ rule, onChange, onRemove }: RuleRowProps) {
                 type={fieldOpt?.type === 'date' ? 'date' : 'number'}
                 className="w-[100px] h-8 text-[13px]"
                 placeholder="From"
-                value={Array.isArray(rule.value) ? rule.value[0] ?? '' : ''}
+                value={Array.isArray(rule.value) ? (rule.value[0] ?? '') : ''}
                 onChange={(e) =>
                   onChange({
                     ...rule,
-                    value: [e.target.value, Array.isArray(rule.value) ? rule.value[1] ?? '' : ''],
+                    value: [e.target.value, Array.isArray(rule.value) ? (rule.value[1] ?? '') : ''],
                   })
                 }
               />
@@ -258,11 +259,11 @@ function RuleRow({ rule, onChange, onRemove }: RuleRowProps) {
                 type={fieldOpt?.type === 'date' ? 'date' : 'number'}
                 className="w-[100px] h-8 text-[13px]"
                 placeholder="To"
-                value={Array.isArray(rule.value) ? rule.value[1] ?? '' : ''}
+                value={Array.isArray(rule.value) ? (rule.value[1] ?? '') : ''}
                 onChange={(e) =>
                   onChange({
                     ...rule,
-                    value: [Array.isArray(rule.value) ? rule.value[0] ?? '' : '', e.target.value],
+                    value: [Array.isArray(rule.value) ? (rule.value[0] ?? '') : '', e.target.value],
                   })
                 }
               />
@@ -270,11 +271,7 @@ function RuleRow({ rule, onChange, onRemove }: RuleRowProps) {
           ) : (
             <Input
               type={
-                fieldOpt?.type === 'number'
-                  ? 'number'
-                  : fieldOpt?.type === 'date'
-                    ? 'date'
-                    : 'text'
+                fieldOpt?.type === 'number' ? 'number' : fieldOpt?.type === 'date' ? 'date' : 'text'
               }
               className="w-[160px] h-8 text-[13px]"
               placeholder="Value"
@@ -310,6 +307,17 @@ interface RuleGroupEditorProps {
 }
 
 function RuleGroupEditor({ group, onChange, depth = 0 }: RuleGroupEditorProps) {
+  const keyMapRef = useRef(new WeakMap<object, string>());
+
+  function getStableKey(item: Rule | RuleGroup, index: number): string {
+    let key = keyMapRef.current.get(item);
+    if (!key) {
+      key = crypto.randomUUID();
+      keyMapRef.current.set(item, key);
+    }
+    return key;
+  }
+
   const updateRule = useCallback(
     (index: number, updated: Rule | RuleGroup) => {
       const newRules = [...group.rules];
@@ -350,10 +358,7 @@ function RuleGroupEditor({ group, onChange, depth = 0 }: RuleGroupEditorProps) {
 
   return (
     <div
-      className={cn(
-        'rounded-lg border border-border/60 p-3 space-y-2',
-        depth > 0 && 'bg-muted/30'
-      )}
+      className={cn('rounded-lg border border-border/60 p-3 space-y-2', depth > 0 && 'bg-muted/30')}
     >
       <div className="flex items-center gap-2 mb-2">
         <button
@@ -375,7 +380,7 @@ function RuleGroupEditor({ group, onChange, depth = 0 }: RuleGroupEditorProps) {
 
       <div className="space-y-2">
         {group.rules.map((item, index) => (
-          <div key={index}>
+          <div key={getStableKey(item, index)}>
             {isRuleGroup(item) ? (
               <RuleGroupEditor
                 group={item}
@@ -394,12 +399,24 @@ function RuleGroupEditor({ group, onChange, depth = 0 }: RuleGroupEditorProps) {
       </div>
 
       <div className="flex items-center gap-2 pt-1">
-        <Button type="button" variant="outline" size="sm" className="h-7 text-[12px]" onClick={addRule}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-7 text-[12px]"
+          onClick={addRule}
+        >
           <Plus className="mr-1 h-3 w-3" />
           Add Rule
         </Button>
         {depth < 2 && (
-          <Button type="button" variant="outline" size="sm" className="h-7 text-[12px]" onClick={addGroup}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-7 text-[12px]"
+            onClick={addGroup}
+          >
             <Layers className="mr-1 h-3 w-3" />
             Add Group
           </Button>

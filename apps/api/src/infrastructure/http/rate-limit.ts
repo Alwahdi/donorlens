@@ -2,6 +2,7 @@
  * Rate Limiting Configuration
  *
  * Protects against brute force attacks and API abuse.
+ * All values configurable via environment variables.
  */
 
 import type { FastifyRequest } from 'fastify';
@@ -9,6 +10,9 @@ import type { FastifyRequest } from 'fastify';
 // =============================================================================
 // Rate Limit Configurations
 // =============================================================================
+
+const env = (key: string, fallback: number) =>
+  process.env[key] ? parseInt(process.env[key]!, 10) : fallback;
 
 const isLocalhost = (ip: string) =>
   ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1' || ip.startsWith('127.');
@@ -18,11 +22,10 @@ const devAllowList =
 
 /**
  * Global rate limit - applies to all endpoints by default
- * 100 requests per minute per IP
  */
 export const globalRateLimitConfig = {
-  max: 100,
-  timeWindow: '1 minute',
+  max: env('RATE_LIMIT_GLOBAL_MAX', 100),
+  timeWindow: process.env.RATE_LIMIT_GLOBAL_WINDOW ?? '1 minute',
   cache: 10000,
   ...(devAllowList && { allowList: devAllowList }),
   keyGenerator: (request: FastifyRequest) => {
@@ -32,12 +35,11 @@ export const globalRateLimitConfig = {
 
 /**
  * Strict rate limit for authentication endpoints
- * 5 attempts per 15 minutes per IP
  * Prevents brute force attacks
  */
 export const authRateLimitConfig = {
-  max: 20,
-  timeWindow: '15 minutes',
+  max: env('RATE_LIMIT_AUTH_MAX', 20),
+  timeWindow: process.env.RATE_LIMIT_AUTH_WINDOW ?? '15 minutes',
   cache: 10000,
   ...(devAllowList && { allowList: devAllowList }),
   keyGenerator: (request: FastifyRequest) => {
@@ -58,15 +60,13 @@ export const authRateLimitConfig = {
 
 /**
  * MFA rate limit
- * 10 attempts per 15 minutes per user
  * Prevents MFA code brute forcing
  */
 export const mfaRateLimitConfig = {
-  max: 10,
-  timeWindow: '15 minutes',
+  max: env('RATE_LIMIT_MFA_MAX', 10),
+  timeWindow: process.env.RATE_LIMIT_MFA_WINDOW ?? '15 minutes',
   cache: 10000,
   keyGenerator: (request: FastifyRequest) => {
-    // Use user ID if authenticated, otherwise IP
     const userId = request.user?.id;
     return userId ? `user:${userId}` : `ip:${request.ip}`;
   },
@@ -83,11 +83,10 @@ export const mfaRateLimitConfig = {
 
 /**
  * Password reset rate limit
- * 3 requests per hour per IP
  */
 export const passwordResetRateLimitConfig = {
-  max: 3,
-  timeWindow: '1 hour',
+  max: env('RATE_LIMIT_RESET_MAX', 3),
+  timeWindow: process.env.RATE_LIMIT_RESET_WINDOW ?? '1 hour',
   cache: 10000,
   keyGenerator: (request: FastifyRequest) => {
     return `reset:${request.ip}`;

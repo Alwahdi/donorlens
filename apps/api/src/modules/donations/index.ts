@@ -8,4 +8,3 @@ export { donationRoutes } from './routes.js';
 export { DonationService, donationService } from './service.js';
 export { DonationRepository, donationRepository } from './repositories/donation.repository.js';
 export * from './validation.js';
-export * from './types.js';

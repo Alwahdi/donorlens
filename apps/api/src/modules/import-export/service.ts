@@ -22,8 +22,8 @@ import { queues } from '../../infrastructure/jobs/queues.js';
 import { env } from '../../infrastructure/env.js';
 import { emitToOrg } from '../../infrastructure/socket.js';
 import type {
-  EntityType,
-  ExportFormat,
+  ImportEntityType,
+  ImportExportFormat,
   ImportPreview,
   ImportResult,
   ImportProgress,
@@ -73,7 +73,7 @@ export class ImportExportService {
   async uploadAndPreview(
     orgId: string,
     userId: string,
-    entityType: EntityType | undefined,
+    entityType: ImportEntityType | undefined,
     fileName: string,
     buffer: Buffer,
     presetId?: string
@@ -228,7 +228,7 @@ export class ImportExportService {
     jobId: string,
     columnMapping: Record<string, string>,
     duplicateStrategy: DuplicateStrategy,
-    entityTypeOverride?: EntityType
+    entityTypeOverride?: ImportEntityType
   ): Promise<{
     validRows: number;
     invalidRows: number;
@@ -242,7 +242,7 @@ export class ImportExportService {
     const stored = await getJobData(jobId);
     if (!stored) throw new BadRequestError('File data expired. Please re-upload.', 'DATA_EXPIRED');
 
-    const entityType = entityTypeOverride || (job.entityType as EntityType);
+    const entityType = entityTypeOverride || (job.entityType as ImportEntityType);
     const entityTypeChanged = entityTypeOverride && entityTypeOverride !== job.entityType;
 
     let finalMapping = columnMapping;
@@ -348,7 +348,7 @@ export class ImportExportService {
       await importJobRepository.updateStatus(jobId, 'processing');
     }
 
-    const entityType = job.entityType as EntityType;
+    const entityType = job.entityType as ImportEntityType;
     const mapping = job.columnMapping;
     const strategy = job.duplicateStrategy as DuplicateStrategy;
 
@@ -458,7 +458,7 @@ export class ImportExportService {
       throw new BadRequestError('No imported records to undo', 'NO_RECORDS');
     }
 
-    const entityType = job.entityType as EntityType;
+    const entityType = job.entityType as ImportEntityType;
     const table = this.getTableName(entityType);
     let deletedCount = 0;
 
@@ -505,7 +505,7 @@ export class ImportExportService {
     return { buffer, fileName: `import-errors-${jobId.slice(0, 8)}.csv` };
   }
 
-  private getTableName(entityType: EntityType): string {
+  private getTableName(entityType: ImportEntityType): string {
     switch (entityType) {
       case 'contacts':
         return 'contacts';
@@ -530,8 +530,8 @@ export class ImportExportService {
 
   async exportData(
     orgId: string,
-    entityType: EntityType,
-    format: ExportFormat,
+    entityType: ImportEntityType,
+    format: ImportExportFormat,
     filters?: Record<string, any>,
     selectedColumns?: string[]
   ): Promise<{ buffer: Buffer; contentType: string; fileName: string }> {
@@ -582,7 +582,7 @@ export class ImportExportService {
   private validateRows(
     rows: Record<string, string>[],
     mapping: Record<string, string>,
-    entityType: EntityType,
+    entityType: ImportEntityType,
     _offset: number
   ): {
     validRows: number;
@@ -713,7 +713,7 @@ export class ImportExportService {
   private mapRows(
     rows: Record<string, string>[],
     mapping: Record<string, string>,
-    entityType: EntityType
+    entityType: ImportEntityType
   ): { validMapped: Record<string, any>[] } {
     const fields = fieldMaps[entityType];
     const realFields = fields.filter((f) => !f.virtual);
@@ -778,7 +778,7 @@ export class ImportExportService {
 
   private async insertBatch(
     orgId: string,
-    entityType: EntityType,
+    entityType: ImportEntityType,
     rows: Record<string, any>[],
     strategy: DuplicateStrategy,
     userId: string
@@ -813,7 +813,7 @@ export class ImportExportService {
   private async insertRow(
     trx: any,
     orgId: string,
-    entityType: EntityType,
+    entityType: ImportEntityType,
     row: Record<string, any>,
     strategy: DuplicateStrategy,
     userId: string
@@ -1163,7 +1163,7 @@ export class ImportExportService {
     const stored = await getJobData(jobId);
     if (!stored) throw new BadRequestError('File data expired. Please re-upload.', 'DATA_EXPIRED');
 
-    const entityType = job.entityType as EntityType;
+    const entityType = job.entityType as ImportEntityType;
     const { analyzeDataQuality } = await import('./ai-cleaner.js');
     return analyzeDataQuality(stored.rows, job.columnMapping, entityType);
   }
@@ -1226,7 +1226,7 @@ export class ImportExportService {
     await mappingTemplateRepository.delete(templateId, orgId);
   }
 
-  async getExportColumns(entityType: EntityType): Promise<ColumnDefinition[]> {
+  async getExportColumns(entityType: ImportEntityType): Promise<ColumnDefinition[]> {
     const { columns } = await this.fetchExportData('__schema_only__', entityType);
     return columns;
   }
@@ -1247,7 +1247,7 @@ export class ImportExportService {
 
   private async fetchExportData(
     orgId: string,
-    entityType: EntityType,
+    entityType: ImportEntityType,
     filters?: Record<string, any>
   ): Promise<{ columns: ColumnDefinition[]; rows: Record<string, any>[] }> {
     const from = filters?.from ? new Date(filters.from) : undefined;

@@ -145,7 +145,10 @@ export class DonationService {
               .where('last_name', 'ilike', lastName)
               .select('id')
               .executeTakeFirst();
-            contactId = retryContact?.id ?? null;
+            if (!retryContact) {
+              throw new Error('Failed to resolve contact after duplicate key conflict');
+            }
+            contactId = retryContact.id;
           } else {
             throw err;
           }

@@ -1,12 +1,18 @@
-export type EntityType = 'contacts' | 'donations' | 'campaigns' | 'events';
-export type ImportStatus = 'pending' | 'validating' | 'ready' | 'processing' | 'completed' | 'failed';
+export type ImportEntityType = 'contacts' | 'donations' | 'campaigns' | 'events';
+export type ImportStatus =
+  | 'pending'
+  | 'validating'
+  | 'ready'
+  | 'processing'
+  | 'completed'
+  | 'failed';
 export type DuplicateStrategy = 'skip' | 'update' | 'create';
-export type ExportFormat = 'csv' | 'xlsx';
+export type ImportExportFormat = 'csv' | 'xlsx';
 
 export interface ImportJob {
   id: string;
   organizationId: string;
-  entityType: EntityType;
+  entityType: ImportEntityType;
   status: ImportStatus;
   fileName: string;
   totalRows: number;
@@ -64,7 +70,7 @@ export type MappingSource = 'ai' | 'preset' | 'alias';
 
 export interface ImportPreview {
   jobId: string;
-  entityType: EntityType;
+  entityType: ImportEntityType;
   fileName: string;
   totalRows: number;
   validRows: number;
@@ -78,7 +84,13 @@ export interface ImportPreview {
 }
 
 export interface DataQualitySuggestion {
-  type: 'mixed_dates' | 'duplicates' | 'outliers' | 'inconsistent_casing' | 'empty_values' | 'ai_pattern';
+  type:
+    | 'mixed_dates'
+    | 'duplicates'
+    | 'outliers'
+    | 'inconsistent_casing'
+    | 'empty_values'
+    | 'ai_pattern';
   severity: 'info' | 'warning' | 'error';
   field?: string;
   message: string;
@@ -98,8 +110,8 @@ export interface ImportResult {
 }
 
 export interface ExportRequest {
-  entityType: EntityType;
-  format: ExportFormat;
+  entityType: ImportEntityType;
+  format: ImportExportFormat;
   filters?: Record<string, any>;
 }
 
@@ -109,16 +121,16 @@ export interface ParsedFileData {
 }
 
 export interface EntityTypeDetection {
-  entityType: EntityType;
+  entityType: ImportEntityType;
   confidence: number;
-  scores: Record<EntityType, number>;
+  scores: Record<ImportEntityType, number>;
 }
 
 export interface MappingTemplate {
   id: string;
   organizationId: string;
   name: string;
-  entityType: EntityType;
+  entityType: ImportEntityType;
   columnMapping: Record<string, string>;
   sourcePlatform: string | null;
   isDefault: boolean;
