@@ -262,6 +262,21 @@ export const authService = {
       }
     }
 
+    // Fetch email verified + MFA status from Supabase
+    let emailVerified = false;
+    let mfaEnabled = false;
+    try {
+      const adminClient = await getSupabaseAdminClient();
+      const { data: supaUser } = await adminClient.auth.admin.getUserById(user.id);
+      if (supaUser?.user) {
+        emailVerified = !!supaUser.user.email_confirmed_at;
+        const factors = supaUser.user.factors ?? [];
+        mfaEnabled = factors.some((f: any) => f.status === 'verified');
+      }
+    } catch (err) {
+      logger.error({ err }, 'Failed to fetch Supabase user for /me (non-fatal)');
+    }
+
     return {
       id: user.id,
       email: user.email,
@@ -274,6 +289,8 @@ export const authService = {
       verificationStatus,
       canCollectPayments: verificationStatus === 'verified',
       isPlatformAdmin,
+      emailVerified,
+      mfaEnabled,
     };
   },
 
@@ -388,6 +405,26 @@ export const authService = {
     return {
       data: { message: 'Password changed successfully. Other sessions have been revoked.' },
     };
+  },
+
+  async updateProfile(userId: string, data: { name?: string }) {
+    const adminClient = await getSupabaseAdminClient();
+    const updates: Record<string, unknown> = {};
+    if (data.name) updates.user_metadata = { name: data.name };
+
+    const { error } = await adminClient.auth.admin.updateUserById(userId, updates);
+    if (error) {
+      return { error: { status: 400, message: error.message, code: 'UPDATE_FAILED' } };
+    }
+
+    // Also update local users table if it exists
+    try {
+      await authRepository.updateUserName(userId, data.name!);
+    } catch {
+      // Non-fatal — Supabase is the source of truth
+    }
+
+    return { data: { message: 'Profile updated successfully' } };
   },
 
   async validateEmailAddress(email: string) {

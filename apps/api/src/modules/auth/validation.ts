@@ -37,6 +37,10 @@ export const resendVerificationSchema = z.object({
   email: z.string().email('Invalid email').optional(),
 });
 
+export const updateProfileSchema = z.object({
+  name: z.string().min(1).max(100).optional(),
+});
+
 export type LoginDto = z.infer<typeof loginSchema>;
 export type RegisterDto = z.infer<typeof registerSchema>;
 export type ForgotPasswordDto = z.infer<typeof forgotPasswordSchema>;

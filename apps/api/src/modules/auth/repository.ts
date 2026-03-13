@@ -38,7 +38,10 @@ export const authRepository = {
   },
 
   async updateUserOrganization(userId: string, organizationId: string) {
-    await pool.query(`UPDATE users SET organization_id = $1 WHERE id = $2`, [organizationId, userId]);
+    await pool.query(`UPDATE users SET organization_id = $1 WHERE id = $2`, [
+      organizationId,
+      userId,
+    ]);
   },
 
   async bootstrapOnboarding(organizationId: string, userId: string) {
@@ -59,6 +62,10 @@ export const authRepository = {
     );
   },
 
+  async updateUserName(userId: string, name: string) {
+    await pool.query(`UPDATE users SET first_name = $1 WHERE id = $2`, [name, userId]);
+  },
+
   async isPlatformAdmin(userId: string): Promise<boolean> {
     const result = await pool.query(
       `SELECT EXISTS(SELECT 1 FROM platform_admins WHERE user_id = $1) as is_admin`,
@@ -69,7 +76,9 @@ export const authRepository = {
 
   async getOrgStatus(organizationId: string) {
     const [orgResult, onboardingResult] = await Promise.all([
-      pool.query(`SELECT verification_status, slug FROM organizations WHERE id = $1`, [organizationId]),
+      pool.query(`SELECT verification_status, slug FROM organizations WHERE id = $1`, [
+        organizationId,
+      ]),
       pool.query(
         `SELECT is_complete,
                 step_org_profile IS NOT NULL AS step_org_profile,

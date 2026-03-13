@@ -20,6 +20,7 @@ import {
   changePasswordSchema,
   validateEmailSchema,
   resendVerificationSchema,
+  updateProfileSchema,
 } from './validation.js';
 
 const logger = rootLogger.child({ module: 'auth' });
@@ -138,6 +139,36 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     const data = await authService.getMe(user);
     return reply.send({ data });
   });
+
+  // PATCH /api/auth/profile
+  app.patch(
+    '/api/auth/profile',
+    authenticated,
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      const user = request.user as any;
+      if (!user) {
+        return reply.status(401).send({ error: 'Not authenticated' });
+      }
+      const parsed = updateProfileSchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.status(422).send({ error: 'Validation failed', details: parsed.error.errors });
+      }
+      try {
+        const result = await authService.updateProfile(user.id, parsed.data);
+        if (result.error) {
+          return reply
+            .status(result.error.status)
+            .send({ error: result.error.message, code: result.error.code });
+        }
+        return reply.send({ data: result.data });
+      } catch (error) {
+        logger.error({ err: error }, 'Update profile error');
+        return reply
+          .status(500)
+          .send({ error: 'Internal server error', message: 'Profile update failed' });
+      }
+    }
+  );
 
   // POST /api/auth/refresh
   app.post('/api/auth/refresh', async (request: FastifyRequest, reply: FastifyReply) => {

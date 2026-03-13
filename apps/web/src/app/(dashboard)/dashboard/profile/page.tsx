@@ -2,7 +2,20 @@
 
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { User, Mail, Shield, KeyRound, Eye, EyeOff, CheckCircle2, AlertCircle } from 'lucide-react';
+import {
+  User,
+  Mail,
+  Shield,
+  KeyRound,
+  Eye,
+  EyeOff,
+  CheckCircle2,
+  AlertCircle,
+  Pencil,
+  Loader2,
+  Send,
+  ShieldCheck,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@dl/ui/components/ui/button';
 import { Input } from '@dl/ui/components/ui/input';
@@ -11,20 +24,41 @@ import { Badge } from '@dl/ui/components/ui/badge';
 import { Separator } from '@dl/ui/components/ui/separator';
 import { containerVariants, itemVariants } from '@/lib/motion';
 import { useAuth } from '@/providers/AuthProvider';
-import { useChangePassword } from '@/hooks/useSettings';
+import { useChangePassword, useUpdateProfile, useResendVerification } from '@/hooks/useSettings';
 import Avatar from 'boring-avatars';
+import Link from 'next/link';
 
 const AVATAR_PALETTE = ['#059669', '#34d399', '#6366f1', '#818cf8', '#f59e0b'];
 
 export default function ProfilePage() {
   const { user } = useAuth();
   const changePassword = useChangePassword();
+  const updateProfile = useUpdateProfile();
+  const resendVerification = useResendVerification();
 
+  const [editingName, setEditingName] = useState(false);
+  const [nameInput, setNameInput] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
+
+  const displayName = user?.name || user?.email?.split('@')[0] || 'User';
+
+  const handleEditName = () => {
+    setNameInput(displayName);
+    setEditingName(true);
+  };
+
+  const handleSaveName = async () => {
+    const trimmed = nameInput.trim();
+    if (!trimmed) return;
+    try {
+      await updateProfile.mutateAsync({ name: trimmed });
+      setEditingName(false);
+    } catch {}
+  };
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,8 +78,6 @@ export default function ProfilePage() {
     } catch {}
   };
 
-  const displayName = user?.name || user?.email?.split('@')[0] || 'User';
-
   return (
     <motion.div
       variants={containerVariants}
@@ -59,7 +91,51 @@ export default function ProfilePage() {
           <Avatar size={64} name={displayName} variant="beam" colors={AVATAR_PALETTE} />
         </div>
         <div className="flex-1">
-          <h1 className="text-xl font-semibold">{displayName}</h1>
+          {editingName ? (
+            <div className="flex items-center gap-2">
+              <Input
+                value={nameInput}
+                onChange={(e) => setNameInput(e.target.value)}
+                className="h-8 max-w-[240px] text-base font-semibold"
+                autoFocus
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleSaveName();
+                  if (e.key === 'Escape') setEditingName(false);
+                }}
+              />
+              <Button
+                size="sm"
+                onClick={handleSaveName}
+                disabled={updateProfile.isPending || !nameInput.trim()}
+                className="h-8"
+              >
+                {updateProfile.isPending ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  'Save'
+                )}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setEditingName(false)}
+                className="h-8"
+              >
+                Cancel
+              </Button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2">
+              <h1 className="text-xl font-semibold">{displayName}</h1>
+              <button
+                onClick={handleEditName}
+                className="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
+                title="Edit name"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
           <p className="text-sm text-muted-foreground">{user?.email}</p>
         </div>
       </motion.div>
@@ -96,34 +172,62 @@ export default function ProfilePage() {
               <Mail className="h-4 w-4 text-muted-foreground" />
               <span className="text-sm text-muted-foreground">Email verified</span>
             </div>
-            {user?.emailVerified ? (
-              <Badge variant="default" className="gap-1 bg-emerald-600 text-xs">
-                <CheckCircle2 className="h-3 w-3" />
-                Verified
-              </Badge>
-            ) : (
-              <Badge variant="destructive" className="gap-1 text-xs">
-                <AlertCircle className="h-3 w-3" />
-                Not verified
-              </Badge>
-            )}
+            <div className="flex items-center gap-2">
+              {user?.emailVerified ? (
+                <Badge variant="default" className="gap-1 bg-emerald-600 text-xs">
+                  <CheckCircle2 className="h-3 w-3" />
+                  Verified
+                </Badge>
+              ) : (
+                <>
+                  <Badge variant="destructive" className="gap-1 text-xs">
+                    <AlertCircle className="h-3 w-3" />
+                    Not verified
+                  </Badge>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 gap-1 text-xs"
+                    onClick={() => resendVerification.mutate()}
+                    disabled={resendVerification.isPending}
+                  >
+                    {resendVerification.isPending ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <Send className="h-3 w-3" />
+                    )}
+                    Verify
+                  </Button>
+                </>
+              )}
+            </div>
           </div>
           <Separator />
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Shield className="h-4 w-4 text-muted-foreground" />
+              <ShieldCheck className="h-4 w-4 text-muted-foreground" />
               <span className="text-sm text-muted-foreground">Two-factor auth</span>
             </div>
-            {user?.mfaEnabled ? (
-              <Badge variant="default" className="gap-1 bg-emerald-600 text-xs">
-                <CheckCircle2 className="h-3 w-3" />
-                Enabled
-              </Badge>
-            ) : (
-              <Badge variant="outline" className="text-xs">
-                Disabled
-              </Badge>
-            )}
+            <div className="flex items-center gap-2">
+              {user?.mfaEnabled ? (
+                <Badge variant="default" className="gap-1 bg-emerald-600 text-xs">
+                  <CheckCircle2 className="h-3 w-3" />
+                  Enabled
+                </Badge>
+              ) : (
+                <>
+                  <Badge variant="outline" className="text-xs">
+                    Disabled
+                  </Badge>
+                  <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" asChild>
+                    <Link href="/dashboard/settings/security">
+                      <ShieldCheck className="h-3 w-3" />
+                      Enable
+                    </Link>
+                  </Button>
+                </>
+              )}
+            </div>
           </div>
         </div>
       </motion.div>

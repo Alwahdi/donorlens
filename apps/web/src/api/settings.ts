@@ -82,6 +82,10 @@ export interface ChangePasswordPayload {
   newPassword: string;
 }
 
+export interface UpdateProfilePayload {
+  name?: string;
+}
+
 // ---------------------------------------------------------------------------
 // API methods
 // ---------------------------------------------------------------------------
@@ -122,4 +126,19 @@ export const settingsApi = {
       method: 'POST',
       body: JSON.stringify(data),
     }),
+
+  updateProfile: (data: UpdateProfilePayload): Promise<{ data: { message: string } }> =>
+    fetchWithCredentials('/api/auth/profile', {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
+  resendVerification: (): Promise<{ data: { message: string } }> =>
+    fetchWithCredentials('/api/auth/resend-verification', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }),
+
+  getMfaStatus: (): Promise<{ data: { mfaEnabled: boolean } }> =>
+    fetchWithCredentials('/api/auth/mfa/status'),
 };

@@ -8,6 +8,7 @@ import {
   type UpdateOrgPayload,
   type InviteMemberPayload,
   type ChangePasswordPayload,
+  type UpdateProfilePayload,
 } from '../api/settings';
 
 // ---------------------------------------------------------------------------
@@ -112,5 +113,25 @@ export function useChangePassword() {
     mutationFn: (data: ChangePasswordPayload) => settingsApi.changePassword(data),
     onSuccess: (res) => toast.success(res.data.message),
     onError: (err: Error) => toast.error(err.message || 'Failed to change password'),
+  });
+}
+
+export function useUpdateProfile() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: UpdateProfilePayload) => settingsApi.updateProfile(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['auth', 'me'] });
+      toast.success('Profile updated');
+    },
+    onError: (err: Error) => toast.error(err.message || 'Failed to update profile'),
+  });
+}
+
+export function useResendVerification() {
+  return useMutation({
+    mutationFn: () => settingsApi.resendVerification(),
+    onSuccess: (res) => toast.success(res.data.message),
+    onError: (err: Error) => toast.error(err.message || 'Failed to send verification email'),
   });
 }
