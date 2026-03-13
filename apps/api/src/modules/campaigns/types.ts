@@ -4,7 +4,6 @@
  * TypeScript interfaces and types for the campaigns module.
  */
 
-// TODO: Import from @dl/shared/types when available
 export interface Campaign {
   id: string;
   organizationId: string;

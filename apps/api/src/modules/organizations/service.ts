@@ -33,7 +33,7 @@ export class OrganizationService {
     organizationId: string,
     filters: OrganizationFiltersDto
   ): Promise<PaginationResult<any>> {
-    const cacheKey = `organizations:list:${organizationId}:${JSON.stringify(filters)}`;
+    const cacheKey = `organizations:list:${organizationId}:${JSON.stringify(filters, Object.keys(filters).sort())}`;
 
     return cache.getOrSet(
       cacheKey,
@@ -63,9 +63,6 @@ export class OrganizationService {
     data: CreateOrganizationDto,
     userId: string
   ): Promise<any> {
-    // TODO: Add business validation here
-    // Example: Check for duplicates, validate relationships, etc.
-
     const organization = await this.repository.create(
       {
         ...data,

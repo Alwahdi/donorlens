@@ -4,7 +4,6 @@
  * TypeScript interfaces and types for the organizations module.
  */
 
-// TODO: Import from @dl/shared/types when available
 export interface Organization {
   id: string;
   organizationId: string;

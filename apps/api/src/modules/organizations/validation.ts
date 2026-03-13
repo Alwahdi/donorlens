@@ -7,7 +7,6 @@ import { z } from 'zod';
 export const createOrganizationSchema = z.object({
   name: z.string().min(1).max(255),
   description: z.string().optional(),
-  // TODO: Add your fields here
 });
 
 export const updateOrganizationSchema = createOrganizationSchema.partial();
