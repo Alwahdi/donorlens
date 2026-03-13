@@ -57,7 +57,7 @@ export class CommunicationService {
     organizationId: string,
     filters: CampaignFiltersDto
   ): Promise<PaginationResult<any>> {
-    const cacheKey = `campaigns:email:${organizationId}:${JSON.stringify(filters)}`;
+    const cacheKey = `campaigns:email:${organizationId}:${JSON.stringify(filters, Object.keys(filters).sort())}`;
     return cache.getOrSet(
       cacheKey,
       () => this.campaignRepo.findPaginated(organizationId, filters),

@@ -1,4 +1,5 @@
 import { db } from '../../infrastructure/database/kysely.js';
+import { logger } from '../../infrastructure/observability/index.js';
 import type { PaymentRecord, StripeAccount, Subscription, SavedPaymentMethod } from './types.js';
 
 // ── Payment Records ──────────────────────────────────────────────────────────
@@ -334,7 +335,9 @@ export const webhookEventRepository = {
       .set({ processing_error: error, processed_at: new Date() } as any)
       .where('stripe_event_id', '=', stripeEventId)
       .execute()
-      .catch(() => {});
+      .catch((err) =>
+        logger.warn({ err, stripeEventId }, 'Failed to mark webhook event as failed')
+      );
   },
 };
 

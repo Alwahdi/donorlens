@@ -1,11 +1,24 @@
 import { FastifyInstance } from 'fastify';
 import crypto from 'node:crypto';
+import { z } from 'zod';
 import { requireAuth } from '../../infrastructure/auth/index.js';
 import { requireTenantContext } from '../../infrastructure/tenant/context.js';
 import { sendSuccess, sendNotFound } from '../../infrastructure/http/response.js';
 import { env } from '../../infrastructure/env.js';
 import { logger } from '../../infrastructure/observability/index.js';
 import * as service from './service.js';
+
+const emailPreferencesSchema = z.object({
+  donationReceipts: z.boolean().optional(),
+  campaignUpdates: z.boolean().optional(),
+  eventInvites: z.boolean().optional(),
+  newsletters: z.boolean().optional(),
+  frequency: z.string().max(50).optional(),
+});
+
+const publicEmailPreferencesSchema = emailPreferencesSchema.extend({
+  unsubscribeAll: z.boolean().optional(),
+});
 
 export async function emailPreferenceRoutes(app: FastifyInstance) {
   // ── Authenticated routes ─────────────────────────────────────────────────
@@ -50,13 +63,7 @@ export async function emailPreferenceRoutes(app: FastifyInstance) {
     async (request, reply) => {
       const { organizationId } = request.tenant!;
       const { email } = request.params as { email: string };
-      const body = request.body as {
-        donationReceipts?: boolean;
-        campaignUpdates?: boolean;
-        eventInvites?: boolean;
-        newsletters?: boolean;
-        frequency?: string;
-      };
+      const body = emailPreferencesSchema.parse(request.body);
       const prefs = await service.updatePreferences(organizationId, email, body);
       return sendSuccess(reply, prefs);
     }
@@ -81,14 +88,7 @@ export async function emailPreferenceRoutes(app: FastifyInstance) {
     if (!payload) {
       return reply.status(401).send({ error: 'Invalid or expired token' });
     }
-    const body = request.body as {
-      donationReceipts?: boolean;
-      campaignUpdates?: boolean;
-      eventInvites?: boolean;
-      newsletters?: boolean;
-      frequency?: string;
-      unsubscribeAll?: boolean;
-    };
+    const body = publicEmailPreferencesSchema.parse(request.body);
 
     if (body.unsubscribeAll) {
       await service.suppressEmail(payload.orgId, payload.email, 'unsubscribe', 'preference_center');

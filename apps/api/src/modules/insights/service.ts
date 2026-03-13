@@ -12,7 +12,7 @@ export class InsightService {
   ) {}
 
   async listInsights(organizationId: string, filters: InsightFilters) {
-    const cacheKey = `insights:list:${organizationId}:${JSON.stringify(filters)}`;
+    const cacheKey = `insights:list:${organizationId}:${JSON.stringify(filters, Object.keys(filters).sort())}`;
     return cache.getOrSet(
       cacheKey,
       () => this.repository.findPaginated(organizationId, filters),

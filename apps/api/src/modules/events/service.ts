@@ -50,7 +50,7 @@ export class EventService {
     organizationId: string,
     filters: EventFiltersDto
   ): Promise<PaginationResult<any>> {
-    const cacheKey = `events:list:${organizationId}:${JSON.stringify(filters)}`;
+    const cacheKey = `events:list:${organizationId}:${JSON.stringify(filters, Object.keys(filters).sort())}`;
     return cache.getOrSet(
       cacheKey,
       () => this.repository.findPaginated(organizationId, filters),

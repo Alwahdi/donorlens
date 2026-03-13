@@ -21,6 +21,8 @@ const SKIPPABLE_MIGRATIONS = new Set([
   '067_ai_proactive_platform.sql',
   '068_agent_runs.sql',
   '071_semantic_memory.sql',
+  '095_ai_message_cost_tracking.sql',
+  '096_ai_conversation_retention.sql',
 ]);
 
 /**

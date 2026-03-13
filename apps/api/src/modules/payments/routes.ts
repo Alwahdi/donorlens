@@ -22,6 +22,7 @@ import {
   createSetupIntentSchema,
   savePaymentMethodSchema,
   setDefaultPaymentMethodSchema,
+  billingPortalSchema,
 } from './validation.js';
 
 export async function paymentRoutes(app: FastifyInstance) {
@@ -362,7 +363,7 @@ export async function paymentRoutes(app: FastifyInstance) {
     },
     async (request, reply) => {
       const { organizationId } = request.tenant!;
-      const { returnUrl } = request.body as { returnUrl: string };
+      const { returnUrl } = billingPortalSchema.parse(request.body);
       const url = await paymentService.createCustomerPortalSession(organizationId, returnUrl);
       return sendSuccess(reply, { url });
     }

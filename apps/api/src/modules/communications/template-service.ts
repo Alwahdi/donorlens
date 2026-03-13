@@ -1,19 +1,20 @@
-import { EmailTemplateRepository, emailTemplateRepository } from './repositories/email-template.repository.js';
+import {
+  EmailTemplateRepository,
+  emailTemplateRepository,
+} from './repositories/email-template.repository.js';
 import { cache } from '../../infrastructure/cache/redis.js';
 import { NotFoundError } from '../../infrastructure/errors/index.js';
 import type { CreateTemplateDto, UpdateTemplateDto, TemplateFiltersDto } from './validation.js';
 import type { PaginationResult } from '../../infrastructure/database/base-repository.js';
 
 export class TemplateService {
-  constructor(
-    private readonly templateRepo: EmailTemplateRepository = emailTemplateRepository
-  ) {}
+  constructor(private readonly templateRepo: EmailTemplateRepository = emailTemplateRepository) {}
 
   async listTemplates(
     organizationId: string,
     filters: TemplateFiltersDto
   ): Promise<PaginationResult<any>> {
-    const cacheKey = `templates:email:${organizationId}:${JSON.stringify(filters)}`;
+    const cacheKey = `templates:email:${organizationId}:${JSON.stringify(filters, Object.keys(filters).sort())}`;
     return cache.getOrSet(
       cacheKey,
       () => this.templateRepo.findPaginated(organizationId, filters),
@@ -56,11 +57,7 @@ export class TemplateService {
     return updated;
   }
 
-  async deleteTemplate(
-    organizationId: string,
-    templateId: string,
-    userId: string
-  ): Promise<void> {
+  async deleteTemplate(organizationId: string, templateId: string, userId: string): Promise<void> {
     await this.getTemplate(organizationId, templateId);
     const deleted = await this.templateRepo.delete(templateId);
     if (!deleted) throw new NotFoundError('Template not found', 'TEMPLATE_NOT_FOUND');

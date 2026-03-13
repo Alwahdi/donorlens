@@ -13,7 +13,7 @@ export class SegmentService {
     organizationId: string,
     filters: SegmentFiltersDto
   ): Promise<PaginationResult<any>> {
-    const cacheKey = `segments:list:${organizationId}:${JSON.stringify(filters)}`;
+    const cacheKey = `segments:list:${organizationId}:${JSON.stringify(filters, Object.keys(filters).sort())}`;
     return cache.getOrSet(
       cacheKey,
       () => this.repository.findPaginated(organizationId, filters),

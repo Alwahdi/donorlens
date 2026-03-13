@@ -49,8 +49,8 @@ vi.mock('../../src/infrastructure/database/client.js', () => ({
 }));
 
 vi.mock('../../src/infrastructure/auth/blocklist.js', () => ({
-  blockToken: vi.fn(),
-  revokeAllUserTokens: vi.fn(),
+  blockToken: vi.fn().mockResolvedValue(undefined),
+  revokeAllUserTokens: vi.fn().mockResolvedValue(undefined),
   isBlocked: vi.fn().mockResolvedValue(false),
   isTokenBlocked: vi.fn().mockResolvedValue(false),
   isUserTokenRevoked: vi.fn().mockResolvedValue(false),
@@ -86,6 +86,20 @@ vi.mock('../../src/infrastructure/events/domain-events.js', () => ({
   },
 }));
 
+vi.mock('../../src/infrastructure/env.js', () => ({
+  env: {
+    NODE_ENV: 'test',
+    PORT: '3001',
+    DATABASE_URL: 'postgresql://localhost:5432/test',
+    DATABASE_SSL: 'false',
+    JWT_SECRET: 'test-jwt-secret-at-least-32-chars-long',
+    SUPABASE_URL: 'https://test.supabase.co',
+    SUPABASE_ANON_KEY: 'test-anon-key',
+    SUPABASE_SERVICE_ROLE_KEY: 'test-service-role-key',
+    LOG_LEVEL: 'silent',
+  },
+}));
+
 import { createAuthMiddleware } from '../../src/infrastructure/auth/middleware.js';
 import { authRoutes } from '../../src/modules/auth/routes.js';
 
@@ -105,12 +119,21 @@ beforeAll(async () => {
     createAuthMiddleware({
       secret: TEST_JWT_SECRET,
       issuer: TEST_JWT_ISSUER,
-      publicPaths: ['/api/auth/login', '/api/auth/register', '/api/auth/refresh', '/api/auth/forgot-password', '/api/auth/verify-email', '/api/auth/resend-verification'],
+      publicPaths: [
+        '/api/auth/login',
+        '/api/auth/register',
+        '/api/auth/refresh',
+        '/api/auth/forgot-password',
+        '/api/auth/verify-email',
+        '/api/auth/resend-verification',
+      ],
     })
   );
   app.setErrorHandler((error, _request, reply) => {
     if (error.name === 'ZodError' || (error as any).issues) {
-      return reply.status(422).send({ error: { message: 'Validation failed', issues: (error as any).issues } });
+      return reply
+        .status(422)
+        .send({ error: { message: 'Validation failed', issues: (error as any).issues } });
     }
     const statusCode = (error as any).statusCode;
     if (statusCode && statusCode >= 400 && statusCode < 500) {
@@ -150,7 +173,10 @@ describe('POST /api/auth/change-password', () => {
 
   it('200 changes password successfully', async () => {
     mockSupabaseAuth.signInWithPassword.mockResolvedValueOnce({ data: { user: {} }, error: null });
-    mockAdminClient.auth.admin.updateUserById.mockResolvedValueOnce({ data: { user: {} }, error: null });
+    mockAdminClient.auth.admin.updateUserById.mockResolvedValueOnce({
+      data: { user: {} },
+      error: null,
+    });
 
     const res = await app.inject({
       method: 'POST',

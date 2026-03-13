@@ -84,3 +84,7 @@ export const savePaymentMethodSchema = z.object({
 export const setDefaultPaymentMethodSchema = z.object({
   contactId: z.string().uuid(),
 });
+
+export const billingPortalSchema = z.object({
+  returnUrl: z.string().url(),
+});

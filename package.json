@@ -58,7 +58,7 @@
   },
   "pnpm": {
     "overrides": {
-      "next": "15.3.3"
+      "next": "15.3.9"
     }
   },
   "packageManager": "pnpm@9.15.0",

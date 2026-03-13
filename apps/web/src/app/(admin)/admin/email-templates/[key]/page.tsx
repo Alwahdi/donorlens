@@ -5,6 +5,7 @@ export const dynamic = 'force-dynamic';
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
+import DOMPurify from 'dompurify';
 import { ArrowLeft, Save, RotateCcw, Code } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@dl/ui/components/ui/button';
@@ -192,7 +193,7 @@ export default function EditEmailTemplatePage() {
             <h3 className="text-sm font-medium mb-2">Preview</h3>
             <div
               className="rounded bg-white p-3 text-xs text-gray-800 max-h-60 overflow-y-auto border"
-              dangerouslySetInnerHTML={{ __html: bodyHtml }}
+              dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(bodyHtml) }}
             />
           </div>
         </div>

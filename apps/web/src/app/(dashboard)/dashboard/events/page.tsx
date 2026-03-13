@@ -386,17 +386,13 @@ export default function EventsPage() {
     pagination: { pageIndex: 0, pageSize: 20 },
   }));
 
-  const now = new Date();
-
-  const upcoming = useMemo(
-    () =>
-      events
-        .filter((e) => e.status === 'published' && new Date(e.startDate) > now)
-        .sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime())
-        .slice(0, 5),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [events]
-  );
+  const upcoming = useMemo(() => {
+    const now = new Date();
+    return events
+      .filter((e) => e.status === 'published' && new Date(e.startDate) > now)
+      .sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime())
+      .slice(0, 5);
+  }, [events]);
 
   const recentlyCompleted = useMemo(
     () =>

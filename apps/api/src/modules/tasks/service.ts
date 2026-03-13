@@ -9,7 +9,7 @@ export class TaskService {
   constructor(private readonly repository: TaskRepository = taskRepository) {}
 
   async listTasks(organizationId: string, filters: TaskFiltersDto): Promise<PaginationResult<any>> {
-    const cacheKey = `tasks:list:${organizationId}:${JSON.stringify(filters)}`;
+    const cacheKey = `tasks:list:${organizationId}:${JSON.stringify(filters, Object.keys(filters).sort())}`;
 
     return cache.getOrSet(
       cacheKey,
@@ -142,7 +142,7 @@ export class TaskService {
     contactId: string,
     filters: TaskFiltersDto
   ): Promise<PaginationResult<any>> {
-    const cacheKey = `tasks:contact:${organizationId}:${contactId}:${JSON.stringify(filters)}`;
+    const cacheKey = `tasks:contact:${organizationId}:${contactId}:${JSON.stringify(filters, Object.keys(filters).sort())}`;
 
     return cache.getOrSet(
       cacheKey,

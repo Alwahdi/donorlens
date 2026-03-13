@@ -25,7 +25,7 @@ export class WorkflowService {
     organizationId: string,
     filters: WorkflowFiltersDto
   ): Promise<PaginationResult<any>> {
-    const cacheKey = `workflows:list:${organizationId}:${JSON.stringify(filters)}`;
+    const cacheKey = `workflows:list:${organizationId}:${JSON.stringify(filters, Object.keys(filters).sort())}`;
     return cache.getOrSet(
       cacheKey,
       () => this.repository.findPaginated(organizationId, filters),
