@@ -12,7 +12,13 @@ import { db } from '../../infrastructure/database/index.js';
 import { storage as storageProvider } from '../../infrastructure/storage/index.js';
 import { supportService } from './service.js';
 import { csatService, ConflictError } from './csat-service.js';
-import { createTicketSchema, updateTicketSchema, createMessageSchema } from './validation.js';
+import {
+  createTicketSchema,
+  updateTicketSchema,
+  createMessageSchema,
+  suggestArticlesSchema,
+  classifyTicketSchema,
+} from './validation.js';
 import {
   SUPPORT_ALLOWED_TYPES,
   MAX_SUPPORT_FILE_SIZE,
@@ -418,8 +424,7 @@ export async function supportRoutes(fastify: FastifyInstance) {
     '/api/support/ai/suggest-articles',
     { preHandler, config: { rateLimit: aiRateLimitConfig } },
     async (request, reply) => {
-      const { query } = request.body as { query: string };
-      if (!query || query.length < 3) return sendSuccess(reply, []);
+      const { query } = suggestArticlesSchema.parse(request.body);
       const articles = await suggestArticles(query);
       return sendSuccess(reply, articles);
     }
@@ -429,9 +434,7 @@ export async function supportRoutes(fastify: FastifyInstance) {
     '/api/support/ai/classify-ticket',
     { preHandler, config: { rateLimit: aiRateLimitConfig } },
     async (request, reply) => {
-      const { title, description } = request.body as { title: string; description: string };
-      if (!title || !description)
-        return sendSuccess(reply, { category: 'other', priority: 'medium' });
+      const { title, description } = classifyTicketSchema.parse(request.body);
       const result = await classifyTicket(title, description);
       return sendSuccess(reply, result);
     }

@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto';
 import { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { requireAuth } from '../../infrastructure/auth/index.js';
+import { createCannedResponseSchema, updateCannedResponseSchema } from './validation.js';
 import { requirePlatformAdmin } from '../../infrastructure/auth/platform-admin.js';
 import { requireSupportAgent } from '../../infrastructure/auth/support-roles.js';
 import { db } from '../../infrastructure/database/index.js';
@@ -556,16 +557,9 @@ async function adminSupportRoutes(fastify: FastifyInstance) {
     '/api/admin/support/canned-responses',
     { preHandler: managerPreHandler },
     async (request, reply) => {
-      const { title, content, category, shortcut_code } = request.body as {
-        title: string;
-        content: string;
-        category?: string;
-        shortcut_code?: string;
-      };
-
-      if (!title || !content) {
-        return reply.status(422).send({ error: { message: 'Title and content are required' } });
-      }
+      const { title, content, category, shortcut_code } = createCannedResponseSchema.parse(
+        request.body
+      );
 
       const adminUserId = (request.user as any)?.id;
       const response = await cannedResponseService.create({
@@ -584,13 +578,8 @@ async function adminSupportRoutes(fastify: FastifyInstance) {
     { preHandler: managerPreHandler },
     async (request, reply) => {
       const { id } = request.params;
-      const { title, content, category, shortcut_code, is_shared } = request.body as {
-        title?: string;
-        content?: string;
-        category?: string;
-        shortcut_code?: string;
-        is_shared?: boolean;
-      };
+      const { title, content, category, shortcut_code, is_shared } =
+        updateCannedResponseSchema.parse(request.body);
 
       const existing = await cannedResponseService.get(id);
       if (!existing) return sendNotFound(reply, 'Canned response not found');

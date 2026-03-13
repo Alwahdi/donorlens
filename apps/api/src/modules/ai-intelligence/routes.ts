@@ -1,6 +1,7 @@
 import { FastifyInstance } from 'fastify';
 import { requireAuth } from '../../infrastructure/auth/index.js';
 import { requireTenantContext } from '../../infrastructure/tenant/context.js';
+import { z } from 'zod';
 import { sendSuccess } from '../../infrastructure/http/response.js';
 import { generateBriefing } from './briefing-generator.js';
 import { getDonorInsights, getCampaignInsights } from './contextual-insights.js';
@@ -69,7 +70,7 @@ export async function aiIntelligenceRoutes(app: FastifyInstance) {
   app.put('/api/ai/preferences/:key', { preHandler: pre }, async (request, reply) => {
     const { organizationId } = request.tenant!;
     const { key } = request.params as { key: string };
-    const { value } = request.body as { value: Record<string, any> };
+    const { value } = z.object({ value: z.record(z.unknown()) }).parse(request.body);
     const pref = await prefRepo.upsertPreference(organizationId, key, value, 'manual', 1.0);
     return sendSuccess(reply, pref);
   });
