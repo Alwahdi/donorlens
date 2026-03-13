@@ -15,7 +15,6 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import Image from 'next/image';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -32,7 +31,6 @@ import {
   DollarSign,
   FileText,
   Link2,
-  ImageIcon,
   ChevronRight,
   X,
 } from 'lucide-react';
@@ -51,6 +49,7 @@ import {
 } from '@dl/ui/components/ui/form';
 import { cn } from '@/lib/utils';
 import { AgentDots } from '@/components/ui/agent-loader';
+import { ImageUpload } from '@/components/ui/image-upload';
 import { useCampaignMutations, useConnectAccountQuery } from '@dl/api';
 import { toast } from 'sonner';
 
@@ -108,7 +107,7 @@ const campaignSchema = z
       .min(1)
       .max(100)
       .regex(/^[a-z0-9-]+$/, 'Only lowercase letters, numbers, and hyphens'),
-    imageUrl: z.string().url('Enter a valid image URL').optional().or(z.literal('')),
+    imageUrl: z.string().optional().or(z.literal('')),
     status: z.enum(['draft', 'active']),
   })
   .refine((d) => !d.endDate || d.endDate >= d.startDate, {
@@ -545,33 +544,17 @@ function StepSettings({
         name="imageUrl"
         render={({ field }) => (
           <FormItem>
-            <FormLabel>Cover image URL</FormLabel>
+            <FormLabel>Cover image</FormLabel>
             <FormControl>
-              <div className="relative">
-                <ImageIcon className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  type="url"
-                  placeholder="https://images.unsplash.com/…"
-                  className="h-11 pl-10"
-                  {...field}
-                />
-              </div>
+              <ImageUpload
+                value={field.value || null}
+                onChange={(url) => field.onChange(url ?? '')}
+                purpose="campaign_cover"
+                aspectRatio="16/9"
+                placeholder="Drop a cover image here or click to browse"
+              />
             </FormControl>
             <FormMessage />
-            {field.value && (
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                className="mt-3 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 aspect-video bg-slate-100 dark:bg-slate-800 relative"
-              >
-                <Image
-                  src={field.value}
-                  alt="Campaign cover preview"
-                  fill
-                  className="object-cover"
-                />
-              </motion.div>
-            )}
           </FormItem>
         )}
       />
