@@ -469,7 +469,7 @@ export default function StreamDashboardPage() {
                 disabled={isStreaming}
                 onKeyDown={handleKeyDown}
                 className={cn(
-                  'flex-1 resize-none bg-transparent text-[14px] leading-relaxed outline-none',
+                  'flex-1 resize-none border-0 bg-transparent text-[14px] leading-relaxed outline-none shadow-none',
                   'placeholder:text-muted-foreground/40',
                   'max-h-[160px] overflow-y-auto scrollbar-thin',
                   'disabled:cursor-not-allowed disabled:opacity-50'
