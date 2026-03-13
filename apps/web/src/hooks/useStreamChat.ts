@@ -132,9 +132,13 @@ export function useStreamChat(): UseStreamChatReturn {
       const finalBlocks: StructuredBlock[] = [];
 
       try {
+        const csrfToken = document.cookie.match(/(?:^|;\s*)dl_csrf_token=([^;]+)/)?.[1];
         const response = await fetch(`${API_URL}/api/ai/chat/stream`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...(csrfToken ? { 'x-csrf-token': decodeURIComponent(csrfToken) } : {}),
+          },
           credentials: 'include',
           body: JSON.stringify({
             message: text,
