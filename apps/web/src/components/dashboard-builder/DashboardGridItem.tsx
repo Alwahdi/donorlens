@@ -3,7 +3,7 @@
 import { useRef, useCallback, useState } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { GripVertical, X, Settings } from 'lucide-react';
+import { GripVertical, X } from 'lucide-react';
 import { cn } from '@dl/ui/lib/utils';
 import { Button } from '@dl/ui/components/ui/button';
 import type { WidgetInstance } from '@dl/api';
@@ -78,29 +78,29 @@ export function DashboardGridItem({ widget }: DashboardGridItemProps) {
       ref={setNodeRef}
       style={style}
       className={cn(
-        'relative rounded-lg transition-shadow',
+        'group relative rounded-lg transition-shadow',
         isDragging && 'z-50 opacity-80 shadow-lg',
-        editMode && !isDragging && 'ring-1 ring-border/50 hover:ring-primary/30',
+        editMode && !isDragging && 'ring-1 ring-border/50 hover:ring-primary/40',
         isResizing && 'ring-2 ring-primary/50'
       )}
     >
       {editMode && (
-        <div className="absolute -top-1 -right-1 z-10 flex items-center gap-0.5">
+        <div className="absolute -top-2 -right-2 z-20 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
           <Button
             variant="ghost"
             size="icon-xs"
-            className="h-5 w-5 rounded-full bg-background/90 shadow-sm border border-border/50 hover:bg-destructive hover:text-destructive-foreground"
+            className="h-6 w-6 rounded-full bg-destructive text-destructive-foreground shadow-md hover:bg-destructive/90"
             onClick={() => removeWidget(widget.id)}
             aria-label={`Remove ${widget.type} widget`}
           >
-            <X className="h-3 w-3" />
+            <X className="h-3.5 w-3.5" />
           </Button>
         </div>
       )}
 
       {editMode && (
         <div
-          className="absolute top-1/2 left-1 z-10 -translate-y-1/2 cursor-grab active:cursor-grabbing rounded-sm bg-background/80 p-0.5 opacity-0 group-hover:opacity-100 hover:opacity-100 transition-opacity"
+          className="absolute top-1/2 left-1.5 z-20 -translate-y-1/2 cursor-grab active:cursor-grabbing rounded bg-background/90 p-0.5 shadow-sm border border-border/50 opacity-0 group-hover:opacity-100 transition-opacity"
           aria-label="Drag to reorder widget"
           {...attributes}
           {...listeners}
@@ -116,14 +116,14 @@ export function DashboardGridItem({ widget }: DashboardGridItemProps) {
       {editMode && (
         <div
           ref={resizeRef}
-          className="absolute bottom-0 right-0 z-10 h-4 w-4 cursor-se-resize"
+          className="absolute bottom-0.5 right-0.5 z-20 h-5 w-5 cursor-se-resize opacity-0 group-hover:opacity-100 transition-opacity"
           onPointerDown={handleResizeStart}
           aria-label="Resize widget"
           role="separator"
           aria-orientation="horizontal"
         >
           <svg
-            className="h-4 w-4 text-muted-foreground/50"
+            className="h-5 w-5 text-muted-foreground/70"
             viewBox="0 0 16 16"
             fill="currentColor"
             aria-hidden="true"

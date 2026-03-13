@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@dl/ui/components/ui/button';
-import { Pencil, Undo2, RotateCcw, Check } from 'lucide-react';
+import { Pencil, Undo2, RotateCcw, Check, Plus } from 'lucide-react';
 import { useDashboardLayoutQuery, useDashboardLayoutMutations } from '@dl/api';
 import type { WidgetInstance } from '@dl/api';
 import { DashboardBuilderProvider, useDashboardBuilder } from './contexts/DashboardBuilderContext';
@@ -26,61 +26,69 @@ function DashboardToolbar() {
   }, [resetToDefault, reset]);
 
   return (
-    <div className="flex items-center justify-between gap-4">
-      <div className="flex items-center gap-2">
-        <h1 className="text-lg font-semibold">Dashboard</h1>
-        <DashboardFilterBar />
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center gap-2">
+          <h1 className="text-lg font-semibold">Dashboard</h1>
+          <DashboardFilterBar />
+        </div>
+
+        <div className="flex items-center gap-2">
+          <DashboardTemplates />
+          <Button
+            variant={editMode ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => {
+              if (editMode) setEditMode(false);
+              else toggleEditMode();
+            }}
+            className="gap-1.5"
+          >
+            {editMode ? (
+              <>
+                <Check className="h-4 w-4" />
+                Done
+              </>
+            ) : (
+              <>
+                <Pencil className="h-4 w-4" />
+                Customize
+              </>
+            )}
+          </Button>
+        </div>
       </div>
 
-      <div className="flex items-center gap-2">
-        <DashboardTemplates />
-        {editMode && (
-          <>
-            <WidgetCatalog />
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={undo}
-              disabled={!canUndo}
-              className="gap-1.5"
-            >
-              <Undo2 className="h-4 w-4" />
-              Undo
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleReset}
-              className="gap-1.5 text-muted-foreground"
-            >
-              <RotateCcw className="h-4 w-4" />
-              Reset
-            </Button>
-          </>
-        )}
-
-        <Button
-          variant={editMode ? 'default' : 'outline'}
-          size="sm"
-          onClick={() => {
-            if (editMode) setEditMode(false);
-            else toggleEditMode();
-          }}
-          className="gap-1.5"
-        >
-          {editMode ? (
-            <>
-              <Check className="h-4 w-4" />
-              Done
-            </>
-          ) : (
-            <>
-              <Pencil className="h-4 w-4" />
-              Customize
-            </>
-          )}
-        </Button>
-      </div>
+      {editMode && (
+        <div className="flex items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2">
+          <span className="text-xs font-medium text-primary mr-1">Editing</span>
+          <div className="h-4 w-px bg-border" />
+          <WidgetCatalog />
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={undo}
+            disabled={!canUndo}
+            className="gap-1.5 h-7 text-xs"
+          >
+            <Undo2 className="h-3.5 w-3.5" />
+            Undo
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleReset}
+            className="gap-1.5 h-7 text-xs text-muted-foreground"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            Reset
+          </Button>
+          <div className="flex-1" />
+          <span className="text-[11px] text-muted-foreground">
+            Hover widgets to move, resize, or remove
+          </span>
+        </div>
+      )}
     </div>
   );
 }
