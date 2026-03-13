@@ -2,10 +2,17 @@ import { CampaignRepository, campaignRepository } from './repositories/campaign.
 import { cache } from '../../infrastructure/cache/redis.js';
 import { eventBus } from '../../infrastructure/events/bus.js';
 import { auditLog as auditService } from '../../infrastructure/audit/service.js';
-import { NotFoundError, BadRequestError, ForbiddenError } from '../../infrastructure/errors/index.js';
+import {
+  NotFoundError,
+  BadRequestError,
+  ForbiddenError,
+} from '../../infrastructure/errors/index.js';
 import { stripeAccountRepository } from '../payments/repository.js';
 import type { CreateCampaignDto, UpdateCampaignDto, CampaignFiltersDto } from './validation.js';
-import type { PaginationResult, PaginationParams } from '../../infrastructure/database/base-repository.js';
+import type {
+  PaginationResult,
+  PaginationParams,
+} from '../../infrastructure/database/base-repository.js';
 
 const VALID_TRANSITIONS: Record<string, string[]> = {
   draft: ['active'],
@@ -47,6 +54,10 @@ export class CampaignService {
     data: CreateCampaignDto,
     userId: string
   ): Promise<any> {
+    if (data.status === 'active') {
+      await this.requireStripeSetup(organizationId);
+    }
+
     const campaign = await this.repository.create(
       {
         ...data,
@@ -140,11 +151,7 @@ export class CampaignService {
     await this.invalidateListCache(organizationId);
   }
 
-  async cloneCampaign(
-    organizationId: string,
-    campaignId: string,
-    userId: string
-  ): Promise<any> {
+  async cloneCampaign(organizationId: string, campaignId: string, userId: string): Promise<any> {
     const existing = await this.getCampaign(organizationId, campaignId);
 
     const baseName = `${existing.name} (Copy)`;
@@ -183,11 +190,7 @@ export class CampaignService {
   async getPublicCampaign(slug: string): Promise<any> {
     const cacheKey = `campaigns:public:slug:${slug}`;
 
-    const campaign = await cache.getOrSet(
-      cacheKey,
-      () => this.repository.findBySlug(slug),
-      60
-    );
+    const campaign = await cache.getOrSet(cacheKey, () => this.repository.findBySlug(slug), 60);
 
     if (!campaign) {
       throw new NotFoundError('Campaign not found', 'CAMPAIGN_NOT_FOUND');
@@ -266,7 +269,8 @@ export class CampaignService {
     const template = await this.getCampaign(organizationId, templateId);
 
     const name = overrides.name ?? template.name.replace(/^\[Template\]\s*/, '');
-    const slugBase = (overrides as any).slug ?? template.slug.replace(/^template-/, '').replace(/-\d+$/, '');
+    const slugBase =
+      (overrides as any).slug ?? template.slug.replace(/^template-/, '').replace(/-\d+$/, '');
 
     const campaign = await this.repository.create(
       {
@@ -276,12 +280,14 @@ export class CampaignService {
         description: overrides.description ?? template.description ?? undefined,
         type: overrides.type ?? template.type ?? undefined,
         status: 'draft',
-        goal_amount: overrides.goal_amount ?? template.goalAmount ?? template.goal_amount ?? undefined,
+        goal_amount:
+          overrides.goal_amount ?? template.goalAmount ?? template.goal_amount ?? undefined,
         start_date: overrides.start_date ?? undefined,
         end_date: overrides.end_date ?? undefined,
         image_url: overrides.image_url ?? template.imageUrl ?? template.image_url ?? undefined,
         settings: (overrides as any).settings ?? template.settings ?? {},
-        donation_tiers: overrides.donation_tiers ?? template.donationTiers ?? template.donation_tiers ?? null,
+        donation_tiers:
+          overrides.donation_tiers ?? template.donationTiers ?? template.donation_tiers ?? null,
         is_template: false,
       } as any,
       userId
@@ -299,11 +305,7 @@ export class CampaignService {
     return campaign;
   }
 
-  async deleteTemplate(
-    organizationId: string,
-    templateId: string,
-    userId: string
-  ): Promise<void> {
+  async deleteTemplate(organizationId: string, templateId: string, userId: string): Promise<void> {
     const _template = await this.getCampaign(organizationId, templateId);
     const deleted = await this.repository.softDelete(templateId, userId);
     if (!deleted) {
