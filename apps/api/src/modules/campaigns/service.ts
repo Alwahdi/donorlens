@@ -5,6 +5,7 @@ import { auditLog as auditService } from '../../infrastructure/audit/service.js'
 import {
   NotFoundError,
   BadRequestError,
+  ConflictError,
   ForbiddenError,
 } from '../../infrastructure/errors/index.js';
 import { stripeAccountRepository } from '../payments/repository.js';
@@ -58,13 +59,7 @@ export class CampaignService {
       await this.requireStripeSetup(organizationId);
     }
 
-    const campaign = await this.repository.create(
-      {
-        ...data,
-        organization_id: organizationId,
-      } as any,
-      userId
-    );
+    const campaign = await this.createWithUniqueSlug(organizationId, data, userId);
 
     await eventBus.publish('campaign.created', {
       campaignId: campaign.id,
@@ -157,21 +152,21 @@ export class CampaignService {
     const baseName = `${existing.name} (Copy)`;
     const baseSlug = `${existing.slug}-copy`;
 
-    const clone = await this.repository.create(
+    const clone = await this.createWithUniqueSlug(
+      organizationId,
       {
-        organization_id: organizationId,
         name: baseName,
         slug: baseSlug,
         description: existing.description ?? undefined,
         type: existing.type ?? undefined,
-        status: 'draft',
+        status: 'draft' as const,
         goal_amount: existing.goalAmount ?? existing.goal_amount ?? undefined,
         start_date: undefined,
         end_date: undefined,
         image_url: existing.imageUrl ?? existing.image_url ?? undefined,
         settings: existing.settings ?? {},
         donation_tiers: existing.donationTiers ?? existing.donation_tiers ?? null,
-      } as any,
+      } as CreateCampaignDto,
       userId
     );
 
@@ -332,6 +327,36 @@ export class CampaignService {
   }
 
   // ─── Internals ──────────────────────────────────────────────────────────────
+
+  private async createWithUniqueSlug(
+    organizationId: string,
+    data: CreateCampaignDto,
+    userId: string
+  ): Promise<any> {
+    const baseSlug = data.slug!;
+    const MAX_RETRIES = 5;
+
+    for (let i = 0; i <= MAX_RETRIES; i++) {
+      const slug = i === 0 ? baseSlug : `${baseSlug}-${i}`;
+      try {
+        return await this.repository.create(
+          { ...data, slug, organization_id: organizationId } as any,
+          userId
+        );
+      } catch (err: any) {
+        const isUniqueViolation = err.code === '23505' || err.constraint?.includes('slug');
+        if (!isUniqueViolation || i === MAX_RETRIES) {
+          if (isUniqueViolation) {
+            throw new ConflictError(
+              `A campaign with slug '${baseSlug}' already exists. Please choose a different name or slug.`
+            );
+          }
+          throw err;
+        }
+      }
+    }
+    throw new ConflictError(`A campaign with slug '${baseSlug}' already exists.`);
+  }
 
   private async requireStripeSetup(organizationId: string): Promise<void> {
     const account = await stripeAccountRepository.findByOrg(organizationId);
