@@ -920,7 +920,7 @@ describe('POST /api/support/ai/suggest-articles', () => {
     expect(res.statusCode).toBe(200);
   });
 
-  it('200 returns empty array for short query', async () => {
+  it('422 rejects short query', async () => {
     const res = await app.inject({
       method: 'POST',
       url: '/api/support/ai/suggest-articles',
@@ -931,9 +931,7 @@ describe('POST /api/support/ai/suggest-articles', () => {
       body: JSON.stringify({ query: 'ab' }),
     });
 
-    expect(res.statusCode).toBe(200);
-    const body = res.json();
-    expect(body.data).toEqual([]);
+    expect(res.statusCode).toBe(422);
   });
 });
 
@@ -965,7 +963,7 @@ describe('POST /api/support/ai/classify-ticket', () => {
     expect(body.data.priority).toBeDefined();
   });
 
-  it('200 returns defaults when title/description missing', async () => {
+  it('422 rejects when title/description missing', async () => {
     const res = await app.inject({
       method: 'POST',
       url: '/api/support/ai/classify-ticket',
@@ -976,9 +974,6 @@ describe('POST /api/support/ai/classify-ticket', () => {
       body: JSON.stringify({}),
     });
 
-    expect(res.statusCode).toBe(200);
-    const body = res.json();
-    expect(body.data.category).toBe('other');
-    expect(body.data.priority).toBe('medium');
+    expect(res.statusCode).toBe(422);
   });
 });
