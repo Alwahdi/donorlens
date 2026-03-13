@@ -58,7 +58,7 @@ export function TourChecklist() {
           'rounded-full border border-border bg-card px-4 py-2.5 shadow-lg',
           'text-sm font-medium text-foreground transition-all',
           'hover:shadow-xl hover:border-primary/30',
-          'md:bottom-4',
+          'md:bottom-5 md:right-[76px]',
           checklistOpen && 'hidden'
         )}
       >
@@ -97,7 +97,7 @@ export function TourChecklist() {
             'fixed bottom-20 right-4 z-50 w-[360px] max-w-[calc(100vw-32px)]',
             'animate-in fade-in slide-in-from-bottom-4 duration-200',
             'rounded-xl border border-border bg-card shadow-2xl',
-            'md:bottom-4'
+            'md:bottom-[72px] md:right-5'
           )}
         >
           {/* Header */}
