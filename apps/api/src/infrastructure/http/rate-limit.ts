@@ -36,7 +36,7 @@ export const globalRateLimitConfig = {
  * Prevents brute force attacks
  */
 export const authRateLimitConfig = {
-  max: 5,
+  max: 20,
   timeWindow: '15 minutes',
   cache: 10000,
   ...(devAllowList && { allowList: devAllowList }),

@@ -62,6 +62,8 @@ import { backupRoutes } from './modules/admin/backup-routes.js';
 import { settingsRoutes } from './modules/admin/settings-routes.js';
 import { supportRoutes } from './modules/support/routes.js';
 import { adminSupportRoutes } from './modules/support/admin-routes.js';
+import { kbRoutes } from './modules/knowledge-base/routes.js';
+import { adminKbRoutes } from './modules/knowledge-base/admin-routes.js';
 import { initSentry, Sentry } from './infrastructure/observability/sentry.js';
 import { initSocketIO } from './infrastructure/socket.js';
 import { bullBoardRoutes } from './modules/admin/bull-board.js';
@@ -128,6 +130,7 @@ const server = Fastify({
   disableRequestLogging: true,
   connectionTimeout: 10000,
   requestTimeout: 30000,
+  trustProxy: true,
 });
 
 const ALLOWED_ORIGINS = new Set(
@@ -538,6 +541,8 @@ await server.register(activeSessionRoutes);
 await server.register(ssoRoutes);
 await server.register(apiKeyRoutes);
 await server.register(addressRoutes);
+await server.register(kbRoutes);
+await server.register(adminKbRoutes);
 
 // Global error handler for DomainError
 server.setErrorHandler((error, request, reply) => {

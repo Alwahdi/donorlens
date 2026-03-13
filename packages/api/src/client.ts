@@ -127,7 +127,7 @@ async function fetchWithRetry(url: string, init: RequestInit, method: string): P
   throw new Error('Retry loop exhausted');
 }
 
-// Auth endpoints that should NOT trigger 401 refresh logic
+// Auth endpoints that should NOT trigger 401 refresh logic or retries
 const AUTH_ENDPOINTS = ['/api/auth/login', '/api/auth/register', '/api/auth/refresh'];
 
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
@@ -153,7 +153,13 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
 
   const url = `${API_BASE_URL}${endpoint}`;
   const fetchInit: RequestInit = { ...options, headers, credentials: 'include' };
-  const response = await fetchWithRetry(url, fetchInit, method);
+  const isAuthEndpoint = AUTH_ENDPOINTS.some((p) => endpoint.startsWith(p));
+  const response = isAuthEndpoint
+    ? await fetch(url, {
+        ...fetchInit,
+        signal: fetchInit.signal ?? AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
+      })
+    : await fetchWithRetry(url, fetchInit, method);
 
   // ── 401 Interceptor: attempt refresh then retry once ──────────────────────
   if (response.status === 401 && !AUTH_ENDPOINTS.some((p) => endpoint.startsWith(p))) {
