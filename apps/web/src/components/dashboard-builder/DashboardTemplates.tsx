@@ -35,10 +35,7 @@ import {
 import { cn } from '@dl/ui/lib/utils';
 import { AgentDots } from '@/components/ui/agent-loader';
 import { toast } from 'sonner';
-import {
-  useDashboardTemplatesQuery,
-  useDashboardLayoutMutations,
-} from '@dl/api';
+import { useDashboardTemplatesQuery, useDashboardLayoutMutations } from '@dl/api';
 import type { DashboardTemplate } from '@dl/api';
 import { useDashboardBuilder } from './contexts/DashboardBuilderContext';
 
@@ -46,11 +43,31 @@ const CATEGORY_CONFIG: Record<
   DashboardTemplate['category'],
   { label: string; icon: React.ElementType; cls: string }
 > = {
-  general: { label: 'General', icon: Grid3x3, cls: 'text-slate-600 bg-slate-500/10 border-slate-500/20' },
-  fundraising: { label: 'Fundraising', icon: DollarSign, cls: 'text-emerald-600 bg-emerald-500/10 border-emerald-500/20' },
-  events: { label: 'Events', icon: CalendarDays, cls: 'text-blue-600 bg-blue-500/10 border-blue-500/20' },
-  analytics: { label: 'Analytics', icon: BarChart3, cls: 'text-violet-600 bg-violet-500/10 border-violet-500/20' },
-  custom: { label: 'Custom', icon: Sparkles, cls: 'text-amber-600 bg-amber-500/10 border-amber-500/20' },
+  general: {
+    label: 'General',
+    icon: Grid3x3,
+    cls: 'text-slate-600 bg-slate-500/10 border-slate-500/20',
+  },
+  fundraising: {
+    label: 'Fundraising',
+    icon: DollarSign,
+    cls: 'text-emerald-600 bg-emerald-500/10 border-emerald-500/20',
+  },
+  events: {
+    label: 'Events',
+    icon: CalendarDays,
+    cls: 'text-blue-600 bg-blue-500/10 border-blue-500/20',
+  },
+  analytics: {
+    label: 'Analytics',
+    icon: BarChart3,
+    cls: 'text-violet-600 bg-violet-500/10 border-violet-500/20',
+  },
+  custom: {
+    label: 'Custom',
+    icon: Sparkles,
+    cls: 'text-amber-600 bg-amber-500/10 border-amber-500/20',
+  },
 };
 
 function WidgetMiniGrid({ widgets }: { widgets: DashboardTemplate['widgets'] }) {
@@ -100,15 +117,12 @@ function TemplateCard({
       <div className="px-3 pb-3 space-y-2">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="text-[13px] font-semibold truncate">{template.name}</p>
-            <p className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5">
+            <p className="text-sm font-semibold truncate">{template.name}</p>
+            <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">
               {template.description}
             </p>
           </div>
-          <Badge
-            variant="outline"
-            className={cn('shrink-0 text-[10px] font-medium border', cat.cls)}
-          >
+          <Badge variant="outline" className={cn('shrink-0 text-xs font-medium border', cat.cls)}>
             <CatIcon className="h-2.5 w-2.5 mr-0.5" />
             {cat.label}
           </Badge>
@@ -117,15 +131,11 @@ function TemplateCard({
         <div className="flex items-center gap-1.5">
           <Button
             size="sm"
-            className="flex-1 h-7 text-[12px] gap-1"
+            className="flex-1 h-7 text-xs gap-1"
             onClick={onApply}
             disabled={isApplying}
           >
-            {isApplying ? (
-              <AgentDots size="sm" />
-            ) : (
-              <Check className="h-3 w-3" />
-            )}
+            {isApplying ? <AgentDots size="sm" /> : <Check className="h-3 w-3" />}
             Apply
           </Button>
           {onDelete && (
@@ -140,7 +150,7 @@ function TemplateCard({
           )}
         </div>
 
-        <p className="text-[10px] text-muted-foreground/60">
+        <p className="text-xs text-muted-foreground/60">
           {template.widgets.length} widgets
           {template.isBuiltIn && ' · Built-in'}
         </p>
@@ -218,9 +228,7 @@ export function DashboardTemplates() {
         <SheetContent side="left" className="w-[380px] sm:w-[440px] overflow-y-auto">
           <SheetHeader>
             <SheetTitle>Dashboard Templates</SheetTitle>
-            <SheetDescription>
-              Choose a pre-built layout or apply one you saved.
-            </SheetDescription>
+            <SheetDescription>Choose a pre-built layout or apply one you saved.</SheetDescription>
           </SheetHeader>
 
           <div className="mt-4 space-y-5">
@@ -243,7 +251,7 @@ export function DashboardTemplates() {
             ) : (
               <>
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-2">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">
                     Built-in Templates
                   </p>
                   <div className="grid grid-cols-1 gap-3">
@@ -260,7 +268,7 @@ export function DashboardTemplates() {
 
                 {custom.length > 0 && (
                   <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-2">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">
                       Your Templates
                     </p>
                     <div className="grid grid-cols-1 gap-3">
@@ -292,20 +300,20 @@ export function DashboardTemplates() {
           </DialogHeader>
           <div className="space-y-3 py-2">
             <div>
-              <label className="text-[12px] font-medium text-foreground">Name</label>
+              <label className="text-xs font-medium text-foreground">Name</label>
               <Input
                 placeholder="e.g. My Fundraising Dashboard"
-                className="mt-1 h-8 text-[13px]"
+                className="mt-1 h-8 text-sm"
                 value={templateName}
                 onChange={(e) => setTemplateName(e.target.value)}
                 autoFocus
               />
             </div>
             <div>
-              <label className="text-[12px] font-medium text-foreground">Description</label>
+              <label className="text-xs font-medium text-foreground">Description</label>
               <Textarea
                 placeholder="Optional description..."
-                className="mt-1 min-h-[60px] resize-none text-[13px]"
+                className="mt-1 min-h-[60px] resize-none text-sm"
                 value={templateDesc}
                 onChange={(e) => setTemplateDesc(e.target.value)}
               />

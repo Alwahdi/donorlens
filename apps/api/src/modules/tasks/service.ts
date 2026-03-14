@@ -1,7 +1,7 @@
 import { TaskRepository, taskRepository } from './repositories/task.repository.js';
 import { cache } from '../../infrastructure/cache/redis.js';
 import { eventBus } from '../../infrastructure/events/bus.js';
-import { NotFoundError } from '../../infrastructure/errors/index.js';
+import { NotFoundError, BadRequestError } from '../../infrastructure/errors/index.js';
 import type { CreateTaskDto, UpdateTaskDto, TaskFiltersDto } from './validation.js';
 import type { PaginationResult } from '../../infrastructure/database/base-repository.js';
 
@@ -100,7 +100,15 @@ export class TaskService {
   }
 
   async completeTask(organizationId: string, taskId: string, userId: string): Promise<any> {
-    await this.getTask(organizationId, taskId);
+    const task = await this.getTask(organizationId, taskId);
+
+    const status = task.status ?? task.status;
+    if (status === 'completed') {
+      throw new BadRequestError('Task is already completed', 'TASK_ALREADY_COMPLETED');
+    }
+    if (status === 'canceled') {
+      throw new BadRequestError('Cannot complete a canceled task', 'TASK_CANCELED');
+    }
 
     const completed = await this.repository.markCompleted(taskId);
 

@@ -52,9 +52,7 @@ export async function auditLogRoutes(app: FastifyInstance) {
           .selectFrom('audit_logs')
           .where('organization_id', '=', organizationId)
           .$if(!!filters.userId, (qb) => qb.where('user_id', '=', filters.userId!))
-          .$if(!!filters.resourceType, (qb) =>
-            qb.where('resource_type', '=', filters.resourceType!)
-          )
+          .$if(!!filters.resourceType, (qb) => qb.where('entity_type', '=', filters.resourceType!))
           .$if(!!filters.action, (qb) => qb.where('action', '=', filters.action!))
           .$if(!!filters.startDate, (qb) => qb.where('created_at', '>=', filters.startDate!))
           .$if(!!filters.endDate, (qb) => qb.where('created_at', '<=', filters.endDate!))
@@ -91,8 +89,7 @@ export async function auditLogRoutes(app: FastifyInstance) {
       preHandler: [
         requireAuth,
         requireTenantContext(),
-        requirePermission(Permission.AUDIT_READ),
-        requirePermission(Permission.ANALYTICS_EXPORT),
+        requirePermission([Permission.AUDIT_READ, Permission.ANALYTICS_EXPORT], 'all'),
       ],
     },
     async (request, reply) => {

@@ -51,8 +51,8 @@ export async function activityRoutes(app: FastifyInstance) {
       return {
         id: l.id,
         action: l.action,
-        resourceType: l.resourceType ?? l.resource_type,
-        resourceId: l.resourceId ?? l.resource_id,
+        resourceType: l.entityType ?? l.entity_type ?? l.resourceType ?? l.resource_type,
+        resourceId: l.entityId ?? l.entity_id ?? l.resourceId ?? l.resource_id,
         userId,
         userName: userMap[userId] ?? 'System',
         changes: l.changes,

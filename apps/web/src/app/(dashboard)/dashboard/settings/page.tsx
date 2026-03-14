@@ -618,19 +618,19 @@ function NotificationsTab() {
   return (
     <div className="space-y-4">
       <div>
-        <h3 className="text-[15px] font-semibold">Notification Preferences</h3>
+        <h3 className="text-sm font-semibold">Notification Preferences</h3>
         <p className="text-[13px] text-muted-foreground">Choose how you want to be notified.</p>
       </div>
 
-      <div className="rounded-lg border border-border/60 overflow-hidden">
+      <div className="rounded-lg border border-border/60 overflow-hidden min-h-0">
         <div className="grid grid-cols-[1fr_70px_70px] gap-2 px-4 py-2.5 bg-muted/30 border-b border-border/60">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Category
           </span>
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground text-center">
+          <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground text-center">
             In-App
           </span>
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground text-center">
+          <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground text-center">
             Email
           </span>
         </div>
@@ -641,7 +641,7 @@ function NotificationsTab() {
               key={key}
               className="grid grid-cols-[1fr_70px_70px] gap-2 px-4 py-3 items-center border-b border-border/30 last:border-0"
             >
-              <span className="text-[13px] text-foreground">{label}</span>
+              <span className="text-sm text-foreground">{label}</span>
               <div className="flex justify-center">
                 <Switch
                   checked={pref?.inApp ?? true}
@@ -801,7 +801,7 @@ function DangerZoneTab({ orgId, orgName }: { orgId: string; orgName: string }) {
 
       <motion.div
         variants={itemVariants}
-        className="border-2 border-destructive/30 rounded-xl p-6 bg-destructive/5 space-y-4"
+        className="border border-destructive rounded-xl p-6 bg-destructive/5 space-y-4"
       >
         <div className="flex items-start justify-between gap-4 flex-wrap">
           <div>
@@ -1080,7 +1080,7 @@ function BillingTab() {
           )}
 
           {connectStatus !== 'active' && (
-            <div className="flex items-start gap-2 p-3 bg-amber-50 dark:bg-amber-900/10 text-amber-800 dark:text-amber-400 rounded-lg text-sm">
+            <div className="flex items-start gap-2 p-3 bg-muted/50 border border-border/60 text-muted-foreground rounded-lg text-sm">
               <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
               <span>
                 You need to connect Stripe before you can collect donations or sell event tickets.
@@ -1255,7 +1255,7 @@ function RolePermissionsPanel() {
       </button>
 
       {expanded && (
-        <div className="border rounded-xl bg-card overflow-hidden">
+        <div className="border rounded-xl bg-card overflow-hidden min-h-0">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>

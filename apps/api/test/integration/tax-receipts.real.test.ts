@@ -162,11 +162,11 @@ describe('GET /api/tax-receipts/year-end/:year/preview', () => {
 
     const res = await app.inject({
       method: 'GET',
-      url: `/api/tax-receipts/year-end/${new Date().getFullYear()}/preview`,
+      url: `/api/tax-receipts/year-end/${new Date().getFullYear()}/preview?contactId=${contact.id}`,
       headers: authHeaders(),
     });
 
-    // May return 200 or other status depending on implementation
+    // May return 200 or 500 depending on implementation
     expect([200, 500]).toContain(res.statusCode);
     if (res.statusCode === 200) {
       expect(res.json().data).toBeDefined();

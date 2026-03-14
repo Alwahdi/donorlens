@@ -132,9 +132,15 @@ export class OnboardingService {
       throw new NotFoundError('Onboarding record not found', 'ONBOARDING_NOT_FOUND');
     }
 
-    // Already submitted
     if (current.verificationStatus === 'pending' || current.verificationStatus === 'verified') {
       throw new ValidationError('Verification already submitted or approved', []);
+    }
+
+    if (current.verificationStatus === 'rejected') {
+      throw new ValidationError(
+        'Verification was rejected. Please update the flagged information before resubmitting.',
+        []
+      );
     }
 
     // Enforce step completion — all 4 data steps must be done

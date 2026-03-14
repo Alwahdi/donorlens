@@ -133,10 +133,10 @@ function UpcomingEventsCard({
   if (events.length === 0) {
     return (
       <div className="rounded-lg border border-border/60 bg-card p-4">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground mb-3">
+        <p className="text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground mb-3">
           Upcoming
         </p>
-        <p className="text-[12px] text-muted-foreground py-4 text-center">No upcoming events</p>
+        <p className="text-xs text-muted-foreground py-4 text-center">No upcoming events</p>
       </div>
     );
   }
@@ -144,10 +144,10 @@ function UpcomingEventsCard({
   return (
     <div className="rounded-lg border border-border/60 bg-card">
       <div className="flex items-center justify-between px-4 pt-3.5 pb-2">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+        <p className="text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
           Upcoming
         </p>
-        <span className="text-[10px] font-medium tabular-nums text-muted-foreground bg-muted/60 px-1.5 py-0.5 rounded">
+        <span className="text-xs font-medium tabular-nums text-muted-foreground bg-muted/60 px-1.5 py-0.5 rounded">
           {events.length}
         </span>
       </div>
@@ -170,19 +170,19 @@ function UpcomingEventsCard({
             >
               {/* Date block */}
               <div className="flex flex-col items-center shrink-0 w-10">
-                <span className="text-[10px] font-medium uppercase text-muted-foreground">
+                <span className="text-xs font-medium uppercase text-muted-foreground">
                   {start.toLocaleString('default', { month: 'short' })}
                 </span>
-                <span className="text-[18px] font-bold tabular-nums text-foreground leading-tight">
+                <span className="text-lg font-bold tabular-nums text-foreground leading-tight">
                   {start.getDate()}
                 </span>
               </div>
 
               <div className="flex-1 min-w-0">
-                <p className="text-[12px] font-semibold text-foreground leading-tight truncate">
+                <p className="text-xs font-semibold text-foreground leading-tight truncate">
                   {e.name}
                 </p>
-                <div className="flex items-center gap-1.5 mt-1 text-[10px] text-muted-foreground">
+                <div className="flex items-center gap-1.5 mt-1 text-xs text-muted-foreground">
                   {e.isVirtual ? (
                     <>
                       <Wifi className="h-2.5 w-2.5" /> Virtual
@@ -214,7 +214,7 @@ function UpcomingEventsCard({
                         style={{ width: `${Math.min(100, pct)}%` }}
                       />
                     </div>
-                    <span className="text-[9px] tabular-nums text-muted-foreground">{pct}%</span>
+                    <span className="text-xs tabular-nums text-muted-foreground">{pct}%</span>
                   </div>
                 )}
               </div>
@@ -240,7 +240,7 @@ function RecentlyCompletedCard({
   return (
     <div className="rounded-lg border border-border/60 bg-card">
       <div className="flex items-center justify-between px-4 pt-3.5 pb-2">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+        <p className="text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
           Recently Completed
         </p>
       </div>
@@ -257,8 +257,8 @@ function RecentlyCompletedCard({
                 <CheckCircle2 className="h-3.5 w-3.5 text-sky-500" />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-[12px] font-medium text-foreground truncate">{e.name}</p>
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-xs font-medium text-foreground truncate">{e.name}</p>
+                <p className="text-xs text-muted-foreground">
                   {formatDate(end.toISOString())} · {e.attendeeCount ?? 0} attendees
                 </p>
               </div>
@@ -285,7 +285,7 @@ function StatusStrip({ counts }: { counts: Record<string, number> }) {
 
   return (
     <div className="rounded-lg border border-border/60 bg-card px-4 py-3">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground mb-2.5">
+      <p className="text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground mb-2.5">
         Status
       </p>
       {/* Bar */}
@@ -303,8 +303,8 @@ function StatusStrip({ counts }: { counts: Record<string, number> }) {
         {segments.map((s) => (
           <div key={s.key} className="flex items-center gap-1.5">
             <span className={cn('h-2 w-2 rounded-full', s.dot)} />
-            <span className="text-[11px] text-muted-foreground">{s.label}</span>
-            <span className="text-[11px] font-bold tabular-nums text-foreground">{s.count}</span>
+            <span className="text-xs text-muted-foreground">{s.label}</span>
+            <span className="text-xs font-bold tabular-nums text-foreground">{s.count}</span>
           </div>
         ))}
       </div>
@@ -327,10 +327,10 @@ function DraftsCard({
     <div className="rounded-lg border border-amber-500/20 bg-amber-500/[0.03]">
       <div className="flex items-center gap-2 px-4 pt-3.5 pb-2">
         <Clock className="h-3.5 w-3.5 text-amber-500" />
-        <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-amber-700 dark:text-amber-400">
+        <p className="text-xs font-semibold uppercase tracking-[0.06em] text-amber-700 dark:text-amber-400">
           Drafts
         </p>
-        <span className="text-[10px] font-medium tabular-nums text-amber-600 dark:text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded ml-auto">
+        <span className="text-xs font-medium tabular-nums text-amber-600 dark:text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded ml-auto">
           {events.length}
         </span>
       </div>
@@ -342,8 +342,8 @@ function DraftsCard({
             onClick={() => onEventClick(e.id)}
           >
             <div className="flex-1 min-w-0">
-              <p className="text-[12px] font-medium text-foreground truncate">{e.name}</p>
-              <p className="text-[10px] text-muted-foreground">
+              <p className="text-xs font-medium text-foreground truncate">{e.name}</p>
+              <p className="text-xs text-muted-foreground">
                 {e.startDate ? formatDate(e.startDate) : 'No date set'}
                 {!e.capacity && ' · No capacity'}
               </p>
@@ -424,13 +424,11 @@ export default function EventsPage() {
           : null;
         return (
           <div className="flex flex-col gap-1 py-0.5">
-            <span className="text-[13px] font-semibold text-foreground leading-tight">
-              {e.name}
-            </span>
+            <span className="text-sm font-semibold text-foreground leading-tight">{e.name}</span>
             {e.type && typeCls && (
               <span
                 className={cn(
-                  'inline-flex w-fit items-center rounded border px-1.5 py-0.5 text-[10px] font-medium leading-none',
+                  'inline-flex w-fit items-center rounded border px-1.5 py-0.5 text-xs font-medium leading-none',
                   typeCls
                 )}
               >
@@ -456,7 +454,7 @@ export default function EventsPage() {
         return (
           <span
             className={cn(
-              'inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-medium',
+              'inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-medium',
               cfg.badge
             )}
           >
@@ -473,12 +471,12 @@ export default function EventsPage() {
         const e = row.original;
         return (
           <div className="flex flex-col gap-1">
-            <div className="flex items-center gap-1.5 text-[12px] text-foreground">
+            <div className="flex items-center gap-1.5 text-xs text-foreground">
               <Calendar className="h-3 w-3 shrink-0 text-muted-foreground" />
               <span className="tabular-nums">{formatDate(e.startDate)}</span>
             </div>
             {e.endDate && (
-              <span className="text-[11px] text-muted-foreground tabular-nums pl-[18px]">
+              <span className="text-xs text-muted-foreground tabular-nums pl-[18px]">
                 → {formatDate(e.endDate)}
               </span>
             )}
@@ -496,7 +494,7 @@ export default function EventsPage() {
         const pct = cap && cap > 0 ? Math.min((count / cap) * 100, 100) : 0;
         return (
           <div className="flex flex-col gap-1.5 min-w-[120px]">
-            <div className="flex items-center justify-between gap-2 text-[12px]">
+            <div className="flex items-center justify-between gap-2 text-xs">
               <span className="font-semibold tabular-nums text-foreground">{count}</span>
               {cap && <span className="text-muted-foreground">of {cap}</span>}
             </div>
@@ -511,7 +509,7 @@ export default function EventsPage() {
       cell: ({ row }) => {
         const e = row.original;
         return (
-          <span className="text-[12px] text-muted-foreground">
+          <span className="text-xs text-muted-foreground">
             {e.isVirtual ? 'Virtual' : (e.venueName ?? '—')}
           </span>
         );
@@ -538,8 +536,8 @@ export default function EventsPage() {
       {/* Header */}
       <motion.div variants={itemVariants} className="flex items-start justify-between">
         <div>
-          <h1 className="text-[18px] font-semibold tracking-tight text-foreground">Events</h1>
-          <p className="mt-0.5 text-[13px] text-muted-foreground">
+          <h1 className="text-lg font-semibold tracking-tight text-foreground">Events</h1>
+          <p className="mt-0.5 text-sm text-muted-foreground">
             {upcoming.length} upcoming · {events.length} total
           </p>
         </div>
@@ -563,7 +561,7 @@ export default function EventsPage() {
               <button
                 onClick={() => setView('calendar')}
                 className={cn(
-                  'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[11px] font-medium transition-all',
+                  'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-all',
                   view === 'calendar'
                     ? 'bg-card text-foreground shadow-sm'
                     : 'text-muted-foreground hover:text-foreground'
@@ -575,7 +573,7 @@ export default function EventsPage() {
               <button
                 onClick={() => setView('table')}
                 className={cn(
-                  'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[11px] font-medium transition-all',
+                  'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-all',
                   view === 'table'
                     ? 'bg-card text-foreground shadow-sm'
                     : 'text-muted-foreground hover:text-foreground'

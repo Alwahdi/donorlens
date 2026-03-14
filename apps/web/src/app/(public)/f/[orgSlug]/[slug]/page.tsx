@@ -297,7 +297,7 @@ export default function PublicFormPage() {
 
         {/* Footer */}
         <div className="mt-10 text-center">
-          <p className="text-[11px] text-muted-foreground/50 flex items-center justify-center gap-1">
+          <p className="text-xs text-muted-foreground/50 flex items-center justify-center gap-1">
             Powered by <Heart className="h-2.5 w-2.5 fill-current" /> DonorLens
           </p>
         </div>

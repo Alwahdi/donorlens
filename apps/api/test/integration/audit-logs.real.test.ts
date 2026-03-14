@@ -50,7 +50,7 @@ async function seedAuditLog(
   }>
 ): Promise<void> {
   await pool.query(
-    `INSERT INTO audit_logs (id, organization_id, user_id, action, resource_type, resource_id, created_at)
+    `INSERT INTO audit_logs (id, organization_id, user_id, action, entity_type, entity_id, created_at)
      VALUES ($1, $2, $3, $4, $5, $6, $7)`,
     [
       randomUUID(),

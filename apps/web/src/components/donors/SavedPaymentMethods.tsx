@@ -88,7 +88,7 @@ export function SavedPaymentMethods({ contactId, contactEmail, contactName }: Pr
 
   return (
     <>
-      <Card className="border-border/60 shadow-none bg-transparent">
+      <Card className="border-border/60 shadow-none bg-card">
         <CardHeader className="pb-2 flex flex-row items-center justify-between">
           <CardTitle className="text-[13px] font-semibold flex items-center gap-1.5">
             <CreditCard className="h-3.5 w-3.5 text-muted-foreground" />

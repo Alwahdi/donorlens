@@ -84,7 +84,7 @@ function HealthBar({ label, score, delay = 0 }: { label: string; score: number; 
           : 'text-red-600 dark:text-red-400';
   return (
     <div className="flex items-center gap-3">
-      <span className="w-24 text-[11px] text-muted-foreground shrink-0">{label}</span>
+      <span className="w-24 text-xs text-muted-foreground shrink-0">{label}</span>
       <div className="flex-1 h-3 bg-muted/40 rounded-full overflow-hidden">
         <motion.div
           className={cn('h-full rounded-full', color)}
@@ -93,7 +93,7 @@ function HealthBar({ label, score, delay = 0 }: { label: string; score: number; 
           transition={{ duration: 0.6, delay, ease: [0.16, 1, 0.3, 1] }}
         />
       </div>
-      <span className={cn('w-8 text-right text-[11px] font-bold tabular-nums', textColor)}>
+      <span className={cn('w-8 text-right text-xs font-bold tabular-nums', textColor)}>
         {score}
       </span>
     </div>
@@ -112,7 +112,7 @@ function DayOfWeekChart({ analysis }: { analysis: EventAnalysis }) {
         const intensity = d.count / max;
         return (
           <div key={d.day} className="text-center space-y-1">
-            <span className="text-[10px] font-medium text-muted-foreground">{d.shortDay}</span>
+            <span className="text-xs font-medium text-muted-foreground">{d.shortDay}</span>
             <motion.div
               className={cn(
                 'h-10 rounded-md border border-border/30 flex items-center justify-center',
@@ -129,13 +129,11 @@ function DayOfWeekChart({ analysis }: { analysis: EventAnalysis }) {
               transition={{ delay: i * 0.05 + 0.3 }}
             >
               {d.count > 0 && (
-                <span className="text-[10px] font-bold tabular-nums text-foreground">
-                  {d.count}
-                </span>
+                <span className="text-xs font-bold tabular-nums text-foreground">{d.count}</span>
               )}
             </motion.div>
             {d.count > 0 && (
-              <span className="text-[9px] tabular-nums text-muted-foreground">{d.pctOfTotal}%</span>
+              <span className="text-xs tabular-nums text-muted-foreground">{d.pctOfTotal}%</span>
             )}
           </div>
         );
@@ -164,7 +162,7 @@ function FunnelChart({ analysis }: { analysis: EventAnalysis }) {
     <div className="space-y-2">
       {stages.map((stage, i) => (
         <div key={stage.label} className="flex items-center gap-2.5">
-          <span className="w-16 text-[11px] text-muted-foreground shrink-0">{stage.label}</span>
+          <span className="w-16 text-xs text-muted-foreground shrink-0">{stage.label}</span>
           <div className="flex-1 h-5 bg-muted/30 rounded-sm overflow-hidden relative">
             <motion.div
               className={cn('absolute inset-y-0 left-0 rounded-sm', stage.color, 'opacity-30')}
@@ -172,11 +170,11 @@ function FunnelChart({ analysis }: { analysis: EventAnalysis }) {
               animate={{ width: `${(stage.value / max) * 100}%` }}
               transition={{ duration: 0.5, delay: i * 0.1 + 0.3 }}
             />
-            <span className="absolute inset-y-0 left-1.5 flex items-center text-[10px] font-semibold text-foreground tabular-nums">
+            <span className="absolute inset-y-0 left-1.5 flex items-center text-xs font-semibold text-foreground tabular-nums">
               {stage.value}
             </span>
           </div>
-          <span className="w-10 text-right text-[10px] tabular-nums text-muted-foreground">
+          <span className="w-10 text-right text-xs tabular-nums text-muted-foreground">
             {funnel.invitationsSent > 0
               ? `${Math.round((stage.value / funnel.invitationsSent) * 100)}%`
               : '—'}
@@ -198,7 +196,7 @@ function TicketTierChart({ analysis }: { analysis: EventAnalysis }) {
   return (
     <div className="space-y-1.5">
       {ticketAnalysis.tiers.map((tier) => (
-        <div key={tier.name} className="flex items-center gap-2.5 text-[12px]">
+        <div key={tier.name} className="flex items-center gap-2.5 text-xs">
           <span className="w-24 shrink-0 text-muted-foreground truncate">{tier.name}</span>
           <div className="flex-1 h-3.5 bg-muted/30 rounded-sm overflow-hidden">
             <motion.div
@@ -234,12 +232,12 @@ function BenchmarkRow({ benchmark }: { benchmark: EventAnalysis['benchmarks'][0]
   return (
     <div className="rounded-md bg-muted/20 px-3.5 py-2.5 space-y-1.5">
       <div className="flex items-center justify-between">
-        <span className="text-[12px] font-semibold text-foreground">{benchmark.metric}</span>
-        <span className={cn('text-[10px] font-bold uppercase tracking-wider', verdictColor)}>
+        <span className="text-xs font-semibold text-foreground">{benchmark.metric}</span>
+        <span className={cn('text-xs font-bold uppercase tracking-wider', verdictColor)}>
           {verdictLabel}
         </span>
       </div>
-      <div className="flex items-center gap-4 text-[11px]">
+      <div className="flex items-center gap-4 text-xs">
         <span className="text-foreground font-semibold tabular-nums">Yours: {benchmark.yours}</span>
         <span className="text-muted-foreground tabular-nums">Industry: {benchmark.industry}</span>
         {benchmark.delta !== 0 && (
@@ -249,7 +247,7 @@ function BenchmarkRow({ benchmark }: { benchmark: EventAnalysis['benchmarks'][0]
           </span>
         )}
       </div>
-      <p className="text-[11px] text-muted-foreground leading-relaxed">{benchmark.insight}</p>
+      <p className="text-xs text-muted-foreground leading-relaxed">{benchmark.insight}</p>
     </div>
   );
 }
@@ -433,14 +431,14 @@ export default function EventAIPage({ params }: { params: Promise<{ id: string }
             <div className={cn('rounded-lg px-4 py-3.5 space-y-2', sm.bg)}>
               <div className="flex items-center gap-2">
                 <span className={cn('h-2 w-2 rounded-full', sm.dot)} />
-                <span className={cn('text-[12px] font-bold uppercase tracking-wider', sm.color)}>
+                <span className={cn('text-xs font-bold uppercase tracking-wider', sm.color)}>
                   {sm.label}
                 </span>
-                <span className="ml-auto text-[11px] tabular-nums text-muted-foreground">
+                <span className="ml-auto text-xs tabular-nums text-muted-foreground">
                   Health: {healthScore.overall}/100
                 </span>
               </div>
-              <div className="text-[13px] leading-relaxed text-foreground/80">
+              <div className="text-sm leading-relaxed text-foreground/80">
                 <SummaryNarrative event={event} analysis={analysis} />
               </div>
             </div>
@@ -456,10 +454,10 @@ export default function EventAIPage({ params }: { params: Promise<{ id: string }
                 { label: 'Invitations', value: funnel.invitationsSent.toString() },
               ].map((v) => (
                 <div key={v.label} className="bg-card px-3.5 py-2.5">
-                  <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
+                  <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
                     {v.label}
                   </p>
-                  <p className="text-[17px] font-bold tabular-nums text-foreground leading-tight mt-0.5">
+                  <p className="text-lg font-bold tabular-nums text-foreground leading-tight mt-0.5">
                     {v.value}
                   </p>
                 </div>
@@ -468,7 +466,7 @@ export default function EventAIPage({ params }: { params: Promise<{ id: string }
 
             {event.capacity && event.capacity > 0 && (
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-[12px]">
+                <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold tabular-nums text-foreground">
                     {registration.fillRate.toFixed(1)}% filled
                   </span>
@@ -494,7 +492,7 @@ export default function EventAIPage({ params }: { params: Promise<{ id: string }
                   />
                 </div>
                 {timeline.timePct > 0 && (
-                  <div className="flex items-center gap-3 text-[11px] text-muted-foreground pt-1">
+                  <div className="flex items-center gap-3 text-xs text-muted-foreground pt-1">
                     <span className="flex items-center gap-1.5">
                       <span className="h-1.5 w-6 rounded-full bg-muted-foreground/30" />
                       Time: <N>{timeline.timePct.toFixed(0)}%</N>
@@ -538,7 +536,7 @@ export default function EventAIPage({ params }: { params: Promise<{ id: string }
               badge={
                 <span
                   className={cn(
-                    'ml-auto text-[12px] font-bold tabular-nums',
+                    'ml-auto text-xs font-bold tabular-nums',
                     healthScore.overall >= 70
                       ? 'text-emerald-600 dark:text-emerald-400'
                       : healthScore.overall >= 45
@@ -550,7 +548,7 @@ export default function EventAIPage({ params }: { params: Promise<{ id: string }
                 </span>
               }
             />
-            <div className="text-[13px] text-muted-foreground leading-relaxed pl-0.5">
+            <div className="text-sm text-muted-foreground leading-relaxed pl-0.5">
               <HealthScoreNarrative analysis={analysis} />
             </div>
             <div className="space-y-2 pt-1">
@@ -571,7 +569,7 @@ export default function EventAIPage({ params }: { params: Promise<{ id: string }
                   icon={TrendingUp}
                   label="Registration Activity"
                   badge={
-                    <span className="ml-auto text-[11px] tabular-nums text-muted-foreground">
+                    <span className="ml-auto text-xs tabular-nums text-muted-foreground">
                       Last {sparklineData.length} days
                     </span>
                   }
@@ -591,7 +589,7 @@ export default function EventAIPage({ params }: { params: Promise<{ id: string }
                   icon={Calendar}
                   label="Registration Patterns"
                   badge={
-                    <span className="ml-auto text-[11px] text-muted-foreground">
+                    <span className="ml-auto text-xs text-muted-foreground">
                       Peak: {registrationPatterns.peakDay}s · Streak:{' '}
                       {registrationPatterns.streakDays}d
                     </span>
@@ -613,10 +611,10 @@ export default function EventAIPage({ params }: { params: Promise<{ id: string }
                     { label: 'Weekly Rate', value: `${registration.weeklyVelocity.toFixed(1)}/wk` },
                   ].map((v) => (
                     <div key={v.label} className="bg-muted/20 px-3 py-2">
-                      <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
+                      <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
                         {v.label}
                       </p>
-                      <p className="text-[14px] font-bold tabular-nums text-foreground leading-tight mt-0.5">
+                      <p className="text-sm font-bold tabular-nums text-foreground leading-tight mt-0.5">
                         {v.value}
                       </p>
                     </div>
@@ -635,7 +633,7 @@ export default function EventAIPage({ params }: { params: Promise<{ id: string }
                   icon={Mail}
                   label="Invitation Funnel"
                   badge={
-                    <span className="ml-auto text-[11px] tabular-nums text-muted-foreground">
+                    <span className="ml-auto text-xs tabular-nums text-muted-foreground">
                       {funnel.invitationsSent} sent · {funnel.acceptRate}% accepted
                     </span>
                   }
@@ -650,10 +648,10 @@ export default function EventAIPage({ params }: { params: Promise<{ id: string }
                     { label: 'Pending', value: funnel.pending.toString() },
                   ].map((v) => (
                     <div key={v.label} className="bg-muted/20 px-3 py-2">
-                      <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
+                      <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
                         {v.label}
                       </p>
-                      <p className="text-[14px] font-bold tabular-nums text-foreground leading-tight mt-0.5">
+                      <p className="text-sm font-bold tabular-nums text-foreground leading-tight mt-0.5">
                         {v.value}
                       </p>
                     </div>
@@ -672,7 +670,7 @@ export default function EventAIPage({ params }: { params: Promise<{ id: string }
                   icon={Ticket}
                   label="Ticket Intelligence"
                   badge={
-                    <span className="ml-auto text-[11px] text-muted-foreground">
+                    <span className="ml-auto text-xs text-muted-foreground">
                       Avg: {formatCurrency(ticketAnalysis.avgPrice)} · Sweet spot:{' '}
                       {formatCurrency(ticketAnalysis.sweetSpot)}
                     </span>
@@ -688,10 +686,10 @@ export default function EventAIPage({ params }: { params: Promise<{ id: string }
                     { label: 'Top Seller', value: ticketAnalysis.bestSeller ?? '—' },
                   ].map((v) => (
                     <div key={v.label} className="bg-muted/20 px-3 py-2">
-                      <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
+                      <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
                         {v.label}
                       </p>
-                      <p className="text-[14px] font-bold tabular-nums text-foreground leading-tight mt-0.5">
+                      <p className="text-sm font-bold tabular-nums text-foreground leading-tight mt-0.5">
                         {v.value}
                       </p>
                     </div>
@@ -710,7 +708,7 @@ export default function EventAIPage({ params }: { params: Promise<{ id: string }
                   icon={UserCheck}
                   label="Attendee Intelligence"
                   badge={
-                    <span className="ml-auto text-[11px] tabular-nums text-muted-foreground">
+                    <span className="ml-auto text-xs tabular-nums text-muted-foreground">
                       {attendees.total} {pick(seed, V.attendees)} · {attendees.uniqueContacts} known
                       contacts
                     </span>
@@ -724,10 +722,10 @@ export default function EventAIPage({ params }: { params: Promise<{ id: string }
                     { label: 'Cancelled', value: attendees.cancelled.toString() },
                   ].map((v) => (
                     <div key={v.label} className="bg-muted/20 px-3 py-2">
-                      <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
+                      <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
                         {v.label}
                       </p>
-                      <p className="text-[14px] font-bold tabular-nums text-foreground leading-tight mt-0.5">
+                      <p className="text-sm font-bold tabular-nums text-foreground leading-tight mt-0.5">
                         {v.value}
                       </p>
                     </div>
@@ -735,7 +733,7 @@ export default function EventAIPage({ params }: { params: Promise<{ id: string }
                 </div>
                 {event.status === 'completed' && (
                   <div className="rounded-lg bg-muted/30 px-4 py-3 space-y-2">
-                    <div className="flex items-center justify-between text-[11px]">
+                    <div className="flex items-center justify-between text-xs">
                       <span className="text-muted-foreground">Check-in rate</span>
                       <span
                         className={cn(
@@ -769,7 +767,7 @@ export default function EventAIPage({ params }: { params: Promise<{ id: string }
                 )}
                 {attendees.returningDonors > 0 && attendees.total > 0 && (
                   <div className="rounded-md bg-emerald-500/[0.04] border border-emerald-500/10 px-3.5 py-2.5">
-                    <p className="text-[12px] leading-relaxed text-foreground/80">
+                    <p className="text-xs leading-relaxed text-foreground/80">
                       <N>{attendees.returningDonors}</N> attendees are known contacts in your CRM —{' '}
                       {Math.round((attendees.returningDonors / attendees.total) * 100)}% of
                       registrants. This is a stewardship opportunity.
@@ -789,7 +787,7 @@ export default function EventAIPage({ params }: { params: Promise<{ id: string }
                   icon={Target}
                   label="Revenue Intelligence"
                   badge={
-                    <span className="ml-auto text-[11px] tabular-nums text-muted-foreground">
+                    <span className="ml-auto text-xs tabular-nums text-muted-foreground">
                       {formatCurrency(revenue.totalRevenue)} earned
                     </span>
                   }
@@ -802,10 +800,10 @@ export default function EventAIPage({ params }: { params: Promise<{ id: string }
                     { label: 'Per Day', value: formatCurrency(revenue.revenuePerDay) },
                   ].map((v) => (
                     <div key={v.label} className="bg-muted/20 px-3 py-2">
-                      <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
+                      <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
                         {v.label}
                       </p>
-                      <p className="text-[14px] font-bold tabular-nums text-foreground leading-tight mt-0.5">
+                      <p className="text-sm font-bold tabular-nums text-foreground leading-tight mt-0.5">
                         {v.value}
                       </p>
                     </div>
@@ -822,12 +820,12 @@ export default function EventAIPage({ params }: { params: Promise<{ id: string }
               icon={Zap}
               label="Momentum"
               badge={
-                <span className={cn('ml-auto text-[12px] font-bold tabular-nums', sm.color)}>
+                <span className={cn('ml-auto text-xs font-bold tabular-nums', sm.color)}>
                   {momentum.score}/100
                 </span>
               }
             />
-            <p className="text-[13px] text-muted-foreground leading-relaxed pl-0.5">
+            <p className="text-sm text-muted-foreground leading-relaxed pl-0.5">
               Overall momentum is{' '}
               <span className={cn('font-medium', sm.color)}>{momentum.label.toLowerCase()}</span>.
               {momentum.trend === 'rising' &&
@@ -840,7 +838,7 @@ export default function EventAIPage({ params }: { params: Promise<{ id: string }
             {momentum.factors.length > 0 && (
               <div className="space-y-1.5">
                 {momentum.factors.map((f, i) => (
-                  <div key={i} className="flex items-center gap-2.5 text-[12px]">
+                  <div key={i} className="flex items-center gap-2.5 text-xs">
                     <span
                       className={cn(
                         'h-1.5 w-1.5 rounded-full shrink-0',
@@ -870,7 +868,7 @@ export default function EventAIPage({ params }: { params: Promise<{ id: string }
                   icon={ShieldAlert}
                   label="Risk Signals"
                   badge={
-                    <span className="ml-auto text-[11px] tabular-nums text-muted-foreground">
+                    <span className="ml-auto text-xs tabular-nums text-muted-foreground">
                       {risks.length} identified
                     </span>
                   }
@@ -885,10 +883,10 @@ export default function EventAIPage({ params }: { params: Promise<{ id: string }
                       )}
                     >
                       <div className="flex items-center gap-2 mb-0.5">
-                        <span className="text-[12px] font-semibold text-foreground">{r.title}</span>
+                        <span className="text-xs font-semibold text-foreground">{r.title}</span>
                         <span
                           className={cn(
-                            'text-[10px] font-medium uppercase tracking-wider',
+                            'text-xs font-medium uppercase tracking-wider',
                             r.severity === 'high'
                               ? 'text-red-600 dark:text-red-400'
                               : r.severity === 'medium'
@@ -899,9 +897,7 @@ export default function EventAIPage({ params }: { params: Promise<{ id: string }
                           {r.severity}
                         </span>
                       </div>
-                      <p className="text-[12px] text-muted-foreground leading-relaxed">
-                        {r.detail}
-                      </p>
+                      <p className="text-xs text-muted-foreground leading-relaxed">{r.detail}</p>
                     </div>
                   ))}
                 </div>
@@ -918,7 +914,7 @@ export default function EventAIPage({ params }: { params: Promise<{ id: string }
                   icon={Lightbulb}
                   label="Opportunities"
                   badge={
-                    <span className="ml-auto text-[11px] tabular-nums text-muted-foreground">
+                    <span className="ml-auto text-xs tabular-nums text-muted-foreground">
                       {opportunities.length} identified
                     </span>
                   }
@@ -933,10 +929,10 @@ export default function EventAIPage({ params }: { params: Promise<{ id: string }
                       )}
                     >
                       <div className="flex items-center gap-2 mb-0.5">
-                        <span className="text-[12px] font-semibold text-foreground">{o.title}</span>
+                        <span className="text-xs font-semibold text-foreground">{o.title}</span>
                         <span
                           className={cn(
-                            'text-[10px] font-medium uppercase tracking-wider',
+                            'text-xs font-medium uppercase tracking-wider',
                             o.impact === 'high'
                               ? 'text-emerald-600 dark:text-emerald-400'
                               : o.impact === 'medium'
@@ -947,15 +943,13 @@ export default function EventAIPage({ params }: { params: Promise<{ id: string }
                           {o.impact}
                         </span>
                       </div>
-                      <p className="text-[12px] text-muted-foreground leading-relaxed">
-                        {o.detail}
-                      </p>
+                      <p className="text-xs text-muted-foreground leading-relaxed">{o.detail}</p>
                       {o.actionLabel && (
                         <button
                           onClick={() =>
                             sendAndOpen(`${o.actionLabel} for event "${event.name}". ${o.detail}`)
                           }
-                          className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:text-primary/80 transition-colors print-hide"
+                          className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-primary hover:text-primary/80 transition-colors print-hide"
                         >
                           {o.actionLabel}
                           <ChevronRight className="h-3 w-3" />
@@ -977,12 +971,12 @@ export default function EventAIPage({ params }: { params: Promise<{ id: string }
                   icon={Scale}
                   label="Industry Benchmarks"
                   badge={
-                    <span className="ml-auto text-[11px] text-muted-foreground">
+                    <span className="ml-auto text-xs text-muted-foreground">
                       vs nonprofit event averages
                     </span>
                   }
                 />
-                <p className="text-[12px] text-muted-foreground leading-relaxed pl-0.5">
+                <p className="text-xs text-muted-foreground leading-relaxed pl-0.5">
                   Comparing this event against industry benchmarks from M+R, Blackbaud, and AFP data
                   for nonprofit events.
                 </p>
@@ -1008,12 +1002,10 @@ export default function EventAIPage({ params }: { params: Promise<{ id: string }
                     {scenarios.map((sc, i) => (
                       <div key={i} className="rounded-lg border border-border/40 px-4 py-3">
                         <div className="flex items-center justify-between mb-1">
-                          <span className="text-[12px] font-semibold text-foreground">
-                            {sc.label}
-                          </span>
+                          <span className="text-xs font-semibold text-foreground">{sc.label}</span>
                           <span
                             className={cn(
-                              'text-[10px] font-medium uppercase tracking-wider px-1.5 py-0.5 rounded',
+                              'text-xs font-medium uppercase tracking-wider px-1.5 py-0.5 rounded',
                               sc.tag === 'likely'
                                 ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400'
                                 : sc.tag === 'possible'
@@ -1024,10 +1016,10 @@ export default function EventAIPage({ params }: { params: Promise<{ id: string }
                             {sc.tag}
                           </span>
                         </div>
-                        <p className="text-[12px] text-muted-foreground leading-relaxed">
+                        <p className="text-xs text-muted-foreground leading-relaxed">
                           {sc.description}
                         </p>
-                        <div className="flex items-center gap-3 mt-2 text-[12px]">
+                        <div className="flex items-center gap-3 mt-2 text-xs">
                           <span className="font-semibold tabular-nums text-foreground">
                             {sc.projectedAttendance} attendees
                           </span>

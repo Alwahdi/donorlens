@@ -188,15 +188,16 @@ describe('POST /api/pledges/:id/payments', () => {
   it('records a payment against a pledge', async () => {
     const contact = await seedContact(orgId);
     const pledge = await seedPledge(orgId, contact.id, { totalAmount: 1000, paidAmount: 0 });
+    const installment = await seedPledgeInstallment(pledge.id, orgId, { amount: 250 });
 
     const res = await app.inject({
       method: 'POST',
       url: `/api/pledges/${pledge.id}/payments`,
       headers: { ...authHeaders(), 'Idempotency-Key': `idem-${Date.now()}` },
       payload: {
+        installmentId: installment.id,
         amount: 250,
         date: new Date().toISOString().split('T')[0],
-        paymentMethod: 'check',
       },
     });
 

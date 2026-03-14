@@ -30,9 +30,7 @@ export function WidgetCatalog() {
   const [open, setOpen] = useState(false);
 
   const filtered =
-    filter === 'all'
-      ? WIDGET_CATALOG
-      : WIDGET_CATALOG.filter((w) => w.category === filter);
+    filter === 'all' ? WIDGET_CATALOG : WIDGET_CATALOG.filter((w) => w.category === filter);
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -88,13 +86,13 @@ export function WidgetCatalog() {
                   <div className="flex items-center gap-2">
                     <p className="text-sm font-medium">{entry.label}</p>
                     {alreadyAdded && (
-                      <span className="text-[10px] bg-muted rounded px-1.5 py-0.5 text-muted-foreground">
+                      <span className="text-xs bg-muted rounded px-1.5 py-0.5 text-muted-foreground">
                         Added
                       </span>
                     )}
                   </div>
                   <p className="text-xs text-muted-foreground mt-0.5">{entry.description}</p>
-                  <p className="text-[10px] text-muted-foreground/60 mt-1">
+                  <p className="text-xs text-muted-foreground/60 mt-1">
                     {entry.defaultW}x{entry.defaultH} grid cells
                   </p>
                 </div>

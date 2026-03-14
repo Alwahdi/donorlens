@@ -19,7 +19,7 @@ const VALID_TRANSITIONS: Record<string, string[]> = {
   draft: ['active'],
   active: ['paused', 'completed'],
   paused: ['active', 'completed'],
-  completed: ['draft'],
+  completed: [],
 };
 
 export class CampaignService {

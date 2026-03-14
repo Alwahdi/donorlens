@@ -30,6 +30,32 @@ export interface PermissionCheck {
 /**
  * Require specific permission(s)
  */
+/**
+ * Map Permission enum values to API key scope strings.
+ * API key scopes use 'resource:action' format (e.g. 'contacts:read').
+ */
+const PERMISSION_TO_SCOPE: Partial<Record<Permission, string>> = {
+  [Permission.CONTACT_READ]: 'contacts:read',
+  [Permission.CONTACT_CREATE]: 'contacts:write',
+  [Permission.CONTACT_UPDATE]: 'contacts:write',
+  [Permission.CONTACT_DELETE]: 'contacts:write',
+  [Permission.DONATION_READ]: 'donations:read',
+  [Permission.DONATION_CREATE]: 'donations:write',
+  [Permission.DONATION_UPDATE]: 'donations:write',
+  [Permission.DONATION_DELETE]: 'donations:write',
+  [Permission.CAMPAIGN_READ]: 'campaigns:read',
+  [Permission.CAMPAIGN_CREATE]: 'campaigns:write',
+  [Permission.CAMPAIGN_UPDATE]: 'campaigns:write',
+  [Permission.CAMPAIGN_DELETE]: 'campaigns:write',
+  [Permission.EVENT_READ]: 'events:read',
+  [Permission.EVENT_CREATE]: 'events:write',
+  [Permission.EVENT_UPDATE]: 'events:write',
+  [Permission.EVENT_DELETE]: 'events:write',
+  [Permission.EVENT_MANAGE_ATTENDEES]: 'events:write',
+  [Permission.ANALYTICS_READ]: 'reports:read',
+  [Permission.ANALYTICS_EXPORT]: 'reports:read',
+};
+
 export function requirePermission(
   permission: Permission | Permission[],
   mode: 'any' | 'all' = 'any'
@@ -42,6 +68,29 @@ export function requirePermission(
     }
 
     const permissions = Array.isArray(permission) ? permission : [permission];
+
+    // API key scope enforcement
+    if (user.role === 'api_key') {
+      const scopes: string[] = (user as any).metadata?.scopes ?? [];
+      const scopeCheck =
+        mode === 'all'
+          ? permissions.every((p) => {
+              const required = PERMISSION_TO_SCOPE[p];
+              return !required || scopes.includes(required);
+            })
+          : permissions.some((p) => {
+              const required = PERMISSION_TO_SCOPE[p];
+              return !required || scopes.includes(required);
+            });
+
+      if (!scopeCheck) {
+        throw new ForbiddenError(
+          `API key missing required scope(s) for: ${permissions.join(', ')}`
+        );
+      }
+      return;
+    }
+
     const userRole = user.role as Role;
 
     const hasAccess =

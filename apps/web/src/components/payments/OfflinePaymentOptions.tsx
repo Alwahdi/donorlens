@@ -95,7 +95,7 @@ export function OfflinePaymentOptions({ orgSlug, slug, className }: Props) {
                     transition={{ duration: 0.2 }}
                     className="overflow-hidden"
                   >
-                    <div className="border-t px-4 py-3 space-y-3 bg-muted/20">
+                    <div className="border-t border-border/40 px-4 py-3 space-y-3 bg-muted/20">
                       <MethodInstructions method={method} />
                       <Button
                         size="sm"

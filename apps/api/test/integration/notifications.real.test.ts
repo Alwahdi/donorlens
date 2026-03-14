@@ -115,6 +115,7 @@ describe('PATCH /api/notifications/:id/read', () => {
       method: 'PATCH',
       url: `/api/notifications/${notif.id}/read`,
       headers: authHeaders(),
+      payload: {},
     });
 
     expect(res.statusCode).toBe(200);
@@ -133,6 +134,7 @@ describe('PATCH /api/notifications/read-all', () => {
       method: 'PATCH',
       url: '/api/notifications/read-all',
       headers: authHeaders(),
+      payload: {},
     });
 
     expect(res.statusCode).toBe(200);

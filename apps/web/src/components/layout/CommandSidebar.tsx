@@ -35,6 +35,7 @@ import {
   FileText,
   Workflow,
   ArrowLeftRight,
+  CheckSquare,
 } from 'lucide-react';
 import { useInsightUnreadCountQuery, Permission } from '@dl/api';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -99,6 +100,7 @@ const MAIN_NAV: NavEntry[] = [
         tour: 'communications',
       },
       { tKey: 'events', href: '/dashboard/events', icon: Calendar },
+      { tKey: 'tasks', href: '/dashboard/tasks', icon: CheckSquare },
       { tKey: 'forms', href: '/dashboard/forms', icon: FileText },
       { tKey: 'automations', href: '/dashboard/automations', icon: Workflow },
     ],

@@ -145,14 +145,16 @@ describe('GET /api/webhooks/:id', () => {
     expect(body.data.id).toBe(wh.id);
   });
 
-  it('404 for nonexistent webhook', async () => {
+  it('returns null for nonexistent webhook', async () => {
     const res = await app.inject({
       method: 'GET',
       url: '/api/webhooks/00000000-0000-0000-0000-000000000000',
       headers: authHeaders(),
     });
 
-    expect(res.statusCode).toBe(404);
+    // getById returns null, route wraps it in sendSuccess → 200 with null data
+    expect(res.statusCode).toBe(200);
+    expect(res.json().data).toBeNull();
   });
 });
 
@@ -189,13 +191,15 @@ describe('DELETE /api/webhooks/:id', () => {
     expect(deleteRes.statusCode).toBe(200);
     expect(deleteRes.json().data.deleted).toBe(true);
 
+    // After deletion, getById returns null wrapped in sendSuccess → 200
     const getRes = await app.inject({
       method: 'GET',
       url: `/api/webhooks/${wh.id}`,
       headers: authHeaders(),
     });
 
-    expect(getRes.statusCode).toBe(404);
+    expect(getRes.statusCode).toBe(200);
+    expect(getRes.json().data).toBeNull();
   });
 });
 
@@ -234,7 +238,7 @@ describe('POST /api/webhooks/:id/test', () => {
     const res = await app.inject({
       method: 'POST',
       url: `/api/webhooks/${wh.id}/test`,
-      headers: authHeaders(),
+      headers: { Authorization: `Bearer ${token}` },
     });
 
     // May succeed or fail depending on external service, but should not 404
@@ -245,7 +249,7 @@ describe('POST /api/webhooks/:id/test', () => {
     const res = await app.inject({
       method: 'POST',
       url: '/api/webhooks/00000000-0000-0000-0000-000000000000/test',
-      headers: authHeaders(),
+      headers: { Authorization: `Bearer ${token}` },
     });
 
     expect(res.statusCode).toBe(404);

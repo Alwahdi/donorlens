@@ -102,10 +102,8 @@ describe('POST /api/forms', () => {
       headers: { ...authHeaders(), 'Idempotency-Key': `idem-${Date.now()}` },
       payload: {
         name: 'New Donation Form',
-        slug: 'new-donation-form',
         type: 'donation',
-        status: 'draft',
-        fields: [{ name: 'amount', type: 'number', required: true }],
+        fields: [{ id: 'amount', type: 'number', label: 'Amount', required: true }],
         settings: { thankYouMessage: 'Thank you!' },
       },
     });
@@ -195,7 +193,7 @@ describe('POST /api/forms/:id/clone', () => {
     const res = await app.inject({
       method: 'POST',
       url: `/api/forms/${form.id}/clone`,
-      headers: { ...authHeaders(), 'Idempotency-Key': `idem-${Date.now()}` },
+      headers: { Authorization: `Bearer ${token}`, 'Idempotency-Key': `idem-${Date.now()}` },
     });
 
     expect(res.statusCode).toBe(201);

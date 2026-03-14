@@ -181,7 +181,7 @@ function StepIndicator({ current }: { current: number }) {
                   active &&
                     'border-primary bg-primary text-primary-foreground shadow-lg shadow-primary/20',
                   done && 'border-primary bg-primary text-primary-foreground',
-                  !active && !done && 'border-slate-200 dark:border-slate-700 text-slate-400'
+                  !active && !done && 'border-border text-muted-foreground'
                 )}
               >
                 {done ? <CheckCircle2 className="h-5 w-5" /> : <Icon className="h-4 w-4" />}
@@ -193,8 +193,8 @@ function StepIndicator({ current }: { current: number }) {
                     active
                       ? 'text-primary'
                       : done
-                        ? 'text-slate-600 dark:text-slate-400'
-                        : 'text-slate-400'
+                        ? 'text-muted-foreground'
+                        : 'text-muted-foreground'
                   )}
                 >
                   {step.label}
@@ -205,7 +205,7 @@ function StepIndicator({ current }: { current: number }) {
               <div
                 className={cn(
                   'flex-1 h-0.5 mx-2 transition-all duration-500',
-                  done ? 'bg-primary' : 'bg-slate-200 dark:bg-slate-700'
+                  done ? 'bg-primary' : 'bg-border'
                 )}
               />
             )}
@@ -229,7 +229,7 @@ function StepBasics({ form, onNext }: { form: any; onNext: () => void }) {
     <div className="space-y-6">
       <div className="space-y-1">
         <h2 className="text-2xl font-bold tracking-tight">Event basics</h2>
-        <p className="text-slate-500 dark:text-slate-400">Name your event and choose its type.</p>
+        <p className="text-muted-foreground">Name your event and choose its type.</p>
       </div>
 
       <FormField
@@ -270,12 +270,8 @@ function StepBasics({ form, onNext }: { form: any; onNext: () => void }) {
                       selected ? t.selectedClass : t.baseClass
                     )}
                   >
-                    <p className="text-sm font-semibold text-slate-800 dark:text-slate-200 leading-tight">
-                      {t.label}
-                    </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      {t.description}
-                    </p>
+                    <p className="text-sm font-semibold text-foreground leading-tight">{t.label}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{t.description}</p>
                   </button>
                 );
               })}
@@ -369,9 +365,7 @@ function StepDateVenue({
     <div className="space-y-6">
       <div className="space-y-1">
         <h2 className="text-2xl font-bold tracking-tight">Date & venue</h2>
-        <p className="text-slate-500 dark:text-slate-400">
-          When and where is your event happening?
-        </p>
+        <p className="text-muted-foreground">When and where is your event happening?</p>
       </div>
 
       <div className="grid grid-cols-2 gap-4">
@@ -484,12 +478,10 @@ function StepDateVenue({
                     )}
                   >
                     <div className="flex items-center gap-2 mb-1">
-                      <Icon className="h-4 w-4 text-slate-500" />
-                      <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
-                        {opt.label}
-                      </p>
+                      <Icon className="h-4 w-4 text-muted-foreground" />
+                      <p className="text-sm font-semibold text-foreground">{opt.label}</p>
                     </div>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">{opt.description}</p>
+                    <p className="text-xs text-muted-foreground">{opt.description}</p>
                   </button>
                 );
               })}
@@ -599,26 +591,19 @@ function StepTickets({
     <div className="space-y-6">
       <div className="space-y-1">
         <h2 className="text-2xl font-bold tracking-tight">Ticket tiers</h2>
-        <p className="text-slate-500 dark:text-slate-400">
-          Define ticket types and pricing for your event.
-        </p>
+        <p className="text-muted-foreground">Define ticket types and pricing for your event.</p>
       </div>
 
       <div className="space-y-3">
         {fields.map((field, index) => (
-          <div
-            key={field.id}
-            className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3"
-          >
+          <div key={field.id} className="rounded-xl border border-border bg-card p-4 space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
-                Tier {index + 1}
-              </span>
+              <span className="text-sm font-medium text-foreground">Tier {index + 1}</span>
               {fields.length > 1 && (
                 <button
                   type="button"
                   onClick={() => remove(index)}
-                  className="text-slate-400 hover:text-red-500 transition-colors"
+                  className="text-muted-foreground hover:text-destructive transition-colors"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -685,7 +670,7 @@ function StepTickets({
       <button
         type="button"
         onClick={() => append({ name: '', price: 0, capacity: '' as any })}
-        className="w-full rounded-xl border-2 border-dashed border-slate-200 dark:border-slate-700 p-3 text-sm text-slate-400 hover:border-primary hover:text-primary transition-all duration-200 flex items-center justify-center gap-2"
+        className="w-full rounded-xl border-2 border-dashed border-border p-3 text-sm text-muted-foreground hover:border-primary hover:text-primary transition-all duration-200 flex items-center justify-center gap-2"
       >
         <Plus className="h-4 w-4" /> Add tier
       </button>
@@ -717,11 +702,9 @@ function StepReview({
   const typeCfg = EVENT_TYPES.find((t) => t.value === v.type);
 
   const Row = ({ label, value }: { label: string; value: string }) => (
-    <div className="flex items-start justify-between py-2.5 border-b border-slate-100 dark:border-slate-800 last:border-0">
-      <span className="text-xs text-slate-500 dark:text-slate-400 shrink-0 mr-4">{label}</span>
-      <span className="text-sm font-medium text-slate-800 dark:text-slate-200 text-right">
-        {value || '—'}
-      </span>
+    <div className="flex items-start justify-between py-2.5 border-b border-border/60 last:border-0">
+      <span className="text-xs text-muted-foreground shrink-0 mr-4">{label}</span>
+      <span className="text-sm font-medium text-foreground text-right">{value || '—'}</span>
     </div>
   );
 
@@ -729,12 +712,10 @@ function StepReview({
     <div className="space-y-6">
       <div className="space-y-1">
         <h2 className="text-2xl font-bold tracking-tight">Review & create</h2>
-        <p className="text-slate-500 dark:text-slate-400">
-          Confirm your event details before creating.
-        </p>
+        <p className="text-muted-foreground">Confirm your event details before creating.</p>
       </div>
 
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+      <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
         {/* Hero */}
         <div
           className="h-24 bg-gradient-to-r from-primary/20 via-primary/10 to-transparent relative overflow-hidden"
@@ -779,17 +760,17 @@ function StepReview({
 
         {/* Tickets */}
         {v.tickets.length > 0 && (
-          <div className="border-t border-slate-100 dark:border-slate-800 p-5">
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">
+          <div className="border-t border-border/60 p-5">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
               Tickets
             </p>
             <div className="space-y-2">
               {v.tickets.map((t, i) => (
                 <div key={i} className="flex items-center justify-between text-sm">
-                  <span className="text-slate-700 dark:text-slate-300 font-medium">{t.name}</span>
+                  <span className="text-foreground font-medium">{t.name}</span>
                   <div className="flex items-center gap-3 text-slate-500 text-xs">
                     {t.capacity ? <span>{t.capacity} cap</span> : null}
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    <span className="font-semibold text-foreground">
                       {t.price === 0 ? 'Free' : `$${Number(t.price).toFixed(2)}`}
                     </span>
                   </div>
@@ -854,61 +835,67 @@ export function CreateEventWizard() {
   const { isSubmitting } = form.formState;
 
   const handleSubmit = form.handleSubmit(async (values) => {
-    const startDatetime = `${values.startDate}T${values.startTime}:00`;
-    const endDatetime =
-      values.endDate && values.endTime
-        ? `${values.endDate}T${values.endTime}:00`
-        : values.endDate
-          ? `${values.endDate}T23:59:00`
-          : undefined;
+    try {
+      const startDatetime = `${values.startDate}T${values.startTime}:00`;
+      const endDatetime =
+        values.endDate && values.endTime
+          ? `${values.endDate}T${values.endTime}:00`
+          : values.endDate
+            ? `${values.endDate}T23:59:00`
+            : undefined;
 
-    const event = await create.mutateAsync({
-      name: values.name,
-      description: values.description || undefined,
-      type: values.type,
-      status: 'draft',
-      is_virtual: values.isVirtual,
-      venue_name: values.isVirtual ? undefined : values.venueName || undefined,
-      venue_address: values.isVirtual ? undefined : values.venueAddress || undefined,
-      virtual_url: values.isVirtual ? values.virtualUrl || undefined : undefined,
-      start_date: startDatetime,
-      end_date: endDatetime,
-      capacity: values.capacity ? Number(values.capacity) : undefined,
-      cover_image_url: values.coverImageUrl || undefined,
-      registration_required: values.registrationRequired,
-      registration_deadline: values.registrationDeadline || undefined,
-      campaign_id: values.campaignId || undefined,
-    });
+      const event = await create.mutateAsync({
+        name: values.name,
+        description: values.description || undefined,
+        type: values.type,
+        status: 'draft',
+        is_virtual: values.isVirtual,
+        venue_name: values.isVirtual ? undefined : values.venueName || undefined,
+        venue_address: values.isVirtual ? undefined : values.venueAddress || undefined,
+        virtual_url: values.isVirtual ? values.virtualUrl || undefined : undefined,
+        start_date: startDatetime,
+        end_date: endDatetime,
+        capacity: values.capacity ? Number(values.capacity) : undefined,
+        cover_image_url: values.coverImageUrl || undefined,
+        registration_required: values.registrationRequired,
+        registration_deadline: values.registrationDeadline || undefined,
+        campaign_id: values.campaignId || undefined,
+      });
 
-    // Create ticket tiers
-    await Promise.all(
-      values.tickets.map((t) =>
-        createTicket.mutateAsync({
-          eventId: event.id,
-          data: {
-            name: t.name,
-            price: Number(t.price) || 0,
-            capacity: t.capacity ? Number(t.capacity) : undefined,
-          },
-        })
-      )
-    );
+      // Create ticket tiers
+      await Promise.all(
+        values.tickets.map((t) =>
+          createTicket.mutateAsync({
+            eventId: event.id,
+            data: {
+              name: t.name,
+              price: Number(t.price) || 0,
+              capacity: t.capacity ? Number(t.capacity) : undefined,
+            },
+          })
+        )
+      );
 
-    recordFieldValues({
-      'event:venueName': values.venueName,
-    });
+      recordFieldValues({
+        'event:venueName': values.venueName,
+      });
 
-    toast.success(`Event "${values.name}" created`, {
-      description: 'Add it to a campaign or publish when ready.',
-    });
-    router.push('/dashboard/events');
+      toast.success(`Event "${values.name}" created`, {
+        description: 'Add it to a campaign or publish when ready.',
+      });
+      router.push('/dashboard/events');
+    } catch (err) {
+      toast.error('Failed to create event', {
+        description: err instanceof Error ? err.message : 'Please try again.',
+      });
+    }
   });
 
   return (
     <div className="space-y-8">
       <StepIndicator current={step} />
 
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm p-8">
+      <div className="rounded-2xl border border-border bg-card shadow-sm p-8">
         <form onSubmit={handleSubmit}>
           <Form {...form}>
             <AnimatePresence mode="wait">
@@ -940,13 +927,13 @@ export function CreateEventWizard() {
       </div>
 
       <div className="flex items-center justify-between">
-        <p className="text-xs text-slate-400 dark:text-slate-600">
+        <p className="text-xs text-muted-foreground">
           Step {step} of {STEPS.length}
         </p>
         <button
           type="button"
           onClick={() => router.push('/dashboard/events')}
-          className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 flex items-center gap-1.5 transition-colors"
+          className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1.5 transition-colors"
         >
           <X className="h-3 w-3" /> Cancel
         </button>

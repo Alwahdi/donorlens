@@ -103,10 +103,10 @@ async function dispatchWebhookEvent(event: Stripe.Event) {
           donationId = await handlePublicDonationCreation(intent).catch(
             async (err): Promise<undefined> => {
               logger.error({ err, intentId: intent.id }, 'Failed to create public donation record');
-              // Flag payment record so it can be resolved manually
               await paymentRepository
-                .updateStatus(intent.id, 'succeeded', {
+                .updateStatus(intent.id, 'requires_action', {
                   failureMessage: `Donation record creation failed: ${err instanceof Error ? err.message : 'unknown error'}`,
+                  requiresManualResolution: true,
                 })
                 .catch((e) =>
                   logger.warn(
@@ -416,6 +416,12 @@ async function dispatchWebhookEvent(event: Stripe.Event) {
           .returningAll()
           .executeTakeFirstOrThrow();
 
+        // Resolve stripeAccountId from the original payment or org lookup
+        const recurringStripeAccountId =
+          originalPaymentRecord?.stripeAccountId ??
+          (await stripeAccountRepository.findByOrg(organizationId))?.stripeAccountId ??
+          undefined;
+
         await paymentRepository.create({
           organizationId,
           referenceType: 'donation',
@@ -424,11 +430,15 @@ async function dispatchWebhookEvent(event: Stripe.Event) {
             typeof invoiceAny.payment_intent === 'string'
               ? invoiceAny.payment_intent
               : (invoiceAny.payment_intent?.id ?? undefined),
-          amountCents: invoice.amount_paid ?? 0,
+          stripeAccountId: recurringStripeAccountId,
+          amountCents: donationAmountCents,
           currency: invoice.currency ?? 'usd',
-          platformFeeCents: Math.round((invoice.amount_paid ?? 0) * PLATFORM_FEE_PERCENT),
+          platformFeeCents: Math.round(donationAmountCents * PLATFORM_FEE_PERCENT),
           status: 'succeeded',
-          metadata: { stripeInvoiceId: invoice.id },
+          metadata: {
+            stripeInvoiceId: invoice.id,
+            ...(originalAmountCents ? { originalAmountCents } : {}),
+          },
         });
 
         return donation;

@@ -392,13 +392,11 @@ export default function CampaignsPage() {
           : null;
         return (
           <div className="flex flex-col gap-1 py-0.5">
-            <span className="text-[13px] font-semibold text-foreground leading-tight">
-              {c.name}
-            </span>
+            <span className="text-sm font-semibold text-foreground leading-tight">{c.name}</span>
             {c.type && typeCls && (
               <span
                 className={cn(
-                  'inline-flex w-fit items-center rounded border px-1.5 py-0.5 text-[10px] font-medium leading-none',
+                  'inline-flex w-fit items-center rounded border px-1.5 py-0.5 text-xs font-medium leading-none',
                   typeCls
                 )}
               >
@@ -424,7 +422,7 @@ export default function CampaignsPage() {
         return (
           <span
             className={cn(
-              'inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-medium',
+              'inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-medium',
               cfg.badge
             )}
           >
@@ -445,7 +443,7 @@ export default function CampaignsPage() {
           <div className="flex items-center gap-3 min-w-[220px]">
             <ProgressRing pct={pct} size={36} stroke={3} />
             <div className="flex-1">
-              <div className="flex items-baseline justify-between gap-2 text-[12px]">
+              <div className="flex items-baseline justify-between gap-2 text-xs">
                 <span className="font-semibold tabular-nums text-foreground">
                   {formatCurrency(c.raisedAmount)}
                 </span>
@@ -453,7 +451,7 @@ export default function CampaignsPage() {
                   {formatCurrency(c.goalAmount)}
                 </span>
               </div>
-              <div className="flex items-center justify-between text-[11px] text-muted-foreground mt-0.5">
+              <div className="flex items-center justify-between text-xs text-muted-foreground mt-0.5">
                 <span
                   className={cn(
                     'font-medium',
@@ -476,12 +474,12 @@ export default function CampaignsPage() {
         const c = row.original;
         return (
           <div className="flex flex-col gap-1">
-            <div className="flex items-center gap-1.5 text-[12px] text-foreground">
+            <div className="flex items-center gap-1.5 text-xs text-foreground">
               <Calendar className="h-3 w-3 shrink-0 text-muted-foreground" />
               <span className="tabular-nums">{c.startDate ? formatDate(c.startDate) : '—'}</span>
             </div>
             {c.endDate && (
-              <span className="text-[11px] text-muted-foreground tabular-nums pl-[18px]">
+              <span className="text-xs text-muted-foreground tabular-nums pl-[18px]">
                 → {formatDate(c.endDate)}
               </span>
             )}
@@ -526,7 +524,7 @@ export default function CampaignsPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className={cn(
-              'w-full rounded-xl border border-border/70 bg-muted/30 px-11 py-2.5 text-[13px] text-foreground placeholder:text-muted-foreground/50',
+              'w-full rounded-xl border border-border/70 bg-muted/30 px-11 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/50',
               'outline-none transition-all duration-200',
               'focus:bg-background focus:border-border focus:shadow-sm focus:ring-1 focus:ring-ring/20',
               'hover:border-border hover:bg-background/50'
@@ -540,7 +538,7 @@ export default function CampaignsPage() {
               <X className="h-3.5 w-3.5" />
             </button>
           ) : (
-            <kbd className="absolute right-3.5 top-1/2 -translate-y-1/2 hidden sm:inline-flex h-5 items-center rounded border border-border/60 bg-muted/50 px-1.5 font-mono text-[10px] text-muted-foreground/60">
+            <kbd className="absolute right-3.5 top-1/2 -translate-y-1/2 hidden sm:inline-flex h-5 items-center rounded border border-border/60 bg-muted/50 px-1.5 font-mono text-xs text-muted-foreground/60">
               /
             </kbd>
           )}
@@ -550,8 +548,8 @@ export default function CampaignsPage() {
       {/* Header strip: narrated summary left, actions right */}
       <motion.div variants={itemVariants} className="flex items-end justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-[18px] font-semibold tracking-tight text-foreground">Campaigns</h1>
-          <p className="mt-0.5 text-[12px] text-muted-foreground truncate">
+          <h1 className="text-lg font-semibold tracking-tight text-foreground">Campaigns</h1>
+          <p className="mt-0.5 text-xs text-muted-foreground truncate">
             {narration.headline}
             {narration.subtitle && (
               <span className="text-muted-foreground/60"> · {narration.subtitle}</span>
@@ -575,7 +573,7 @@ export default function CampaignsPage() {
             <TabsTrigger value="campaigns" variant="pills">
               Campaigns
               {campaigns.length > 0 && (
-                <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] tabular-nums">
+                <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-xs tabular-nums">
                   {statusCounts.all}
                 </span>
               )}
@@ -584,7 +582,7 @@ export default function CampaignsPage() {
               <FileStack className="h-3.5 w-3.5 mr-1" />
               Templates
               {templates.length > 0 && (
-                <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] tabular-nums">
+                <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-xs tabular-nums">
                   {templates.length}
                 </span>
               )}
@@ -603,12 +601,12 @@ export default function CampaignsPage() {
                 <DropdownMenuTrigger asChild>
                   <button
                     className={cn(
-                      'flex items-center gap-2 rounded-lg border border-border/60 bg-card px-3 py-1.5 text-[13px] font-medium transition-colors',
+                      'flex items-center gap-2 rounded-lg border border-border/60 bg-card px-3 py-1.5 text-sm font-medium transition-colors',
                       'hover:border-border hover:bg-accent/30'
                     )}
                   >
                     {STATUS_FILTERS.find((f) => f.value === statusFilter)?.label ?? 'All'}
-                    <span className="text-[11px] tabular-nums text-muted-foreground">
+                    <span className="text-xs tabular-nums text-muted-foreground">
                       {statusCounts[statusFilter] ?? 0}
                     </span>
                     <svg
@@ -639,9 +637,7 @@ export default function CampaignsPage() {
                         )}
                       >
                         <span>{f.label}</span>
-                        <span className="text-[11px] tabular-nums text-muted-foreground">
-                          {count}
-                        </span>
+                        <span className="text-xs tabular-nums text-muted-foreground">{count}</span>
                       </DropdownMenuItem>
                     );
                   })}
@@ -653,7 +649,7 @@ export default function CampaignsPage() {
                 <DropdownMenuTrigger asChild>
                   <button
                     className={cn(
-                      'flex items-center gap-2 rounded-lg border border-border/60 bg-card px-3 py-1.5 text-[13px] font-medium transition-colors',
+                      'flex items-center gap-2 rounded-lg border border-border/60 bg-card px-3 py-1.5 text-sm font-medium transition-colors',
                       'hover:border-border hover:bg-accent/30',
                       typeFilter !== 'all' && 'border-primary/30 bg-primary/5'
                     )}
@@ -705,7 +701,7 @@ export default function CampaignsPage() {
                 <DropdownMenuTrigger asChild>
                   <button
                     className={cn(
-                      'flex items-center gap-1.5 rounded-lg border border-border/60 bg-card px-3 py-1.5 text-[13px] font-medium transition-colors',
+                      'flex items-center gap-1.5 rounded-lg border border-border/60 bg-card px-3 py-1.5 text-sm font-medium transition-colors',
                       'hover:border-border hover:bg-accent/30'
                     )}
                   >
@@ -739,7 +735,7 @@ export default function CampaignsPage() {
                     >
                       <span>{s.label}</span>
                       {sortBy === s.value && (
-                        <span className="text-[10px] text-muted-foreground">
+                        <span className="text-xs text-muted-foreground">
                           {sortOrder === 'desc' ? '↓' : '↑'}
                         </span>
                       )}
@@ -757,7 +753,7 @@ export default function CampaignsPage() {
                     setSortBy('created_at');
                     setSortOrder('desc');
                   }}
-                  className="flex items-center gap-1 text-[12px] text-muted-foreground hover:text-foreground transition-colors"
+                  className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
                 >
                   <X className="h-3 w-3" />
                   Clear
@@ -876,12 +872,12 @@ export default function CampaignsPage() {
                   <div className="flex flex-1 flex-col justify-between p-5 min-w-0">
                     <div>
                       <div className="flex items-center gap-2 mb-1">
-                        <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-emerald-600 dark:text-emerald-400">
+                        <span className="text-xs font-semibold uppercase tracking-[0.08em] text-emerald-600 dark:text-emerald-400">
                           Top Campaign
                         </span>
                         <span
                           className={cn(
-                            'inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-medium',
+                            'inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs font-medium',
                             STATUS_CONFIG[spotlight.status].badge
                           )}
                         >
@@ -894,11 +890,11 @@ export default function CampaignsPage() {
                           {STATUS_CONFIG[spotlight.status].label}
                         </span>
                       </div>
-                      <h2 className="text-[16px] font-semibold text-foreground leading-snug mb-1 truncate">
+                      <h2 className="text-base font-semibold text-foreground leading-snug mb-1 truncate">
                         {spotlight.name}
                       </h2>
                       {spotlight.startDate && (
-                        <p className="text-[11px] text-muted-foreground">
+                        <p className="text-xs text-muted-foreground">
                           {formatDate(spotlight.startDate)}
                           {spotlight.endDate ? ` – ${formatDate(spotlight.endDate)}` : ''}
                         </p>
@@ -908,10 +904,10 @@ export default function CampaignsPage() {
                     <div className="mt-4 flex items-end justify-between gap-6">
                       <div className="flex-1 space-y-2">
                         <div className="flex items-baseline justify-between">
-                          <span className="text-[22px] font-bold tabular-nums text-foreground leading-none">
+                          <span className="text-xl font-bold tabular-nums text-foreground leading-none">
                             {formatCurrency(spotlight.raisedAmount)}
                           </span>
-                          <span className="text-[12px] text-muted-foreground tabular-nums">
+                          <span className="text-xs text-muted-foreground tabular-nums">
                             of {formatCurrency(spotlight.goalAmount)}
                           </span>
                         </div>
@@ -924,7 +920,7 @@ export default function CampaignsPage() {
                               : ''
                           )}
                         />
-                        <div className="flex items-center gap-4 text-[11px] text-muted-foreground">
+                        <div className="flex items-center gap-4 text-xs text-muted-foreground">
                           <span className="flex items-center gap-1">
                             <Users className="h-3 w-3" />
                             <span className="tabular-nums font-medium">
@@ -947,7 +943,7 @@ export default function CampaignsPage() {
                           size={68}
                           stroke={4.5}
                         />
-                        <span className="absolute inset-0 flex items-center justify-center text-[15px] font-bold tabular-nums text-foreground">
+                        <span className="absolute inset-0 flex items-center justify-center text-base font-bold tabular-nums text-foreground">
                           {calculateProgress(spotlight.raisedAmount, spotlight.goalAmount).toFixed(
                             0
                           )}
@@ -985,7 +981,7 @@ export default function CampaignsPage() {
                         {/* Ring */}
                         <div className="relative shrink-0">
                           <ProgressRing pct={pct} size={48} stroke={3.5} />
-                          <span className="absolute inset-0 flex items-center justify-center text-[11px] font-bold tabular-nums text-foreground">
+                          <span className="absolute inset-0 flex items-center justify-center text-xs font-bold tabular-nums text-foreground">
                             {pct.toFixed(0)}%
                           </span>
                         </div>
@@ -993,7 +989,7 @@ export default function CampaignsPage() {
                         {/* Content */}
                         <div className="flex-1 min-w-0">
                           <div className="flex items-start justify-between gap-1.5">
-                            <h3 className="text-[13px] font-semibold text-foreground leading-snug truncate">
+                            <h3 className="text-sm font-semibold text-foreground leading-snug truncate">
                               {c.name}
                             </h3>
                             <div className="opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
@@ -1008,7 +1004,7 @@ export default function CampaignsPage() {
                           <div className="mt-1 flex items-center gap-1.5 flex-wrap">
                             <span
                               className={cn(
-                                'inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-medium',
+                                'inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs font-medium',
                                 cfg.badge
                               )}
                             >
@@ -1018,7 +1014,7 @@ export default function CampaignsPage() {
                             {c.type && typeCls && (
                               <span
                                 className={cn(
-                                  'inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-medium leading-none',
+                                  'inline-flex items-center rounded border px-1.5 py-0.5 text-xs font-medium leading-none',
                                   typeCls
                                 )}
                               >
@@ -1030,7 +1026,7 @@ export default function CampaignsPage() {
                           <div className="mt-2 flex items-baseline justify-between gap-2">
                             <span
                               className={cn(
-                                'text-[14px] font-bold tabular-nums leading-none',
+                                'text-sm font-bold tabular-nums leading-none',
                                 isOverGoal
                                   ? 'text-emerald-600 dark:text-emerald-400'
                                   : 'text-foreground'
@@ -1038,12 +1034,12 @@ export default function CampaignsPage() {
                             >
                               {formatCurrency(c.raisedAmount)}
                             </span>
-                            <span className="text-[11px] text-muted-foreground tabular-nums">
+                            <span className="text-xs text-muted-foreground tabular-nums">
                               of {formatCurrency(c.goalAmount)}
                             </span>
                           </div>
 
-                          <div className="mt-1.5 flex items-center gap-3 text-[11px] text-muted-foreground">
+                          <div className="mt-1.5 flex items-center gap-3 text-xs text-muted-foreground">
                             <span className="flex items-center gap-1">
                               <Users className="h-3 w-3" />
                               <span className="tabular-nums font-medium">{c.donorCount}</span>
@@ -1097,7 +1093,7 @@ export default function CampaignsPage() {
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 mb-1">
                           <FileStack className="h-4 w-4 text-muted-foreground shrink-0" />
-                          <h3 className="text-[13px] font-semibold text-foreground truncate">
+                          <h3 className="text-sm font-semibold text-foreground truncate">
                             {t.templateName || t.name}
                           </h3>
                         </div>
@@ -1105,19 +1101,19 @@ export default function CampaignsPage() {
                           {t.type && typeCls && (
                             <span
                               className={cn(
-                                'inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-medium leading-none',
+                                'inline-flex items-center rounded border px-1.5 py-0.5 text-xs font-medium leading-none',
                                 typeCls
                               )}
                             >
                               {t.type}
                             </span>
                           )}
-                          <span className="text-[11px] text-muted-foreground tabular-nums">
+                          <span className="text-xs text-muted-foreground tabular-nums">
                             Goal: {formatCurrency(t.goalAmount)}
                           </span>
                         </div>
                         {t.description && (
-                          <p className="mt-2 text-[11px] text-muted-foreground line-clamp-2">
+                          <p className="mt-2 text-xs text-muted-foreground line-clamp-2">
                             {t.description}
                           </p>
                         )}
@@ -1179,7 +1175,7 @@ export default function CampaignsPage() {
             <DialogTitle>Save as Template</DialogTitle>
           </DialogHeader>
           <div className="space-y-3 py-2">
-            <p className="text-[13px] text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               Save this campaign's settings as a reusable template.
             </p>
             <Input
@@ -1215,7 +1211,7 @@ export default function CampaignsPage() {
             <DialogTitle>Create from Template</DialogTitle>
           </DialogHeader>
           <div className="space-y-3 py-2">
-            <p className="text-[13px] text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               Create a new draft campaign using this template's settings.
             </p>
             <Input

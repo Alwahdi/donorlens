@@ -78,7 +78,7 @@ export default function HomePage() {
               placeholder="you@nonprofit.org"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="flex-1 bg-white/[0.05] border border-white/[0.10] rounded-xl px-4 py-3.5 text-white placeholder-slate-500 text-sm outline-none focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/30 transition-all"
+              className="flex-1 bg-white/[0.05] border border-white/10 rounded-xl px-4 py-3.5 text-white placeholder-slate-500 text-sm outline-none focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/30 transition-all"
             />
             <button
               type="submit"

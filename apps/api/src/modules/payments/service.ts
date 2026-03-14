@@ -633,12 +633,15 @@ export const paymentService = {
 
     const refundAmount = input.amountCents ?? record.amountCents;
 
-    // Use the stripeAccountId stored on the payment record (the connected account
-    // the original charge was made on). Falling back to org lookup is wrong — it
-    // would refund from the platform account instead of the connected account.
     const stripeAccountId =
       record.stripeAccountId ??
       (await stripeAccountRepository.findByOrg(input.organizationId))?.stripeAccountId;
+
+    if (!stripeAccountId) {
+      throw badRequest(
+        'Cannot process refund — no Stripe connected account found for this organization'
+      );
+    }
 
     const refund = await stripe.refunds.create(
       {
@@ -646,7 +649,7 @@ export const paymentService = {
         amount: refundAmount,
         reason: input.reason ?? 'requested_by_customer',
       },
-      stripeAccountId ? { stripeAccount: stripeAccountId } : undefined
+      { stripeAccount: stripeAccountId }
     );
 
     await paymentRepository.markRefunded(
@@ -657,9 +660,10 @@ export const paymentService = {
       record.amountCents
     );
 
-    // Sync donation status
+    // Sync donation status — account for cumulative refunds
     if (record.referenceType === 'donation' && record.referenceId) {
-      const newStatus = refundAmount >= record.amountCents ? 'refunded' : 'completed';
+      const totalRefunded = (record.refundedAmountCents ?? 0) + refundAmount;
+      const newStatus = totalRefunded >= record.amountCents ? 'refunded' : 'partially_refunded';
       await db
         .updateTable('donations')
         .set({ status: newStatus } as any)

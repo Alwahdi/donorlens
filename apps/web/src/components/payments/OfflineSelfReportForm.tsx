@@ -108,8 +108,8 @@ export function OfflineSelfReportForm({
         animate={{ opacity: 1, scale: 1 }}
         className="flex flex-col items-center py-8 text-center gap-3"
       >
-        <div className="rounded-full bg-emerald-100 dark:bg-emerald-900/30 p-3">
-          <CheckCircle2 className="h-8 w-8 text-emerald-600 dark:text-emerald-400" />
+        <div className="rounded-full bg-primary/10 p-3">
+          <CheckCircle2 className="h-8 w-8 text-primary" />
         </div>
         <h3 className="text-lg font-semibold">Thank you!</h3>
         <p className="text-sm text-muted-foreground max-w-xs">
@@ -143,11 +143,11 @@ export function OfflineSelfReportForm({
             name="donorName"
             render={({ field }) => (
               <FormItem>
-                <FormLabel className="text-[12px]">Your Name *</FormLabel>
+                <FormLabel className="text-xs">Your Name *</FormLabel>
                 <FormControl>
-                  <Input className="h-8 text-[13px]" placeholder="Jane Smith" {...field} />
+                  <Input className="h-8 text-sm" placeholder="Jane Smith" {...field} />
                 </FormControl>
-                <FormMessage className="text-[11px]" />
+                <FormMessage className="text-xs" />
               </FormItem>
             )}
           />
@@ -158,16 +158,16 @@ export function OfflineSelfReportForm({
               name="donorEmail"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className="text-[12px]">Email</FormLabel>
+                  <FormLabel className="text-xs">Email</FormLabel>
                   <FormControl>
                     <Input
-                      className="h-8 text-[13px]"
+                      className="h-8 text-sm"
                       type="email"
                       placeholder="jane@example.com"
                       {...field}
                     />
                   </FormControl>
-                  <FormMessage className="text-[11px]" />
+                  <FormMessage className="text-xs" />
                 </FormItem>
               )}
             />
@@ -176,9 +176,9 @@ export function OfflineSelfReportForm({
               name="donorPhone"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className="text-[12px]">Phone</FormLabel>
+                  <FormLabel className="text-xs">Phone</FormLabel>
                   <FormControl>
-                    <Input className="h-8 text-[13px]" placeholder="(555) 123-4567" {...field} />
+                    <Input className="h-8 text-sm" placeholder="(555) 123-4567" {...field} />
                   </FormControl>
                 </FormItem>
               )}
@@ -191,10 +191,10 @@ export function OfflineSelfReportForm({
               name="paymentMethod"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className="text-[12px]">Payment Method *</FormLabel>
+                  <FormLabel className="text-xs">Payment Method *</FormLabel>
                   <Select onValueChange={field.onChange} defaultValue={field.value}>
                     <FormControl>
-                      <SelectTrigger className="h-8 text-[13px]">
+                      <SelectTrigger className="h-8 text-sm">
                         <SelectValue />
                       </SelectTrigger>
                     </FormControl>
@@ -214,18 +214,18 @@ export function OfflineSelfReportForm({
               name="amount"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className="text-[12px]">Amount (USD) *</FormLabel>
+                  <FormLabel className="text-xs">Amount (USD) *</FormLabel>
                   <FormControl>
                     <Input
                       type="number"
                       min={1}
                       step={0.01}
-                      className="h-8 text-[13px]"
+                      className="h-8 text-sm"
                       placeholder="100.00"
                       {...field}
                     />
                   </FormControl>
-                  <FormMessage className="text-[11px]" />
+                  <FormMessage className="text-xs" />
                 </FormItem>
               )}
             />
@@ -236,10 +236,10 @@ export function OfflineSelfReportForm({
             name="transactionRef"
             render={({ field }) => (
               <FormItem>
-                <FormLabel className="text-[12px]">Transaction Reference</FormLabel>
+                <FormLabel className="text-xs">Transaction Reference</FormLabel>
                 <FormControl>
                   <Input
-                    className="h-8 text-[13px]"
+                    className="h-8 text-sm"
                     placeholder="Confirmation or transaction ID"
                     {...field}
                   />
@@ -253,10 +253,10 @@ export function OfflineSelfReportForm({
             name="notes"
             render={({ field }) => (
               <FormItem>
-                <FormLabel className="text-[12px]">Notes</FormLabel>
+                <FormLabel className="text-xs">Notes</FormLabel>
                 <FormControl>
                   <Textarea
-                    className="min-h-[60px] resize-none text-[13px]"
+                    className="min-h-[60px] resize-none text-sm"
                     placeholder="Any additional details..."
                     {...field}
                   />

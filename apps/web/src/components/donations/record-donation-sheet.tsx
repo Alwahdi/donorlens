@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -58,25 +59,30 @@ const FREQUENCY_OPTIONS = [
   { label: 'Annually', value: 'annually' as const },
 ] as const;
 
-const recordDonationSchema = z.object({
-  donorName: z.string().min(1, 'Donor name is required'),
-  amount: z.coerce
-    .number({ invalid_type_error: 'Enter a valid amount' })
-    .positive('Amount must be positive'),
-  date: z.string().min(1, 'Date is required'),
-  campaign: z.string().optional(),
-  paymentMethod: z.enum(['card', 'bank', 'cash', 'check', 'zelle', 'venmo', 'paypal', 'ach'], {
-    required_error: 'Payment method is required',
-  }),
-  transactionRef: z.string().max(255).optional(),
-  checkNumber: z.string().max(100).optional(),
-  cardLast4: z.string().max(4).optional(),
-  cardBrand: z.string().optional(),
-  cardholderName: z.string().optional(),
-  notes: z.string().optional(),
-  isRecurring: z.boolean().optional(),
-  recurringFrequency: z.enum(['monthly', 'quarterly', 'annually']).optional(),
-});
+const recordDonationSchema = z
+  .object({
+    donorName: z.string().min(1, 'Donor name is required'),
+    amount: z.coerce
+      .number({ invalid_type_error: 'Enter a valid amount' })
+      .positive('Amount must be positive'),
+    date: z.string().min(1, 'Date is required'),
+    campaign: z.string().optional(),
+    paymentMethod: z.enum(['card', 'bank', 'cash', 'check', 'zelle', 'venmo', 'paypal', 'ach'], {
+      required_error: 'Payment method is required',
+    }),
+    transactionRef: z.string().max(255).optional(),
+    checkNumber: z.string().max(100).optional(),
+    cardLast4: z.string().max(4).optional(),
+    cardBrand: z.string().optional(),
+    cardholderName: z.string().optional(),
+    notes: z.string().optional(),
+    isRecurring: z.boolean().optional(),
+    recurringFrequency: z.enum(['monthly', 'quarterly', 'annually']).optional(),
+  })
+  .refine((data) => !data.isRecurring || !!data.recurringFrequency, {
+    message: 'Recurring frequency is required for recurring donations',
+    path: ['recurringFrequency'],
+  });
 
 type RecordDonationValues = z.infer<typeof recordDonationSchema>;
 
@@ -100,6 +106,7 @@ export function RecordDonationSheet({
   defaultCampaignId,
 }: RecordDonationSheetProps) {
   const { createDonation } = useDonations();
+  const queryClient = useQueryClient();
   const today = new Date().toISOString().split('T')[0]!;
 
   const [donorPopoverOpen, setDonorPopoverOpen] = useState(false);
@@ -163,6 +170,7 @@ export function RecordDonationSheet({
       setNewDonorEmail('');
       setDonorPopoverOpen(false);
       setDonorSearch('');
+      queryClient.invalidateQueries({ queryKey: ['donors'] });
       toast.success(`Donor "${name}" created`);
     } catch {
       toast.error('Failed to create donor');
@@ -319,7 +327,10 @@ export function RecordDonationSheet({
                             </div>
                           </div>
                         ) : (
-                          <Command shouldFilter={false}>
+                          <Command
+                            shouldFilter={false}
+                            className="[&_[cmdk-input-wrapper]]:pl-3 [&_[cmdk-input-wrapper]]:pr-3 [&_[cmdk-input-wrapper]]:border-b-border/60"
+                          >
                             <CommandInput
                               placeholder="Search donors..."
                               value={donorSearch}
@@ -662,7 +673,12 @@ export function RecordDonationSheet({
           <Button type="button" variant="outline" size="sm" onClick={handleClose}>
             Cancel
           </Button>
-          <Button type="button" size="sm" onClick={handleSubmit} disabled={isSubmitting}>
+          <Button
+            type="button"
+            size="sm"
+            onClick={handleSubmit}
+            disabled={isSubmitting || form.formState.isSubmitting}
+          >
             {isSubmitting ? <AgentDots size="sm" /> : null}
             Record Donation
           </Button>

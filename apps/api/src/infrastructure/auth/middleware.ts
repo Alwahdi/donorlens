@@ -201,8 +201,8 @@ export function createAuthMiddleware(
           request.organizationId = result.organizationId;
           return;
         }
-      } catch {
-        // API key verification failed — fall through to reject
+      } catch (err) {
+        logger.warn({ err }, 'API key verification threw an exception');
       }
       return reply.status(401).send({
         error: 'Unauthorized',

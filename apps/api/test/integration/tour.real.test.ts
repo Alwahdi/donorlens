@@ -165,7 +165,7 @@ describe('POST /api/tour/checklist', () => {
       url: '/api/tour/checklist',
       headers: authHeaders(),
       payload: {
-        itemKey: 'add_first_contact',
+        itemKey: 'profile_complete',
       },
     });
 

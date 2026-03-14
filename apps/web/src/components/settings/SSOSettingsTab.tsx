@@ -533,7 +533,7 @@ export function SSOSettingsTab() {
         <div className="space-y-2">
           <Label>Default role for new SSO users</Label>
           <Select value={defaultRole} onValueChange={setDefaultRole}>
-            <SelectTrigger className="w-[200px]">
+            <SelectTrigger className="w-full sm:w-[200px]">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -559,13 +559,13 @@ export function SSOSettingsTab() {
 
       {/* SSO Login URL */}
       {config?.loginUrl && config.enabled && (
-        <div className="rounded-lg border border-green-200 bg-green-50 dark:border-green-800 dark:bg-green-950/20 p-4 space-y-2">
+        <div className="rounded-lg border border-border/60 bg-muted/30 p-4 space-y-2">
           <Label className="text-sm font-medium">SSO Login URL</Label>
           <p className="text-xs text-muted-foreground">
             Share this URL with your team members to sign in via SSO.
           </p>
           <div className="flex gap-2">
-            <Input value={config.loginUrl} readOnly className="bg-white dark:bg-background" />
+            <Input value={config.loginUrl} readOnly className="bg-muted" />
             <Button
               variant="outline"
               size="icon"

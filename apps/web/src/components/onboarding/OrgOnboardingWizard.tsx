@@ -909,7 +909,7 @@ function StepReview({ onBack }: { onBack: () => void }) {
           <ArrowLeft className="mr-2 h-4 w-4" /> Back
         </Button>
         <Button
-          className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white"
+          className="flex-1 bg-primary hover:bg-primary/90 text-primary-foreground"
           disabled={!allAccepted || submit.isPending || !status?.steps.leadership}
           onClick={() => submit.mutate()}
         >

@@ -101,11 +101,11 @@ const donorColumns: ColumnDef<Donation>[] = [
       return (
         <div className="flex items-center gap-3 py-0.5">
           <div
-            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${d.avatarColor}`}
+            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${d.avatarColor}`}
           >
             {d.initials}
           </div>
-          <span className="text-[13px] font-semibold">{d.donorName}</span>
+          <span className="text-sm font-semibold">{d.donorName}</span>
         </div>
       );
     },
@@ -114,7 +114,7 @@ const donorColumns: ColumnDef<Donation>[] = [
     accessorKey: 'amount',
     header: 'Amount',
     cell: ({ row }) => (
-      <span className="text-[13px] font-semibold tabular-nums">
+      <span className="text-sm font-semibold tabular-nums">
         {formatCurrency(row.original.amount)}
       </span>
     ),
@@ -123,7 +123,7 @@ const donorColumns: ColumnDef<Donation>[] = [
     accessorKey: 'date',
     header: 'Date',
     cell: ({ row }) => (
-      <span className="text-[12px] tabular-nums text-muted-foreground">
+      <span className="text-xs tabular-nums text-muted-foreground">
         {formatDate(row.original.date)}
       </span>
     ),
@@ -354,7 +354,7 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
                 {sentimentCfg && (
                   <span
                     className={cn(
-                      'inline-flex items-center gap-1.5 text-[11px] font-medium',
+                      'inline-flex items-center gap-1.5 text-xs font-medium',
                       sentimentCfg.color
                     )}
                   >
@@ -363,7 +363,7 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
                   </span>
                 )}
               </div>
-              <div className="flex items-center gap-3 text-[13px] text-muted-foreground">
+              <div className="flex items-center gap-3 text-sm text-muted-foreground">
                 {campaign.type && <span>{campaign.type} Campaign</span>}
                 {campaign.startDate && <span>Started {formatDate(campaign.startDate)}</span>}
                 {campaign.endDate && <span>Ends {formatRelativeDate(campaign.endDate)}</span>}
@@ -383,7 +383,10 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                <Button size="sm" className="bg-emerald-500 hover:bg-emerald-600 text-white">
+                <Button
+                  size="sm"
+                  className="bg-primary hover:bg-primary/90 text-primary-foreground"
+                >
                   <Heart className="mr-1.5 h-3.5 w-3.5" />
                   Donate
                 </Button>
@@ -395,7 +398,7 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
                 onClick={() => handleStatusChange('active')}
                 disabled={update.isPending || !stripeReady}
                 title={!stripeReady ? 'Set up Stripe in Settings before launching' : undefined}
-                className="bg-emerald-500 hover:bg-emerald-600 text-white"
+                className="bg-primary hover:bg-primary/90 text-primary-foreground"
               >
                 <Play className="mr-1.5 h-3.5 w-3.5" />
                 Launch
@@ -455,17 +458,17 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
         {/* ═══ STRIPE SETUP BANNER ═══ */}
         {!stripeReady && (campaign.status === 'draft' || campaign.status === 'paused') && (
           <motion.div variants={itemVariants}>
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-500/20 bg-amber-500/[0.06] px-4 py-3">
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/50 px-4 py-3">
               <div className="flex items-center gap-2.5">
                 <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0" />
-                <p className="text-[13px] font-medium text-amber-700 dark:text-amber-400">
+                <p className="text-sm font-medium text-muted-foreground">
                   Connect Stripe to accept donations and launch campaigns
                 </p>
               </div>
               <Button
                 size="sm"
                 variant="outline"
-                className="shrink-0 border-amber-500/30 text-amber-700 dark:text-amber-400 hover:bg-amber-500/10"
+                className="shrink-0"
                 onClick={() => router.push('/dashboard/settings')}
               >
                 Set up Stripe
@@ -477,10 +480,10 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
         {/* ═══ LIVE BANNER ═══ */}
         {campaign.status === 'active' && campaign.slug && (
           <motion.div variants={itemVariants}>
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] px-4 py-3">
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary/[0.06] px-4 py-3">
               <div className="flex items-center gap-2.5">
-                <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                <p className="text-[13px] font-medium text-emerald-700 dark:text-emerald-400">
+                <div className="h-2 w-2 rounded-full bg-primary animate-pulse" />
+                <p className="text-sm font-medium text-primary">
                   Campaign is live — donors can find and give via the public page
                 </p>
               </div>
@@ -488,7 +491,7 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
                 href={`${appUrl}/c/${user?.orgSlug}/${campaign.slug}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-1 text-[12px] font-medium text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-300 transition-colors shrink-0"
+                className="flex items-center gap-1 text-xs font-medium text-primary hover:text-primary/80 transition-colors shrink-0"
               >
                 View page <ExternalLink className="h-3 w-3" />
               </a>
@@ -513,7 +516,7 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
                     <div className="flex items-center gap-3 pt-1">
                       <button
                         onClick={() => router.push(`/dashboard/campaigns/${id}/ai`)}
-                        className="inline-flex items-center gap-1.5 rounded-md border border-primary/20 bg-primary/5 px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary/10 transition-colors"
+                        className="inline-flex items-center gap-1.5 rounded-md border border-primary/20 bg-primary/5 px-2.5 py-1 text-xs font-semibold text-primary hover:bg-primary/10 transition-colors"
                       >
                         <Sparkles className="h-3 w-3" />
                         Full Intelligence Report
@@ -531,7 +534,7 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
           <motion.div variants={itemVariants}>
             <Card className="border-border/60 shadow-none">
               <CardHeader className="pb-2">
-                <CardTitle className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">
+                <CardTitle className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   <Lightbulb className="h-3.5 w-3.5" />
                   Suggested Actions
                 </CardTitle>
@@ -540,7 +543,7 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
                 {nudges.slice(0, 4).map((nudge, i) => (
                   <div
                     key={i}
-                    className="flex items-start gap-2 text-[12px] leading-relaxed text-muted-foreground"
+                    className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground"
                   >
                     <span className="mt-1.5 h-1 w-1 rounded-full bg-muted-foreground/40 shrink-0" />
                     <span className="flex-1">
@@ -576,7 +579,7 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
               <TabsTrigger value="feed" variant="pills">
                 Activity Feed
                 {donationCount > 0 && (
-                  <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] tabular-nums">
+                  <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-xs tabular-nums">
                     {donationCount}
                   </span>
                 )}
@@ -584,7 +587,7 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
               <TabsTrigger value="donors" variant="pills">
                 Donors
                 {campaign.donorCount > 0 && (
-                  <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] tabular-nums">
+                  <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-xs tabular-nums">
                     {campaign.donorCount}
                   </span>
                 )}
@@ -612,7 +615,7 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
                 emptyState={
                   <div className="flex flex-col items-center gap-2 py-8">
                     <Users className="h-8 w-8 text-muted-foreground/30" />
-                    <p className="text-[13px] text-muted-foreground">No donations yet</p>
+                    <p className="text-sm text-muted-foreground">No donations yet</p>
                   </div>
                 }
                 density="normal"
@@ -650,7 +653,7 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
             <DialogTitle>Save as Template</DialogTitle>
           </DialogHeader>
           <div className="space-y-3 py-2">
-            <p className="text-[13px] text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               Save this campaign's settings as a reusable template.
             </p>
             <Input

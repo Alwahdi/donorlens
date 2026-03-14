@@ -55,7 +55,7 @@ describe('POST /api/bulk/contacts/update', () => {
       headers: authHeaders(),
       payload: {
         ids: [c1.id, c2.id],
-        changes: { donor_status: 'active' },
+        changes: { donorStatus: 'active' },
       },
     });
 
@@ -140,7 +140,7 @@ describe('POST /api/bulk/donations/update', () => {
       headers: authHeaders(),
       payload: {
         ids: [d1.id, d2.id],
-        changes: { status: 'pending' },
+        changes: { notes: 'Bulk updated' },
       },
     });
 

@@ -47,8 +47,8 @@ function FrequencySelector({
           className={cn(
             'rounded-lg border px-3 py-2.5 text-left transition-all',
             value === opt.value
-              ? 'border-[var(--brand-primary,#10b981)] bg-[color-mix(in_srgb,var(--brand-primary,#10b981)_10%,transparent)] text-[var(--brand-primary,#10b981)]'
-              : 'border-border bg-card text-foreground hover:border-[var(--brand-primary,#10b981)]'
+              ? 'border-primary bg-primary/10 text-primary'
+              : 'border-border bg-card text-foreground hover:border-primary'
           )}
         >
           <div className="text-sm font-medium">{opt.label}</div>
@@ -115,8 +115,8 @@ function PaymentForm({
         animate={{ opacity: 1, scale: 1 }}
         className="flex flex-col items-center justify-center py-10 gap-4 text-center"
       >
-        <div className="rounded-full bg-emerald-100 dark:bg-emerald-900/30 p-4">
-          <CheckCircle2 className="h-10 w-10 text-emerald-600 dark:text-emerald-400" />
+        <div className="rounded-full bg-primary/10 p-4">
+          <CheckCircle2 className="h-10 w-10 text-primary" />
         </div>
         <h3 className="text-xl font-semibold">Thank you for your donation!</h3>
         <p className="text-muted-foreground text-sm">
@@ -147,7 +147,7 @@ function PaymentForm({
       )}
 
       {status === 'error' && errorMessage && (
-        <div className="flex items-center gap-2 text-destructive text-sm p-3 rounded-lg bg-destructive/10">
+        <div className="flex items-center gap-2 text-destructive text-sm p-3 rounded-lg bg-destructive/10 border border-destructive/20">
           <XCircle className="h-4 w-4 shrink-0" />
           {errorMessage}
         </div>
@@ -248,6 +248,7 @@ export function DonationCheckout({
       }
     );
   }, [
+    createDonationIntent,
     donationId,
     amountCents,
     donorEmail,
@@ -305,7 +306,7 @@ export function DonationCheckout({
         </div>
 
         {error && (
-          <div className="flex items-center gap-2 text-destructive text-sm p-3 rounded-lg bg-destructive/10">
+          <div className="flex items-center gap-2 text-destructive text-sm p-3 rounded-lg bg-destructive/10 border border-destructive/20">
             <XCircle className="h-4 w-4 shrink-0" />
             {error}
           </div>

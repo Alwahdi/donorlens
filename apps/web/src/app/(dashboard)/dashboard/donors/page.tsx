@@ -250,17 +250,15 @@ export default function DonorsPage() {
           <div className="flex items-center gap-3 py-0.5">
             <div
               className={cn(
-                'flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold',
+                'flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
                 colorCls
               )}
             >
               {initials}
             </div>
             <div className="flex min-w-0 flex-col">
-              <span className="truncate text-[13px] font-semibold text-foreground">{fullName}</span>
-              {d.email && (
-                <span className="truncate text-[11px] text-muted-foreground">{d.email}</span>
-              )}
+              <span className="truncate text-sm font-semibold text-foreground">{fullName}</span>
+              {d.email && <span className="truncate text-xs text-muted-foreground">{d.email}</span>}
             </div>
           </div>
         );
@@ -284,7 +282,7 @@ export default function DonorsPage() {
         return (
           <span
             className={cn(
-              'inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-medium',
+              'inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-medium',
               cfg.badge
             )}
           >
@@ -302,11 +300,11 @@ export default function DonorsPage() {
         const { totalGiven, totalGifts } = row.original;
         return (
           <div className="flex items-center gap-2">
-            <span className="text-[13px] font-semibold tabular-nums text-foreground">
+            <span className="text-sm font-semibold tabular-nums text-foreground">
               {formatCurrency(Number(totalGiven ?? 0))}
             </span>
             {(totalGifts ?? 0) > 0 && (
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 ({totalGifts} {totalGifts === 1 ? 'gift' : 'gifts'})
               </span>
             )}
@@ -332,7 +330,7 @@ export default function DonorsPage() {
                 style={{ width: `${score}%` }}
               />
             </div>
-            <span className="text-[11px] tabular-nums text-muted-foreground w-6 text-right">
+            <span className="text-xs tabular-nums text-muted-foreground w-6 text-right">
               {score}
             </span>
           </div>
@@ -344,7 +342,7 @@ export default function DonorsPage() {
       header: 'Last Gift',
       meta: { type: 'date' as const },
       cell: ({ row }) => (
-        <span className="text-[12px] tabular-nums text-foreground">
+        <span className="text-xs tabular-nums text-foreground">
           {row.original.lastGiftDate ? formatDate(row.original.lastGiftDate) : '—'}
         </span>
       ),
@@ -356,11 +354,9 @@ export default function DonorsPage() {
       cell: ({ row }) => {
         const analysis = analysisMap.get(row.original.id);
         if (!analysis || analysis.risk.level === 'none')
-          return <span className="text-[11px] text-muted-foreground">—</span>;
+          return <span className="text-xs text-muted-foreground">—</span>;
         return (
-          <span
-            className={cn('text-[11px] font-medium capitalize', RISK_COLORS[analysis.risk.level])}
-          >
+          <span className={cn('text-xs font-medium capitalize', RISK_COLORS[analysis.risk.level])}>
             {analysis.risk.level}
           </span>
         );
@@ -378,8 +374,8 @@ export default function DonorsPage() {
       >
         <div className="flex items-start justify-between">
           <div>
-            <h1 className="text-[18px] font-semibold tracking-tight text-foreground">Donors</h1>
-            <p className="mt-0.5 text-[13px] text-muted-foreground">{portfolio.headline}</p>
+            <h1 className="text-lg font-semibold tracking-tight text-foreground">Donors</h1>
+            <p className="mt-0.5 text-sm text-muted-foreground">{portfolio.headline}</p>
           </div>
           <div className="flex items-center gap-2">
             {canCreate && (

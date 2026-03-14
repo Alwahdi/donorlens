@@ -374,9 +374,9 @@ function StripePaymentForm({
           className="flex items-center gap-2 p-3 text-sm border"
           style={{
             borderRadius: 'var(--brand-radius)',
-            backgroundColor: 'color-mix(in srgb, #f87171 10%, transparent)',
-            borderColor: 'color-mix(in srgb, #f87171 20%, transparent)',
-            color: '#f87171',
+            backgroundColor: 'color-mix(in srgb, var(--brand-text) 8%, transparent)',
+            borderColor: 'color-mix(in srgb, var(--brand-text) 15%, transparent)',
+            color: 'hsl(0 84% 60%)',
           }}
         >
           <XCircle className="h-4 w-4 shrink-0" />

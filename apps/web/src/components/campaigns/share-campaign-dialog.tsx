@@ -129,7 +129,7 @@ export function ShareCampaignDialog({
         </DialogHeader>
 
         {/* ── Link row ───────────────────────────────────────────────────────── */}
-        <div className="mt-1 flex items-center gap-2 rounded-lg border border-border/60 bg-muted/40 p-1 pl-3">
+        <div className="mt-1 flex items-center gap-2 rounded-lg border border-border/60 bg-muted/40 pl-3 pr-1 py-1">
           <span className="flex-1 truncate text-[12px] text-muted-foreground font-mono">
             {publicUrl}
           </span>

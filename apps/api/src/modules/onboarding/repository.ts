@@ -509,6 +509,17 @@ export class OnboardingRepository {
         [organizationId]
       );
 
+      // Reset onboarding completion so user must re-complete steps before resubmitting
+      await client.query(
+        `UPDATE organization_onboarding
+         SET is_complete        = FALSE,
+             completed_at       = NULL,
+             step_review_submit = NULL,
+             updated_at         = NOW()
+         WHERE organization_id = $1`,
+        [organizationId]
+      );
+
       await client.query('COMMIT');
     } catch (err) {
       await client.query('ROLLBACK');
@@ -531,7 +542,7 @@ export class OnboardingRepository {
 
     await pool.query(
       `UPDATE organization_verifications
-       SET status      = 'info_requested',
+       SET status      = 'unverified',
            reviewed_at = NOW(),
            reviewed_by = $2,
            notes       = $3,

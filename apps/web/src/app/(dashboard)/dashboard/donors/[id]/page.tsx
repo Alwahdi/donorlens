@@ -430,7 +430,7 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
       header: 'Date',
       meta: { type: 'date' as const },
       cell: ({ row }) => (
-        <span className="text-[12px] tabular-nums text-foreground">
+        <span className="text-xs tabular-nums text-foreground">
           {formatDate(row.original.date)}
         </span>
       ),
@@ -440,7 +440,7 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
       header: 'Amount',
       meta: { type: 'currency' as const },
       cell: ({ row }) => (
-        <span className="text-[13px] font-semibold tabular-nums text-foreground">
+        <span className="text-sm font-semibold tabular-nums text-foreground">
           {formatCurrency(Number(row.original.amount ?? 0))}
         </span>
       ),
@@ -449,7 +449,7 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
       accessorKey: 'campaign',
       header: 'Campaign',
       cell: ({ row }) => (
-        <span className="text-[12px] text-muted-foreground">
+        <span className="text-xs text-muted-foreground">
           {row.original.campaign || 'General Fund'}
         </span>
       ),
@@ -467,7 +467,7 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
         ],
       },
       cell: ({ row }) => (
-        <span className="text-[12px] capitalize text-muted-foreground">
+        <span className="text-xs capitalize text-muted-foreground">
           {row.original.paymentMethod}
         </span>
       ),
@@ -487,7 +487,7 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
         return (
           <span
             className={cn(
-              'inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-medium',
+              'inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium',
               scfg.cls
             )}
           >
@@ -524,7 +524,7 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
           <div className="flex items-start gap-4 min-w-0 flex-1">
             <div
               className={cn(
-                'flex h-14 w-14 items-center justify-center rounded-2xl text-[15px] font-bold shrink-0',
+                'flex h-14 w-14 items-center justify-center rounded-2xl text-base font-bold shrink-0',
                 getAvatarColor(fullName)
               )}
             >
@@ -536,19 +536,19 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
                 {tierCfg && (
                   <Badge
                     variant="outline"
-                    className={cn('text-[11px] font-medium border', tierCfg.badge)}
+                    className={cn('text-xs font-medium border', tierCfg.badge)}
                   >
                     <span className={cn('h-1.5 w-1.5 rounded-full mr-1.5', tierCfg.dot)} />
                     {tierCfg.label}
                   </Badge>
                 )}
-                <Badge variant="outline" className={cn('text-[11px] font-medium border', cfg.bg)}>
+                <Badge variant="outline" className={cn('text-xs font-medium border', cfg.bg)}>
                   <span className={cn('h-1.5 w-1.5 rounded-full mr-1.5', cfg.dot)} />
                   {cfg.label}
                 </Badge>
               </div>
               {donor.lastGiftDate && (
-                <p className="text-[12px] text-muted-foreground flex items-center gap-1">
+                <p className="text-xs text-muted-foreground flex items-center gap-1">
                   <Clock className="h-3 w-3" />
                   Last gift {formatRelativeDate(donor.lastGiftDate)}
                 </p>
@@ -653,15 +653,13 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
                 <div className="flex-1 min-w-0 space-y-2.5">
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-[12px] font-semibold text-foreground">Donix</span>
-                      <span className="text-[10px] text-muted-foreground/60">·</span>
-                      <span className="text-[10px] text-muted-foreground/60">
-                        Donor Intelligence
-                      </span>
+                      <span className="text-xs font-semibold text-foreground">Donix</span>
+                      <span className="text-xs text-muted-foreground/60">·</span>
+                      <span className="text-xs text-muted-foreground/60">Donor Intelligence</span>
                     </div>
                     <Link
                       href={`/dashboard/donors/${id}/report`}
-                      className="inline-flex items-center gap-1.5 rounded-md border border-primary/20 bg-primary/5 px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary/10 transition-colors shrink-0"
+                      className="inline-flex items-center gap-1.5 rounded-md border border-primary/20 bg-primary/5 px-2.5 py-1 text-xs font-semibold text-primary hover:bg-primary/10 transition-colors shrink-0"
                     >
                       <Sparkles className="h-3 w-3" />
                       Full Report
@@ -673,38 +671,38 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
                   {/* Inline metrics */}
                   <div className="flex items-center gap-3 pt-0.5 flex-wrap">
                     <div className="inline-flex items-center gap-1.5 rounded-md border border-border/50 bg-muted/30 px-2 py-1">
-                      <span className="text-[10px] text-muted-foreground uppercase tracking-wide">
+                      <span className="text-xs text-muted-foreground uppercase tracking-wide">
                         Lifetime
                       </span>
-                      <span className="text-[12px] font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+                      <span className="text-xs font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
                         {formatCurrency(totalGiven)}
                       </span>
                     </div>
                     <div className="inline-flex items-center gap-1.5 rounded-md border border-border/50 bg-muted/30 px-2 py-1">
-                      <span className="text-[10px] text-muted-foreground uppercase tracking-wide">
+                      <span className="text-xs text-muted-foreground uppercase tracking-wide">
                         Ask
                       </span>
-                      <span className="text-[12px] font-bold tabular-nums text-primary">
+                      <span className="text-xs font-bold tabular-nums text-primary">
                         {formatCurrency(askAmount)}
                       </span>
                     </div>
                     {totalGifts > 0 && (
                       <div className="inline-flex items-center gap-1.5 rounded-md border border-border/50 bg-muted/30 px-2 py-1">
-                        <span className="text-[10px] text-muted-foreground uppercase tracking-wide">
+                        <span className="text-xs text-muted-foreground uppercase tracking-wide">
                           Avg Gift
                         </span>
-                        <span className="text-[12px] font-bold tabular-nums text-foreground">
+                        <span className="text-xs font-bold tabular-nums text-foreground">
                           {formatCurrency(avgGift)}
                         </span>
                       </div>
                     )}
                     <div className="inline-flex items-center gap-1.5 rounded-md border border-border/50 bg-muted/30 px-2 py-1">
-                      <span className="text-[10px] text-muted-foreground uppercase tracking-wide">
+                      <span className="text-xs text-muted-foreground uppercase tracking-wide">
                         Score
                       </span>
                       <span
                         className={cn(
-                          'text-[12px] font-bold tabular-nums',
+                          'text-xs font-bold tabular-nums',
                           nlp.engagementScore >= 70
                             ? 'text-emerald-600 dark:text-emerald-400'
                             : nlp.engagementScore >= 40
@@ -751,7 +749,7 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
                 <button
                   key={tab.key}
                   className={cn(
-                    'px-3 py-2 text-[13px] font-medium transition-colors border-b-2 -mb-px',
+                    'px-3 py-2 text-sm font-medium transition-colors border-b-2 -mb-px',
                     activeTab === tab.key
                       ? 'border-primary text-foreground'
                       : 'border-transparent text-muted-foreground hover:text-foreground'
@@ -762,7 +760,7 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
                   {tab.count != null && tab.count > 0 && (
                     <span
                       className={cn(
-                        'ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] tabular-nums',
+                        'ml-1.5 rounded-full px-1.5 py-0.5 text-xs tabular-nums',
                         tab.accent ? 'bg-primary/10 text-primary font-medium' : 'bg-muted'
                       )}
                     >
@@ -779,14 +777,14 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
                 {/* Giving History Chart */}
                 <Card className="border-border/60 shadow-none bg-transparent">
                   <CardHeader className="pb-1 flex flex-row items-center justify-between">
-                    <CardTitle className="text-[13px] font-semibold">Giving History</CardTitle>
+                    <CardTitle className="text-sm font-semibold">Giving History</CardTitle>
                     <div className="flex gap-0.5">
                       {CHART_RANGES.map((r) => (
                         <button
                           key={r.key}
                           onClick={() => setChartRange(r.key)}
                           className={cn(
-                            'px-2 py-0.5 rounded text-[11px] font-medium transition-colors',
+                            'px-2 py-0.5 rounded text-xs font-medium transition-colors',
                             chartRange === r.key
                               ? 'bg-primary text-primary-foreground'
                               : 'text-muted-foreground hover:text-foreground'
@@ -847,7 +845,7 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
                     ) : (
                       <div className="flex flex-col items-center justify-center py-10 gap-2">
                         <DollarSign className="h-6 w-6 text-muted-foreground/30" />
-                        <p className="text-[12px] text-muted-foreground">No giving history yet</p>
+                        <p className="text-xs text-muted-foreground">No giving history yet</p>
                       </div>
                     )}
                   </CardContent>
@@ -869,7 +867,7 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
                   emptyState={
                     <div className="flex flex-col items-center gap-2 py-8">
                       <Receipt className="h-8 w-8 text-muted-foreground/30" />
-                      <p className="text-[13px] text-muted-foreground">No donations recorded</p>
+                      <p className="text-sm text-muted-foreground">No donations recorded</p>
                     </div>
                   }
                   density="normal"
@@ -895,7 +893,7 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
                         key={f.value}
                         onClick={() => setActivityFilter(f.value)}
                         className={cn(
-                          'px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors',
+                          'px-2.5 py-1 rounded-md text-xs font-medium transition-colors',
                           activityFilter === f.value
                             ? 'bg-primary text-primary-foreground'
                             : 'bg-muted/50 text-muted-foreground hover:bg-muted'
@@ -947,11 +945,11 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
                                 {item.title}
                               </p>
                               {item.description && (
-                                <p className="text-[11px] text-muted-foreground mt-0.5 line-clamp-1">
+                                <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">
                                   {item.description}
                                 </p>
                               )}
-                              <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-muted-foreground">
+                              <div className="flex items-center gap-1.5 mt-0.5 text-xs text-muted-foreground">
                                 <span className="capitalize">{typeCfg.label}</span>
                                 <span className="text-border">·</span>
                                 <span>
@@ -971,8 +969,8 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
                     <div className="flex h-10 w-10 items-center justify-center rounded-full bg-muted">
                       <Activity className="h-5 w-5 text-muted-foreground" />
                     </div>
-                    <p className="text-[13px] font-medium text-foreground">No activity yet</p>
-                    <p className="text-[12px] text-muted-foreground max-w-[200px]">
+                    <p className="text-sm font-medium text-foreground">No activity yet</p>
+                    <p className="text-xs text-muted-foreground max-w-[200px]">
                       Log an interaction to start tracking this relationship.
                     </p>
                     <Button size="sm" onClick={() => openLogInteraction()}>
@@ -998,8 +996,8 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
                     <div className="flex h-10 w-10 items-center justify-center rounded-full bg-muted">
                       <CheckSquare className="h-5 w-5 text-muted-foreground" />
                     </div>
-                    <p className="text-[13px] font-medium text-foreground">No tasks</p>
-                    <p className="text-[12px] text-muted-foreground max-w-[200px]">
+                    <p className="text-sm font-medium text-foreground">No tasks</p>
+                    <p className="text-xs text-muted-foreground max-w-[200px]">
                       Create tasks to track follow-ups for this donor.
                     </p>
                     <Button size="sm" onClick={() => sheetState.openSheet('create-task')}>
@@ -1011,7 +1009,7 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
                   <>
                     <div className="flex items-center justify-between">
                       {completedTasksCount > 0 && pendingTasks.length > 0 ? (
-                        <p className="text-[11px] text-muted-foreground">
+                        <p className="text-xs text-muted-foreground">
                           {pendingTasks.length} pending · {completedTasksCount} completed
                         </p>
                       ) : (
@@ -1057,18 +1055,18 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
                           <div className="min-w-0 flex-1">
                             <p
                               className={cn(
-                                'text-[13px] font-medium',
+                                'text-sm font-medium',
                                 task.status === 'completed' && 'line-through text-muted-foreground'
                               )}
                             >
                               {task.title}
                             </p>
                             {task.description && (
-                              <p className="mt-0.5 text-[12px] text-muted-foreground line-clamp-2">
+                              <p className="mt-0.5 text-xs text-muted-foreground line-clamp-2">
                                 {task.description}
                               </p>
                             )}
-                            <div className="mt-1.5 flex items-center gap-2 text-[11px] text-muted-foreground">
+                            <div className="mt-1.5 flex items-center gap-2 text-xs text-muted-foreground">
                               <span
                                 className={cn(
                                   'font-medium capitalize',
@@ -1092,7 +1090,7 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
                                 </>
                               )}
                               {task.source !== 'manual' && (
-                                <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium capitalize">
+                                <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-medium capitalize">
                                   {task.source}
                                 </span>
                               )}
@@ -1117,14 +1115,14 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
                           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-500/10 shrink-0">
                             <Mail className="h-4 w-4 text-blue-500" />
                           </div>
-                          <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                          <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                             Email
                           </span>
                         </div>
                         <div className="flex items-center gap-1.5">
                           <a
                             href={`mailto:${donor.email}`}
-                            className="text-[13px] text-foreground hover:text-primary transition-colors truncate max-w-[250px]"
+                            className="text-sm text-foreground hover:text-primary transition-colors truncate max-w-[250px]"
                           >
                             {donor.email}
                           </a>
@@ -1138,14 +1136,14 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
                           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 shrink-0">
                             <Phone className="h-4 w-4 text-emerald-500" />
                           </div>
-                          <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                          <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                             Phone
                           </span>
                         </div>
                         <div className="flex items-center gap-1.5">
                           <a
                             href={`tel:${donor.phone}`}
-                            className="text-[13px] font-mono text-foreground hover:text-primary transition-colors"
+                            className="text-sm font-mono text-foreground hover:text-primary transition-colors"
                           >
                             {donor.phone}
                           </a>
@@ -1159,11 +1157,11 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
                           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-500/10 shrink-0">
                             <MapPin className="h-4 w-4 text-violet-500" />
                           </div>
-                          <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                          <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                             Address
                           </span>
                         </div>
-                        <div className="text-[13px] text-foreground text-right leading-relaxed max-w-[250px]">
+                        <div className="text-sm text-foreground text-right leading-relaxed max-w-[250px]">
                           {donor.addressLine1 && <div>{donor.addressLine1}</div>}
                           {donor.addressLine2 && <div>{donor.addressLine2}</div>}
                           {(donor.city || donor.state || donor.postalCode) && (
@@ -1182,11 +1180,11 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
                           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/10 shrink-0">
                             <Clock className="h-4 w-4 text-amber-500" />
                           </div>
-                          <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                          <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                             Last Gift
                           </span>
                         </div>
-                        <span className="text-[13px] text-foreground">
+                        <span className="text-sm text-foreground">
                           {formatDate(donor.lastGiftDate)}
                         </span>
                       </div>
@@ -1197,13 +1195,13 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
                           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/10 shrink-0">
                             <Activity className="h-4 w-4 text-sky-500" />
                           </div>
-                          <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                          <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                             Status
                           </span>
                         </div>
                         <Badge
                           variant="outline"
-                          className={cn('text-[11px] font-medium border', cfg.bg)}
+                          className={cn('text-xs font-medium border', cfg.bg)}
                         >
                           <span className={cn('h-1.5 w-1.5 rounded-full mr-1.5', cfg.dot)} />
                           {cfg.label}
@@ -1216,7 +1214,7 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
                           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-500/10 shrink-0">
                             <Tag className="h-4 w-4 text-slate-500" />
                           </div>
-                          <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                          <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                             Tags
                           </span>
                         </div>
@@ -1224,7 +1222,7 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
                           {donor.tags.map((tag) => (
                             <span
                               key={tag}
-                              className="inline-flex items-center rounded-full border border-border/50 px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
+                              className="inline-flex items-center rounded-full border border-border/50 px-2 py-0.5 text-xs font-medium text-muted-foreground"
                             >
                               {tag}
                             </span>
@@ -1239,10 +1237,10 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
                           key={key}
                           className="flex items-center justify-between py-3 border-b border-border/40"
                         >
-                          <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                          <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                             {key}
                           </span>
-                          <span className="text-[13px] text-foreground">{String(value)}</span>
+                          <span className="text-sm text-foreground">{String(value)}</span>
                         </div>
                       ))}
                     {donor.notes && (
@@ -1251,11 +1249,11 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
                           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-500/10 shrink-0">
                             <Receipt className="h-4 w-4 text-slate-500" />
                           </div>
-                          <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                          <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                             Notes
                           </span>
                         </div>
-                        <p className="text-[13px] text-muted-foreground leading-relaxed pl-11">
+                        <p className="text-sm text-muted-foreground leading-relaxed pl-11">
                           {donor.notes}
                         </p>
                       </div>
@@ -1284,7 +1282,7 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
           {/* Next Best Actions */}
           {nlp && nlp.nextActions.length > 0 && (
             <div className="space-y-3">
-              <h3 className="text-[13px] font-semibold flex items-center gap-1.5">
+              <h3 className="text-sm font-semibold flex items-center gap-1.5">
                 <Sparkles className="h-3.5 w-3.5 text-primary" />
                 Next Best Actions
               </h3>
@@ -1325,10 +1323,10 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
                           )}
                         />
                         <div className="flex-1 min-w-0">
-                          <p className="text-[12px] font-medium text-foreground capitalize">
+                          <p className="text-xs font-medium text-foreground capitalize">
                             {nba.action}
                           </p>
-                          <p className="text-[11px] text-muted-foreground mt-0.5">{nba.reason}</p>
+                          <p className="text-xs text-muted-foreground mt-0.5">{nba.reason}</p>
                         </div>
                       </div>
                       <Button
@@ -1355,11 +1353,11 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
           {/* Follow-ups */}
           {followUps.length > 0 && (
             <div className="space-y-3">
-              <h3 className="text-[13px] font-semibold flex items-center gap-1.5">
+              <h3 className="text-sm font-semibold flex items-center gap-1.5">
                 <Clock className="h-3.5 w-3.5 text-amber-500" />
                 Follow-Ups
                 {followUps.filter((f) => f.isOverdue).length > 0 && (
-                  <span className="ml-auto text-[10px] text-red-500 font-medium">
+                  <span className="ml-auto text-xs text-red-500 font-medium">
                     {followUps.filter((f) => f.isOverdue).length} overdue
                   </span>
                 )}
@@ -1369,7 +1367,7 @@ export default function DonorProfilePage({ params }: { params: Promise<{ id: str
                   <div
                     key={fu.id}
                     className={cn(
-                      'rounded-lg px-3 py-2 text-[12px] transition-colors',
+                      'rounded-lg px-3 py-2 text-xs transition-colors',
                       fu.isOverdue
                         ? 'border border-red-500/20 bg-transparent'
                         : 'border border-border/40 bg-transparent'

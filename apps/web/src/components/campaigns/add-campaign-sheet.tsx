@@ -180,7 +180,7 @@ const TYPE_BADGE_STYLES: Record<string, string> = {
 
 function WizardSteps({ current }: { current: number }) {
   return (
-    <div className="flex items-center gap-0">
+    <div className="flex items-center gap-1">
       {STEPS.map((step, idx) => {
         const done = step.id < current;
         const active = step.id === current;
@@ -194,7 +194,7 @@ function WizardSteps({ current }: { current: number }) {
                   active &&
                     'border-primary bg-primary text-primary-foreground shadow-md shadow-primary/25',
                   done && 'border-primary bg-primary text-primary-foreground',
-                  !active && !done && 'border-slate-200 dark:border-slate-700 text-slate-400'
+                  !active && !done && 'border-border text-muted-foreground'
                 )}
               >
                 {done ? <CheckCircle2 className="h-4 w-4" /> : <Icon className="h-3.5 w-3.5" />}
@@ -202,7 +202,11 @@ function WizardSteps({ current }: { current: number }) {
               <span
                 className={cn(
                   'text-[10px] font-medium hidden sm:block',
-                  active ? 'text-primary' : done ? 'text-slate-500' : 'text-slate-400'
+                  active
+                    ? 'text-primary'
+                    : done
+                      ? 'text-muted-foreground'
+                      : 'text-muted-foreground/60'
                 )}
               >
                 {step.label}
@@ -212,7 +216,7 @@ function WizardSteps({ current }: { current: number }) {
               <div
                 className={cn(
                   'w-8 sm:w-12 h-px mb-4 transition-all duration-500 mx-1',
-                  done ? 'bg-primary' : 'bg-slate-200 dark:bg-slate-700'
+                  done ? 'bg-primary' : 'bg-border'
                 )}
               />
             )}
@@ -292,12 +296,8 @@ function Step1({ form, onNext }: { form: any; onNext: () => void }) {
                     t.color
                   )}
                 >
-                  <p className="text-sm font-semibold text-slate-800 dark:text-slate-200 leading-tight">
-                    {t.label}
-                  </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    {t.description}
-                  </p>
+                  <p className="text-sm font-semibold text-foreground leading-tight">{t.label}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{t.description}</p>
                 </button>
               ))}
             </div>
@@ -390,9 +390,9 @@ function Step2({ form, onNext, onBack }: { form: any; onNext: () => void; onBack
         )}
       />
 
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 p-4">
+      <div className="rounded-xl border border-border bg-muted/50 p-4">
         <div className="flex items-center justify-between mb-3">
-          <span className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">
+          <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
             Goal preview
           </span>
           {form.watch('type') && (
@@ -407,20 +407,20 @@ function Step2({ form, onNext, onBack }: { form: any; onNext: () => void; onBack
           )}
         </div>
         <div className="flex items-end justify-between mb-2">
-          <span className="text-2xl font-bold text-slate-800 dark:text-slate-200 tabular-nums">
+          <span className="text-2xl font-bold text-foreground tabular-nums">
             {formatGoal(goalAmount || 0)}
           </span>
-          <span className="text-xs text-slate-400">goal</span>
+          <span className="text-xs text-muted-foreground">goal</span>
         </div>
-        <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+        <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
           <div className="h-full w-0 rounded-full bg-primary" />
         </div>
         <div className="flex justify-between mt-1.5">
-          <span className="text-xs text-slate-400">$0 raised</span>
-          <span className="text-xs text-slate-400">0%</span>
+          <span className="text-xs text-muted-foreground">$0 raised</span>
+          <span className="text-xs text-muted-foreground">0%</span>
         </div>
         {durationDays !== null && (
-          <p className="text-xs text-slate-400 mt-2 flex items-center gap-1.5">
+          <p className="text-xs text-muted-foreground mt-2 flex items-center gap-1.5">
             <CalendarDays className="h-3 w-3" /> {durationDays} day{durationDays !== 1 ? 's' : ''}{' '}
             campaign
           </p>
@@ -588,7 +588,7 @@ function Step3({
                   description: 'Keep private until ready',
                   icon: FileText,
                   style:
-                    'border-slate-200 dark:border-slate-700 hover:border-slate-400 data-[selected]:border-slate-500 data-[selected]:bg-slate-50 dark:data-[selected]:bg-slate-800/50',
+                    'border-border hover:border-border/80 data-[selected]:border-muted-foreground data-[selected]:bg-muted/50',
                 },
                 {
                   value: 'active',
@@ -619,12 +619,10 @@ function Step3({
                     )}
                   >
                     <div className="flex items-center gap-2 mb-1">
-                      <Icon className="h-4 w-4 text-slate-600 dark:text-slate-400" />
-                      <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
-                        {opt.label}
-                      </p>
+                      <Icon className="h-4 w-4 text-muted-foreground" />
+                      <p className="text-sm font-semibold text-foreground">{opt.label}</p>
                     </div>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">{opt.description}</p>
+                    <p className="text-xs text-muted-foreground">{opt.description}</p>
                   </button>
                 );
               })}
@@ -673,13 +671,11 @@ function Step4({
     label: string;
     value: string;
   }) => (
-    <div className="flex items-start gap-3 py-2.5 border-b border-slate-100 dark:border-slate-800 last:border-0">
-      <Icon className="h-4 w-4 text-slate-400 mt-0.5 flex-shrink-0" />
+    <div className="flex items-start gap-3 py-2.5 border-b border-border/60 last:border-0">
+      <Icon className="h-4 w-4 text-muted-foreground mt-0.5 flex-shrink-0" />
       <div className="flex-1 min-w-0">
-        <p className="text-xs text-slate-500 dark:text-slate-400">{label}</p>
-        <p className="text-sm font-medium text-slate-800 dark:text-slate-200 truncate">
-          {value || '—'}
-        </p>
+        <p className="text-xs text-muted-foreground">{label}</p>
+        <p className="text-sm font-medium text-foreground truncate">{value || '—'}</p>
       </div>
     </div>
   );
@@ -697,7 +693,7 @@ function Step4({
         </p>
       </div>
 
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+      <div className="rounded-xl border border-border bg-card overflow-hidden">
         <div
           className="h-24 bg-gradient-to-r from-primary/20 to-primary/5 relative overflow-hidden"
           style={
@@ -718,7 +714,7 @@ function Step4({
             <span
               className={cn(
                 'text-xs font-semibold px-2 py-0.5 rounded-full backdrop-blur-sm',
-                isActive ? 'bg-emerald-500/90 text-white' : 'bg-slate-700/80 text-slate-200'
+                isActive ? 'bg-emerald-500/90 text-white' : 'bg-muted text-muted-foreground'
               )}
             >
               {isActive ? '● Live' : '◉ Draft'}
@@ -891,7 +887,7 @@ export function AddCampaignSheet({ open, onClose, onSuccess, campaign }: AddCamp
   return (
     <Dialog open={open} onOpenChange={(v) => !v && handleClose()}>
       <DialogContent className="sm:max-w-[540px] p-0 gap-0 overflow-hidden rounded-2xl">
-        <DialogHeader className="px-6 pt-6 pb-4 border-b border-slate-100 dark:border-slate-800">
+        <DialogHeader className="px-6 pt-6 pb-4 border-b border-border/60">
           <DialogTitle className="text-base font-semibold">
             {isEditing ? 'Edit Campaign' : 'Create Campaign'}
           </DialogTitle>
@@ -902,7 +898,7 @@ export function AddCampaignSheet({ open, onClose, onSuccess, campaign }: AddCamp
 
         <form onSubmit={handleSubmit}>
           <Form {...form}>
-            <div className="px-6 py-6 min-h-[420px]">
+            <div className="px-6 py-6 min-h-[420px] max-h-[60vh] overflow-y-auto">
               <AnimatePresence mode="wait">
                 <motion.div
                   key={step}
@@ -939,7 +935,7 @@ export function AddCampaignSheet({ open, onClose, onSuccess, campaign }: AddCamp
         </form>
 
         <div className="px-6 pb-4 text-center">
-          <p className="text-xs text-slate-400 dark:text-slate-600">
+          <p className="text-xs text-muted-foreground">
             Step {step} of {STEPS.length}
           </p>
         </div>

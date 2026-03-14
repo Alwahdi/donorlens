@@ -41,6 +41,7 @@ export class EventAttendeeRepository {
       .selectFrom('event_attendees')
       .where('event_id', '=', eventId)
       .where('email', '=', email)
+      .where('status', 'in', ['registered', 'checked_in'])
       .selectAll()
       .executeTakeFirst();
     return result || null;

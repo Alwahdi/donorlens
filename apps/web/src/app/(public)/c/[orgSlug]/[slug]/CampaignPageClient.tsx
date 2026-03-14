@@ -238,7 +238,7 @@ function LiveBadge({ count }: { count: number }) {
   if (count <= 0) return null;
   return (
     <div
-      className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold tabular-nums"
+      className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums"
       style={{
         backgroundColor: 'rgba(16, 185, 129, 0.1)',
         color: '#059669',
@@ -311,7 +311,7 @@ function StripePaymentForm({
             </div>
             <div>
               <p
-                className="text-[11px] font-medium uppercase tracking-wider"
+                className="text-xs font-medium uppercase tracking-wider"
                 style={{ color: 'var(--brand-text-muted)' }}
               >
                 Donating to
@@ -397,7 +397,7 @@ function StripePaymentForm({
       </div>
 
       <p
-        className="text-center text-[11px] flex items-center justify-center gap-1.5"
+        className="text-center text-xs flex items-center justify-center gap-1.5"
         style={{ color: 'var(--brand-text-muted)' }}
       >
         <Shield className="h-3 w-3" /> Secured by Stripe &middot; 256-bit encryption
@@ -587,7 +587,7 @@ function DonationCard({
             </div>
             <div className="min-w-0">
               <p
-                className="text-[11px] font-semibold uppercase tracking-wider"
+                className="text-xs font-semibold uppercase tracking-wider"
                 style={{ color: 'var(--brand-text-muted)' }}
               >
                 Receipt sent to
@@ -601,7 +601,7 @@ function DonationCard({
 
         <div className="space-y-2.5">
           <p
-            className="text-[11px] font-semibold text-center uppercase tracking-wider"
+            className="text-xs font-semibold text-center uppercase tracking-wider"
             style={{ color: 'var(--brand-text-muted)' }}
           >
             Share &amp; multiply your impact
@@ -638,7 +638,7 @@ function DonationCard({
               },
             ].map((item) => {
               const cls =
-                'flex flex-col items-center justify-center gap-1.5 rounded-md py-2 text-[11px] font-medium transition-all duration-200';
+                'flex flex-col items-center justify-center gap-1.5 rounded-md py-2 text-xs font-medium transition-all duration-200';
               const style: React.CSSProperties = {
                 color: 'var(--brand-text)',
                 border: '1px solid color-mix(in srgb, var(--brand-text) 10%, transparent)',
@@ -772,10 +772,7 @@ function DonationCard({
                       {tier.name}
                     </p>
                     {tier.description && (
-                      <p
-                        className="text-[11px] mt-0.5"
-                        style={{ color: 'var(--brand-text-muted)' }}
-                      >
+                      <p className="text-xs mt-0.5" style={{ color: 'var(--brand-text-muted)' }}>
                         {tier.description}
                       </p>
                     )}
@@ -910,7 +907,7 @@ function DonationCard({
           </button>
 
           <div
-            className="flex items-center justify-center gap-5 text-[11px]"
+            className="flex items-center justify-center gap-5 text-xs"
             style={{ color: 'color-mix(in srgb, var(--brand-text-muted) 60%, transparent)' }}
           >
             <span className="flex items-center gap-1">
@@ -1195,7 +1192,7 @@ function RecentDonorsList({ donors }: { donors: RecentDonor[] }) {
             <p className="text-sm font-medium truncate" style={{ color: 'var(--brand-text)' }}>
               {donor.displayName}
             </p>
-            <p className="text-[11px]" style={{ color: 'var(--brand-text-muted)' }}>
+            <p className="text-xs" style={{ color: 'var(--brand-text-muted)' }}>
               {relativeTime(donor.createdAt)}
             </p>
           </div>
@@ -1356,7 +1353,7 @@ function CampaignView({
                           style={{ color: 'var(--brand-primary)' }}
                         />
                         <span
-                          className="text-[10px] font-bold uppercase tracking-wider"
+                          className="text-xs font-bold uppercase tracking-wider"
                           style={{ color: 'var(--brand-primary)' }}
                         >
                           Verified
@@ -1366,7 +1363,7 @@ function CampaignView({
                   </div>
                   {campaign.ein && (
                     <p
-                      className="flex items-center gap-1 text-[11px] mt-0.5"
+                      className="flex items-center gap-1 text-xs mt-0.5"
                       style={{ color: 'var(--brand-text-muted)' }}
                     >
                       <Shield className="h-2.5 w-2.5" /> EIN {campaign.ein} &middot; Tax-deductible
@@ -1466,7 +1463,7 @@ function CampaignView({
                           style={{ color: 'var(--brand-primary)' }}
                         />
                         <span
-                          className="text-[10px] font-bold uppercase tracking-wider"
+                          className="text-xs font-bold uppercase tracking-wider"
                           style={{ color: 'var(--brand-primary)' }}
                         >
                           Verified
@@ -1476,7 +1473,7 @@ function CampaignView({
                   </div>
                   {campaign.ein && (
                     <p
-                      className="flex items-center gap-1 text-[11px] mt-0.5"
+                      className="flex items-center gap-1 text-xs mt-0.5"
                       style={{ color: 'var(--brand-text-muted)' }}
                     >
                       <Shield className="h-2.5 w-2.5" /> EIN {campaign.ein} &middot; Tax-deductible
@@ -1638,7 +1635,7 @@ function CampaignView({
                         <AnimatedValue to={raised} prefix="$" />
                       </p>
                       <p
-                        className="text-[11px] font-semibold uppercase tracking-wider mt-1"
+                        className="text-xs font-semibold uppercase tracking-wider mt-1"
                         style={{ color: 'var(--brand-text-muted)' }}
                       >
                         raised so far
@@ -1662,7 +1659,7 @@ function CampaignView({
                         <AnimatedValue to={campaign.donorCount!} />
                       </p>
                       <p
-                        className="text-[11px] font-semibold uppercase tracking-wider mt-1"
+                        className="text-xs font-semibold uppercase tracking-wider mt-1"
                         style={{ color: 'var(--brand-text-muted)' }}
                       >
                         generous donors
@@ -1684,7 +1681,7 @@ function CampaignView({
                     descriptionParagraphs.map((para, i) => (
                       <p
                         key={i}
-                        className="text-[15px] leading-[1.8]"
+                        className="text-base leading-relaxed"
                         style={{ color: 'var(--brand-text-muted)' }}
                       >
                         {para}
@@ -1692,7 +1689,7 @@ function CampaignView({
                     ))
                   ) : (
                     <p
-                      className="text-[15px] leading-[1.8] whitespace-pre-wrap"
+                      className="text-base leading-relaxed whitespace-pre-wrap"
                       style={{ color: 'var(--brand-text-muted)' }}
                     >
                       {campaign.description}
@@ -1835,7 +1832,7 @@ function CampaignView({
                       return (
                         <div
                           key={i}
-                          className="flex h-7 w-7 items-center justify-center rounded-full text-[10px] font-bold ring-2"
+                          className="flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ring-2"
                           style={
                             {
                               backgroundColor: palette[i % 4].bg,
@@ -1852,7 +1849,7 @@ function CampaignView({
                     })}
                   </div>
                   <span
-                    className="text-[11px] font-medium"
+                    className="text-xs font-medium"
                     style={{ color: 'var(--brand-text-muted)' }}
                   >
                     {donors.length}+ donated recently
@@ -1894,14 +1891,14 @@ function CampaignView({
           style={{ borderTop: '1px solid color-mix(in srgb, var(--brand-text) 6%, transparent)' }}
         >
           {branding.showPoweredBy && (
-            <p className="text-[11px]" style={{ color: 'var(--brand-text-muted)' }}>
+            <p className="text-xs" style={{ color: 'var(--brand-text-muted)' }}>
               Powered by{' '}
               <span className="font-bold" style={{ color: 'var(--brand-text)' }}>
                 DonorLens
               </span>
             </p>
           )}
-          <p className="text-[11px]" style={{ color: 'var(--brand-text-muted)' }}>
+          <p className="text-xs" style={{ color: 'var(--brand-text-muted)' }}>
             All donations are secure and encrypted.
             {campaign.ein && ` Tax-deductible (EIN: ${campaign.ein}).`}
           </p>

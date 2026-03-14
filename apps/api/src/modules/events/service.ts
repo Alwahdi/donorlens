@@ -243,10 +243,25 @@ export class EventService {
     attendeeId: string,
     userId: string
   ): Promise<any> {
-    await this.getEvent(organizationId, eventId);
+    const event = await this.getEvent(organizationId, eventId);
+    if (event.status === 'cancelled' || event.status === 'completed') {
+      throw new BadRequestError(
+        `Cannot check in attendees to a ${event.status} event`,
+        'EVENT_NOT_ACTIVE'
+      );
+    }
+
     const attendee = await this.attendeeRepo.findById(attendeeId);
     if (!attendee || attendee.eventId !== eventId) {
       throw new NotFoundError('Attendee not found', 'ATTENDEE_NOT_FOUND');
+    }
+
+    if (attendee.status === 'checked_in') {
+      throw new BadRequestError('Attendee is already checked in', 'ATTENDEE_ALREADY_CHECKED_IN');
+    }
+
+    if (attendee.status === 'cancelled') {
+      throw new BadRequestError('Cannot check in a cancelled attendee', 'ATTENDEE_CANCELLED');
     }
 
     const updated = await this.attendeeRepo.checkIn(attendeeId, userId);
