@@ -55,13 +55,11 @@ export class AuditService {
           organization_id: entry.organizationId,
           user_id: entry.userId,
           action: entry.action,
-          resource_type: entry.resourceType,
-          resource_id: entry.resourceId,
+          entity_type: entry.resourceType,
+          entity_id: entry.resourceId,
           changes: (entry.changes ? entry.changes : null) as any,
           ip_address: entry.ipAddress,
           user_agent: entry.userAgent,
-          request_id: entry.requestId,
-          metadata: entry.metadata || {},
           created_at: new Date(),
         })
         .execute();
@@ -112,11 +110,11 @@ export class AuditService {
     }
 
     if (filters.resourceType) {
-      query = query.where('resource_type', '=', filters.resourceType);
+      query = query.where('entity_type', '=', filters.resourceType);
     }
 
     if (filters.resourceId) {
-      query = query.where('resource_id', '=', filters.resourceId);
+      query = query.where('entity_id', '=', filters.resourceId);
     }
 
     if (filters.action) {
@@ -227,13 +225,13 @@ export class AuditService {
       .where('organization_id', '=', organizationId)
       .where('created_at', '>=', startDate)
       .where('created_at', '<=', endDate)
-      .groupBy('resource_type')
-      .select(['resource_type', (eb) => eb.fn.countAll().as('count')])
+      .groupBy('entity_type')
+      .select(['entity_type', (eb) => eb.fn.countAll().as('count')])
       .execute();
 
     const resourceBreakdown = resourceResults.reduce(
       (acc, row) => {
-        acc[row.resource_type] = Number(row.count);
+        acc[row.entity_type] = Number(row.count);
         return acc;
       },
       {} as Record<string, number>

@@ -15,12 +15,13 @@ import {
   AlertDialogTitle,
 } from '@dl/ui/components/ui/alert-dialog';
 import { cn } from '@dl/ui/lib/utils';
+import { toast } from 'sonner';
 import { usePaymentMutations, useSavedPaymentMethodsQuery } from '@dl/api';
 import type { SavedPaymentMethod } from '@dl/api';
 import { loadStripe } from '@stripe/stripe-js';
 import { Elements, useStripe, useElements, PaymentElement } from '@stripe/react-stripe-js';
 
-const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? '');
+const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '');
 
 const BRAND_LABELS: Record<string, string> = {
   visa: 'Visa',
@@ -50,18 +51,31 @@ export function SavedPaymentMethods({ contactId, contactEmail, contactName }: Pr
   } = usePaymentMutations();
 
   const handleAddCard = useCallback(async () => {
-    const result = await createSetupIntent.mutateAsync({
-      contactId,
-      contactEmail,
-      contactName,
-    });
-    setShowAddCard(true);
-    return result;
+    try {
+      const result = await createSetupIntent.mutateAsync({
+        contactId,
+        contactEmail,
+        contactName,
+      });
+      setShowAddCard(true);
+      return result;
+    } catch (err: any) {
+      const msg = err?.message || 'Failed to set up payment method';
+      toast.error(
+        msg.includes('not set up')
+          ? 'Complete Stripe Connect setup in Settings → Payments first'
+          : msg
+      );
+    }
   }, [contactId, contactEmail, contactName, createSetupIntent]);
 
   const handleDelete = useCallback(async () => {
     if (!deleteTarget) return;
-    await deleteSavedPaymentMethod.mutateAsync(deleteTarget.id);
+    try {
+      await deleteSavedPaymentMethod.mutateAsync(deleteTarget.id);
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to delete payment method');
+    }
     setDeleteTarget(null);
   }, [deleteTarget, deleteSavedPaymentMethod]);
 
@@ -225,7 +239,7 @@ function AddCardDialog({
 }) {
   const connectedStripe = useMemo(
     () =>
-      loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? '', {
+      loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '', {
         stripeAccount: stripeAccountId,
       }),
     [stripeAccountId]

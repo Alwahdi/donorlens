@@ -1,9 +1,10 @@
 -- Migration: Recreate contacts table with donor fields
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
-DROP TABLE IF EXISTS contacts CASCADE;
+-- REMOVED: DROP TABLE IF EXISTS contacts CASCADE;
+-- (was destroying production data when re-run)
 
-CREATE TABLE contacts (
+CREATE TABLE IF NOT EXISTS contacts (
   id              UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
   organization_id UUID          NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
 

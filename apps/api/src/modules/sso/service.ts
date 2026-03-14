@@ -43,11 +43,21 @@ function verifyState(token: string): SSOLoginState | null {
 // ── Config CRUD ─────────────────────────────────────────────────────────────
 
 export async function getConfig(orgId: string): Promise<SSOConfiguration | null> {
-  return repo.getByOrgId(orgId);
+  try {
+    return await repo.getByOrgId(orgId);
+  } catch (err: any) {
+    if (err.code === '42P01') return null; // relation does not exist
+    throw err;
+  }
 }
 
 export async function listConfigs(orgId: string): Promise<SSOConfiguration[]> {
-  return repo.listByOrgId(orgId);
+  try {
+    return await repo.listByOrgId(orgId);
+  } catch (err: any) {
+    if (err.code === '42P01') return []; // relation does not exist
+    throw err;
+  }
 }
 
 export async function getConfigById(id: string, orgId: string): Promise<SSOConfiguration | null> {
