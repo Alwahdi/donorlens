@@ -42,6 +42,7 @@ export interface Database {
   event_invitations: EventInvitationRow;
   // Enterprise features
   feature_flags: FeatureFlag;
+  org_feature_flags: OrgFeatureFlagRow;
   audit_logs: AuditLog;
   idempotency_keys: IdempotencyKey;
 
@@ -192,6 +193,9 @@ export interface Database {
   supportAuditLog: SupportAuditLogRow;
   supportSatisfactionSurveys: SupportSatisfactionSurveyRow;
   supportCannedResponses: SupportCannedResponseRow;
+
+  // Dead Letter Queue
+  dead_letter_events: DeadLetterEventRow;
 }
 
 export interface NotificationRow {
@@ -431,13 +435,24 @@ export interface EventInvitationRow {
 export interface FeatureFlag {
   id: string;
   flag_name: string;
+  key: string | null;
+  name: string | null;
   description: string | null;
   enabled: boolean;
+  enabled_globally: boolean;
   organization_id: string | null;
   rollout_percentage: number;
   metadata: Record<string, any>;
   created_at: Date;
   updated_at: Date;
+}
+
+export interface OrgFeatureFlagRow {
+  organization_id: string;
+  flag_key: string;
+  enabled: boolean;
+  overridden_by: string | null;
+  overridden_at: Date;
 }
 
 export interface AuditLog {
@@ -1586,6 +1601,21 @@ export interface KBArticleRow {
   created_at: Date;
   updated_at: Date;
   published_at: Date | null;
+}
+
+export interface DeadLetterEventRow {
+  id: Generated<string>;
+  event_type: string;
+  payload: Record<string, any>;
+  error_message: string;
+  error_stack: string | null;
+  attempts: Generated<number>;
+  max_attempts: Generated<number>;
+  status: Generated<string>;
+  next_retry_at: Date | null;
+  organization_id: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
 }
 
 // Initialize Kysely with connection pool

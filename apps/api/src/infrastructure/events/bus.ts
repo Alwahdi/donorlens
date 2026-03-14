@@ -1,6 +1,12 @@
 import { logger } from '../observability/logger.js';
 
 type EventHandler<T = any> = (payload: T) => Promise<void> | void;
+type DLQCallback = (
+  eventType: string,
+  payload: unknown,
+  error: unknown,
+  orgId?: string
+) => Promise<void>;
 
 interface HandlerRegistration<T = any> {
   handler: EventHandler<T>;
@@ -22,6 +28,12 @@ const DLQ_MAX_SIZE = 1000;
 class EventBus {
   private handlers = new Map<string, HandlerRegistration[]>();
   private deadLetterQueue: DeadLetterEntry[] = [];
+  private dlqCallback: DLQCallback | null = null;
+
+  /** Register a persistent DLQ callback (called when handler exhausts retries) */
+  onDeadLetter(callback: DLQCallback): void {
+    this.dlqCallback = callback;
+  }
 
   subscribe<T = any>(event: string, handler: EventHandler<T>, retries = DEFAULT_RETRIES): void {
     if (!this.handlers.has(event)) {
@@ -87,6 +99,14 @@ class EventBus {
       failedAt: new Date().toISOString(),
       attempts: DEFAULT_RETRIES + 1,
     });
+
+    // Persist to database DLQ (fire-and-forget)
+    if (this.dlqCallback) {
+      const orgId = (payload as any)?.organizationId ?? (payload as any)?.organization_id;
+      this.dlqCallback(event, payload, error, orgId).catch((err) => {
+        logger.error({ err, event }, 'Failed to persist event to database DLQ');
+      });
+    }
   }
 
   get dlq(): readonly DeadLetterEntry[] {

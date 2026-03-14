@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto';
 import { stripe } from '../../infrastructure/stripe/client.js';
 import { env } from '../../infrastructure/env.js';
-import { db } from '../../infrastructure/database/kysely.js';
+import { db, withTransaction } from '../../infrastructure/database/kysely.js';
 import {
   paymentRepository,
   stripeAccountRepository,
@@ -284,37 +284,43 @@ export const paymentService = {
       );
     }
 
-    // Update donation row with subscription info
-    await db
-      .updateTable('donations')
-      .set({
-        is_recurring: true,
-        recurring_frequency: frequency,
-        stripe_subscription_id: subscription.id,
-        donor_email: input.donorEmail ?? null,
-        donor_name: input.donorName ?? null,
-      } as any)
-      .where('id', '=', input.donationId)
-      .execute();
+    // Update donation + create payment record atomically
+    const record = await withTransaction(async (trx) => {
+      await trx
+        .updateTable('donations')
+        .set({
+          is_recurring: true,
+          recurring_frequency: frequency,
+          stripe_subscription_id: subscription.id,
+          donor_email: input.donorEmail ?? null,
+          donor_name: input.donorName ?? null,
+        } as any)
+        .where('id', '=', input.donationId)
+        .execute();
 
-    const record = await paymentRepository.create({
-      organizationId: input.organizationId,
-      referenceType: 'donation',
-      referenceId: input.donationId,
-      stripePaymentIntentId: paymentIntent?.id ?? null,
-      stripeCustomerId: customerId,
-      stripeAccountId: connectedAccount.stripeAccountId,
-      amountCents: chargeAmount,
-      currency: 'usd',
-      platformFeeCents,
-      status: 'pending',
-      metadata: {
-        donorEmail: input.donorEmail,
-        donorName: input.donorName,
-        stripeSubscriptionId: subscription.id,
-        recurringFrequency: frequency,
-        ...(coverFees ? { coverFees: true, originalAmountCents: input.amountCents } : {}),
-      },
+      return trx
+        .insertInto('payment_records')
+        .values({
+          organization_id: input.organizationId,
+          reference_type: 'donation',
+          reference_id: input.donationId,
+          stripe_payment_intent_id: paymentIntent?.id ?? null,
+          stripe_customer_id: customerId,
+          stripe_account_id: connectedAccount.stripeAccountId,
+          amount_cents: chargeAmount,
+          currency: 'usd',
+          platform_fee_cents: platformFeeCents,
+          status: 'pending',
+          metadata: {
+            donorEmail: input.donorEmail,
+            donorName: input.donorName,
+            stripeSubscriptionId: subscription.id,
+            recurringFrequency: frequency,
+            ...(coverFees ? { coverFees: true, originalAmountCents: input.amountCents } : {}),
+          } as any,
+        })
+        .returningAll()
+        .executeTakeFirstOrThrow();
     });
 
     return {
@@ -503,10 +509,12 @@ export const paymentService = {
     attendeeId: string;
     stripeAccountId: string | null;
   }> {
-    const event = await eventService.getPublicEvent(orgSlug, eventSlug);
+    const [event, ticket] = await Promise.all([
+      eventService.getPublicEvent(orgSlug, eventSlug),
+      eventTicketRepository.findById(input.ticketId),
+    ]);
     const organizationId = event.organizationId;
 
-    const ticket = await eventTicketRepository.findById(input.ticketId);
     if (!ticket || ticket.eventId !== event.id) {
       throw notFound('Ticket type not found');
     }
@@ -589,26 +597,36 @@ export const paymentService = {
       throw err;
     }
 
-    // Increment sold count AFTER successful Stripe intent creation to avoid over-counting on failure
-    await eventTicketRepository.incrementSoldCount(input.ticketId, 1);
+    // Increment sold count + create payment record atomically
+    const record = await withTransaction(async (trx) => {
+      await trx
+        .updateTable('event_tickets')
+        .set((eb: any) => ({ sold_count: eb('sold_count', '+', 1) }))
+        .where('id', '=', input.ticketId)
+        .execute();
 
-    const record = await paymentRepository.create({
-      organizationId,
-      referenceType: 'ticket',
-      referenceId: attendee.id,
-      stripePaymentIntentId: intent.id,
-      stripeAccountId: connectedAccount.stripeAccountId,
-      amountCents,
-      currency: 'usd',
-      platformFeeCents,
-      status: 'pending',
-      metadata: {
-        eventId: event.id,
-        ticketId: input.ticketId,
-        buyerEmail: input.buyerEmail,
-        buyerName: `${input.buyerFirstName} ${input.buyerLastName}`,
-        source: 'public_page',
-      },
+      return trx
+        .insertInto('payment_records')
+        .values({
+          organization_id: organizationId,
+          reference_type: 'ticket',
+          reference_id: attendee.id,
+          stripe_payment_intent_id: intent.id,
+          stripe_account_id: connectedAccount.stripeAccountId,
+          amount_cents: amountCents,
+          currency: 'usd',
+          platform_fee_cents: platformFeeCents,
+          status: 'pending',
+          metadata: {
+            eventId: event.id,
+            ticketId: input.ticketId,
+            buyerEmail: input.buyerEmail,
+            buyerName: `${input.buyerFirstName} ${input.buyerLastName}`,
+            source: 'public_page',
+          } as any,
+        })
+        .returningAll()
+        .executeTakeFirstOrThrow();
     });
 
     return {
@@ -652,25 +670,31 @@ export const paymentService = {
       { stripeAccount: stripeAccountId }
     );
 
-    await paymentRepository.markRefunded(
-      record.id,
-      input.organizationId,
-      refundAmount,
-      refund.id,
-      record.amountCents
-    );
-
-    // Sync donation status — account for cumulative refunds
-    if (record.referenceType === 'donation' && record.referenceId) {
-      const totalRefunded = (record.refundedAmountCents ?? 0) + refundAmount;
-      const newStatus = totalRefunded >= record.amountCents ? 'refunded' : 'partially_refunded';
-      await db
-        .updateTable('donations')
-        .set({ status: newStatus } as any)
-        .where('id', '=', record.referenceId)
+    // Mark refund + sync donation status atomically
+    await withTransaction(async (trx) => {
+      await trx
+        .updateTable('payment_records')
+        .set({
+          status: refundAmount >= record.amountCents ? 'refunded' : 'partially_refunded',
+          refunded_at: new Date(),
+          refund_amount_cents: refundAmount,
+          stripe_refund_id: refund.id,
+        })
+        .where('id', '=', record.id)
         .where('organization_id', '=', input.organizationId)
         .execute();
-    }
+
+      if (record.referenceType === 'donation' && record.referenceId) {
+        const totalRefunded = (record.refundAmountCents ?? 0) + refundAmount;
+        const newStatus = totalRefunded >= record.amountCents ? 'refunded' : 'partially_refunded';
+        await trx
+          .updateTable('donations')
+          .set({ status: newStatus } as any)
+          .where('id', '=', record.referenceId)
+          .where('organization_id', '=', input.organizationId)
+          .execute();
+      }
+    });
 
     return (await paymentRepository.findById(record.id, input.organizationId))!;
   },

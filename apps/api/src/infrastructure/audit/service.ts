@@ -266,7 +266,7 @@ export class AuditService {
   /**
    * Delete old audit logs (data retention policy)
    */
-  async deleteOldLogs(retentionDays = 365): Promise<number> {
+  async deleteOldLogs(retentionDays = 365, triggeredBy?: string): Promise<number> {
     const cutoffDate = new Date();
     cutoffDate.setDate(cutoffDate.getDate() - retentionDays);
 
@@ -278,6 +278,17 @@ export class AuditService {
     const deletedCount = Number(result.numDeletedRows || 0);
 
     logger.info({ deletedCount, retentionDays, cutoffDate }, 'Deleted old audit logs');
+
+    // Self-audit the deletion for compliance tracking
+    if (deletedCount > 0) {
+      await this.log({
+        organizationId: 'system',
+        userId: triggeredBy ?? 'system',
+        action: 'delete',
+        resourceType: 'audit_log_retention',
+        metadata: { deletedCount, retentionDays, cutoffDate: cutoffDate.toISOString() },
+      });
+    }
 
     return deletedCount;
   }

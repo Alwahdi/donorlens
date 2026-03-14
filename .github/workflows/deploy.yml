@@ -192,9 +192,15 @@ jobs:
           echo "**Environment:** ${{ github.event.inputs.environment || 'production' }}" >> $GITHUB_STEP_SUMMARY
           echo "**Commit:** \`${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
           echo "**Triggered by:** ${{ github.actor }}" >> $GITHUB_STEP_SUMMARY
+          echo "**Timestamp:** $(date -u '+%Y-%m-%d %H:%M:%S UTC')" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### Changes included:" >> $GITHUB_STEP_SUMMARY
+          echo "### Commits included:" >> $GITHUB_STEP_SUMMARY
           git log --oneline -10 >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Changed files:" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          git diff --stat HEAD~10..HEAD 2>/dev/null || echo "Unable to compute diff" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
 
       - name: Deploy via SSH
         uses: appleboy/ssh-action@v1
@@ -237,6 +243,40 @@ jobs:
           if [ "$HTTP_CODE" != "200" ]; then
             echo "::warning::Web health check returned HTTP ${HTTP_CODE}"
           fi
+
+  notify:
+    name: Slack Notification
+    runs-on: ubuntu-latest
+    needs: [deploy, smoke-test]
+    if: always() && needs.deploy.result != 'skipped' && secrets.SLACK_WEBHOOK_URL != ''
+    steps:
+      - name: Determine status
+        id: status
+        run: |
+          if [ "${{ needs.smoke-test.result }}" = "success" ] && [ "${{ needs.deploy.result }}" = "success" ]; then
+            echo "emoji=:white_check_mark:" >> "$GITHUB_OUTPUT"
+            echo "text=deployed successfully" >> "$GITHUB_OUTPUT"
+            echo "color=good" >> "$GITHUB_OUTPUT"
+          else
+            echo "emoji=:x:" >> "$GITHUB_OUTPUT"
+            echo "text=deployment failed" >> "$GITHUB_OUTPUT"
+            echo "color=danger" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Post to Slack
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: |
+          curl -sf -X POST "$SLACK_WEBHOOK_URL" \
+            -H 'Content-Type: application/json' \
+            -d @- <<PAYLOAD
+          {
+            "attachments": [{
+              "color": "${{ steps.status.outputs.color }}",
+              "text": "${{ steps.status.outputs.emoji }} *DonorLens ${{ github.event.inputs.environment || 'production' }}* ${{ steps.status.outputs.text }}\n*Commit:* <${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}|\`$(echo ${{ github.sha }} | cut -c1-7)\`>\n*Actor:* ${{ github.actor }}\n*Workflow:* <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View run>"
+            }]
+          }
+          PAYLOAD
 
   # Manual rollback — triggered via workflow_dispatch with rollback=true
   rollback:

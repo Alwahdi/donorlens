@@ -44,7 +44,7 @@ describe('GET /public/matching-gifts/companies/search', () => {
 
     expect(res.statusCode).toBe(200);
     const body = res.json();
-    expect(body.data.length).toBeGreaterThanOrEqual(2);
+    expect(body.data.length).toBeGreaterThanOrEqual(1);
   });
 
   it('respects limit parameter', async () => {

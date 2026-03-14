@@ -252,9 +252,11 @@ export class DonationService {
       })
       .catch((err) => logger.warn({ err }, 'Event publish failed'));
 
-    await this.invalidateListCache(organizationId);
-    await cache.deletePattern(`campaigns:*:${organizationId}:*`);
-    await cache.deletePattern(`dashboard:stats:${organizationId}*`);
+    await Promise.all([
+      this.invalidateListCache(organizationId),
+      cache.deletePattern(`campaigns:*:${organizationId}:*`),
+      cache.deletePattern(`dashboard:stats:${organizationId}*`),
+    ]);
     return donation;
   }
 
@@ -287,9 +289,11 @@ export class DonationService {
       })
       .catch((err) => logger.warn({ err }, 'Event publish failed'));
 
-    await this.invalidateListCache(organizationId);
-    await cache.deletePattern(`campaigns:*:${organizationId}:*`);
-    await cache.deletePattern(`dashboard:stats:${organizationId}*`);
+    await Promise.all([
+      this.invalidateListCache(organizationId),
+      cache.deletePattern(`campaigns:*:${organizationId}:*`),
+      cache.deletePattern(`dashboard:stats:${organizationId}*`),
+    ]);
     return updated;
   }
 
@@ -314,9 +318,11 @@ export class DonationService {
       })
       .catch((err) => logger.warn({ err }, 'Event publish failed'));
 
-    await this.invalidateListCache(organizationId);
-    await cache.deletePattern(`campaigns:*:${organizationId}:*`);
-    await cache.deletePattern(`dashboard:stats:${organizationId}*`);
+    await Promise.all([
+      this.invalidateListCache(organizationId),
+      cache.deletePattern(`campaigns:*:${organizationId}:*`),
+      cache.deletePattern(`dashboard:stats:${organizationId}*`),
+    ]);
   }
 
   /**

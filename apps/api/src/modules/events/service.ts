@@ -154,8 +154,10 @@ export class EventService {
     data: UpdateTicketDto,
     userId: string
   ): Promise<any> {
-    await this.getEvent(organizationId, eventId);
-    const ticket = await this.ticketRepo.findById(ticketId);
+    const [, ticket] = await Promise.all([
+      this.getEvent(organizationId, eventId),
+      this.ticketRepo.findById(ticketId),
+    ]);
     if (!ticket || ticket.eventId !== eventId) {
       throw new NotFoundError('Ticket not found', 'TICKET_NOT_FOUND');
     }
@@ -170,8 +172,10 @@ export class EventService {
     ticketId: string,
     userId: string
   ): Promise<void> {
-    await this.getEvent(organizationId, eventId);
-    const ticket = await this.ticketRepo.findById(ticketId);
+    const [, ticket] = await Promise.all([
+      this.getEvent(organizationId, eventId),
+      this.ticketRepo.findById(ticketId),
+    ]);
     if (!ticket || ticket.eventId !== eventId) {
       throw new NotFoundError('Ticket not found', 'TICKET_NOT_FOUND');
     }
@@ -209,14 +213,15 @@ export class EventService {
   ): Promise<any> {
     await this.getEvent(organizationId, eventId);
 
-    const existing = await this.attendeeRepo.findByEmail(eventId, data.email);
-    if (existing)
-      throw new ConflictError(
-        'Attendee with this email is already registered',
-        'ATTENDEE_DUPLICATE'
-      );
-
     const attendee = await withTransaction(async (trx) => {
+      // Check inside transaction to prevent race condition with concurrent registrations
+      const existing = await this.attendeeRepo.findByEmail(eventId, data.email);
+      if (existing)
+        throw new ConflictError(
+          'Attendee with this email is already registered',
+          'ATTENDEE_DUPLICATE'
+        );
+
       if (data.ticket_id) {
         const reserved = await this.ticketRepo.tryIncrementSoldCount(data.ticket_id, 1);
         if (!reserved) {
@@ -243,15 +248,16 @@ export class EventService {
     attendeeId: string,
     userId: string
   ): Promise<any> {
-    const event = await this.getEvent(organizationId, eventId);
+    const [event, attendee] = await Promise.all([
+      this.getEvent(organizationId, eventId),
+      this.attendeeRepo.findById(attendeeId),
+    ]);
     if (event.status === 'cancelled' || event.status === 'completed') {
       throw new BadRequestError(
         `Cannot check in attendees to a ${event.status} event`,
         'EVENT_NOT_ACTIVE'
       );
     }
-
-    const attendee = await this.attendeeRepo.findById(attendeeId);
     if (!attendee || attendee.eventId !== eventId) {
       throw new NotFoundError('Attendee not found', 'ATTENDEE_NOT_FOUND');
     }
@@ -280,8 +286,10 @@ export class EventService {
     attendeeId: string,
     userId: string
   ): Promise<any> {
-    await this.getEvent(organizationId, eventId);
-    const attendee = await this.attendeeRepo.findById(attendeeId);
+    const [, attendee] = await Promise.all([
+      this.getEvent(organizationId, eventId),
+      this.attendeeRepo.findById(attendeeId),
+    ]);
     if (!attendee || attendee.eventId !== eventId) {
       throw new NotFoundError('Attendee not found', 'ATTENDEE_NOT_FOUND');
     }
@@ -312,8 +320,10 @@ export class EventService {
     data: UpdateAttendeeDto,
     userId: string
   ): Promise<any> {
-    await this.getEvent(organizationId, eventId);
-    const attendee = await this.attendeeRepo.findById(attendeeId);
+    const [, attendee] = await Promise.all([
+      this.getEvent(organizationId, eventId),
+      this.attendeeRepo.findById(attendeeId),
+    ]);
     if (!attendee || attendee.eventId !== eventId) {
       throw new NotFoundError('Attendee not found', 'ATTENDEE_NOT_FOUND');
     }
@@ -865,30 +875,32 @@ export class EventService {
   ): Promise<any> {
     await this.getEvent(organizationId, eventId);
 
-    const maxPosition = await db
-      .selectFrom('event_waitlist' as any)
-      .where('event_id', '=', eventId)
-      .select((eb: any) => eb.fn.max('position').as('max_pos'))
-      .executeTakeFirst();
-    const nextPosition = ((maxPosition as any)?.max_pos ?? (maxPosition as any)?.maxPos ?? 0) + 1;
+    const entry = await withTransaction(async (trx) => {
+      const maxPosition = await (trx as any)
+        .selectFrom('event_waitlist')
+        .where('event_id', '=', eventId)
+        .select((eb: any) => eb.fn.max('position').as('max_pos'))
+        .executeTakeFirst();
+      const nextPosition = ((maxPosition as any)?.max_pos ?? (maxPosition as any)?.maxPos ?? 0) + 1;
 
-    const entry = await (db as any)
-      .insertInto('event_waitlist')
-      .values({
-        event_id: eventId,
-        organization_id: organizationId,
-        ticket_id: data.ticket_id ?? null,
-        contact_id: data.contact_id ?? null,
-        first_name: data.first_name,
-        last_name: data.last_name,
-        email: data.email,
-        phone: data.phone ?? null,
-        position: nextPosition,
-        status: 'waiting',
-        notes: data.notes ?? null,
-      })
-      .returningAll()
-      .executeTakeFirstOrThrow();
+      return (trx as any)
+        .insertInto('event_waitlist')
+        .values({
+          event_id: eventId,
+          organization_id: organizationId,
+          ticket_id: data.ticket_id ?? null,
+          contact_id: data.contact_id ?? null,
+          first_name: data.first_name,
+          last_name: data.last_name,
+          email: data.email,
+          phone: data.phone ?? null,
+          position: nextPosition,
+          status: 'waiting',
+          notes: data.notes ?? null,
+        })
+        .returningAll()
+        .executeTakeFirstOrThrow();
+    });
 
     return entry;
   }

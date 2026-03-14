@@ -928,7 +928,19 @@ export function OrgOnboardingWizard() {
   const [currentStep, setCurrentStep] = useState(1);
   const { data: status } = useOnboardingStatus();
   const draftData = status?.draftData ?? {};
-  const completedSteps = new Set(STEPS.slice(0, currentStep - 1).map((s) => s.id));
+  const stepKeyMap: Record<number, keyof NonNullable<typeof status>['steps']> = {
+    1: 'orgProfile',
+    2: 'nonprofitDetails',
+    3: 'address',
+    4: 'leadership',
+    5: 'reviewSubmit',
+  };
+  const completedSteps = new Set(
+    STEPS.filter((s) => {
+      const key = stepKeyMap[s.id];
+      return key && status?.steps?.[key];
+    }).map((s) => s.id)
+  );
 
   const goNext = () => setCurrentStep((s) => Math.min(s + 1, STEPS.length));
   const goBack = () => setCurrentStep((s) => Math.max(s - 1, 1));

@@ -391,18 +391,7 @@ export class CommunicationService {
       text: campaign.textContent ?? campaign.text_content ?? undefined,
     });
 
-    // Create a test send record (no contact_id for test sends)
-    await db
-      .insertInto('email_campaign_sends' as any)
-      .values({
-        campaign_id: campaignId,
-        contact_id: userId,
-        email: toEmail,
-        status: 'sent',
-        is_test: true,
-      } as any)
-      .execute();
-
+    // Test sends are not tracked in email_campaign_sends (contact_id is NOT NULL FK)
     logger.info({ campaignId, toEmail, userId }, 'Test email sent');
 
     return { message: `Test email sent to ${toEmail}` };

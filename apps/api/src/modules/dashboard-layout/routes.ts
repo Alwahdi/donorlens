@@ -2,6 +2,7 @@ import { FastifyInstance } from 'fastify';
 import { requireAuth } from '../../infrastructure/auth/index.js';
 import { requireTenantContext } from '../../infrastructure/tenant/context.js';
 import { sendSuccess, sendCreated } from '../../infrastructure/http/response.js';
+import { auditLog } from '../../infrastructure/audit/middleware.js';
 import { saveLayoutSchema, saveTemplateSchema } from './validation.js';
 import * as service from './service.js';
 
@@ -26,7 +27,12 @@ export async function dashboardLayoutRoutes(app: FastifyInstance) {
       const { organizationId } = request.tenant!;
       const userId = request.user!.id;
       const input = saveLayoutSchema.parse(request.body);
-      const layout = await service.saveLayout(userId, organizationId, input.widgets, input.globalFilters);
+      const layout = await service.saveLayout(
+        userId,
+        organizationId,
+        input.widgets,
+        input.globalFilters
+      );
       return sendSuccess(reply, layout);
     }
   );
@@ -57,7 +63,7 @@ export async function dashboardLayoutRoutes(app: FastifyInstance) {
 
   app.post(
     '/api/dashboard/templates',
-    { preHandler: [requireAuth, requireTenantContext()] },
+    { preHandler: [requireAuth, requireTenantContext(), auditLog('dashboard_template', 'create')] },
     async (request, reply) => {
       const { organizationId } = request.tenant!;
       const userId = request.user!.id;
@@ -69,7 +75,7 @@ export async function dashboardLayoutRoutes(app: FastifyInstance) {
 
   app.post(
     '/api/dashboard/templates/:templateId/apply',
-    { preHandler: [requireAuth, requireTenantContext()] },
+    { preHandler: [requireAuth, requireTenantContext(), auditLog('dashboard_template', 'update')] },
     async (request, reply) => {
       const { organizationId } = request.tenant!;
       const userId = request.user!.id;
@@ -81,7 +87,7 @@ export async function dashboardLayoutRoutes(app: FastifyInstance) {
 
   app.delete(
     '/api/dashboard/templates/:name',
-    { preHandler: [requireAuth, requireTenantContext()] },
+    { preHandler: [requireAuth, requireTenantContext(), auditLog('dashboard_template', 'delete')] },
     async (request, reply) => {
       const { organizationId } = request.tenant!;
       const userId = request.user!.id;

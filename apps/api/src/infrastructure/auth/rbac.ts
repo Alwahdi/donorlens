@@ -69,18 +69,18 @@ export function requirePermission(
 
     const permissions = Array.isArray(permission) ? permission : [permission];
 
-    // API key scope enforcement
+    // API key scope enforcement — fail closed: unmapped permissions are denied
     if (user.role === 'api_key') {
       const scopes: string[] = (user as any).metadata?.scopes ?? [];
       const scopeCheck =
         mode === 'all'
           ? permissions.every((p) => {
               const required = PERMISSION_TO_SCOPE[p];
-              return !required || scopes.includes(required);
+              return required !== undefined && scopes.includes(required);
             })
           : permissions.some((p) => {
               const required = PERMISSION_TO_SCOPE[p];
-              return !required || scopes.includes(required);
+              return required !== undefined && scopes.includes(required);
             });
 
       if (!scopeCheck) {

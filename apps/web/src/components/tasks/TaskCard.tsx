@@ -1,11 +1,33 @@
 'use client';
 
-import { Calendar, CheckCircle2, Clock, AlertTriangle, Zap, Bot, Cog } from 'lucide-react';
+import {
+  Calendar,
+  CheckCircle2,
+  Clock,
+  AlertTriangle,
+  Zap,
+  Bot,
+  Cog,
+  MoreHorizontal,
+  Pencil,
+  Trash2,
+} from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  Button,
+} from '@dl/ui/components/ui';
 import { cn } from '@dl/ui/lib/utils';
 import { formatShortDate } from '@/lib/format';
 import type { Task, TaskPriority, TaskSource } from '@dl/api';
 
-const PRIORITY_CONFIG: Record<TaskPriority, { label: string; class: string; icon: React.ElementType }> = {
+export const PRIORITY_CONFIG: Record<
+  TaskPriority,
+  { label: string; class: string; icon: React.ElementType }
+> = {
   low: {
     label: 'Low',
     class: 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/20',
@@ -28,7 +50,7 @@ const PRIORITY_CONFIG: Record<TaskPriority, { label: string; class: string; icon
   },
 };
 
-const SOURCE_CONFIG: Record<TaskSource, { label: string; icon: React.ElementType }> = {
+export const SOURCE_CONFIG: Record<TaskSource, { label: string; icon: React.ElementType }> = {
   manual: { label: 'Manual', icon: Clock },
   ai: { label: 'AI', icon: Bot },
   automation: { label: 'Auto', icon: Cog },
@@ -39,13 +61,19 @@ interface TaskCardProps {
   task: Task;
   onClick?: (task: Task) => void;
   onComplete?: (task: Task) => void;
+  onEdit?: (task: Task) => void;
+  onDelete?: (task: Task) => void;
 }
 
-export function TaskCard({ task, onClick, onComplete }: TaskCardProps) {
+export function TaskCard({ task, onClick, onComplete, onEdit, onDelete }: TaskCardProps) {
   const priority = PRIORITY_CONFIG[task.priority] ?? PRIORITY_CONFIG.medium;
   const source = SOURCE_CONFIG[task.source] ?? SOURCE_CONFIG.manual;
   const isOverdue =
-    task.dueDate && new Date(task.dueDate) < new Date() && task.status !== 'completed' && task.status !== 'canceled';
+    task.dueDate &&
+    new Date(task.dueDate) < new Date() &&
+    task.status !== 'completed' &&
+    task.status !== 'canceled';
+  const showActions = onEdit || onDelete;
 
   return (
     <div
@@ -74,14 +102,70 @@ export function TaskCard({ task, onClick, onComplete }: TaskCardProps) {
         </button>
 
         <div className="flex-1 min-w-0">
-          <p
-            className={cn(
-              'text-[13px] font-semibold text-foreground leading-tight',
-              task.status === 'completed' && 'line-through'
+          <div className="flex items-start justify-between gap-1">
+            <p
+              className={cn(
+                'text-[13px] font-semibold text-foreground leading-tight',
+                task.status === 'completed' && 'line-through'
+              )}
+            >
+              {task.title}
+            </p>
+
+            {showActions && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-5 w-5 p-0 opacity-0 group-hover:opacity-100 shrink-0"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <MoreHorizontal className="h-3.5 w-3.5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-36">
+                  {onEdit && (
+                    <DropdownMenuItem
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onEdit(task);
+                      }}
+                    >
+                      <Pencil className="mr-2 h-3.5 w-3.5" />
+                      Edit
+                    </DropdownMenuItem>
+                  )}
+                  {task.status !== 'completed' && onComplete && (
+                    <DropdownMenuItem
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onComplete(task);
+                      }}
+                    >
+                      <CheckCircle2 className="mr-2 h-3.5 w-3.5" />
+                      Complete
+                    </DropdownMenuItem>
+                  )}
+                  {onDelete && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        className="text-destructive focus:text-destructive"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDelete(task);
+                        }}
+                      >
+                        <Trash2 className="mr-2 h-3.5 w-3.5" />
+                        Delete
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
             )}
-          >
-            {task.title}
-          </p>
+          </div>
 
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <span

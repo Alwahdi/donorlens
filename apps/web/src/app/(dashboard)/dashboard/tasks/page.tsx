@@ -1,92 +1,131 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import { motion } from 'framer-motion';
+import { Tabs, TabsList, TabsTrigger } from '@dl/ui/components/ui';
 import {
-  Button,
-  Tabs,
-  TabsList,
-  TabsTrigger,
-  TabsContent,
-} from '@dl/ui/components/ui';
-import {
-  Plus,
-  CheckSquare,
-  Clock,
-  AlertTriangle,
-  ListTodo,
-  ChevronLeft,
-  ChevronRight,
-  RefreshCw,
-} from 'lucide-react';
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@dl/ui/components/ui/alert-dialog';
+import { LayoutGrid, List, Clock } from 'lucide-react';
 import { toast } from 'sonner';
 import { StatCard } from '@/components/ui/stat-card';
-import { EmptyState } from '@/components/ui/empty-state';
 import { containerVariants, itemVariants } from '@/lib/motion';
-import { useTaskListQuery, useTaskMutations, type Task, type TaskStatus } from '@dl/api';
-import { TaskCard } from '@/components/tasks/TaskCard';
+import { useTaskMutations, type Task, type TaskStatus } from '@dl/api';
 import { CreateTaskSheet } from '@/components/tasks/CreateTaskSheet';
+import { KanbanBoard } from '@/components/tasks/kanban/KanbanBoard';
+import { KanbanFilters } from '@/components/tasks/kanban/KanbanFilters';
+import { useKanbanState } from '@/components/tasks/kanban/useKanbanState';
+import { InlineTaskRow } from '@/components/tasks/InlineTaskRow';
+import { InlineAddTask } from '@/components/tasks/InlineAddTask';
+import { TaskSection } from '@/components/tasks/TaskSection';
+import { useInlineTaskUpdate } from '@/components/tasks/useInlineTaskUpdate';
 
-const PAGE_SIZE = 12;
-
-const STATUS_TABS: { value: TaskStatus | 'all'; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'open', label: 'Open' },
-  { value: 'in_progress', label: 'In Progress' },
-  { value: 'completed', label: 'Completed' },
-  { value: 'canceled', label: 'Canceled' },
+const STATUS_SECTIONS: { status: TaskStatus; label: string; defaultCollapsed: boolean }[] = [
+  { status: 'open', label: 'Open', defaultCollapsed: false },
+  { status: 'in_progress', label: 'In Progress', defaultCollapsed: false },
+  { status: 'completed', label: 'Completed', defaultCollapsed: true },
+  { status: 'canceled', label: 'Canceled', defaultCollapsed: true },
 ];
 
+function getStoredView(): string {
+  if (typeof window === 'undefined') return 'board';
+  return localStorage.getItem('dl:tasks:view') || 'board';
+}
+
 export default function TasksPage() {
-  const [tab, setTab] = useState<string>('all');
+  const [view, setView] = useState(getStoredView);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [page, setPage] = useState(1);
+  const [editTask, setEditTask] = useState<Task | undefined>();
+  const [deleteTarget, setDeleteTarget] = useState<Task | null>(null);
 
-  const statusFilter = tab === 'all' ? undefined : (tab as TaskStatus);
-  const { data: tasks = [], isLoading, isError, refetch } = useTaskListQuery({
-    limit: 100,
-    status: statusFilter,
-  });
-  const { complete } = useTaskMutations();
+  const {
+    columns,
+    counts,
+    assignees,
+    moveTask,
+    filters,
+    setFilters,
+    resetFilters,
+    hasActiveFilters,
+    isLoading,
+    allTasks,
+  } = useKanbanState();
 
-  const totalPages = Math.max(1, Math.ceil(tasks.length / PAGE_SIZE));
-  const paginatedTasks = useMemo(
-    () => tasks.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
-    [tasks, page]
+  const { complete, remove } = useTaskMutations();
+  const { inlineUpdate } = useInlineTaskUpdate();
+
+  const handleViewChange = (v: string) => {
+    setView(v);
+    localStorage.setItem('dl:tasks:view', v);
+  };
+
+  const handleComplete = useCallback(
+    (task: Task) => {
+      complete.mutate(task.id, {
+        onSuccess: () => toast.success(`"${task.title}" completed`),
+        onError: (err: any) => toast.error(err?.message || 'Failed to complete task'),
+      });
+    },
+    [complete]
   );
 
-  const counts = useMemo(() => {
-    const c = { open: 0, in_progress: 0, completed: 0, canceled: 0, overdue: 0 };
-    const now = new Date();
-    for (const t of tasks) {
-      if (t.status in c) c[t.status as keyof typeof c]++;
-      if (
-        t.dueDate &&
-        new Date(t.dueDate) < now &&
-        t.status !== 'completed' &&
-        t.status !== 'canceled'
-      ) {
-        c.overdue++;
-      }
-    }
-    return c;
-  }, [tasks]);
+  const handleEdit = useCallback((task: Task) => {
+    setEditTask(task);
+    setSheetOpen(true);
+  }, []);
 
-  const handleComplete = (task: Task) => {
-    complete.mutate(task.id, {
-      onSuccess: () => toast.success(`"${task.title}" completed`),
-      onError: (err: any) => toast.error(err?.message || 'Failed to complete task'),
+  const handleDelete = useCallback((task: Task) => {
+    setDeleteTarget(task);
+  }, []);
+
+  const confirmDelete = useCallback(() => {
+    if (!deleteTarget) return;
+    remove.mutate(deleteTarget.id, {
+      onSuccess: () => {
+        toast.success(`"${deleteTarget.title}" deleted`);
+        setDeleteTarget(null);
+      },
+      onError: (err: any) => toast.error(err?.message || 'Failed to delete task'),
     });
-  };
+  }, [deleteTarget, remove]);
 
-  const handleTabChange = (value: string) => {
-    setTab(value);
-    setPage(1);
-  };
+  const handleSheetClose = useCallback(() => {
+    setSheetOpen(false);
+    setEditTask(undefined);
+  }, []);
+
+  // Group filtered tasks by status for list view
+  const groupedTasks = useMemo(() => {
+    let result = allTasks;
+    if (filters.search) {
+      const q = filters.search.toLowerCase();
+      result = result.filter((t) => t.title.toLowerCase().includes(q));
+    }
+    if (filters.priority !== 'all') {
+      result = result.filter((t) => t.priority === filters.priority);
+    }
+    const grouped: Record<TaskStatus, Task[]> = {
+      open: [],
+      in_progress: [],
+      completed: [],
+      canceled: [],
+    };
+    for (const t of result) {
+      if (t.status in grouped) grouped[t.status].push(t);
+    }
+    return grouped;
+  }, [allTasks, filters.search, filters.priority]);
 
   return (
     <motion.div
-      className="space-y-5"
+      className="flex flex-col gap-5 min-h-0"
       variants={containerVariants}
       initial="hidden"
       animate="visible"
@@ -95,127 +134,108 @@ export default function TasksPage() {
         <div>
           <h1 className="text-[18px] font-semibold tracking-tight text-foreground">Tasks</h1>
           <p className="mt-0.5 text-[13px] text-muted-foreground">
-            {counts.open + counts.in_progress} active · {counts.overdue > 0 && `${counts.overdue} overdue · `}
-            {tasks.length} total
+            {counts.open + counts.in_progress} active ·{' '}
+            {counts.overdue > 0 && `${counts.overdue} overdue · `}
+            {allTasks.length} total
           </p>
         </div>
-        <Button size="sm" onClick={() => setSheetOpen(true)}>
-          <Plus className="mr-1.5 h-3.5 w-3.5" />
-          New Task
-        </Button>
+        <div className="flex items-center gap-2">
+          <Tabs value={view} onValueChange={handleViewChange}>
+            <TabsList className="h-8">
+              <TabsTrigger value="board" className="h-7 px-2.5 text-[12px]">
+                <LayoutGrid className="mr-1 h-3.5 w-3.5" />
+                Board
+              </TabsTrigger>
+              <TabsTrigger value="list" className="h-7 px-2.5 text-[12px]">
+                <List className="mr-1 h-3.5 w-3.5" />
+                List
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </div>
       </motion.div>
 
       <motion.div variants={itemVariants} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard title="Open" value={counts.open} accent="blue" delay={0} />
         <StatCard title="In Progress" value={counts.in_progress} accent="amber" delay={0.05} />
         <StatCard title="Completed" value={counts.completed} accent="emerald" delay={0.1} />
-        <StatCard
-          title="Overdue"
-          value={counts.overdue}
-          accent="red"
-          delay={0.15}
-        />
+        <StatCard title="Overdue" value={counts.overdue} accent="red" delay={0.15} />
       </motion.div>
 
       <motion.div variants={itemVariants}>
-        <Tabs value={tab} onValueChange={handleTabChange}>
-          <TabsList variant="underline" className="w-full justify-start">
-            {STATUS_TABS.map((t) => (
-              <TabsTrigger key={t.value} value={t.value} variant="underline">
-                {t.label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-
-          {STATUS_TABS.map((t) => (
-            <TabsContent key={t.value} value={t.value}>
-              {isLoading ? (
-                <div className="flex items-center justify-center py-16">
-                  <Clock className="h-5 w-5 animate-spin text-muted-foreground" />
-                </div>
-              ) : isError ? (
-                <div className="flex flex-col items-center justify-center py-16 gap-3">
-                  <AlertTriangle className="h-8 w-8 text-destructive" />
-                  <p className="text-[13px] text-muted-foreground">Failed to load tasks</p>
-                  <Button variant="outline" size="sm" onClick={() => refetch()}>
-                    <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-                    Retry
-                  </Button>
-                </div>
-              ) : tasks.length === 0 ? (
-                <EmptyState
-                  icon={ListTodo}
-                  title={t.value === 'all' ? 'No tasks yet' : `No ${t.label.toLowerCase()} tasks`}
-                  description="Create your first task to start tracking work"
-                  action={
-                    <Button size="sm" onClick={() => setSheetOpen(true)}>
-                      <Plus className="mr-1.5 h-3.5 w-3.5" />
-                      New Task
-                    </Button>
-                  }
-                />
-              ) : (
-                <>
-                  <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                    {paginatedTasks.map((task) => (
-                      <TaskCard
-                        key={task.id}
-                        task={task}
-                        onComplete={handleComplete}
-                      />
-                    ))}
-                  </div>
-
-                  {totalPages > 1 && (
-                    <div className="mt-4 flex items-center justify-between border-t border-border/40 pt-4">
-                      <p className="text-[12px] text-muted-foreground">
-                        Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, tasks.length)} of{' '}
-                        {tasks.length}
-                      </p>
-                      <div className="flex items-center gap-1">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="h-7 w-7 p-0"
-                          disabled={page <= 1}
-                          onClick={() => setPage((p) => p - 1)}
-                        >
-                          <ChevronLeft className="h-3.5 w-3.5" />
-                        </Button>
-                        {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-                          <Button
-                            key={p}
-                            variant={p === page ? 'default' : 'outline'}
-                            size="sm"
-                            className="h-7 w-7 p-0 text-[12px]"
-                            onClick={() => setPage(p)}
-                          >
-                            {p}
-                          </Button>
-                        ))}
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="h-7 w-7 p-0"
-                          disabled={page >= totalPages}
-                          onClick={() => setPage((p) => p + 1)}
-                        >
-                          <ChevronRight className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-                </>
-              )}
-            </TabsContent>
-          ))}
-        </Tabs>
+        <KanbanFilters
+          filters={filters}
+          onFiltersChange={setFilters}
+          onReset={resetFilters}
+          hasActiveFilters={hasActiveFilters}
+          assignees={assignees}
+        />
       </motion.div>
 
-      <CreateTaskSheet
-        open={sheetOpen}
-        onClose={() => setSheetOpen(false)}
-      />
+      <motion.div variants={itemVariants} className="flex-1 min-h-0">
+        {view === 'board' ? (
+          <KanbanBoard
+            columns={columns}
+            moveTask={moveTask}
+            isLoading={isLoading}
+            onEdit={handleEdit}
+            onComplete={handleComplete}
+            onDelete={handleDelete}
+            onInlineUpdate={inlineUpdate}
+          />
+        ) : isLoading ? (
+          <div className="flex items-center justify-center py-16">
+            <Clock className="h-5 w-5 animate-spin text-muted-foreground" />
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {STATUS_SECTIONS.map(({ status, label, defaultCollapsed }) => (
+              <TaskSection
+                key={status}
+                label={label}
+                count={groupedTasks[status].length}
+                defaultCollapsed={defaultCollapsed}
+              >
+                {groupedTasks[status].map((task) => (
+                  <InlineTaskRow
+                    key={task.id}
+                    task={task}
+                    onInlineUpdate={inlineUpdate}
+                    onComplete={handleComplete}
+                    onEdit={handleEdit}
+                    onDelete={handleDelete}
+                  />
+                ))}
+                {(status === 'open' || status === 'in_progress') && (
+                  <InlineAddTask defaultStatus={status} />
+                )}
+              </TaskSection>
+            ))}
+          </div>
+        )}
+      </motion.div>
+
+      <CreateTaskSheet open={sheetOpen} onClose={handleSheetClose} task={editTask} />
+
+      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete task?</AlertDialogTitle>
+            <AlertDialogDescription>
+              "{deleteTarget?.title}" will be permanently deleted.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDelete}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </motion.div>
   );
 }

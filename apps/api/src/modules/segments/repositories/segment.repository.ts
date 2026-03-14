@@ -1,5 +1,5 @@
 import { sql } from 'kysely';
-import { db } from '../../../infrastructure/database/kysely.js';
+import { db, withTransaction } from '../../../infrastructure/database/kysely.js';
 import type { PaginationResult } from '../../../infrastructure/database/base-repository.js';
 import type { SegmentFiltersDto } from '../validation.js';
 import type { RuleGroup } from '../types.js';
@@ -107,16 +107,18 @@ export class SegmentRepository {
   }
 
   async setMembers(segmentId: string, contactIds: string[]): Promise<void> {
-    await this.database.deleteFrom('segment_members').where('segment_id', '=', segmentId).execute();
+    await withTransaction(async (trx) => {
+      await trx.deleteFrom('segment_members').where('segment_id', '=', segmentId).execute();
 
-    if (contactIds.length > 0) {
-      const rows = contactIds.map((contactId) => ({
-        segment_id: segmentId,
-        contact_id: contactId,
-      }));
+      if (contactIds.length > 0) {
+        const rows = contactIds.map((contactId) => ({
+          segment_id: segmentId,
+          contact_id: contactId,
+        }));
 
-      await this.database.insertInto('segment_members').values(rows).execute();
-    }
+        await trx.insertInto('segment_members').values(rows).execute();
+      }
+    });
   }
 
   async getMembers(

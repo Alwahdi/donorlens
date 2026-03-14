@@ -17,7 +17,7 @@ import rateLimit from '@fastify/rate-limit';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
 import { checkDatabaseHealth, getDatabaseStats } from './infrastructure/database/utils.js';
-import { pool, closeDatabase, getPoolStats } from './infrastructure/database/client.js';
+import { pool, closeDatabase, getPoolStats, warmPool } from './infrastructure/database/client.js';
 import { createAuthMiddleware, initOrgValidation } from './infrastructure/auth/middleware.js';
 import { initBlocklist } from './infrastructure/auth/blocklist.js';
 import {
@@ -28,7 +28,7 @@ import { authRoutes } from './modules/auth/routes.js';
 import { mfaRoutes } from './modules/auth/mfa/routes.js';
 import { sessionRoutes } from './modules/auth/sessions/routes.js';
 import { createCsrfMiddleware } from './infrastructure/http/csrf.js';
-import { globalRateLimitConfig } from './infrastructure/http/rate-limit.js';
+import { globalRateLimitConfig, createOrgRateLimiter } from './infrastructure/http/rate-limit.js';
 import { DomainError, fromZodError } from './infrastructure/errors/index.js';
 import { ZodError } from 'zod';
 import {
@@ -100,6 +100,10 @@ import { earlyAccessRoutes } from './modules/early-access/routes.js';
 import { complianceRoutes } from './modules/compliance/routes.js';
 import { webhookRoutes } from './modules/webhooks/routes.js';
 import { startWebhookWorker, stopWebhookWorker } from './modules/webhooks/worker.js';
+import {
+  startMVRefreshScheduler,
+  stopMVRefreshScheduler,
+} from './infrastructure/scheduler/mv-refresh.js';
 import { featureFlagRoutes } from './modules/admin/feature-flags-routes.js';
 import { financeRoutes } from './modules/admin/finance-routes.js';
 import { monitoringRoutes } from './modules/admin/monitoring-routes.js';
@@ -111,6 +115,7 @@ import { analyticsRoutes } from './modules/admin/analytics-routes.js';
 import { quotaRoutes } from './modules/admin/quota-routes.js';
 import { migrationRoutes } from './modules/admin/migration-routes.js';
 import { adminNotificationRoutes } from './modules/admin/notification-routes.js';
+import { dlqRoutes } from './modules/admin/dlq-routes.js';
 import { bulkOperationRoutes } from './modules/bulk-operations/routes.js';
 import { emailPreferenceRoutes } from './modules/email-preferences/routes.js';
 import { auditLogRoutes } from './modules/audit/routes.js';
@@ -442,6 +447,9 @@ server.addHook(
   })
 );
 
+// Org-level rate limiting (after auth sets request.organizationId)
+server.addHook('onRequest', createOrgRateLimiter(redis));
+
 // CSRF protection (double-submit cookie pattern)
 // Excluded paths (webhooks, public routes, auth login/register) are handled internally
 server.addHook('onRequest', createCsrfMiddleware());
@@ -495,6 +503,7 @@ await server.register(securityRoutes);
 await server.register(supportRoutes);
 await server.register(adminSupportRoutes);
 await server.register(adminNotificationRoutes);
+await server.register(dlqRoutes);
 await server.register(segmentRoutes);
 await server.register(taskRoutes);
 await server.register(insightRoutes);
@@ -680,7 +689,8 @@ server.get('/metrics', metricsHandler);
 // Database stats endpoint (useful for monitoring) — auth-protected
 server.get('/stats', async () => {
   const stats = await getDatabaseStats();
-  return { stats };
+  const { getDefaultCacheMetrics } = await import('./infrastructure/cache/redis.js');
+  return { stats, cache: getDefaultCacheMetrics() };
 });
 
 // Graceful shutdown with timeout
@@ -701,6 +711,7 @@ const shutdown = async (signal: string) => {
 
   try {
     stopWebhookWorker();
+    stopMVRefreshScheduler();
     await server.close();
     await closeDatabase();
     if (redis) {
@@ -727,11 +738,13 @@ const start = async () => {
       await seedPlatformAdmins(env.SEED_ADMIN_EMAILS);
     }
 
+    await warmPool(5);
     await initSocketIO(server);
     startPoolMetricsCollection(getPoolStats);
     const port = Number(env.PORT);
     await server.listen({ port, host: '0.0.0.0' });
     startWebhookWorker();
+    startMVRefreshScheduler();
     logger.info(`API Server running on http://localhost:${port}`);
     logger.info(`Live: http://localhost:${port}/health/live`);
     logger.info(`Ready: http://localhost:${port}/health/ready`);

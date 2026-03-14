@@ -174,7 +174,7 @@ export async function recurringDonationRoutes(app: FastifyInstance) {
       preHandler: [
         requireAuth,
         requireTenantContext(),
-        requirePermission(Permission.DONATION_UPDATE),
+        requirePermission(Permission.DONATION_DELETE),
         auditLog('recurring_donation', 'delete'),
       ],
     },

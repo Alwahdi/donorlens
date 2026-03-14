@@ -26,7 +26,7 @@ const ACCESS_TOKEN_COOKIE = 'dl_access_token';
 // =============================================================================
 
 const ORG_MEMBERSHIP_PREFIX = 'org_membership:';
-const ORG_MEMBERSHIP_TTL = 300; // 5 minutes
+const ORG_MEMBERSHIP_TTL = 120; // 2 minutes
 
 let _orgRedis: Redis | null = null;
 let _orgDbPool: Pool | null = null;

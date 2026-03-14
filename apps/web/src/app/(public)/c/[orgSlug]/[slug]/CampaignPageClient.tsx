@@ -65,7 +65,7 @@ interface DonationTier {
   emoji?: string;
 }
 
-interface CampaignData {
+export interface CampaignData {
   name: string;
   slug?: string;
   description?: string;
@@ -2127,15 +2127,24 @@ function NotFound() {
 
 // ===== Inner =====
 
-function CampaignPageInner({ orgSlug, slug }: { orgSlug: string; slug: string }) {
+function CampaignPageInner({
+  orgSlug,
+  slug,
+  initialCampaign,
+}: {
+  orgSlug: string;
+  slug: string;
+  initialCampaign?: CampaignData;
+}) {
   const paramCampaign = useParamCampaign();
   const { data: apiCampaign, isLoading } = usePublicCampaignQuery(
-    paramCampaign ? '' : slug,
+    paramCampaign || initialCampaign ? '' : slug,
     orgSlug
   );
 
   const campaign: CampaignData | null =
     paramCampaign ??
+    initialCampaign ??
     (apiCampaign
       ? {
           name: apiCampaign.name,
@@ -2155,17 +2164,25 @@ function CampaignPageInner({ orgSlug, slug }: { orgSlug: string; slug: string })
         }
       : null);
 
-  if (!paramCampaign && isLoading) return <CampaignSkeleton />;
+  if (!paramCampaign && !initialCampaign && isLoading) return <CampaignSkeleton />;
   if (!campaign) return <NotFound />;
   return <CampaignView campaign={campaign} orgSlug={orgSlug} slug={slug} />;
 }
 
 // ===== Export =====
 
-export default function CampaignPageClient({ orgSlug, slug }: { orgSlug: string; slug: string }) {
+export default function CampaignPageClient({
+  orgSlug,
+  slug,
+  initialCampaign,
+}: {
+  orgSlug: string;
+  slug: string;
+  initialCampaign?: CampaignData;
+}) {
   return (
     <Suspense fallback={<CampaignSkeleton />}>
-      <CampaignPageInner orgSlug={orgSlug} slug={slug} />
+      <CampaignPageInner orgSlug={orgSlug} slug={slug} initialCampaign={initialCampaign} />
     </Suspense>
   );
 }

@@ -18,9 +18,10 @@ import type { AuditAction } from './service.js';
  */
 export function autoAudit() {
   return async (request: FastifyRequest, reply: FastifyReply) => {
-    // Only audit successful write operations
-    if (reply.statusCode >= 400) {
-      return; // Don't audit errors
+    // Skip client errors that aren't security-relevant (validation, not found)
+    // but log auth failures (401, 403) for forensics
+    if (reply.statusCode >= 400 && reply.statusCode !== 401 && reply.statusCode !== 403) {
+      return;
     }
 
     const method = request.method;

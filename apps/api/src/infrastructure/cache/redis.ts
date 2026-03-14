@@ -17,6 +17,14 @@ export interface CacheOptions {
   prefix?: string;
 }
 
+export interface CacheMetrics {
+  hits: number;
+  misses: number;
+  hitRatio: number;
+  evictions: number;
+  inMemorySize?: number;
+}
+
 export interface CacheService {
   get<T>(key: string): Promise<T | null>;
   set(key: string, value: unknown, ttl?: number): Promise<void>;
@@ -27,6 +35,29 @@ export interface CacheService {
   deletePattern(pattern: string): Promise<void>;
   disconnect(): Promise<void>;
   getOrSet<T>(key: string, factory: () => Promise<T>, ttl?: number): Promise<T>;
+}
+
+// =============================================================================
+// Metrics & Stampede Protection
+// =============================================================================
+
+let cacheHits = 0;
+let cacheMisses = 0;
+let cacheEvictions = 0;
+
+const inflight = new Map<string, Promise<unknown>>();
+
+const envPrefix = `dl:${process.env.NODE_ENV || 'development'}:`;
+
+export function getCacheMetrics(inMemorySize?: number): CacheMetrics {
+  const total = cacheHits + cacheMisses;
+  return {
+    hits: cacheHits,
+    misses: cacheMisses,
+    hitRatio: total === 0 ? 0 : cacheHits / total,
+    evictions: cacheEvictions,
+    ...(inMemorySize !== undefined && { inMemorySize }),
+  };
 }
 
 // =============================================================================
@@ -87,7 +118,7 @@ class RedisCacheService implements CacheService {
 
   constructor(options: { prefix?: string; defaultTTL?: number } = {}) {
     this.client = getRedisClient();
-    this.prefix = options.prefix || 'dl:';
+    this.prefix = options.prefix || envPrefix;
     this.defaultTTL = options.defaultTTL || 3600; // 1 hour default
   }
 
@@ -96,12 +127,19 @@ class RedisCacheService implements CacheService {
   }
 
   async get<T>(key: string): Promise<T | null> {
-    if (!this.client) return null;
+    if (!this.client) {
+      cacheMisses++;
+      return null;
+    }
 
     try {
       const value = await this.client.get(this.buildKey(key));
-      if (!value) return null;
+      if (!value) {
+        cacheMisses++;
+        return null;
+      }
 
+      cacheHits++;
       return JSON.parse(value) as T;
     } catch (error) {
       logger.error({ err: error, key }, 'Cache get failed');
@@ -191,9 +229,22 @@ class RedisCacheService implements CacheService {
   async getOrSet<T>(key: string, factory: () => Promise<T>, ttl?: number): Promise<T> {
     const cached = await this.get<T>(key);
     if (cached !== null) return cached;
-    const value = await factory();
-    await this.set(key, value, ttl);
-    return value;
+
+    const fullKey = this.buildKey(key);
+    const existing = inflight.get(fullKey);
+    if (existing) return existing as Promise<T>;
+
+    const promise = factory()
+      .then(async (value) => {
+        await this.set(key, value, ttl);
+        return value;
+      })
+      .finally(() => {
+        inflight.delete(fullKey);
+      });
+
+    inflight.set(fullKey, promise);
+    return promise;
   }
 
   async disconnect(): Promise<void> {
@@ -214,7 +265,7 @@ class InMemoryCacheService implements CacheService {
   private readonly maxEntries: number;
 
   constructor(options: { prefix?: string; defaultTTL?: number; maxEntries?: number } = {}) {
-    this.prefix = options.prefix || 'dl:';
+    this.prefix = options.prefix || envPrefix;
     this.defaultTTL = options.defaultTTL || 3600;
     this.maxEntries = options.maxEntries || 10000;
 
@@ -238,26 +289,33 @@ class InMemoryCacheService implements CacheService {
 
   private evictIfNeeded(): void {
     if (this.cache.size < this.maxEntries) return;
-    // Evict oldest entries (first inserted) until under limit
     const toEvict = Math.max(1, Math.floor(this.maxEntries * 0.1));
     const iter = this.cache.keys();
+    let evicted = 0;
     for (let i = 0; i < toEvict; i++) {
       const { value, done } = iter.next();
       if (done) break;
       this.cache.delete(value);
+      evicted++;
     }
+    cacheEvictions += evicted;
   }
 
   async get<T>(key: string): Promise<T | null> {
     const entry = this.cache.get(this.buildKey(key));
 
-    if (!entry) return null;
-
-    if (entry.expiry < Date.now()) {
-      this.cache.delete(this.buildKey(key));
+    if (!entry) {
+      cacheMisses++;
       return null;
     }
 
+    if (entry.expiry < Date.now()) {
+      this.cache.delete(this.buildKey(key));
+      cacheMisses++;
+      return null;
+    }
+
+    cacheHits++;
     return entry.value as T;
   }
 
@@ -315,9 +373,26 @@ class InMemoryCacheService implements CacheService {
   async getOrSet<T>(key: string, factory: () => Promise<T>, ttl?: number): Promise<T> {
     const cached = await this.get<T>(key);
     if (cached !== null) return cached;
-    const value = await factory();
-    await this.set(key, value, ttl);
-    return value;
+
+    const fullKey = this.buildKey(key);
+    const existing = inflight.get(fullKey);
+    if (existing) return existing as Promise<T>;
+
+    const promise = factory()
+      .then(async (value) => {
+        await this.set(key, value, ttl);
+        return value;
+      })
+      .finally(() => {
+        inflight.delete(fullKey);
+      });
+
+    inflight.set(fullKey, promise);
+    return promise;
+  }
+
+  getSize(): number {
+    return this.cache.size;
   }
 
   async disconnect(): Promise<void> {
@@ -346,3 +421,8 @@ export function createCacheService(options?: {
 
 // Default cache instance
 export const cache = createCacheService();
+
+export function getDefaultCacheMetrics(): CacheMetrics {
+  const inMemorySize = (cache as InMemoryCacheService).getSize?.();
+  return getCacheMetrics(inMemorySize);
+}

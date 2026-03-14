@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { Check, ChevronsUpDown } from 'lucide-react';
 import {
   Form,
   FormField,
@@ -22,15 +23,26 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@dl/ui/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@dl/ui/components/ui/popover';
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@dl/ui/components/ui/command';
+import { Button } from '@dl/ui/components/ui';
 import { toast } from 'sonner';
 import { EntityFormSheet } from '@/components/ui/entity-form-sheet';
-import { useTaskMutations } from '@dl/api';
+import { useTaskMutations, useDonorListQuery, type Task, type Donor } from '@dl/api';
 import { ContentAssistButton } from '@/components/content-assist';
 
 const taskFormSchema = z.object({
   title: z.string().min(1, 'Title is required').max(500),
   description: z.string().max(10000).optional(),
   priority: z.enum(['low', 'medium', 'high', 'urgent']).default('medium'),
+  status: z.enum(['open', 'in_progress', 'completed', 'canceled']).optional(),
   dueDate: z.string().optional(),
   assignedTo: z.string().optional(),
   contactId: z.string().optional(),
@@ -39,11 +51,17 @@ const taskFormSchema = z.object({
 
 type TaskFormValues = z.infer<typeof taskFormSchema>;
 
+function getDonorDisplayName(donor: Donor): string {
+  const parts = [donor.firstName, donor.lastName].filter(Boolean);
+  return parts.length > 0 ? parts.join(' ') : donor.email || 'Unnamed';
+}
+
 interface CreateTaskSheetProps {
   open: boolean;
   onClose: () => void;
   onSuccess?: () => void;
   defaultContactId?: string;
+  task?: Task;
 }
 
 export function CreateTaskSheet({
@@ -51,8 +69,25 @@ export function CreateTaskSheet({
   onClose,
   onSuccess,
   defaultContactId,
+  task,
 }: CreateTaskSheetProps) {
-  const { create } = useTaskMutations();
+  const { create, update } = useTaskMutations();
+  const isEditMode = !!task;
+
+  const [donorPopoverOpen, setDonorPopoverOpen] = useState(false);
+  const [donorSearch, setDonorSearch] = useState('');
+  const [selectedDonorName, setSelectedDonorName] = useState('');
+
+  const { data: donors = [], isLoading: donorsLoading } = useDonorListQuery({ limit: 100 });
+
+  const filteredDonors = useMemo(() => {
+    if (!donorSearch) return donors;
+    const q = donorSearch.toLowerCase();
+    return donors.filter((d) => {
+      const name = getDonorDisplayName(d).toLowerCase();
+      return name.includes(q) || d.email?.toLowerCase().includes(q);
+    });
+  }, [donors, donorSearch]);
 
   const form = useForm<TaskFormValues>({
     resolver: zodResolver(taskFormSchema),
@@ -60,6 +95,7 @@ export function CreateTaskSheet({
       title: '',
       description: '',
       priority: 'medium',
+      status: undefined,
       dueDate: '',
       assignedTo: '',
       contactId: defaultContactId ?? '',
@@ -69,17 +105,44 @@ export function CreateTaskSheet({
 
   useEffect(() => {
     if (open) {
-      form.reset({
-        title: '',
-        description: '',
-        priority: 'medium',
-        dueDate: '',
-        assignedTo: '',
-        contactId: defaultContactId ?? '',
-        tags: '',
-      });
+      if (task) {
+        form.reset({
+          title: task.title,
+          description: task.description ?? '',
+          priority: task.priority,
+          status: task.status,
+          dueDate: task.dueDate ? task.dueDate.slice(0, 10) : '',
+          assignedTo: task.assignedTo ?? '',
+          contactId: task.contactId ?? '',
+          tags: task.tags.join(', '),
+        });
+        if (task.contactId) {
+          const donor = donors.find((d) => d.id === task.contactId);
+          setSelectedDonorName(donor ? getDonorDisplayName(donor) : '');
+        } else {
+          setSelectedDonorName('');
+        }
+      } else {
+        form.reset({
+          title: '',
+          description: '',
+          priority: 'medium',
+          status: undefined,
+          dueDate: '',
+          assignedTo: '',
+          contactId: defaultContactId ?? '',
+          tags: '',
+        });
+        if (defaultContactId) {
+          const donor = donors.find((d) => d.id === defaultContactId);
+          setSelectedDonorName(donor ? getDonorDisplayName(donor) : '');
+        } else {
+          setSelectedDonorName('');
+        }
+      }
+      setDonorSearch('');
     }
-  }, [open, form, defaultContactId]);
+  }, [open, form, defaultContactId, task, donors]);
 
   const { isSubmitting } = form.formState;
 
@@ -88,6 +151,7 @@ export function CreateTaskSheet({
       title: values.title,
       description: values.description || undefined,
       priority: values.priority,
+      ...(values.status && { status: values.status }),
       dueDate: values.dueDate ? new Date(values.dueDate).toISOString() : undefined,
       assignedTo: values.assignedTo || undefined,
       contactId: values.contactId || undefined,
@@ -99,18 +163,47 @@ export function CreateTaskSheet({
         : undefined,
     };
 
-    await create.mutateAsync(payload, {
-      onSuccess: () => {
-        toast.success('Task created');
-        onSuccess?.();
-        form.reset();
-        onClose();
-      },
-      onError: (err) => {
-        toast.error(err instanceof Error ? err.message : 'Failed to create task');
-      },
-    });
+    if (isEditMode) {
+      await update.mutateAsync(
+        { id: task.id, data: payload },
+        {
+          onSuccess: () => {
+            toast.success('Task updated');
+            onSuccess?.();
+            form.reset();
+            onClose();
+          },
+          onError: (err) => {
+            toast.error(err instanceof Error ? err.message : 'Failed to update task');
+          },
+        }
+      );
+    } else {
+      await create.mutateAsync(payload, {
+        onSuccess: () => {
+          toast.success('Task created');
+          onSuccess?.();
+          form.reset();
+          onClose();
+        },
+        onError: (err) => {
+          toast.error(err instanceof Error ? err.message : 'Failed to create task');
+        },
+      });
+    }
   });
+
+  const selectDonor = (donor: Donor) => {
+    form.setValue('contactId', donor.id);
+    setSelectedDonorName(getDonorDisplayName(donor));
+    setDonorPopoverOpen(false);
+    setDonorSearch('');
+  };
+
+  const clearDonor = () => {
+    form.setValue('contactId', '');
+    setSelectedDonorName('');
+  };
 
   return (
     <EntityFormSheet
@@ -119,11 +212,11 @@ export function CreateTaskSheet({
         form.reset();
         onClose();
       }}
-      title="New Task"
-      subtitle="Create a task for your team"
+      title={isEditMode ? 'Edit Task' : 'New Task'}
+      subtitle={isEditMode ? 'Update task details' : 'Create a task for your team'}
       onSubmit={handleSubmit}
-      isSubmitting={isSubmitting || create.isPending}
-      submitLabel="Create Task"
+      isSubmitting={isSubmitting || create.isPending || update.isPending}
+      submitLabel={isEditMode ? 'Save Changes' : 'Create Task'}
     >
       <Form {...form}>
         <FormField
@@ -210,6 +303,118 @@ export function CreateTaskSheet({
             )}
           />
         </div>
+
+        {isEditMode && (
+          <FormField
+            control={form.control}
+            name="status"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel className="text-[12px]">Status</FormLabel>
+                <Select onValueChange={field.onChange} value={field.value}>
+                  <FormControl>
+                    <SelectTrigger className="h-8 text-[13px]">
+                      <SelectValue placeholder="Select status" />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    <SelectItem value="open">Open</SelectItem>
+                    <SelectItem value="in_progress">In Progress</SelectItem>
+                    <SelectItem value="completed">Completed</SelectItem>
+                    <SelectItem value="canceled">Canceled</SelectItem>
+                  </SelectContent>
+                </Select>
+                <FormMessage className="text-[11px]" />
+              </FormItem>
+            )}
+          />
+        )}
+
+        <FormField
+          control={form.control}
+          name="contactId"
+          render={({ field }) => (
+            <FormItem className="flex flex-col">
+              <FormLabel className="text-[12px]">Linked Donor</FormLabel>
+              <Popover
+                open={donorPopoverOpen}
+                onOpenChange={(v) => {
+                  setDonorPopoverOpen(v);
+                  if (!v) setDonorSearch('');
+                }}
+              >
+                <PopoverTrigger asChild>
+                  <FormControl>
+                    <Button
+                      variant="outline"
+                      role="combobox"
+                      aria-expanded={donorPopoverOpen}
+                      className="h-8 w-full justify-between text-[13px] font-normal"
+                    >
+                      {selectedDonorName || (
+                        <span className="text-muted-foreground">Search donors...</span>
+                      )}
+                      <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
+                    </Button>
+                  </FormControl>
+                </PopoverTrigger>
+                <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+                  <Command
+                    shouldFilter={false}
+                    className="[&_[cmdk-input-wrapper]]:pl-3 [&_[cmdk-input-wrapper]]:pr-3 [&_[cmdk-input-wrapper]]:border-b-border/60"
+                  >
+                    <CommandInput
+                      placeholder="Search donors..."
+                      value={donorSearch}
+                      onValueChange={setDonorSearch}
+                    />
+                    <CommandList>
+                      <CommandEmpty className="py-3 text-center text-xs text-muted-foreground">
+                        {donorsLoading ? 'Loading...' : 'No donors found.'}
+                      </CommandEmpty>
+                      <CommandGroup>
+                        {filteredDonors.slice(0, 50).map((donor) => {
+                          const name = getDonorDisplayName(donor);
+                          const isSelected = field.value === donor.id;
+                          return (
+                            <CommandItem
+                              key={donor.id}
+                              value={donor.id}
+                              onSelect={() => selectDonor(donor)}
+                              className="cursor-pointer"
+                            >
+                              <Check
+                                className={`mr-2 h-3.5 w-3.5 ${isSelected ? 'opacity-100' : 'opacity-0'}`}
+                              />
+                              <div className="flex-1 min-w-0">
+                                <span className="text-[13px]">{name}</span>
+                                {donor.email && (
+                                  <span className="ml-2 text-xs text-muted-foreground truncate">
+                                    {donor.email}
+                                  </span>
+                                )}
+                              </div>
+                            </CommandItem>
+                          );
+                        })}
+                      </CommandGroup>
+                    </CommandList>
+                  </Command>
+                </PopoverContent>
+              </Popover>
+              {field.value && (
+                <button
+                  type="button"
+                  className="text-[11px] text-muted-foreground hover:text-foreground self-start"
+                  onClick={clearDonor}
+                >
+                  Clear selection
+                </button>
+              )}
+              <FormMessage className="text-[11px]" />
+            </FormItem>
+          )}
+        />
 
         <FormField
           control={form.control}

@@ -1,0 +1,165 @@
+groups:
+  - name: donorlens.critical
+    rules:
+      - alert: APIHighErrorRate
+        expr: |
+          (
+            sum(rate(http_requests_total{status=~"5.."}[2m]))
+            /
+            sum(rate(http_requests_total[2m]))
+          ) > 0.05
+        for: 2m
+        labels:
+          severity: critical
+          service: donorlens-api
+        annotations:
+          summary: "API 5xx error rate above 5%"
+          description: "{{ $value | humanizePercentage }} of requests are returning 5xx errors over the last 2 minutes."
+          runbook: "Check API logs: docker compose logs api --tail 200"
+
+      - alert: APIHighLatency
+        expr: |
+          histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket[5m])) by (le))
+          > 2
+        for: 5m
+        labels:
+          severity: critical
+          service: donorlens-api
+        annotations:
+          summary: "API P95 latency above 2 seconds"
+          description: "P95 latency is {{ $value | humanizeDuration }} over the last 5 minutes."
+          runbook: "Check for slow queries and DB pool saturation."
+
+      - alert: DBPoolExhausted
+        expr: db_pool_waiting_count > 10
+        for: 1m
+        labels:
+          severity: critical
+          service: donorlens-api
+        annotations:
+          summary: "Database connection pool near exhaustion"
+          description: "{{ $value }} queries waiting for a DB connection for over 1 minute."
+          runbook: "Check for long-running queries: SELECT * FROM pg_stat_activity WHERE state = 'active';"
+
+      - alert: HealthCheckDown
+        expr: up{job="donorlens-api"} == 0
+        for: 30s
+        labels:
+          severity: critical
+          service: donorlens-api
+        annotations:
+          summary: "DonorLens API health check failing"
+          description: "API target {{ $labels.instance }} has been unreachable for over 30 seconds."
+          runbook: "SSH to server and run: docker compose ps && docker compose logs api --tail 50"
+
+      - alert: DLQGrowth
+        expr: increase(dead_letter_events_total[1h]) > 10
+        for: 0m
+        labels:
+          severity: critical
+          service: donorlens-api
+        annotations:
+          summary: "Dead letter queue growing rapidly"
+          description: "{{ $value }} events sent to DLQ in the last hour."
+          runbook: "Inspect DLQ contents and check downstream service health."
+
+  - name: donorlens.warning
+    rules:
+      - alert: APIElevatedErrorRate
+        expr: |
+          (
+            sum(rate(http_requests_total{status=~"5.."}[5m]))
+            /
+            sum(rate(http_requests_total[5m]))
+          ) > 0.01
+        for: 5m
+        labels:
+          severity: warning
+          service: donorlens-api
+        annotations:
+          summary: "API 5xx error rate above 1%"
+          description: "{{ $value | humanizePercentage }} of requests are returning 5xx errors over the last 5 minutes."
+
+      - alert: RedisConnectionFailed
+        expr: redis_connected == 0
+        for: 1m
+        labels:
+          severity: warning
+          service: donorlens-api
+        annotations:
+          summary: "Redis connection lost"
+          description: "API has been unable to connect to Redis for over 1 minute. Cache and sessions may be degraded."
+
+      - alert: CacheHitRatioLow
+        expr: |
+          (
+            sum(rate(cache_hits_total[10m]))
+            /
+            (sum(rate(cache_hits_total[10m])) + sum(rate(cache_misses_total[10m])))
+          ) < 0.5
+        for: 10m
+        labels:
+          severity: warning
+          service: donorlens-api
+        annotations:
+          summary: "Cache hit ratio below 50%"
+          description: "Cache hit ratio is {{ $value | humanizePercentage }}. Possible cache eviction storm or cold start."
+
+      - alert: DiskUsageHigh
+        expr: |
+          (1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"})
+          > 0.80
+        for: 5m
+        labels:
+          severity: warning
+          service: infrastructure
+        annotations:
+          summary: "Disk usage above 80%"
+          description: "Root filesystem is {{ $value | humanizePercentage }} full."
+          runbook: "Clean up old Docker images: docker system prune -af"
+
+      - alert: MemoryUsageHigh
+        expr: |
+          (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)
+          > 0.85
+        for: 5m
+        labels:
+          severity: warning
+          service: infrastructure
+        annotations:
+          summary: "Memory usage above 85%"
+          description: "System memory usage is {{ $value | humanizePercentage }}."
+          runbook: "Check container memory: docker stats --no-stream"
+
+  - name: donorlens.info
+    rules:
+      - alert: SlowQueriesHigh
+        expr: increase(db_slow_queries_total[1h]) > 10
+        for: 0m
+        labels:
+          severity: info
+          service: donorlens-api
+        annotations:
+          summary: "High number of slow queries"
+          description: "{{ $value }} queries exceeded 5s threshold in the last hour."
+
+      - alert: BackupStale
+        expr: (time() - backup_last_success_timestamp_seconds) > 90000
+        for: 0m
+        labels:
+          severity: info
+          service: infrastructure
+        annotations:
+          summary: "Database backup is stale"
+          description: "Last successful backup was {{ $value | humanizeDuration }} ago (threshold: 25 hours)."
+
+      - alert: DeploymentCompleted
+        expr: |
+          changes(build_info{service="donorlens-api"}[5m]) > 0
+        for: 0m
+        labels:
+          severity: info
+          service: donorlens-api
+        annotations:
+          summary: "New deployment detected"
+          description: "DonorLens API version label changed — a deployment just completed."

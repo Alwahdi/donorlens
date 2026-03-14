@@ -5,7 +5,8 @@
  * All values configurable via environment variables.
  */
 
-import type { FastifyRequest } from 'fastify';
+import type { FastifyRequest, FastifyReply } from 'fastify';
+import type Redis from 'ioredis';
 
 // =============================================================================
 // Rate Limit Configurations
@@ -101,3 +102,67 @@ export const passwordResetRateLimitConfig = {
     };
   },
 };
+
+// =============================================================================
+// Org-Level Rate Limiter (Redis-backed onRequest hook)
+// =============================================================================
+
+const ORG_RL_SKIP_PREFIXES = ['/health', '/metrics', '/api/payments/webhook'];
+
+const orgRlMax = env('RATE_LIMIT_ORG_MAX', 1000);
+const orgRlWindowSec = (() => {
+  const raw = process.env.RATE_LIMIT_ORG_WINDOW || '1 minute';
+  const match = raw.match(/^(\d+)\s*(s|sec|second|seconds|m|min|minute|minutes|h|hour|hours)$/i);
+  if (!match) return 60;
+  const val = parseInt(match[1], 10);
+  const unit = match[2].toLowerCase();
+  if (unit.startsWith('h')) return val * 3600;
+  if (unit.startsWith('m')) return val * 60;
+  return val;
+})();
+
+/**
+ * Creates an org-level rate limiter that uses Redis INCR/EXPIRE.
+ * Falls back to IP-based keying when no organizationId is present.
+ * Fails open if Redis is unavailable.
+ */
+export function createOrgRateLimiter(redis: Redis | null) {
+  return async function orgRateLimiter(
+    request: FastifyRequest,
+    reply: FastifyReply
+  ): Promise<void> {
+    if (ORG_RL_SKIP_PREFIXES.some((p) => request.url.startsWith(p))) return;
+
+    if (devAllowList && devAllowList(request)) return;
+
+    if (!redis) return;
+
+    const orgId = request.organizationId;
+    const key = orgId ? `rl:org:${orgId}` : `rl:ip:${request.ip}`;
+
+    try {
+      const count = await redis.incr(key);
+      if (count === 1) {
+        await redis.expire(key, orgRlWindowSec);
+      }
+
+      const remaining = Math.max(0, orgRlMax - count);
+      reply.header('X-RateLimit-Limit', orgRlMax);
+      reply.header('X-RateLimit-Remaining', remaining);
+
+      if (count > orgRlMax) {
+        const ttl = await redis.ttl(key);
+        reply.header('Retry-After', ttl > 0 ? ttl : orgRlWindowSec);
+        return reply.status(429).send({
+          error: {
+            message: 'Organization rate limit exceeded. Please try again later.',
+            code: 'ORG_RATE_LIMIT_EXCEEDED',
+            retryAfter: ttl > 0 ? ttl : orgRlWindowSec,
+          },
+        });
+      }
+    } catch {
+      // Fail open — if Redis is down, don't block requests
+    }
+  };
+}

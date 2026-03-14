@@ -52,6 +52,21 @@ vi.mock('../../campaigns/repositories/campaign.repository.js', () => ({
   },
 }));
 
+vi.mock('../../../infrastructure/database/kysely.js', () => ({
+  db: {},
+  withTransaction: vi.fn(async (fn: any) =>
+    fn({
+      updateTable: vi.fn(() => ({
+        set: vi.fn(() => ({
+          where: vi.fn(function (this: any) {
+            return { where: this.where ?? vi.fn(() => ({ execute: vi.fn() })), execute: vi.fn() };
+          }),
+        })),
+      })),
+    })
+  ),
+}));
+
 import { stripe } from '../../../infrastructure/stripe/client.js';
 import {
   stripeAccountRepository,

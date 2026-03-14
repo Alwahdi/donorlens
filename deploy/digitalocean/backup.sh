@@ -1,130 +1,263 @@
 #!/usr/bin/env bash
 # =============================================================================
-# DonorLens v2 — Automated Backup Script
+# DonorLens v2 — Automated PostgreSQL Backup to DigitalOcean Spaces
 # Run via cron: 0 2 * * * /opt/donorlens/backup.sh >> /var/log/donorlens-backup.log 2>&1
-# Retains 7 daily + 4 weekly backups locally. Uploads to S3 if configured.
 # =============================================================================
 set -euo pipefail
 
+# ── Configuration ────────────────────────────────────────────────────────────
+
 APP_DIR="${APP_DIR:-/opt/donorlens}"
 BACKUP_DIR="${BACKUP_DIR:-$APP_DIR/backups}"
-COMPOSE_FILE="$APP_DIR/docker-compose.yml"
-S3_BUCKET="${S3_BACKUP_BUCKET:-}"
-DATE=$(date +%Y%m%d_%H%M%S)
-DAY_OF_WEEK=$(date +%u)
-DB_BACKUP="donorlens_db_${DATE}.sql.gz"
-REDIS_BACKUP="donorlens_redis_${DATE}.rdb.gz"
+ENV_FILE="$APP_DIR/.env"
 
-# Load env
-if [ -f "$APP_DIR/.env" ]; then
-  set -a
-  source "$APP_DIR/.env"
-  set +a
-fi
+# ── Load environment ────────────────────────────────────────────────────────
 
-DB_USER="${POSTGRES_USER:-donorlens}"
-DB_NAME="${POSTGRES_DB:-donorlens}"
-
-log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*"; }
-
-mkdir -p "$BACKUP_DIR/daily" "$BACKUP_DIR/weekly"
-
-log "Starting backup..."
-
-# ── 1. PostgreSQL backup ────────────────────────────────────────────────────
-log "Backing up PostgreSQL..."
-if docker compose -f "$COMPOSE_FILE" exec -T postgres \
-  pg_dump -U "$DB_USER" -d "$DB_NAME" --no-owner --clean --if-exists 2>/dev/null \
-  | gzip > "$BACKUP_DIR/$DB_BACKUP"; then
-  log "PostgreSQL backup created: $DB_BACKUP ($(du -h "$BACKUP_DIR/$DB_BACKUP" | cut -f1))"
-else
-  log "ERROR: PostgreSQL backup failed!"
-  exit 1
-fi
-
-# ── 2. Redis backup (trigger BGSAVE then copy) ──────────────────────────────
-log "Backing up Redis..."
-if docker compose -f "$COMPOSE_FILE" exec -T redis redis-cli BGSAVE >/dev/null 2>&1; then
-  sleep 2
-  if docker compose -f "$COMPOSE_FILE" exec -T redis cat /data/dump.rdb 2>/dev/null \
-    | gzip > "$BACKUP_DIR/$REDIS_BACKUP"; then
-    log "Redis backup created: $REDIS_BACKUP ($(du -h "$BACKUP_DIR/$REDIS_BACKUP" | cut -f1))"
+load_env() {
+  if [[ -f "$ENV_FILE" ]]; then
+    set -a
+    # shellcheck source=/dev/null
+    source "$ENV_FILE"
+    set +a
   else
-    log "WARNING: Redis backup copy failed. Continuing..."
-    rm -f "$BACKUP_DIR/$REDIS_BACKUP"
+    log "WARNING: $ENV_FILE not found, using environment variables"
   fi
-else
-  log "WARNING: Redis BGSAVE failed. Continuing..."
-fi
+}
 
-# ── 3. Verify backup integrity ─────────────────────────────────────────────
-log "Verifying backup integrity..."
-if gunzip -t "$BACKUP_DIR/$DB_BACKUP"; then
-  log "DB backup integrity verified."
-else
-  log "ERROR: DB backup integrity check failed!"
+# ── Helpers ──────────────────────────────────────────────────────────────────
+
+log() {
+  echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*"
+}
+
+die() {
+  log "ERROR: $*"
   exit 1
-fi
+}
 
-# ── 4. Organize into daily/weekly ──────────────────────────────────────────
-cp "$BACKUP_DIR/$DB_BACKUP" "$BACKUP_DIR/daily/"
-[ -f "$BACKUP_DIR/$REDIS_BACKUP" ] && cp "$BACKUP_DIR/$REDIS_BACKUP" "$BACKUP_DIR/daily/"
+human_size() {
+  du -h "$1" 2>/dev/null | cut -f1
+}
 
-if [ "$DAY_OF_WEEK" -eq 7 ]; then
-  cp "$BACKUP_DIR/$DB_BACKUP" "$BACKUP_DIR/weekly/"
-  [ -f "$BACKUP_DIR/$REDIS_BACKUP" ] && cp "$BACKUP_DIR/$REDIS_BACKUP" "$BACKUP_DIR/weekly/"
-  log "Weekly backup saved."
-fi
+elapsed() {
+  local start=$1
+  local end
+  end=$(date +%s)
+  echo "$(( end - start ))s"
+}
 
-# Remove top-level copies (kept in daily/weekly)
-rm -f "$BACKUP_DIR/$DB_BACKUP" "$BACKUP_DIR/$REDIS_BACKUP"
+# ── Parse DATABASE_URL ───────────────────────────────────────────────────────
 
-# ── 5. Upload to S3 (if configured) ───────────────────────────────────────
-if command -v aws &>/dev/null && [ -n "$S3_BUCKET" ]; then
-  S3_PREFIX="s3://$S3_BUCKET/$(date +%Y/%m)"
-  log "Uploading to S3 ($S3_PREFIX)..."
+parse_database_url() {
+  local url="${DATABASE_URL:-}"
+  [[ -z "$url" ]] && die "DATABASE_URL is not set"
 
-  SPACES_ENDPOINT="${DO_SPACES_ENDPOINT:-}"
-  S3_EXTRA_ARGS=""
-  [ -n "$SPACES_ENDPOINT" ] && S3_EXTRA_ARGS="--endpoint-url $SPACES_ENDPOINT"
+  # postgresql://user:pass@host:port/dbname
+  DB_USER=$(echo "$url" | sed -n 's|.*://\([^:]*\):.*|\1|p')
+  DB_PASS=$(echo "$url" | sed -n 's|.*://[^:]*:\([^@]*\)@.*|\1|p')
+  DB_HOST=$(echo "$url" | sed -n 's|.*@\([^:]*\):.*|\1|p')
+  DB_PORT=$(echo "$url" | sed -n 's|.*@[^:]*:\([0-9]*\)/.*|\1|p')
+  DB_NAME=$(echo "$url" | sed -n 's|.*/\([^?]*\).*|\1|p')
 
-  if aws s3 cp "$BACKUP_DIR/daily/$DB_BACKUP" "$S3_PREFIX/db/$DB_BACKUP" \
-    --sse AES256 $S3_EXTRA_ARGS --quiet 2>/dev/null; then
-    log "DB backup uploaded to S3."
+  [[ -z "$DB_USER" || -z "$DB_HOST" || -z "$DB_NAME" ]] && die "Failed to parse DATABASE_URL"
+  DB_PORT="${DB_PORT:-5432}"
+}
+
+# ── Validate prerequisites ───────────────────────────────────────────────────
+
+check_prerequisites() {
+  command -v pg_dump &>/dev/null || die "pg_dump not found. Install postgresql-client."
+
+  local spaces_configured=true
+  [[ -z "${DO_SPACES_BUCKET:-}" ]] && spaces_configured=false
+  [[ -z "${DO_SPACES_REGION:-}" ]] && spaces_configured=false
+  [[ -z "${DO_SPACES_KEY:-}" ]] && spaces_configured=false
+  [[ -z "${DO_SPACES_SECRET:-}" ]] && spaces_configured=false
+
+  if [[ "$spaces_configured" == "true" ]]; then
+    command -v aws &>/dev/null || die "aws CLI not found but DO Spaces is configured. Install awscli."
+    SPACES_ENABLED=true
+    SPACES_ENDPOINT="https://${DO_SPACES_REGION}.digitaloceanspaces.com"
   else
-    log "WARNING: DB backup S3 upload failed."
+    SPACES_ENABLED=false
+    log "WARNING: DO Spaces not fully configured — backups will be local only"
   fi
 
-  if [ -f "$BACKUP_DIR/daily/$REDIS_BACKUP" ]; then
-    if aws s3 cp "$BACKUP_DIR/daily/$REDIS_BACKUP" "$S3_PREFIX/redis/$REDIS_BACKUP" \
-      --sse AES256 $S3_EXTRA_ARGS --quiet 2>/dev/null; then
-      log "Redis backup uploaded to S3."
-    else
-      log "WARNING: Redis backup S3 upload failed."
-    fi
+  if [[ -n "${BACKUP_GPG_KEY:-}" ]]; then
+    command -v gpg &>/dev/null || die "gpg not found but BACKUP_GPG_KEY is set"
+    GPG_ENABLED=true
+  else
+    GPG_ENABLED=false
   fi
-else
-  log "S3 upload skipped (AWS CLI not available or S3_BACKUP_BUCKET not set)."
-fi
+}
 
-# ── 6. Retention: 7 daily, 4 weekly ───────────────────────────────────────
-log "Cleaning old backups..."
-find "$BACKUP_DIR/daily" -name "donorlens_*" -mtime +7 -delete 2>/dev/null || true
-find "$BACKUP_DIR/weekly" -name "donorlens_*" -mtime +28 -delete 2>/dev/null || true
+# ── Create dump ──────────────────────────────────────────────────────────────
 
-# ── 7. Summary ────────────────────────────────────────────────────────────
-DAILY_COUNT=$(find "$BACKUP_DIR/daily" -name "donorlens_db_*.sql.gz" 2>/dev/null | wc -l)
-WEEKLY_COUNT=$(find "$BACKUP_DIR/weekly" -name "donorlens_db_*.sql.gz" 2>/dev/null | wc -l)
-TOTAL_SIZE=$(du -sh "$BACKUP_DIR" 2>/dev/null | cut -f1)
-log "Backup complete. Daily: $DAILY_COUNT, Weekly: $WEEKLY_COUNT, Total size: $TOTAL_SIZE"
+create_dump() {
+  local timestamp
+  timestamp=$(date +%Y%m%d_%H%M%S)
+  local dump_file="$BACKUP_DIR/donorlens_${timestamp}.dump"
+  local start
+  start=$(date +%s)
 
-# ── 8. Push success metric (for Prometheus alerting) ─────────────────────
-PUSHGATEWAY="${PUSHGATEWAY_URL:-}"
-if [ -n "$PUSHGATEWAY" ]; then
-  cat <<METRICS | curl -sf --data-binary @- "$PUSHGATEWAY/metrics/job/donorlens-backup" || true
-backup_last_success_timestamp_seconds $(date +%s)
-backup_daily_count $DAILY_COUNT
-backup_weekly_count $WEEKLY_COUNT
-METRICS
-  log "Pushed backup metrics to Pushgateway."
-fi
+  log "Starting pg_dump (custom format, compression level 6)..."
+  PGPASSWORD="$DB_PASS" pg_dump \
+    --host="$DB_HOST" \
+    --port="$DB_PORT" \
+    --username="$DB_USER" \
+    --dbname="$DB_NAME" \
+    --format=custom \
+    --compress=6 \
+    --no-owner \
+    --no-privileges \
+    --file="$dump_file" \
+    || die "pg_dump failed"
+
+  log "Dump created: $(human_size "$dump_file") in $(elapsed "$start")"
+
+  # GPG encrypt if configured
+  if [[ "$GPG_ENABLED" == "true" ]]; then
+    log "Encrypting backup with GPG key $BACKUP_GPG_KEY..."
+    gpg --batch --yes --trust-model always \
+      --recipient "$BACKUP_GPG_KEY" \
+      --encrypt "$dump_file" \
+      || die "GPG encryption failed"
+    rm -f "$dump_file"
+    dump_file="${dump_file}.gpg"
+    log "Encrypted backup: $(human_size "$dump_file")"
+  fi
+
+  DUMP_FILE="$dump_file"
+  DUMP_FILENAME=$(basename "$dump_file")
+}
+
+# ── Upload to DO Spaces ─────────────────────────────────────────────────────
+
+upload_to_spaces() {
+  [[ "$SPACES_ENABLED" != "true" ]] && return 0
+
+  local year_month
+  year_month=$(date +%Y/%m)
+  local s3_path="s3://${DO_SPACES_BUCKET}/backups/${year_month}/${DUMP_FILENAME}"
+  local start
+  start=$(date +%s)
+
+  log "Uploading to DO Spaces: $s3_path"
+  AWS_ACCESS_KEY_ID="$DO_SPACES_KEY" \
+  AWS_SECRET_ACCESS_KEY="$DO_SPACES_SECRET" \
+  aws s3 cp "$DUMP_FILE" "$s3_path" \
+    --endpoint-url "$SPACES_ENDPOINT" \
+    --quiet \
+    || die "Upload to DO Spaces failed"
+
+  log "Upload complete in $(elapsed "$start")"
+}
+
+# ── Organize local copies (daily / weekly / monthly) ─────────────────────────
+
+organize_local() {
+  local day_of_week day_of_month
+  day_of_week=$(date +%u)   # 1=Monday, 7=Sunday
+  day_of_month=$(date +%d)
+
+  mkdir -p "$BACKUP_DIR/daily" "$BACKUP_DIR/weekly" "$BACKUP_DIR/monthly"
+
+  cp "$DUMP_FILE" "$BACKUP_DIR/daily/"
+  log "Saved daily backup"
+
+  if [[ "$day_of_week" -eq 7 ]]; then
+    cp "$DUMP_FILE" "$BACKUP_DIR/weekly/"
+    log "Saved weekly backup (Sunday)"
+  fi
+
+  if [[ "$day_of_month" == "01" ]]; then
+    cp "$DUMP_FILE" "$BACKUP_DIR/monthly/"
+    log "Saved monthly backup (1st of month)"
+  fi
+
+  # Remove the working copy
+  rm -f "$DUMP_FILE"
+}
+
+# ── Retention cleanup ───────────────────────────────────────────────────────
+
+cleanup_old_backups() {
+  log "Applying retention policy..."
+
+  # Local: remove anything older than 48 hours from working dir
+  find "$BACKUP_DIR" -maxdepth 1 -name "donorlens_*" -mmin +2880 -delete 2>/dev/null || true
+
+  # Daily: keep last 7
+  find "$BACKUP_DIR/daily" -name "donorlens_*" -mtime +7 -delete 2>/dev/null || true
+
+  # Weekly: keep last 4
+  find "$BACKUP_DIR/weekly" -name "donorlens_*" -mtime +28 -delete 2>/dev/null || true
+
+  # Monthly: keep last 3
+  find "$BACKUP_DIR/monthly" -name "donorlens_*" -mtime +93 -delete 2>/dev/null || true
+
+  # Remote: clean old backups from Spaces
+  if [[ "$SPACES_ENABLED" == "true" ]]; then
+    cleanup_remote_backups
+  fi
+
+  local daily_count weekly_count monthly_count total_size
+  daily_count=$(find "$BACKUP_DIR/daily" -name "donorlens_*" 2>/dev/null | wc -l)
+  weekly_count=$(find "$BACKUP_DIR/weekly" -name "donorlens_*" 2>/dev/null | wc -l)
+  monthly_count=$(find "$BACKUP_DIR/monthly" -name "donorlens_*" 2>/dev/null | wc -l)
+  total_size=$(du -sh "$BACKUP_DIR" 2>/dev/null | cut -f1)
+
+  log "Retention: daily=$daily_count, weekly=$weekly_count, monthly=$monthly_count, total=$total_size"
+}
+
+cleanup_remote_backups() {
+  # List all remote backups and remove those beyond retention
+  # Keep last 7 daily, 4 weekly, 3 monthly by date prefix
+  # Simple approach: remove files older than 93 days from Spaces
+  local cutoff_date
+  cutoff_date=$(date -d '93 days ago' +%Y/%m 2>/dev/null || date -v-93d +%Y/%m 2>/dev/null || return 0)
+
+  log "Remote cleanup: removing backups older than 93 days from Spaces"
+  AWS_ACCESS_KEY_ID="$DO_SPACES_KEY" \
+  AWS_SECRET_ACCESS_KEY="$DO_SPACES_SECRET" \
+  aws s3 ls "s3://${DO_SPACES_BUCKET}/backups/" \
+    --endpoint-url "$SPACES_ENDPOINT" \
+    --recursive 2>/dev/null \
+    | awk '{print $4}' \
+    | while read -r key; do
+        # Extract year/month from path
+        local ym
+        ym=$(echo "$key" | grep -oP '\d{4}/\d{2}' | head -1)
+        if [[ -n "$ym" && "$ym" < "$cutoff_date" ]]; then
+          AWS_ACCESS_KEY_ID="$DO_SPACES_KEY" \
+          AWS_SECRET_ACCESS_KEY="$DO_SPACES_SECRET" \
+          aws s3 rm "s3://${DO_SPACES_BUCKET}/$key" \
+            --endpoint-url "$SPACES_ENDPOINT" \
+            --quiet 2>/dev/null || true
+        fi
+      done || true
+}
+
+# ── Main ─────────────────────────────────────────────────────────────────────
+
+main() {
+  local overall_start
+  overall_start=$(date +%s)
+
+  log "=== DonorLens Backup Starting ==="
+
+  load_env
+  parse_database_url
+  check_prerequisites
+
+  mkdir -p "$BACKUP_DIR"
+
+  create_dump
+  upload_to_spaces
+  organize_local
+  cleanup_old_backups
+
+  log "=== Backup Complete in $(elapsed "$overall_start") ==="
+}
+
+main "$@"

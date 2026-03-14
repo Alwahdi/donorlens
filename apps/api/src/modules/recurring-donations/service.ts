@@ -3,6 +3,7 @@ import { cache } from '../../infrastructure/cache/redis.js';
 import { NotFoundError, badRequest } from '../../infrastructure/errors/index.js';
 import { randomBytes, createHash } from 'crypto';
 import { db } from '../../infrastructure/database/kysely.js';
+import { PLATFORM_FEE_PERCENT } from '../payments/types.js';
 import type { RecurringDonationFiltersDto } from './validation.js';
 
 export class RecurringDonationService {
@@ -206,7 +207,7 @@ export class RecurringDonationService {
         items: [{ price: price.id }],
         payment_behavior: 'default_incomplete',
         payment_settings: { save_default_payment_method: 'on_subscription' },
-        application_fee_percent: 2.9,
+        application_fee_percent: PLATFORM_FEE_PERCENT * 100,
         expand: ['latest_invoice.payment_intent'],
         metadata: {
           organizationId,

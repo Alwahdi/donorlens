@@ -1,22 +1,224 @@
 version: 2
+
 updates:
+  # Root workspace
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
       day: monday
-      time: '09:00'
+      time: "09:00"
+    commit-message:
+      prefix: "chore(deps):"
     open-pull-requests-limit: 10
+    labels:
+      - dependencies
     groups:
-      dev-dependencies:
-        dependency-type: development
-      production-dependencies:
-        dependency-type: production
+      npm-patch-minor:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      - dependency-name: react
+        update-types: ["version-update:semver-major"]
+      - dependency-name: react-dom
+        update-types: ["version-update:semver-major"]
+      - dependency-name: next
+        update-types: ["version-update:semver-major"]
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
 
+  # apps/api
+  - package-ecosystem: npm
+    directory: /apps/api
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+    commit-message:
+      prefix: "chore(deps):"
+    open-pull-requests-limit: 10
+    labels:
+      - dependencies
+    groups:
+      npm-patch-minor:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+
+  # apps/web
+  - package-ecosystem: npm
+    directory: /apps/web
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+    commit-message:
+      prefix: "chore(deps):"
+    open-pull-requests-limit: 10
+    labels:
+      - dependencies
+    groups:
+      npm-patch-minor:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      - dependency-name: react
+        update-types: ["version-update:semver-major"]
+      - dependency-name: react-dom
+        update-types: ["version-update:semver-major"]
+      - dependency-name: next
+        update-types: ["version-update:semver-major"]
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+
+  # packages/api
+  - package-ecosystem: npm
+    directory: /packages/api
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+    commit-message:
+      prefix: "chore(deps):"
+    open-pull-requests-limit: 10
+    labels:
+      - dependencies
+    groups:
+      npm-patch-minor:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      - dependency-name: react
+        update-types: ["version-update:semver-major"]
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+
+  # packages/shared
+  - package-ecosystem: npm
+    directory: /packages/shared
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+    commit-message:
+      prefix: "chore(deps):"
+    open-pull-requests-limit: 10
+    labels:
+      - dependencies
+    groups:
+      npm-patch-minor:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+
+  # packages/ui
+  - package-ecosystem: npm
+    directory: /packages/ui
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+    commit-message:
+      prefix: "chore(deps):"
+    open-pull-requests-limit: 10
+    labels:
+      - dependencies
+    groups:
+      npm-patch-minor:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      - dependency-name: react
+        update-types: ["version-update:semver-major"]
+      - dependency-name: react-dom
+        update-types: ["version-update:semver-major"]
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+
+  # packages/sdk
+  - package-ecosystem: npm
+    directory: /packages/sdk
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+    commit-message:
+      prefix: "chore(deps):"
+    open-pull-requests-limit: 10
+    labels:
+      - dependencies
+    groups:
+      npm-patch-minor:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+
+  # GitHub Actions
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
       day: monday
-      time: '09:00'
-    open-pull-requests-limit: 5
+      time: "09:00"
+    commit-message:
+      prefix: "chore(deps):"
+    open-pull-requests-limit: 10
+    labels:
+      - dependencies
+    groups:
+      actions-patch-minor:
+        update-types:
+          - minor
+          - patch
+
+  # Docker — apps/api
+  - package-ecosystem: docker
+    directory: /apps/api
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+    commit-message:
+      prefix: "chore(deps):"
+    open-pull-requests-limit: 10
+    labels:
+      - dependencies
+
+  # Docker — apps/web
+  - package-ecosystem: docker
+    directory: /apps/web
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+    commit-message:
+      prefix: "chore(deps):"
+    open-pull-requests-limit: 10
+    labels:
+      - dependencies
+
+  # Docker — root (Dockerfile.dev)
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+    commit-message:
+      prefix: "chore(deps):"
+    open-pull-requests-limit: 10
+    labels:
+      - dependencies

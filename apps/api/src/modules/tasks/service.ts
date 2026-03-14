@@ -102,7 +102,7 @@ export class TaskService {
   async completeTask(organizationId: string, taskId: string, userId: string): Promise<any> {
     const task = await this.getTask(organizationId, taskId);
 
-    const status = task.status ?? task.status;
+    const status = task.status;
     if (status === 'completed') {
       throw new BadRequestError('Task is already completed', 'TASK_ALREADY_COMPLETED');
     }

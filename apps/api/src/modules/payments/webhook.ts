@@ -106,7 +106,6 @@ async function dispatchWebhookEvent(event: Stripe.Event) {
               await paymentRepository
                 .updateStatus(intent.id, 'requires_action', {
                   failureMessage: `Donation record creation failed: ${err instanceof Error ? err.message : 'unknown error'}`,
-                  requiresManualResolution: true,
                 })
                 .catch((e) =>
                   logger.warn(
@@ -120,35 +119,37 @@ async function dispatchWebhookEvent(event: Stripe.Event) {
         }
 
         if (donationId) {
-          // Mark donation as completed now that payment succeeded
-          await db
-            .updateTable('donations')
-            .set({ status: 'completed' } as any)
-            .where('id', '=', donationId)
-            .where('status', '=', 'pending')
-            .execute();
-
-          // Update contact totals ONLY for non-public donations.
-          // Public donations already have their totals updated in handlePublicDonationCreation.
-          if (!intent.metadata.donationRef) {
-            const donation: any = await db
-              .selectFrom('donations')
-              .select(['contact_id', 'amount', 'date', 'campaign_id'])
+          // Mark donation completed + update contact totals atomically
+          await withTransaction(async (trx) => {
+            await trx
+              .updateTable('donations')
+              .set({ status: 'completed' } as any)
               .where('id', '=', donationId)
-              .executeTakeFirst();
-            const donorContactId = donation?.contactId ?? donation?.contact_id;
-            if (donorContactId) {
-              await db
-                .updateTable('contacts')
-                .set((eb: any) => ({
-                  total_given: eb('total_given', '+', Number(donation.amount)),
-                  total_gifts: eb('total_gifts', '+', 1),
-                  last_gift_date: donation.date,
-                }))
-                .where('id', '=', donorContactId)
-                .execute();
+              .where('status', '=', 'pending')
+              .execute();
+
+            // Update contact totals ONLY for non-public donations.
+            // Public donations already have their totals updated in handlePublicDonationCreation.
+            if (!intent.metadata.donationRef) {
+              const donation: any = await trx
+                .selectFrom('donations')
+                .select(['contact_id', 'amount', 'date', 'campaign_id'])
+                .where('id', '=', donationId)
+                .executeTakeFirst();
+              const donorContactId = donation?.contactId ?? donation?.contact_id;
+              if (donorContactId) {
+                await trx
+                  .updateTable('contacts')
+                  .set((eb: any) => ({
+                    total_given: eb('total_given', '+', Number(donation.amount)),
+                    total_gifts: eb('total_gifts', '+', 1),
+                    last_gift_date: donation.date,
+                  }))
+                  .where('id', '=', donorContactId)
+                  .execute();
+              }
             }
-          }
+          });
 
           await handleDonationReceipt(donationId, intent.metadata.organizationId).catch((err) =>
             logger.error({ err, donationId }, 'Failed to generate donation receipt')
@@ -601,21 +602,38 @@ async function dispatchWebhookEvent(event: Stripe.Event) {
           .catch((err) => logger.warn({ err }, 'Event publish failed'));
       }
 
-      // Sync donation status from payment record
+      // Sync payment record + donation status atomically
       if (charge.payment_intent) {
         const intentId =
           typeof charge.payment_intent === 'string'
             ? charge.payment_intent
             : charge.payment_intent.id;
         const record = await paymentRepository.findByIntentId(intentId);
-        if (record?.referenceType === 'donation' && record.referenceId) {
+        if (record) {
           const isFullRefund = charge.amount_refunded >= charge.amount;
-          await db
-            .updateTable('donations')
-            .set({ status: isFullRefund ? 'refunded' : 'completed' } as any)
-            .where('id', '=', record.referenceId)
-            .where('organization_id', '=', record.organizationId)
-            .execute();
+
+          await withTransaction(async (trx) => {
+            await trx
+              .updateTable('payment_records')
+              .set({
+                status: isFullRefund ? 'refunded' : 'partially_refunded',
+                refunded_at: new Date(),
+                refund_amount_cents: charge.amount_refunded,
+                stripe_refund_id: charge.id,
+              })
+              .where('id', '=', record.id)
+              .where('organization_id', '=', record.organizationId)
+              .execute();
+
+            if (record.referenceType === 'donation' && record.referenceId) {
+              await trx
+                .updateTable('donations')
+                .set({ status: isFullRefund ? 'refunded' : 'partially_refunded' } as any)
+                .where('id', '=', record.referenceId)
+                .where('organization_id', '=', record.organizationId)
+                .execute();
+            }
+          });
         }
       }
 
@@ -663,19 +681,27 @@ async function dispatchWebhookEvent(event: Stripe.Event) {
       if (intentId) {
         const record = await paymentRepository.findByIntentId(intentId);
         if (record) {
-          // won = org keeps money, lost = refunded to donor
           const newStatus = dispute.status === 'won' ? 'succeeded' : 'refunded';
-          await paymentRepository.updateStatus(intentId, newStatus);
+          const donationStatus = dispute.status === 'won' ? 'completed' : 'refunded';
 
-          if (record.referenceType === 'donation' && record.referenceId) {
-            const donationStatus = dispute.status === 'won' ? 'completed' : 'refunded';
-            await db
-              .updateTable('donations')
-              .set({ status: donationStatus } as any)
-              .where('id', '=', record.referenceId)
-              .where('organization_id', '=', record.organizationId)
+          await withTransaction(async (trx) => {
+            await trx
+              .updateTable('payment_records')
+              .set({ status: newStatus })
+              .where('stripe_payment_intent_id', '=', intentId)
               .execute();
 
+            if (record.referenceType === 'donation' && record.referenceId) {
+              await trx
+                .updateTable('donations')
+                .set({ status: donationStatus } as any)
+                .where('id', '=', record.referenceId)
+                .where('organization_id', '=', record.organizationId)
+                .execute();
+            }
+          });
+
+          if (record.referenceType === 'donation' && record.referenceId) {
             eventBus
               .publish(DomainEvents.DONATION_DISPUTE_CLOSED, {
                 donationId: record.referenceId,
@@ -710,92 +736,97 @@ async function handlePublicDonationCreation(
   const originalAmountCents = record?.metadata?.originalAmountCents as number | undefined;
   const donationAmountCents = originalAmountCents ?? intent.amount;
 
-  // Find or create contact if we have an email
-  let contactId: string | null = null;
-  if (donorEmail) {
-    const existing = await db
-      .selectFrom('contacts')
-      .select('id')
-      .where('organization_id', '=', organizationId)
-      .where('email', '=', donorEmail)
-      .executeTakeFirst();
-
-    if (existing) {
-      contactId = existing.id;
-    } else {
-      const nameParts = donorName?.split(' ') ?? [];
-      const firstName = nameParts[0] ?? 'Anonymous';
-      const lastName = nameParts.slice(1).join(' ') || null;
-
-      const newContact = await db
-        .insertInto('contacts')
-        .values({
-          organization_id: organizationId,
-          email: donorEmail,
-          first_name: firstName,
-          last_name: lastName,
-          donor_status: 'active',
-        } as any)
-        .returning('id')
+  // Create contact + donation + update totals atomically
+  const donation = await withTransaction(async (trx) => {
+    // Find or create contact if we have an email
+    let contactId: string | null = null;
+    if (donorEmail) {
+      const existing = await trx
+        .selectFrom('contacts')
+        .select('id')
+        .where('organization_id', '=', organizationId)
+        .where('email', '=', donorEmail)
         .executeTakeFirst();
-      contactId = newContact?.id ?? null;
+
+      if (existing) {
+        contactId = existing.id;
+      } else {
+        const nameParts = donorName?.split(' ') ?? [];
+        const firstName = nameParts[0] ?? 'Anonymous';
+        const lastName = nameParts.slice(1).join(' ') || null;
+
+        const newContact = await trx
+          .insertInto('contacts')
+          .values({
+            organization_id: organizationId,
+            email: donorEmail,
+            first_name: firstName,
+            last_name: lastName,
+            donor_status: 'active',
+          } as any)
+          .returning('id')
+          .executeTakeFirst();
+        contactId = newContact?.id ?? null;
+      }
     }
-  }
 
-  // Create the donation row
-  const donation = await db
-    .insertInto('donations')
-    .values({
-      organization_id: organizationId,
-      campaign_id: campaignId ?? null,
-      contact_id: contactId,
-      amount: donationAmountCents / 100,
-      currency: intent.currency ?? 'usd',
-      status: 'completed',
-      payment_method: 'card',
-      stripe_payment_intent_id: intent.id,
-      donor_email: donorEmail ?? null,
-      donor_name: donorName ?? null,
-      date: new Date(),
-    } as any)
-    .returningAll()
-    .executeTakeFirstOrThrow();
+    // Create the donation row
+    const donationRow = await trx
+      .insertInto('donations')
+      .values({
+        organization_id: organizationId,
+        campaign_id: campaignId ?? null,
+        contact_id: contactId,
+        amount: donationAmountCents / 100,
+        currency: intent.currency ?? 'usd',
+        status: 'completed',
+        payment_method: 'card',
+        stripe_payment_intent_id: intent.id,
+        donor_email: donorEmail ?? null,
+        donor_name: donorName ?? null,
+        date: new Date(),
+      } as any)
+      .returningAll()
+      .executeTakeFirstOrThrow();
 
-  // Link the payment_record to the new donation
-  if (record) {
-    await db
-      .updateTable('payment_records')
-      .set({ reference_id: donation.id } as any)
-      .where('id', '=', record.id)
-      .execute();
-  }
+    // Link the payment_record to the new donation
+    if (record) {
+      await trx
+        .updateTable('payment_records')
+        .set({ reference_id: donationRow.id } as any)
+        .where('id', '=', record.id)
+        .execute();
+    }
 
-  // Update campaign raised amount
-  if (campaignId) {
-    await db
-      .updateTable('campaigns')
-      .set((eb: any) => ({
-        raised_amount: eb('raised_amount', '+', donationAmountCents / 100),
-      }))
-      .where('id', '=', campaignId)
-      .where('organization_id', '=', organizationId)
-      .execute();
-  }
+    // Update campaign raised amount
+    if (campaignId) {
+      await trx
+        .updateTable('campaigns')
+        .set((eb: any) => ({
+          raised_amount: eb('raised_amount', '+', donationAmountCents / 100),
+        }))
+        .where('id', '=', campaignId)
+        .where('organization_id', '=', organizationId)
+        .execute();
+    }
 
-  // Update contact donor stats
-  if (contactId) {
-    await db
-      .updateTable('contacts')
-      .set((eb: any) => ({
-        total_given: eb('total_given', '+', donationAmountCents / 100),
-        total_gifts: eb('total_gifts', '+', 1),
-        last_gift_date: new Date(),
-        donor_status: 'active',
-      }))
-      .where('id', '=', contactId)
-      .where('organization_id', '=', organizationId)
-      .execute();
-  }
+    // Update contact donor stats
+    if (contactId) {
+      await trx
+        .updateTable('contacts')
+        .set((eb: any) => ({
+          total_given: eb('total_given', '+', donationAmountCents / 100),
+          total_gifts: eb('total_gifts', '+', 1),
+          last_gift_date: new Date(),
+          donor_status: 'active',
+        }))
+        .where('id', '=', contactId)
+        .where('organization_id', '=', organizationId)
+        .execute();
+    }
+
+    return donationRow;
+  });
 
   // Invalidate caches so dashboard/campaign pages reflect new data
   await Promise.all([
@@ -806,7 +837,12 @@ async function handlePublicDonationCreation(
   ]).catch((err) => logger.warn({ err }, 'Cache invalidation failed'));
 
   logger.info(
-    { donationId: donation.id, intentId: intent.id, campaignId, contactId },
+    {
+      donationId: donation.id,
+      intentId: intent.id,
+      campaignId,
+      contactId: (donation as any).contactId ?? (donation as any).contact_id,
+    },
     'Public donation record created from webhook'
   );
 

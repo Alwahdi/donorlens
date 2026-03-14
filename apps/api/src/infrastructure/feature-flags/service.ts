@@ -64,14 +64,31 @@ export class FeatureFlagService {
 
   /**
    * Check database for flag status
+   *
+   * Resolution order:
+   * 1. org_feature_flags override (v2 per-org overrides)
+   * 2. feature_flags row scoped to organization_id (v1 per-org flags)
+   * 3. Global flag (enabled_globally or enabled)
    */
   private async checkDatabase(
     flag: string,
     organizationId?: string,
     userId?: string
   ): Promise<boolean> {
-    // Check organization-specific flag first
+    // Check v2 org-level override first
     if (organizationId) {
+      const orgOverride = await db
+        .selectFrom('org_feature_flags')
+        .select('enabled')
+        .where('flag_key', '=', flag)
+        .where('organization_id', '=', organizationId)
+        .executeTakeFirst();
+
+      if (orgOverride) {
+        return orgOverride.enabled;
+      }
+
+      // Check v1 org-scoped flag
       const orgFlag = await db
         .selectFrom('feature_flags')
         .where('flag_name', '=', flag)
@@ -85,17 +102,22 @@ export class FeatureFlagService {
       }
     }
 
-    // Check global flag
+    // Check global flag (support both v1 flag_name and v2 key)
     const globalFlag = await db
       .selectFrom('feature_flags')
-      .where('flag_name', '=', flag)
+      .where((eb) => eb.or([eb('flag_name', '=', flag), eb('key', '=', flag)]))
       .where('organization_id', 'is', null)
-      .where('enabled', '=', true)
       .selectAll()
       .executeTakeFirst();
 
     if (!globalFlag) {
-      return false; // Flag not found or disabled
+      return false;
+    }
+
+    // Use enabled_globally if available, fall back to enabled
+    const isGloballyEnabled = (globalFlag as any).enabled_globally ?? globalFlag.enabled;
+    if (!isGloballyEnabled) {
+      return false;
     }
 
     return this.checkRollout(globalFlag as unknown as FeatureFlag, organizationId, userId);
@@ -210,8 +232,11 @@ export class FeatureFlagService {
       .values({
         id: randomUUID(),
         flag_name: data.flagName,
+        key: data.flagName,
+        name: data.description || data.flagName,
         description: data.description,
         enabled: data.enabled ?? false,
+        enabled_globally: data.enabled ?? false,
         organization_id: data.organizationId,
         rollout_percentage: data.rolloutPercentage ?? 100,
         metadata: {},

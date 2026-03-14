@@ -5,6 +5,8 @@
  */
 
 import { logger } from './observability/logger.js';
+import { eventBus } from './events/bus.js';
+import { deadLetterQueue } from './events/dead-letter-queue.js';
 
 export async function initializeEventHandlers(): Promise<void> {
   // Import event handlers (they auto-register on import)
@@ -29,6 +31,11 @@ export async function initializeEventHandlers(): Promise<void> {
 
   // AI attribution handler (links AI recommendations to domain outcomes)
   await import('./events/handlers/ai-attribution-handler.js');
+
+  // Wire persistent dead-letter queue
+  eventBus.onDeadLetter((eventType, payload, error, orgId) =>
+    deadLetterQueue.addToDeadLetter(eventType, payload, error, orgId)
+  );
 
   logger.info('Event handlers registered');
 }

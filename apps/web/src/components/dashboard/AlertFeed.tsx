@@ -92,10 +92,21 @@ export function AlertFeed({ onClose }: AlertFeedProps) {
   });
 
   return (
-    <div className="fixed inset-y-0 right-0 z-50 flex w-96 flex-col border-l border-border bg-background shadow-xl animate-in slide-in-from-right duration-200">
+    <div
+      role="log"
+      aria-live="polite"
+      aria-label="Proactive alerts"
+      className="fixed inset-y-0 right-0 z-50 flex w-96 flex-col border-l border-border bg-background shadow-xl animate-in slide-in-from-right duration-200"
+    >
       <div className="flex items-center justify-between border-b px-4 py-3">
         <h2 className="text-sm font-semibold">Proactive Alerts</h2>
-        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onClose}>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-7 w-7"
+          onClick={onClose}
+          aria-label="Close alerts panel"
+        >
           <X className="h-4 w-4" />
         </Button>
       </div>
@@ -119,6 +130,8 @@ export function AlertFeed({ onClose }: AlertFeedProps) {
               return (
                 <div
                   key={alert.id}
+                  role={alert.severity === 'critical' ? 'alert' : 'article'}
+                  aria-label={alert.title}
                   className={cn(
                     'border-b border-l-2 px-4 py-3 transition-colors hover:bg-muted/30',
                     SEVERITY_STYLES[alert.severity],
@@ -159,6 +172,7 @@ export function AlertFeed({ onClose }: AlertFeedProps) {
                           className="h-6 w-6"
                           onClick={() => markReadMutation.mutate(alert.id)}
                           disabled={markReadMutation.isPending}
+                          aria-label={`Mark "${alert.title}" as read`}
                         >
                           <Check className="h-3 w-3" />
                         </Button>
@@ -169,6 +183,7 @@ export function AlertFeed({ onClose }: AlertFeedProps) {
                         className="h-6 w-6 text-muted-foreground hover:text-destructive"
                         onClick={() => dismissMutation.mutate(alert.id)}
                         disabled={dismissMutation.isPending}
+                        aria-label={`Dismiss "${alert.title}"`}
                       >
                         <X className="h-3 w-3" />
                       </Button>

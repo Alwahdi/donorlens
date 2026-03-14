@@ -150,6 +150,7 @@ export class CampaignRepository extends BaseRepository<'campaigns', any> {
       .innerJoin('organizations as o', 'o.id', 'c.organization_id')
       .where('o.slug', '=', orgSlug)
       .where('c.slug', '=', campaignSlug)
+      .where('c.status', '=', 'active')
       .where('c.deleted_at', 'is', null)
       .selectAll('c')
       .executeTakeFirst();
