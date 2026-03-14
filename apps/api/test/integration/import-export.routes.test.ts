@@ -394,6 +394,7 @@ describe('PUT /api/import/:jobId/mapping', () => {
       JOB_ID,
       { Name: 'first_name', Email: 'email' },
       'skip',
+      undefined,
       undefined
     );
   });
