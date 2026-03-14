@@ -46,9 +46,11 @@ import type {
   MappingConfidence,
   DataQualitySuggestion,
   SmartImportPreview,
+  TransformRule,
 } from '@dl/api';
+import { TransformRulesStep } from './TransformRulesStep';
 
-type Step = 'drop' | 'review' | 'processing' | 'result';
+type Step = 'drop' | 'review' | 'transforms' | 'processing' | 'result';
 
 const ENTITY_META: Record<
   ImportEntityType,
@@ -95,6 +97,7 @@ export function ImportWizard() {
   );
   const [qualityExpanded, setQualityExpanded] = useState(false);
   const [hasAnalyzed, setHasAnalyzed] = useState(false);
+  const [transformRules, setTransformRules] = useState<TransformRule[]>([]);
   const [backgroundJobId, setBackgroundJobId] = useState<string | null>(null);
   const [backgroundTotal, setBackgroundTotal] = useState(0);
 
@@ -220,7 +223,11 @@ export function ImportWizard() {
     try {
       const mappingResult = await applyMapping.mutateAsync({
         jobId: preview.jobId,
-        input: { columnMapping: mapping, duplicateStrategy },
+        input: {
+          columnMapping: mapping,
+          duplicateStrategy,
+          transformRules: transformRules.length > 0 ? transformRules : undefined,
+        },
       });
       setValidRows(mappingResult.validRows);
       setInvalidRows(mappingResult.invalidRows);
@@ -249,7 +256,7 @@ export function ImportWizard() {
     } catch (err: any) {
       toast.error(err.message || 'Import failed');
     }
-  }, [preview, mapping, duplicateStrategy, applyMapping, execute]);
+  }, [preview, mapping, duplicateStrategy, transformRules, applyMapping, execute]);
 
   const handleAnalyze = useCallback(async () => {
     if (!preview || hasAnalyzed) return;
@@ -278,6 +285,7 @@ export function ImportWizard() {
     setPreviewRows([]);
     setImportResult(null);
     setShowMapping(false);
+    setTransformRules([]);
     setQualitySuggestions(null);
     setQualityExpanded(false);
     setHasAnalyzed(false);
@@ -856,24 +864,45 @@ export function ImportWizard() {
           </div>
         </div>
 
-        {/* Import Button */}
+        {/* Next: Transform Rules */}
         <Button
-          onClick={handleExecute}
-          disabled={execute.isPending || applyMapping.isPending || validRows === 0}
+          onClick={() => setStep('transforms')}
+          disabled={validRows === 0}
           className="w-full"
           size="lg"
         >
-          {execute.isPending || applyMapping.isPending ? (
-            <>
-              <AgentDots size="sm" />
-              Importing...
-            </>
-          ) : (
-            <>
-              Import {validRows.toLocaleString()} {ENTITY_META[entityType].label}
-            </>
-          )}
+          Continue to Transform Rules
+          <ArrowRight className="h-4 w-4 ml-2" />
         </Button>
+      </div>
+    );
+  }
+
+  // ─── Transform Rules Step ──────────────────────────────────────────────────
+  if (step === 'transforms' && preview && entityType) {
+    const mappedFieldNames = [...new Set(Object.values(mapping))];
+    return (
+      <div className="space-y-5">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <FileSpreadsheet className="h-4 w-4 text-green-500 shrink-0" />
+            <span className="truncate">{preview.fileName}</span>
+            <span>({preview.totalRows.toLocaleString()} rows)</span>
+          </div>
+          <Button variant="ghost" size="sm" onClick={handleReset}>
+            <X className="h-4 w-4 mr-1" />
+            Start Over
+          </Button>
+        </div>
+        <TransformRulesStep
+          jobId={preview.jobId}
+          mappedFields={mappedFieldNames}
+          entityType={entityType}
+          transformRules={transformRules}
+          onRulesChange={setTransformRules}
+          onBack={() => setStep('review')}
+          onNext={handleExecute}
+        />
       </div>
     );
   }

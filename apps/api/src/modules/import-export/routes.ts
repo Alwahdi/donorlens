@@ -3,7 +3,12 @@ import multipart from '@fastify/multipart';
 import { requireAuth, requirePermission } from '../../infrastructure/auth/index.js';
 import { requireTenantContext } from '../../infrastructure/tenant/context.js';
 import { Permission } from '../../infrastructure/auth/permissions.js';
-import { sendSuccess, sendCreated, sendPaginated, calculatePaginationMeta } from '../../infrastructure/http/response.js';
+import {
+  sendSuccess,
+  sendCreated,
+  sendPaginated,
+  calculatePaginationMeta,
+} from '../../infrastructure/http/response.js';
 import { auditLog } from '../../infrastructure/audit/middleware.js';
 import { importExportService } from './service.js';
 import { listPresets } from './platform-presets.js';
@@ -15,6 +20,8 @@ import {
   createMappingTemplateSchema,
   updateMappingTemplateSchema,
   listMappingTemplatesSchema,
+  fuzzyDedupConfigSchema,
+  transformPreviewSchema,
 } from './validation.js';
 
 export async function importExportRoutes(app: FastifyInstance) {
@@ -56,13 +63,20 @@ export async function importExportRoutes(app: FastifyInstance) {
 
       const data = await request.file();
       if (!data) {
-        return reply.status(400).send({ success: false, error: { message: 'No file uploaded', code: 'NO_FILE' } });
+        return reply
+          .status(400)
+          .send({ success: false, error: { message: 'No file uploaded', code: 'NO_FILE' } });
       }
 
       const buffer = await data.toBuffer();
       const entityType = (data.fields.entityType as any)?.value || undefined;
       const presetId = (data.fields.presetId as any)?.value || undefined;
-      const parsed = uploadSchema.parse({ entityType: entityType || undefined, presetId });
+      const sheetName = (data.fields.sheetName as any)?.value || undefined;
+      const parsed = uploadSchema.parse({
+        entityType: entityType || undefined,
+        presetId,
+        sheetName,
+      });
 
       const preview = await importExportService.uploadAndPreview(
         organizationId,
@@ -70,7 +84,8 @@ export async function importExportRoutes(app: FastifyInstance) {
         parsed.entityType,
         data.filename,
         buffer,
-        parsed.presetId
+        parsed.presetId,
+        parsed.sheetName
       );
 
       return sendCreated(reply, preview);
@@ -97,7 +112,33 @@ export async function importExportRoutes(app: FastifyInstance) {
         jobId,
         body.columnMapping,
         body.duplicateStrategy,
-        body.entityType
+        body.entityType,
+        body.transformRules
+      );
+
+      return sendSuccess(reply, result);
+    }
+  );
+
+  // ─── Transform Preview ──────────────────────────────────────────────────
+  app.post(
+    '/api/import/:jobId/transform-preview',
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.CONTACT_IMPORT),
+      ],
+    },
+    async (request, reply) => {
+      const { organizationId } = request.tenant!;
+      const { jobId } = request.params as { jobId: string };
+      const body = transformPreviewSchema.parse(request.body);
+
+      const result = await importExportService.transformPreview(
+        organizationId,
+        jobId,
+        body.transformRules
       );
 
       return sendSuccess(reply, result);
@@ -243,6 +284,26 @@ export async function importExportRoutes(app: FastifyInstance) {
     }
   );
 
+  // ─── Fuzzy Duplicate Detection ─────────────────────────────────────────
+  app.post(
+    '/api/import/:jobId/fuzzy-duplicates',
+    {
+      preHandler: [
+        requireAuth,
+        requireTenantContext(),
+        requirePermission(Permission.CONTACT_IMPORT),
+      ],
+    },
+    async (request, reply) => {
+      const { organizationId } = request.tenant!;
+      const { jobId } = request.params as { jobId: string };
+      const config = fuzzyDedupConfigSchema.parse(request.body);
+
+      const result = await importExportService.detectDuplicates(organizationId, jobId, config);
+      return sendSuccess(reply, result);
+    }
+  );
+
   // ─── Mapping Templates ─────────────────────────────────────────────────
   app.get(
     '/api/import/templates',
@@ -276,7 +337,11 @@ export async function importExportRoutes(app: FastifyInstance) {
       const { organizationId, userId } = request.tenant!;
       const body = createMappingTemplateSchema.parse(request.body);
 
-      const template = await importExportService.createMappingTemplate(organizationId, userId, body);
+      const template = await importExportService.createMappingTemplate(
+        organizationId,
+        userId,
+        body
+      );
       return sendCreated(reply, template);
     }
   );
@@ -295,7 +360,11 @@ export async function importExportRoutes(app: FastifyInstance) {
       const { templateId } = request.params as { templateId: string };
       const body = updateMappingTemplateSchema.parse(request.body);
 
-      const template = await importExportService.updateMappingTemplate(organizationId, templateId, body);
+      const template = await importExportService.updateMappingTemplate(
+        organizationId,
+        templateId,
+        body
+      );
       return sendSuccess(reply, template);
     }
   );
@@ -332,7 +401,12 @@ export async function importExportRoutes(app: FastifyInstance) {
     async (request, reply) => {
       const { entityType } = request.query as { entityType: string };
       if (!['contacts', 'donations', 'campaigns', 'events'].includes(entityType)) {
-        return reply.status(400).send({ success: false, error: { message: 'Invalid entity type', code: 'INVALID_ENTITY_TYPE' } });
+        return reply
+          .status(400)
+          .send({
+            success: false,
+            error: { message: 'Invalid entity type', code: 'INVALID_ENTITY_TYPE' },
+          });
       }
 
       const columns = await importExportService.getExportColumns(entityType as any);

@@ -10,11 +10,17 @@ import {
 import { filterCoreHeaders, summarizeClassification } from './column-classifier.js';
 import { parseCsv } from './parsers/csv-parser.js';
 import { parseXlsx } from './parsers/xlsx-parser.js';
+import { parsePdf } from './parsers/pdf-parser.js';
+import { parseVCard } from './parsers/vcard-parser.js';
+import { parseXml } from './parsers/xml-parser.js';
+import { detectFuzzyDuplicates, getDefaultDedupFields } from './fuzzy-dedup.js';
+import type { FuzzyDedupConfig, FuzzyDedupResult } from './fuzzy-dedup.js';
 import { CsvExporter } from '../reports/exporters/csv-exporter.js';
 import { XlsxExporter } from '../reports/exporters/xlsx-exporter.js';
 import { NotFoundError, BadRequestError } from '../../infrastructure/errors/index.js';
 import { logger } from '../../infrastructure/observability/index.js';
 import { applyFieldTransform, splitFullName } from './transforms.js';
+import { applyTransformRules } from './transformer.js';
 import { getPresetMapping } from './platform-presets.js';
 import { aiDetectMapping, aiDetectEntityType } from './ai-mapper.js';
 import { cache } from '../../infrastructure/cache/redis.js';
@@ -37,6 +43,8 @@ import type {
   DataQualitySuggestion,
   EntityTypeDetection,
   ImportFieldDef,
+  TransformRule,
+  TransformLogEntry,
 } from './types.js';
 import type { ColumnClassificationSummary } from './column-classifier.js';
 import type { ReportResult, ColumnDefinition } from '../reports/types.js';
@@ -76,7 +84,8 @@ export class ImportExportService {
     entityType: ImportEntityType | undefined,
     fileName: string,
     buffer: Buffer,
-    presetId?: string
+    presetId?: string,
+    sheetName?: string
   ): Promise<
     ImportPreview & {
       detectedType?: EntityTypeDetection;
@@ -91,11 +100,20 @@ export class ImportExportService {
     let parsed: ParsedFileData;
 
     if (ext === 'xlsx' || ext === 'xls') {
-      parsed = await parseXlsx(buffer);
+      parsed = await parseXlsx(buffer, sheetName);
     } else if (ext === 'csv') {
       parsed = parseCsv(buffer);
+    } else if (ext === 'pdf') {
+      parsed = await parsePdf(buffer);
+    } else if (ext === 'vcf' || ext === 'vcard') {
+      parsed = parseVCard(buffer);
+    } else if (ext === 'xml') {
+      parsed = parseXml(buffer);
     } else {
-      throw new BadRequestError('Unsupported file type. Use CSV or XLSX.', 'UNSUPPORTED_FILE_TYPE');
+      throw new BadRequestError(
+        'Unsupported file type. Use CSV, XLSX, PDF, VCF, or XML.',
+        'UNSUPPORTED_FILE_TYPE'
+      );
     }
 
     if (parsed.rows.length === 0) {
@@ -220,6 +238,8 @@ export class ImportExportService {
       mappingSource,
       detectedType,
       columnClassification: classification,
+      sheetNames: parsed.sheetNames,
+      selectedSheet: parsed.selectedSheet,
     };
   }
 
@@ -228,13 +248,15 @@ export class ImportExportService {
     jobId: string,
     columnMapping: Record<string, string>,
     duplicateStrategy: DuplicateStrategy,
-    entityTypeOverride?: ImportEntityType
+    entityTypeOverride?: ImportEntityType,
+    transformRules?: TransformRule[]
   ): Promise<{
     validRows: number;
     invalidRows: number;
     preview: PreviewRow[];
     errors: ValidationError[];
     availableFields?: ImportFieldDef[];
+    transformLog?: TransformLogEntry[];
   }> {
     const job = await importJobRepository.findById(orgId, jobId);
     if (!job) throw new NotFoundError('Import job not found', 'IMPORT_JOB_NOT_FOUND');
@@ -251,8 +273,16 @@ export class ImportExportService {
       finalMapping = autoDetectMapping(coreHeaders, entityType);
     }
 
+    let processedRows = stored.rows;
+    let transformLog: TransformLogEntry[] | undefined;
+    if (transformRules && transformRules.length > 0) {
+      const result = applyTransformRules(stored.rows, transformRules);
+      processedRows = result.rows;
+      transformLog = result.transformLog;
+    }
+
     const { validRows, invalidRows, previewRows, errors } = this.validateRows(
-      stored.rows,
+      processedRows,
       finalMapping,
       entityType,
       0
@@ -263,6 +293,7 @@ export class ImportExportService {
       duplicateStrategy,
       validationErrors: errors.slice(0, 500),
     };
+    if (transformRules && transformRules.length > 0) extras.transformRules = transformRules;
     if (entityTypeChanged) extras.entityType = entityType;
 
     await importJobRepository.updateStatus(jobId, 'ready', { validRows, invalidRows }, extras);
@@ -273,6 +304,33 @@ export class ImportExportService {
       preview: previewRows.slice(0, PREVIEW_ROWS),
       errors: errors.slice(0, 500),
       ...(entityTypeChanged ? { availableFields: fieldMaps[entityType] } : {}),
+      ...(transformLog ? { transformLog } : {}),
+    };
+  }
+
+  async transformPreview(
+    orgId: string,
+    jobId: string,
+    transformRules: TransformRule[]
+  ): Promise<{ preview: PreviewRow[]; transformLog: TransformLogEntry[] }> {
+    const job = await importJobRepository.findById(orgId, jobId);
+    if (!job) throw new NotFoundError('Import job not found', 'IMPORT_JOB_NOT_FOUND');
+
+    const stored = await getJobData(jobId);
+    if (!stored) throw new BadRequestError('File data expired. Please re-upload.', 'DATA_EXPIRED');
+
+    const { rows: transformed, transformLog } = applyTransformRules(
+      stored.rows.slice(0, PREVIEW_ROWS),
+      transformRules
+    );
+
+    const entityType = job.entityType as ImportEntityType;
+    const mapping = job.columnMapping as Record<string, string>;
+    const { previewRows } = this.validateRows(transformed, mapping, entityType, 0);
+
+    return {
+      preview: previewRows.slice(0, PREVIEW_ROWS),
+      transformLog,
     };
   }
 
@@ -351,6 +409,13 @@ export class ImportExportService {
     const entityType = job.entityType as ImportEntityType;
     const mapping = job.columnMapping;
     const strategy = job.duplicateStrategy as DuplicateStrategy;
+    const jobTransformRules = (job as any).transformRules as TransformRule[] | undefined;
+
+    let rowsToImport = stored.rows;
+    if (jobTransformRules && jobTransformRules.length > 0) {
+      const { rows: transformed } = applyTransformRules(stored.rows, jobTransformRules);
+      rowsToImport = transformed;
+    }
 
     let importedRows = 0;
     let skippedRows = 0;
@@ -360,7 +425,7 @@ export class ImportExportService {
     const allImportedIds: string[] = [];
 
     try {
-      const { validMapped } = this.mapRows(stored.rows, mapping, entityType);
+      const { validMapped } = this.mapRows(rowsToImport, mapping, entityType);
       const totalBatches = Math.ceil(validMapped.length / BATCH_SIZE);
 
       for (let batchStart = 0; batchStart < validMapped.length; batchStart += BATCH_SIZE) {
@@ -566,6 +631,12 @@ export class ImportExportService {
       buffer = await exporter.export(reportResult, title);
       contentType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
       ext = 'xlsx';
+    } else if (format === 'pdf') {
+      const { PdfExporter } = await import('../reports/exporters/pdf-exporter.js');
+      const exporter = new PdfExporter();
+      buffer = await exporter.export(reportResult, title);
+      contentType = 'application/pdf';
+      ext = 'pdf';
     } else {
       const exporter = new CsvExporter();
       buffer = await exporter.export(reportResult, title);
@@ -1166,6 +1237,35 @@ export class ImportExportService {
     const entityType = job.entityType as ImportEntityType;
     const { analyzeDataQuality } = await import('./ai-cleaner.js');
     return analyzeDataQuality(stored.rows, job.columnMapping, entityType);
+  }
+
+  async detectDuplicates(
+    orgId: string,
+    jobId: string,
+    config: FuzzyDedupConfig
+  ): Promise<FuzzyDedupResult & { defaultFields: string[] }> {
+    const job = await importJobRepository.findById(orgId, jobId);
+    if (!job) throw new NotFoundError('Import job not found', 'IMPORT_JOB_NOT_FOUND');
+
+    const stored = await getJobData(jobId);
+    if (!stored) throw new BadRequestError('File data expired. Please re-upload.', 'DATA_EXPIRED');
+
+    const entityType = job.entityType as ImportEntityType;
+    const mapping = job.columnMapping;
+
+    const mappedRows = stored.rows.map((row) => {
+      const mapped: Record<string, string> = {};
+      for (const [srcCol, targetField] of Object.entries(mapping)) {
+        mapped[targetField] = row[srcCol]?.trim() ?? '';
+      }
+      return mapped;
+    });
+
+    const result = detectFuzzyDuplicates(mappedRows, config);
+    return {
+      ...result,
+      defaultFields: getDefaultDedupFields(entityType),
+    };
   }
 
   async getImportProgress(orgId: string, jobId: string): Promise<ImportProgress> {

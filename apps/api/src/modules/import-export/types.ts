@@ -7,7 +7,7 @@ export type ImportStatus =
   | 'completed'
   | 'failed';
 export type DuplicateStrategy = 'skip' | 'update' | 'create';
-export type ImportExportFormat = 'csv' | 'xlsx';
+export type ImportExportFormat = 'csv' | 'xlsx' | 'pdf';
 
 export interface ImportJob {
   id: string;
@@ -24,6 +24,7 @@ export interface ImportJob {
   errorRows: number;
   columnMapping: Record<string, string>;
   duplicateStrategy: DuplicateStrategy;
+  transformRules?: TransformRule[];
   validationErrors: ValidationError[];
   importedRecordIds: string[];
   progress: number;
@@ -81,6 +82,8 @@ export interface ImportPreview {
   availableFields: ImportFieldDef[];
   mappingConfidence?: Record<string, MappingConfidence>;
   mappingSource?: MappingSource;
+  sheetNames?: string[];
+  selectedSheet?: string;
 }
 
 export interface DataQualitySuggestion {
@@ -118,6 +121,8 @@ export interface ExportRequest {
 export interface ParsedFileData {
   headers: string[];
   rows: Record<string, string>[];
+  sheetNames?: string[];
+  selectedSheet?: string;
 }
 
 export interface EntityTypeDetection {
@@ -132,11 +137,45 @@ export interface MappingTemplate {
   name: string;
   entityType: ImportEntityType;
   columnMapping: Record<string, string>;
+  transformRules?: TransformRule[];
   sourcePlatform: string | null;
   isDefault: boolean;
   createdBy: string | null;
   createdAt: Date;
   updatedAt: Date;
+}
+
+export type TransformRuleType =
+  | 'value_map'
+  | 'concatenate'
+  | 'split'
+  | 'date_normalize'
+  | 'currency_clean'
+  | 'phone_normalize'
+  | 'case_transform'
+  | 'trim_whitespace'
+  | 'regex_replace'
+  | 'conditional_set'
+  | 'default_value'
+  | 'address_parse';
+
+export interface TransformRule {
+  id: string;
+  type: TransformRuleType;
+  sourceField: string;
+  targetField?: string;
+  config: Record<string, any>;
+  order: number;
+}
+
+export interface TransformConfig {
+  rules: TransformRule[];
+}
+
+export interface TransformLogEntry {
+  ruleId: string;
+  rowsAffected: number;
+  fieldsTouched: string[];
 }
 
 export interface ImportProgress {

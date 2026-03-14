@@ -1,6 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { importExportApi } from '../api/import-export';
-import type { ImportEntityType, ApplyMappingInput } from '../types/import-export';
+import type {
+  ImportEntityType,
+  ImportExportFormat,
+  ApplyMappingInput,
+} from '../types/import-export';
 
 export const importExportKeys = {
   all: ['import-export'] as const,
@@ -9,7 +13,8 @@ export const importExportKeys = {
   progress: (id: string) => [...importExportKeys.all, 'progress', id] as const,
   presets: () => [...importExportKeys.all, 'presets'] as const,
   templates: (entityType?: string) => [...importExportKeys.all, 'templates', entityType] as const,
-  exportColumns: (entityType: string) => [...importExportKeys.all, 'export-columns', entityType] as const,
+  exportColumns: (entityType: string) =>
+    [...importExportKeys.all, 'export-columns', entityType] as const,
 };
 
 export function useImportPresetsQuery() {
@@ -79,13 +84,25 @@ export function useImportExportMutations() {
   }
 
   const upload = useMutation({
-    mutationFn: ({ file, entityType, presetId }: { file: File; entityType?: ImportEntityType; presetId?: string }) =>
-      importExportApi.upload(file, entityType, presetId),
+    mutationFn: ({
+      file,
+      entityType,
+      presetId,
+    }: {
+      file: File;
+      entityType?: ImportEntityType;
+      presetId?: string;
+    }) => importExportApi.upload(file, entityType, presetId),
   });
 
   const applyMapping = useMutation({
-    mutationFn: ({ jobId, input }: { jobId: string; input: ApplyMappingInput & { entityType?: ImportEntityType } }) =>
-      importExportApi.applyMapping(jobId, input),
+    mutationFn: ({
+      jobId,
+      input,
+    }: {
+      jobId: string;
+      input: ApplyMappingInput & { entityType?: ImportEntityType };
+    }) => importExportApi.applyMapping(jobId, input),
   });
 
   const execute = useMutation({
@@ -103,21 +120,34 @@ export function useImportExportMutations() {
   });
 
   const exportData = useMutation({
-    mutationFn: (input: { entityType: ImportEntityType; format: 'csv' | 'xlsx'; columns?: string[]; filters?: Record<string, any> }) =>
-      importExportApi.exportData(input),
+    mutationFn: (input: {
+      entityType: ImportEntityType;
+      format: ImportExportFormat;
+      columns?: string[];
+      filters?: Record<string, any>;
+    }) => importExportApi.exportData(input),
   });
 
   const createTemplate = useMutation({
-    mutationFn: (data: { name: string; entityType: ImportEntityType; columnMapping: Record<string, string>; sourcePlatform?: string }) =>
-      importExportApi.createTemplate(data),
+    mutationFn: (data: {
+      name: string;
+      entityType: ImportEntityType;
+      columnMapping: Record<string, string>;
+      sourcePlatform?: string;
+    }) => importExportApi.createTemplate(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: importExportKeys.templates() });
     },
   });
 
   const updateTemplate = useMutation({
-    mutationFn: ({ templateId, data }: { templateId: string; data: { name?: string; columnMapping?: Record<string, string>; isDefault?: boolean } }) =>
-      importExportApi.updateTemplate(templateId, data),
+    mutationFn: ({
+      templateId,
+      data,
+    }: {
+      templateId: string;
+      data: { name?: string; columnMapping?: Record<string, string>; isDefault?: boolean };
+    }) => importExportApi.updateTemplate(templateId, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: importExportKeys.templates() });
     },
@@ -131,7 +161,14 @@ export function useImportExportMutations() {
   });
 
   return {
-    upload, applyMapping, execute, analyze, undo, exportData,
-    createTemplate, updateTemplate, deleteTemplate,
+    upload,
+    applyMapping,
+    execute,
+    analyze,
+    undo,
+    exportData,
+    createTemplate,
+    updateTemplate,
+    deleteTemplate,
   };
 }

@@ -13,6 +13,10 @@ import type {
   MappingTemplate,
   DataQualitySuggestion,
   SmartImportPreview,
+  FuzzyDedupConfig,
+  FuzzyDedupResult,
+  TransformRule,
+  TransformPreviewResult,
 } from '../types/import-export';
 
 function getCsrfToken(): string | null {
@@ -26,11 +30,17 @@ export const importExportApi = {
     return apiClient.get<PlatformPreset[]>('/api/import/presets');
   },
 
-  async upload(file: File, entityType?: ImportEntityType, presetId?: string): Promise<SmartImportPreview> {
+  async upload(
+    file: File,
+    entityType?: ImportEntityType,
+    presetId?: string,
+    sheetName?: string
+  ): Promise<SmartImportPreview> {
     const formData = new FormData();
     formData.append('file', file);
     if (entityType) formData.append('entityType', entityType);
     if (presetId) formData.append('presetId', presetId);
+    if (sheetName) formData.append('sheetName', sheetName);
 
     const headers: Record<string, string> = {};
     const csrf = getCsrfToken();
@@ -56,7 +66,10 @@ export const importExportApi = {
     jobId: string,
     input: ApplyMappingInput & { entityType?: ImportEntityType }
   ): Promise<ApplyMappingResult & { availableFields?: any[] }> {
-    return apiClient.put<ApplyMappingResult & { availableFields?: any[] }>(`/api/import/${jobId}/mapping`, input);
+    return apiClient.put<ApplyMappingResult & { availableFields?: any[] }>(
+      `/api/import/${jobId}/mapping`,
+      input
+    );
   },
 
   async execute(jobId: string): Promise<ImportResult> {
@@ -68,7 +81,9 @@ export const importExportApi = {
   },
 
   async getHistory(page = 1, limit = 20): Promise<ImportJob[]> {
-    const data = await apiClient.get<ImportJob[]>(`/api/import/history?page=${page}&limit=${limit}`);
+    const data = await apiClient.get<ImportJob[]>(
+      `/api/import/history?page=${page}&limit=${limit}`
+    );
     return Array.isArray(data) ? data : [];
   },
 
@@ -78,6 +93,19 @@ export const importExportApi = {
 
   async undo(jobId: string): Promise<{ deletedCount: number }> {
     return apiClient.post<{ deletedCount: number }>(`/api/import/${jobId}/undo`, {});
+  },
+
+  async detectDuplicates(jobId: string, config: FuzzyDedupConfig): Promise<FuzzyDedupResult> {
+    return apiClient.post<FuzzyDedupResult>(`/api/import/${jobId}/fuzzy-duplicates`, config);
+  },
+
+  async previewTransforms(
+    jobId: string,
+    transformRules: TransformRule[]
+  ): Promise<TransformPreviewResult> {
+    return apiClient.post<TransformPreviewResult>(`/api/import/${jobId}/transform-preview`, {
+      transformRules,
+    });
   },
 
   async getProgress(jobId: string): Promise<ImportProgress> {

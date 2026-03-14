@@ -7,7 +7,40 @@ export type ImportStatus =
   | 'completed'
   | 'failed';
 export type DuplicateStrategy = 'skip' | 'update' | 'create';
-export type ImportExportFormat = 'csv' | 'xlsx';
+export type ImportExportFormat = 'csv' | 'xlsx' | 'pdf';
+
+export type TransformRuleType =
+  | 'value_map'
+  | 'concatenate'
+  | 'split'
+  | 'date_normalize'
+  | 'currency_clean'
+  | 'phone_normalize'
+  | 'case_transform'
+  | 'trim_whitespace'
+  | 'regex_replace'
+  | 'conditional_set'
+  | 'default_value'
+  | 'address_parse';
+
+export interface TransformRule {
+  id: string;
+  type: TransformRuleType;
+  sourceField: string;
+  targetField?: string;
+  config: Record<string, any>;
+  order: number;
+}
+
+export interface TransformConfig {
+  rules: TransformRule[];
+}
+
+export interface TransformLogEntry {
+  ruleId: string;
+  rowsAffected: number;
+  fieldsTouched: string[];
+}
 
 export interface ImportJob {
   id: string;
@@ -76,6 +109,8 @@ export interface ImportPreview {
   availableFields: ImportFieldDef[];
   mappingConfidence?: Record<string, MappingConfidence>;
   mappingSource?: MappingSource;
+  sheetNames?: string[];
+  selectedSheet?: string;
 }
 
 export interface PlatformPreset {
@@ -115,6 +150,7 @@ export interface ImportResult {
 export interface ApplyMappingInput {
   columnMapping: Record<string, string>;
   duplicateStrategy: DuplicateStrategy;
+  transformRules?: TransformRule[];
 }
 
 export interface ApplyMappingResult {
@@ -155,6 +191,7 @@ export interface MappingTemplate {
   name: string;
   entityType: ImportEntityType;
   columnMapping: Record<string, string>;
+  transformRules?: TransformRule[];
   sourcePlatform: string | null;
   isDefault: boolean;
   createdBy: string | null;
@@ -178,4 +215,32 @@ export interface ColumnClassificationSummary {
 export interface SmartImportPreview extends ImportPreview {
   detectedType?: EntityTypeDetection;
   columnClassification?: ColumnClassificationSummary;
+  sheetNames?: string[];
+  selectedSheet?: string;
+}
+
+export interface TransformPreviewResult {
+  preview: PreviewRow[];
+  transformLog: TransformLogEntry[];
+}
+
+// ─── Fuzzy Duplicate Detection Types ──────────────────────────────────────
+
+export interface FuzzyDedupConfig {
+  enabled: boolean;
+  threshold: number;
+  fields: string[];
+}
+
+export interface FuzzyMatch {
+  rowIndex: number;
+  matchedRowIndex: number;
+  score: number;
+  matchedFields: string[];
+}
+
+export interface FuzzyDedupResult {
+  duplicateGroups: FuzzyMatch[][];
+  totalDuplicates: number;
+  defaultFields: string[];
 }

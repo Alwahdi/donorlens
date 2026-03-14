@@ -2,21 +2,16 @@ import ExcelJS from 'exceljs';
 import type { ParsedFileData } from '../types.js';
 import { cleanParsedData } from './clean.js';
 
-export async function parseXlsx(buffer: Buffer): Promise<ParsedFileData> {
+export async function getXlsxSheetNames(buffer: Buffer): Promise<string[]> {
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(buffer as any);
+  return wb.worksheets.map((ws) => ws.name);
+}
 
-  // Pick the best sheet: prefer one with the most data rows, skip empty sheets
-  let ws = wb.worksheets[0];
-  if (wb.worksheets.length > 1) {
-    let bestRowCount = 0;
-    for (const sheet of wb.worksheets) {
-      if (sheet.rowCount > bestRowCount) {
-        bestRowCount = sheet.rowCount;
-        ws = sheet;
-      }
-    }
-  }
+function parseWorksheet(ws: ExcelJS.Worksheet): {
+  headers: string[];
+  rows: Record<string, string>[];
+} {
   if (!ws || ws.rowCount < 2) {
     return { headers: [], rows: [] };
   }
@@ -54,5 +49,45 @@ export async function parseXlsx(buffer: Buffer): Promise<ParsedFileData> {
     if (hasValue) rows.push(record);
   }
 
-  return cleanParsedData({ headers: headers.filter(Boolean), rows });
+  return { headers: headers.filter(Boolean), rows };
+}
+
+export async function parseXlsx(buffer: Buffer, sheetName?: string): Promise<ParsedFileData> {
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(buffer as any);
+
+  const sheetNames = wb.worksheets.map((ws) => ws.name);
+  let ws: ExcelJS.Worksheet | undefined;
+
+  if (sheetName) {
+    ws = wb.worksheets.find((s) => s.name === sheetName);
+    if (!ws) {
+      ws = wb.worksheets[0];
+    }
+  } else {
+    // Pick the sheet with the most data rows
+    ws = wb.worksheets[0];
+    if (wb.worksheets.length > 1) {
+      let bestRowCount = 0;
+      for (const sheet of wb.worksheets) {
+        if (sheet.rowCount > bestRowCount) {
+          bestRowCount = sheet.rowCount;
+          ws = sheet;
+        }
+      }
+    }
+  }
+
+  if (!ws || ws.rowCount < 2) {
+    return { headers: [], rows: [], sheetNames, selectedSheet: ws?.name };
+  }
+
+  const { headers, rows } = parseWorksheet(ws);
+  const result = cleanParsedData({ headers, rows });
+
+  return {
+    ...result,
+    sheetNames,
+    selectedSheet: ws.name,
+  };
 }
