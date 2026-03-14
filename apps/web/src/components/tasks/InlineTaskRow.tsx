@@ -24,7 +24,7 @@ import { cn } from '@dl/ui/lib/utils';
 import { formatShortDate } from '@/lib/format';
 import type { Task, TaskPriority, UpdateTaskInput } from '@dl/api';
 import { PRIORITY_CONFIG } from './TaskCard';
-import { type LinkedEntity } from './EntityLinker';
+import { EntityLinker } from './EntityLinker';
 
 const PRIORITY_OPTIONS: TaskPriority[] = ['low', 'medium', 'high', 'urgent'];
 

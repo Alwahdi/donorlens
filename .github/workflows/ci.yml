@@ -131,6 +131,19 @@ jobs:
           STRIPE_WEBHOOK_SECRET: whsec_test_placeholder
           JWT_SECRET: build_jwt_secret_that_is_at_least_32_chars
           DATABASE_URL: postgres://placeholder:placeholder@localhost:5432/placeholder
+      - name: Generate OpenAPI spec
+        run: pnpm --filter @dl/api-server generate:openapi
+        env:
+          DATABASE_URL: postgresql://localhost:5432/donorlens
+          JWT_SECRET: ci_placeholder_key_that_is_at_least_32_chars
+          STRIPE_SECRET_KEY: sk_test_placeholder
+          STRIPE_WEBHOOK_SECRET: whsec_placeholder
+      - name: Upload OpenAPI spec
+        uses: actions/upload-artifact@v4
+        with:
+          name: openapi-spec
+          path: docs/api/openapi.json
+          retention-days: 30
       - name: Check JS bundle size (500KB gzipped)
         run: |
           if [ ! -d "apps/web/.next/static" ]; then

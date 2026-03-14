@@ -1,0 +1,54 @@
+# Visual Regression Testing
+#
+# This workflow uses Chromatic (https://www.chromatic.com) for visual regression testing.
+# Set the CHROMATIC_PROJECT_TOKEN secret in your GitHub repo settings.
+#
+# Alternative: Percy (https://percy.io)
+# Replace the chromaui/action step with:
+#
+#   - name: Percy snapshot
+#     run: pnpm --filter @dl/ui build-storybook
+#
+#   - name: Upload to Percy
+#     uses: percy/storybook-action@v0.3.4
+#     with:
+#       working-directory: packages/ui
+#     env:
+#       PERCY_TOKEN: ${{ secrets.PERCY_TOKEN }}
+
+name: Chromatic
+
+on:
+  pull_request:
+    paths:
+      - 'packages/ui/**'
+      - 'apps/web/src/components/**'
+
+jobs:
+  chromatic:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - uses: chromaui/action@latest
+        with:
+          projectToken: ${{ secrets.CHROMATIC_PROJECT_TOKEN }}
+          workingDir: packages/ui
+          buildScriptName: build-storybook
+          exitOnceUploaded: true
+          onlyChanged: true
+          externals: |
+            - 'packages/ui/src/styles/**'
