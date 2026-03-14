@@ -62,7 +62,7 @@ services:
       DATABASE_URL: postgresql://donorlens:donorlens_dev@postgres:5432/donorlens
       DATABASE_SSL: 'false'
       REDIS_URL: redis://redis:6379
-      CORS_ORIGINS: http://localhost:8080,http://localhost:3000
+      CORS_ORIGINS: http://localhost:8080,http://localhost:3000,http://localhost:3001
       FRONTEND_URL: http://localhost:8080
     volumes:
       - ./apps/api/src:/app/apps/api/src
@@ -91,7 +91,7 @@ services:
     env_file: docker.env.web
     environment:
       NODE_ENV: development
-      NEXT_PUBLIC_API_URL: ''
+      NEXT_PUBLIC_API_URL: http://localhost:8080
       HOSTNAME: 0.0.0.0
     volumes:
       - ./apps/web/src:/app/apps/web/src
@@ -113,12 +113,15 @@ services:
       - api
       - web
 
+  # Optional: public tunnel via Cloudflare (start with --profile tunnel)
   tunnel:
     image: cloudflare/cloudflared:latest
     command: tunnel --no-autoupdate --url http://caddy:8080
     depends_on:
       - caddy
     restart: unless-stopped
+    profiles:
+      - tunnel
 
 volumes:
   postgres_data:

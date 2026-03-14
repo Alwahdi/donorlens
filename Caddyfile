@@ -3,6 +3,14 @@
 		reverse_proxy api:3001
 	}
 
+	handle /public/* {
+		reverse_proxy api:3001
+	}
+
+	handle /health/* {
+		reverse_proxy api:3001
+	}
+
 	handle /socket.io/* {
 		reverse_proxy api:3001
 	}
