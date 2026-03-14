@@ -459,14 +459,12 @@ export interface AuditLog {
   id: string;
   organization_id: string;
   user_id: string | null;
+  entity_type: string;
+  entity_id: string | null;
   action: string;
-  resource_type: string;
-  resource_id: string | null;
   changes: Record<string, any> | null;
   ip_address: string | null;
   user_agent: string | null;
-  request_id: string | null;
-  metadata: Record<string, any>;
   created_at: Date;
 }
 
