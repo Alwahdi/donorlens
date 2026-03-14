@@ -83,6 +83,8 @@ const envSchema = z.object({
   SEED_ADMIN_EMAILS: z.string().optional(),
 });
 
+export { envSchema };
+
 export const env = envSchema.parse(process.env);
 
 export type Env = z.infer<typeof envSchema>;

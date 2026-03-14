@@ -65,7 +65,7 @@ const PROVIDER_DEFAULTS: Record<
   },
 };
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
 export function SSOSettingsTab() {
   const { data: config, isLoading } = useSSOConfigQuery();

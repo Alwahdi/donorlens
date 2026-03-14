@@ -19,7 +19,7 @@ import type {
 } from '@/types/stream';
 import { consumeSSEStream } from '@/lib/sse-stream-parser';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 const STORAGE_KEY = 'dl-streams-v2';
 const DEBOUNCE_MS = 300;
 

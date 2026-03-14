@@ -15,6 +15,7 @@ function useIsDark() {
     () => false
   );
 }
+import { validateClientEnv } from '../lib/env-check';
 import { AuthProvider } from '../providers/AuthProvider';
 import { SocketProvider } from '../providers/SocketProvider';
 import { ProgressBar } from '../components/loading/ProgressBar';
@@ -72,6 +73,10 @@ interface ProvidersProps {
 
 export function Providers({ children }: ProvidersProps) {
   const isDark = useIsDark();
+
+  useEffect(() => {
+    validateClientEnv();
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>

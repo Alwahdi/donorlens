@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { Button } from '@dl/ui/components/ui/button';
 import { AlertFeed } from './AlertFeed';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
 export function AlertBell() {
   const [open, setOpen] = useState(false);

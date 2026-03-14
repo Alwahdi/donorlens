@@ -7,7 +7,7 @@ import { AlertTriangle, TrendingUp, Calendar, Trophy, Check, X, Loader2 } from '
 import { formatDistanceToNow } from 'date-fns';
 import { cn } from '@/lib/utils';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
 interface Alert {
   id: string;

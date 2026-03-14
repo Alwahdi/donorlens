@@ -25,7 +25,7 @@ const devAllowList =
  */
 export const globalRateLimitConfig = {
   max: env('RATE_LIMIT_GLOBAL_MAX', 100),
-  timeWindow: process.env.RATE_LIMIT_GLOBAL_WINDOW ?? '1 minute',
+  timeWindow: process.env.RATE_LIMIT_GLOBAL_WINDOW || '1 minute',
   cache: 10000,
   ...(devAllowList && { allowList: devAllowList }),
   keyGenerator: (request: FastifyRequest) => {
@@ -39,7 +39,7 @@ export const globalRateLimitConfig = {
  */
 export const authRateLimitConfig = {
   max: env('RATE_LIMIT_AUTH_MAX', 20),
-  timeWindow: process.env.RATE_LIMIT_AUTH_WINDOW ?? '15 minutes',
+  timeWindow: process.env.RATE_LIMIT_AUTH_WINDOW || '15 minutes',
   cache: 10000,
   ...(devAllowList && { allowList: devAllowList }),
   keyGenerator: (request: FastifyRequest) => {
@@ -64,7 +64,7 @@ export const authRateLimitConfig = {
  */
 export const mfaRateLimitConfig = {
   max: env('RATE_LIMIT_MFA_MAX', 10),
-  timeWindow: process.env.RATE_LIMIT_MFA_WINDOW ?? '15 minutes',
+  timeWindow: process.env.RATE_LIMIT_MFA_WINDOW || '15 minutes',
   cache: 10000,
   keyGenerator: (request: FastifyRequest) => {
     const userId = request.user?.id;
@@ -86,7 +86,7 @@ export const mfaRateLimitConfig = {
  */
 export const passwordResetRateLimitConfig = {
   max: env('RATE_LIMIT_RESET_MAX', 3),
-  timeWindow: process.env.RATE_LIMIT_RESET_WINDOW ?? '1 hour',
+  timeWindow: process.env.RATE_LIMIT_RESET_WINDOW || '1 hour',
   cache: 10000,
   keyGenerator: (request: FastifyRequest) => {
     return `reset:${request.ip}`;

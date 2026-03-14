@@ -32,9 +32,9 @@ import Stripe from 'stripe';
 
 // Plan → Stripe Price ID mapping (configure these in env or DB)
 const PLAN_PRICE_IDS: Record<string, string> = {
-  starter: process.env.STRIPE_PRICE_STARTER ?? '',
-  growth: process.env.STRIPE_PRICE_GROWTH ?? '',
-  enterprise: process.env.STRIPE_PRICE_ENTERPRISE ?? '',
+  starter: process.env.STRIPE_PRICE_STARTER || '',
+  growth: process.env.STRIPE_PRICE_GROWTH || '',
+  enterprise: process.env.STRIPE_PRICE_ENTERPRISE || '',
 };
 
 export const paymentService = {
@@ -406,10 +406,11 @@ export const paymentService = {
   // ── Public Donation (no auth — campaign page) ─────────────────────────────
 
   async createPublicDonationIntent(
-    slug: string,
+    orgSlug: string,
+    campaignSlug: string,
     input: { amountCents: number; donorEmail?: string; donorName?: string; coverFees?: boolean }
   ): Promise<{ clientSecret: string; paymentRecordId: string; stripeAccountId: string }> {
-    const campaign = await campaignRepository.findBySlugForPayment(slug);
+    const campaign = await campaignRepository.findBySlugForPayment(orgSlug, campaignSlug);
     if (!campaign) throw notFound('Campaign not found');
 
     const organizationId = campaign.organizationId;

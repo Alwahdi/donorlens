@@ -42,7 +42,7 @@ function getStripe(connectedAccountId?: string | null) {
       key,
       import('@stripe/stripe-js').then((m) =>
         m.loadStripe(
-          process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? '',
+          process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '',
           connectedAccountId ? { stripeAccount: connectedAccountId } : undefined
         )
       )
@@ -51,8 +51,8 @@ function getStripe(connectedAccountId?: string | null) {
   return stripeCache.get(key)!;
 }
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
 
 // ===== Types =====
 

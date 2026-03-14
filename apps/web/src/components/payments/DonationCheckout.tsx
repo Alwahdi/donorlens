@@ -13,7 +13,7 @@ import type { RecurringFrequency } from '@dl/api';
 import { formatCurrency } from '@/lib/format';
 import { useBranding } from '@/providers/BrandingProvider';
 
-const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? '');
+const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '');
 
 // ── Frequency selector ────────────────────────────────────────────────────────
 

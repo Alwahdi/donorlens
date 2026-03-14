@@ -229,7 +229,7 @@ export const authService = {
 
   async logout(token: string | undefined) {
     if (token) {
-      const expiresIn = process.env.JWT_EXPIRES_IN ?? '1h';
+      const expiresIn = process.env.JWT_EXPIRES_IN || '1h';
       const ttl = parseExpiresIn(expiresIn);
       await blockToken(token, ttl);
     }
@@ -312,7 +312,7 @@ export const authService = {
   },
 
   async revokeAllSessions(userId: string) {
-    const expiresIn = process.env.JWT_EXPIRES_IN ?? '1h';
+    const expiresIn = process.env.JWT_EXPIRES_IN || '1h';
     const maxLifetime = parseExpiresIn(expiresIn);
     await revokeAllUserTokens(userId, maxLifetime);
     logger.info({ userId }, 'All sessions revoked');

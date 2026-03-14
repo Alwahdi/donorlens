@@ -18,7 +18,7 @@ import type {
   MessageResponse,
 } from '../types/auth';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
 /**
  * Read CSRF token from cookie (the non-httpOnly dl_csrf_token cookie)

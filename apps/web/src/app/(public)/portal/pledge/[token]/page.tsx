@@ -113,7 +113,7 @@ function getStripe(connectedAccountId: string) {
     stripeCache.set(
       connectedAccountId,
       import('@stripe/stripe-js').then((m) =>
-        m.loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? '', {
+        m.loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '', {
           stripeAccount: connectedAccountId,
         })
       )

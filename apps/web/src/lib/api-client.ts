@@ -5,7 +5,7 @@
  */
 
 export const API_CONFIG = {
-  baseURL: process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000',
+  baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000',
   credentials: 'include' as RequestCredentials, // Send cookies with requests
   headers: {
     'Content-Type': 'application/json',

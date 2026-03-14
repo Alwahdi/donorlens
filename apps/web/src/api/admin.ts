@@ -4,7 +4,7 @@
  * Type-safe HTTP client for the super-admin platform endpoints.
  */
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
 function getCsrfToken(): string | null {
   if (typeof document === 'undefined') return null;

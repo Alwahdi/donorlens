@@ -1,4 +1,4 @@
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
 function getCsrfToken(): string | null {
   if (typeof document === 'undefined') return null;
@@ -67,6 +67,7 @@ export interface OrgProfile {
 
 export interface UpdateOrgPayload {
   name?: string;
+  slug?: string;
   email?: string;
   phone?: string;
   website?: string;
@@ -141,4 +142,7 @@ export const settingsApi = {
 
   getMfaStatus: (): Promise<{ data: { mfaEnabled: boolean } }> =>
     fetchWithCredentials('/api/auth/mfa/status'),
+
+  checkSlug: (slug: string): Promise<{ data: { available: boolean; slug: string } }> =>
+    fetchWithCredentials(`/api/organizations/check-slug/${encodeURIComponent(slug)}`),
 };

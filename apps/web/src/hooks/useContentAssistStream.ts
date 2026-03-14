@@ -4,7 +4,7 @@ import { useState, useCallback, useRef } from 'react';
 import type { ContentAssistRequest } from '@dl/api';
 import { parseSSEBuffer, processSSEEvent, type SSEStructuredBlock } from '@/lib/sse-stream-parser';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
 interface ContentAssistStreamState {
   streamingText: string;
