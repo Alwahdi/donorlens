@@ -3,7 +3,14 @@ import { z } from 'zod';
 import { requireAuth, requirePermission } from '../../infrastructure/auth/index.js';
 import { requireTenantContext } from '../../infrastructure/tenant/context.js';
 import { Permission } from '../../infrastructure/auth/permissions.js';
-import { sendSuccess, sendPaginated, sendCreated, sendBadRequest, sendNotFound, sendForbidden } from '../../infrastructure/http/response.js';
+import {
+  sendSuccess,
+  sendPaginated,
+  sendCreated,
+  sendBadRequest,
+  sendNotFound,
+  sendForbidden,
+} from '../../infrastructure/http/response.js';
 import { auditLog } from '../../infrastructure/audit/middleware.js';
 import { requireIdempotencyKey } from '../../infrastructure/http/idempotency.js';
 import { organizationService } from './service.js';
@@ -153,6 +160,23 @@ export async function organizationRoutes(app: FastifyInstance) {
   );
 
   // ===========================================================================
+  // Check Slug Availability
+  // ===========================================================================
+  app.get(
+    `${basePath}/check-slug/:slug`,
+    {
+      preHandler: [requireAuth, requireTenantContext()],
+    },
+    async (request, reply) => {
+      const { organizationId } = request.tenant!;
+      const { slug } = request.params as { slug: string };
+
+      const available = await organizationService.checkSlugAvailability(slug, organizationId);
+      return sendSuccess(reply, { available, slug });
+    }
+  );
+
+  // ===========================================================================
   // List Organization Members
   // ===========================================================================
   app.get(
@@ -232,15 +256,21 @@ export async function organizationRoutes(app: FastifyInstance) {
       );
 
       // Look up inviter name for the email
-      const inviter = await pool.query(`SELECT first_name, last_name FROM users WHERE id = $1`, [request.tenant!.userId]);
-      const inviterName = inviter.rows[0] ? [inviter.rows[0].first_name, inviter.rows[0].last_name].filter(Boolean).join(' ') : undefined;
+      const inviter = await pool.query(`SELECT first_name, last_name FROM users WHERE id = $1`, [
+        request.tenant!.userId,
+      ]);
+      const inviterName = inviter.rows[0]
+        ? [inviter.rows[0].first_name, inviter.rows[0].last_name].filter(Boolean).join(' ')
+        : undefined;
 
-      eventBus.publish(DomainEvents.MEMBER_INVITED, {
-        organizationId,
-        email: data.email,
-        role: data.role,
-        invitedByName: inviterName,
-      }).catch((err) => request.log.warn({ err }, 'Event publish failed'));
+      eventBus
+        .publish(DomainEvents.MEMBER_INVITED, {
+          organizationId,
+          email: data.email,
+          role: data.role,
+          invitedByName: inviterName,
+        })
+        .catch((err) => request.log.warn({ err }, 'Event publish failed'));
 
       return sendCreated(reply, { userId, email: data.email, role: data.role });
     }
@@ -291,12 +321,14 @@ export async function organizationRoutes(app: FastifyInstance) {
         [data.role, organizationId, targetUserId]
       );
 
-      eventBus.publish(DomainEvents.MEMBER_ROLE_CHANGED, {
-        organizationId,
-        userId: targetUserId,
-        oldRole,
-        newRole: data.role,
-      }).catch((err) => request.log.warn({ err }, 'Event publish failed'));
+      eventBus
+        .publish(DomainEvents.MEMBER_ROLE_CHANGED, {
+          organizationId,
+          userId: targetUserId,
+          oldRole,
+          newRole: data.role,
+        })
+        .catch((err) => request.log.warn({ err }, 'Event publish failed'));
 
       return sendSuccess(reply, { userId: targetUserId, role: data.role });
     }
@@ -339,10 +371,12 @@ export async function organizationRoutes(app: FastifyInstance) {
         [organizationId, targetUserId]
       );
 
-      eventBus.publish(DomainEvents.MEMBER_REMOVED, {
-        organizationId,
-        userId: targetUserId,
-      }).catch((err) => request.log.warn({ err }, 'Event publish failed'));
+      eventBus
+        .publish(DomainEvents.MEMBER_REMOVED, {
+          organizationId,
+          userId: targetUserId,
+        })
+        .catch((err) => request.log.warn({ err }, 'Event publish failed'));
 
       return reply.code(204).send();
     }

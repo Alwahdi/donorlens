@@ -17,8 +17,7 @@ import type { Campaign, CampaignStatus } from '@dl/api';
 
 function getAppUrl(): string {
   return (
-    process.env.NEXT_PUBLIC_APP_URL ||
-    (typeof window !== 'undefined' ? window.location.origin : '')
+    process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? window.location.origin : '')
   );
 }
 
@@ -152,7 +151,9 @@ export const campaignCapabilities: ModuleCapabilities<Campaign> = {
           keywords: ['copy', 'link', 'url', 'share'],
           execute: async (campaign, deps) => {
             try {
-              await navigator.clipboard.writeText(`${getAppUrl()}/c/${campaign.slug}`);
+              await navigator.clipboard.writeText(
+                `${getAppUrl()}/c/${deps.orgSlug}/${campaign.slug}`
+              );
               deps.toast.success('Link copied!');
             } catch {
               deps.toast.error('Failed to copy');
@@ -166,8 +167,8 @@ export const campaignCapabilities: ModuleCapabilities<Campaign> = {
           intent: 'communication',
           scope: 'single',
           isAvailable: (c) => !!c.slug,
-          execute: (campaign) => {
-            window.open(`${getAppUrl()}/c/${campaign.slug}`, '_blank');
+          execute: (campaign, deps) => {
+            window.open(`${getAppUrl()}/c/${deps.orgSlug}/${campaign.slug}`, '_blank');
           },
         },
       ],
@@ -185,7 +186,16 @@ export const campaignCapabilities: ModuleCapabilities<Campaign> = {
           scope: 'single',
           permission: Permission.ANALYTICS_EXPORT,
           execute: (campaign, deps) => {
-            const headers = ['Name', 'Status', 'Type', 'Goal', 'Raised', 'Donors', 'Start Date', 'End Date'];
+            const headers = [
+              'Name',
+              'Status',
+              'Type',
+              'Goal',
+              'Raised',
+              'Donors',
+              'Start Date',
+              'End Date',
+            ];
             const row = [
               campaign.name,
               campaign.status,
@@ -239,8 +249,7 @@ export const campaignCapabilities: ModuleCapabilities<Campaign> = {
           permission: Permission.CAMPAIGN_DELETE,
           confirm: {
             title: 'Delete campaign',
-            description: (c) =>
-              `Delete "${c.name}"? This action cannot be undone.`,
+            description: (c) => `Delete "${c.name}"? This action cannot be undone.`,
           },
           execute: async (campaign, deps) => {
             await deps.mutations.remove.mutateAsync(campaign.id);
@@ -270,7 +279,10 @@ export const campaignCapabilities: ModuleCapabilities<Campaign> = {
           },
           execute: async (campaigns, deps) => {
             const ids = campaigns.map((c) => c.id);
-            await deps.mutations.bulkStatusChange.mutateAsync({ campaignIds: ids, status: 'active' as CampaignStatus });
+            await deps.mutations.bulkStatusChange.mutateAsync({
+              campaignIds: ids,
+              status: 'active' as CampaignStatus,
+            });
             deps.toast.success(`Activated ${campaigns.length} campaigns`);
           },
         },
@@ -283,12 +295,14 @@ export const campaignCapabilities: ModuleCapabilities<Campaign> = {
           permission: Permission.CAMPAIGN_UPDATE,
           confirm: {
             title: 'Pause campaigns',
-            description: (campaigns) =>
-              `Pause ${campaigns.length} campaigns?`,
+            description: (campaigns) => `Pause ${campaigns.length} campaigns?`,
           },
           execute: async (campaigns, deps) => {
             const ids = campaigns.map((c) => c.id);
-            await deps.mutations.bulkStatusChange.mutateAsync({ campaignIds: ids, status: 'paused' as CampaignStatus });
+            await deps.mutations.bulkStatusChange.mutateAsync({
+              campaignIds: ids,
+              status: 'paused' as CampaignStatus,
+            });
             deps.toast.success(`Paused ${campaigns.length} campaigns`);
           },
         },
@@ -301,12 +315,14 @@ export const campaignCapabilities: ModuleCapabilities<Campaign> = {
           permission: Permission.CAMPAIGN_UPDATE,
           confirm: {
             title: 'Complete campaigns',
-            description: (campaigns) =>
-              `Mark ${campaigns.length} campaigns as complete?`,
+            description: (campaigns) => `Mark ${campaigns.length} campaigns as complete?`,
           },
           execute: async (campaigns, deps) => {
             const ids = campaigns.map((c) => c.id);
-            await deps.mutations.bulkStatusChange.mutateAsync({ campaignIds: ids, status: 'completed' as CampaignStatus });
+            await deps.mutations.bulkStatusChange.mutateAsync({
+              campaignIds: ids,
+              status: 'completed' as CampaignStatus,
+            });
             deps.toast.success(`Completed ${campaigns.length} campaigns`);
           },
         },
@@ -325,9 +341,27 @@ export const campaignCapabilities: ModuleCapabilities<Campaign> = {
           scope: 'bulk',
           permission: Permission.ANALYTICS_EXPORT,
           execute: (campaigns, deps) => {
-            const headers = ['Name', 'Status', 'Type', 'Goal', 'Raised', 'Donors', 'Start Date', 'End Date'];
+            const headers = [
+              'Name',
+              'Status',
+              'Type',
+              'Goal',
+              'Raised',
+              'Donors',
+              'Start Date',
+              'End Date',
+            ];
             const csvRows = campaigns.map((r) =>
-              [r.name, r.status, r.type, r.goalAmount, r.raisedAmount, r.donorCount, r.startDate, r.endDate].join(','),
+              [
+                r.name,
+                r.status,
+                r.type,
+                r.goalAmount,
+                r.raisedAmount,
+                r.donorCount,
+                r.startDate,
+                r.endDate,
+              ].join(',')
             );
             const csv = [headers.join(','), ...csvRows].join('\n');
             const blob = new Blob([csv], { type: 'text/csv' });

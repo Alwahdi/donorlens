@@ -30,11 +30,12 @@ interface ShareCampaignDialogProps {
   open: boolean;
   onClose: () => void;
   campaign: ShareableCampaign;
+  orgSlug?: string;
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-function buildPublicUrl(campaign: ShareableCampaign): string {
+function buildPublicUrl(campaign: ShareableCampaign, orgSlug?: string): string {
   const base =
     typeof window !== 'undefined'
       ? window.location.origin
@@ -43,7 +44,6 @@ function buildPublicUrl(campaign: ShareableCampaign): string {
   const segment = campaign.slug ?? campaign.id;
   const params = new URLSearchParams();
 
-  // Embed campaign data so the public page works without a DB lookup
   params.set('n', campaign.name);
   if (campaign.description) params.set('d', campaign.description);
   if (campaign.goalAmount) params.set('g', String(campaign.goalAmount));
@@ -52,7 +52,7 @@ function buildPublicUrl(campaign: ShareableCampaign): string {
   if (campaign.startDate) params.set('s', campaign.startDate);
   if (campaign.endDate) params.set('e', campaign.endDate);
 
-  return `${base}/c/${segment}?${params.toString()}`;
+  return `${base}/c/${orgSlug}/${segment}?${params.toString()}`;
 }
 
 function openShareWindow(url: string) {
@@ -94,10 +94,15 @@ function SocialButton({
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
-export function ShareCampaignDialog({ open, onClose, campaign }: ShareCampaignDialogProps) {
+export function ShareCampaignDialog({
+  open,
+  onClose,
+  campaign,
+  orgSlug,
+}: ShareCampaignDialogProps) {
   const [copied, setCopied] = useState(false);
 
-  const publicUrl = buildPublicUrl(campaign);
+  const publicUrl = buildPublicUrl(campaign, orgSlug);
   const encodedUrl = encodeURIComponent(publicUrl);
   const encodedName = encodeURIComponent(campaign.name);
 

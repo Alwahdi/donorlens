@@ -50,6 +50,7 @@ import {
 import { cn } from '@/lib/utils';
 import { AgentDots } from '@/components/ui/agent-loader';
 import { useCampaignMutations, useConnectAccountQuery, type Campaign } from '@dl/api';
+import { useAuth } from '@/providers/AuthProvider';
 import { toast } from 'sonner';
 
 // ---------------------------------------------------------------------------
@@ -488,11 +489,13 @@ function Step3({
   onNext,
   onBack,
   stripeReady,
+  orgSlug,
 }: {
   form: any;
   onNext: () => void;
   onBack: () => void;
   stripeReady: boolean;
+  orgSlug?: string;
 }) {
   const validate = async () => {
     const ok = await form.trigger(['slug', 'imageUrl', 'status']);
@@ -527,7 +530,7 @@ function Step3({
               </div>
             </FormControl>
             <FormDescription className="text-xs">
-              Public URL: /c/
+              Public URL: /c/{orgSlug}/
               <span className="font-mono font-medium text-foreground">
                 {field.value || 'your-slug'}
               </span>
@@ -781,6 +784,7 @@ interface AddCampaignSheetProps {
 export function AddCampaignSheet({ open, onClose, onSuccess, campaign }: AddCampaignSheetProps) {
   const today = new Date().toISOString().split('T')[0]!;
   const [step, setStep] = useState(1);
+  const { user } = useAuth();
   const { create, update } = useCampaignMutations();
   const { data: connectAccount } = useConnectAccountQuery();
   const stripeReady = !!connectAccount?.chargesEnabled;
@@ -917,6 +921,7 @@ export function AddCampaignSheet({ open, onClose, onSuccess, campaign }: AddCamp
                       onNext={() => setStep(4)}
                       onBack={() => setStep(2)}
                       stripeReady={stripeReady}
+                      orgSlug={user?.orgSlug}
                     />
                   )}
                   {step === 4 && (

@@ -21,6 +21,7 @@ export interface ActionDeps {
   openSheet: (sheetId: string, data?: unknown) => void;
   closeSheet: (sheetId: string) => void;
   mutations: Record<string, { mutate: Function; mutateAsync: Function }>;
+  orgSlug?: string;
 }
 
 export interface CapabilityAction<TContext = void> {

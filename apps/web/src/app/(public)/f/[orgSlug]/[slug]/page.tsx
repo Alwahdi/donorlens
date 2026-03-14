@@ -90,7 +90,7 @@ function RenderField({
 }
 
 export default function PublicFormPage() {
-  const { slug } = useParams<{ slug: string }>();
+  const { orgSlug, slug } = useParams<{ orgSlug: string; slug: string }>();
   const [form, setForm] = useState<Form | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -105,16 +105,16 @@ export default function PublicFormPage() {
     if (!slug) return;
     (async () => {
       try {
-        const data = await publicFormApi.getBySlug(slug);
+        const data = await publicFormApi.getBySlug(orgSlug, slug);
         setForm(data);
-        publicFormApi.trackView(slug).catch(() => {});
+        publicFormApi.trackView(orgSlug, slug).catch(() => {});
       } catch {
         setNotFound(true);
       } finally {
         setLoading(false);
       }
     })();
-  }, [slug]);
+  }, [orgSlug, slug]);
 
   const validate = (): boolean => {
     const newErrors: Record<string, string> = {};
@@ -146,7 +146,7 @@ export default function PublicFormPage() {
       for (const field of form.fields) {
         if (values[field.id]) fieldData[field.label] = values[field.id]!;
       }
-      await publicFormApi.submit(slug, {
+      await publicFormApi.submit(orgSlug, slug, {
         fields: fieldData,
         donorEmail: donorEmail || undefined,
         donorName: donorName || undefined,

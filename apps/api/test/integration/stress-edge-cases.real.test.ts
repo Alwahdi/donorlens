@@ -104,7 +104,7 @@ describe('Concurrent Operations', () => {
         payload: {
           donorName: `${contact.firstName} ${contact.lastName}`,
           amount: 100 + i,
-          date: new Date().toISOString(),
+          date: new Date().toISOString().split('T')[0],
           paymentMethod: 'check',
         },
       })
@@ -169,7 +169,7 @@ describe('Boundary Values', () => {
       payload: {
         donorName: 'Zero Donor',
         amount: 0,
-        date: new Date().toISOString(),
+        date: new Date().toISOString().split('T')[0],
         paymentMethod: 'check',
       },
     });
@@ -189,7 +189,7 @@ describe('Boundary Values', () => {
       payload: {
         donorName: 'Negative Donor',
         amount: -100,
-        date: new Date().toISOString(),
+        date: new Date().toISOString().split('T')[0],
         paymentMethod: 'check',
       },
     });
@@ -209,7 +209,7 @@ describe('Boundary Values', () => {
       payload: {
         donorName: 'Whale Donor',
         amount: 999999999.99,
-        date: new Date().toISOString(),
+        date: new Date().toISOString().split('T')[0],
         paymentMethod: 'check',
       },
     });

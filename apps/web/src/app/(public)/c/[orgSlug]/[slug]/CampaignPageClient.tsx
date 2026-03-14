@@ -44,7 +44,7 @@ function getStripe(connectedAccountId?: string | null) {
       key,
       import('@stripe/stripe-js').then((m) =>
         m.loadStripe(
-          process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? '',
+          process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '',
           connectedAccountId ? { stripeAccount: connectedAccountId } : undefined
         )
       )
@@ -53,8 +53,8 @@ function getStripe(connectedAccountId?: string | null) {
   return stripeCache.get(key)!;
 }
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
 
 // ===== Types =====
 
@@ -411,11 +411,13 @@ function StripePaymentForm({
 type DonationStep = 'amount' | 'info' | 'payment' | 'success';
 
 function DonationCard({
+  orgSlug,
   slug,
   campaign,
   donationTiers,
   todayCount,
 }: {
+  orgSlug: string;
   slug: string;
   campaign: CampaignData;
   donationTiers?: DonationTier[] | null;
@@ -449,7 +451,7 @@ function DonationCard({
   const [copied, setCopied] = useState(false);
   const formRef = useRef<HTMLDivElement>(null);
 
-  const pageUrl = `${APP_URL}/c/${slug}`;
+  const pageUrl = `${APP_URL}/c/${orgSlug}/${slug}`;
 
   const currentAmountCents = useMemo(() => {
     if (useCustom) {
@@ -486,7 +488,7 @@ function DonationCard({
     setLoadingIntent(true);
     setIntentError(null);
     try {
-      const result = await paymentApi.createPublicDonationIntent(slug, {
+      const result = await paymentApi.createPublicDonationIntent(orgSlug, slug, {
         amountCents: currentAmountCents,
         donorName: donorName || undefined,
         donorEmail: donorEmail || undefined,
@@ -1208,7 +1210,15 @@ function RecentDonorsList({ donors }: { donors: RecentDonor[] }) {
 
 // ===== Main Campaign View =====
 
-function CampaignView({ campaign, slug }: { campaign: CampaignData; slug: string }) {
+function CampaignView({
+  campaign,
+  orgSlug,
+  slug,
+}: {
+  campaign: CampaignData;
+  orgSlug: string;
+  slug: string;
+}) {
   const branding = useBranding();
   const [copied, setCopied] = useState(false);
   const [donors, setDonors] = useState<RecentDonor[]>([]);
@@ -1219,7 +1229,7 @@ function CampaignView({ campaign, slug }: { campaign: CampaignData; slug: string
   const goal = campaign.goalAmount;
   const pct = goal && goal > 0 ? Math.min(Math.round((raised / goal) * 100), 100) : null;
   const days = daysRemaining(campaign.endDate);
-  const pageUrl = `${APP_URL}/c/${slug}`;
+  const pageUrl = `${APP_URL}/c/${orgSlug}/${slug}`;
 
   const urgencyMessage = useMemo(() => {
     if (days !== null && days <= 3 && days > 0)
@@ -1233,7 +1243,7 @@ function CampaignView({ campaign, slug }: { campaign: CampaignData; slug: string
   useEffect(() => {
     async function load() {
       try {
-        const res = await fetch(`${API_BASE}/public/campaigns/${slug}/recent-donors`);
+        const res = await fetch(`${API_BASE}/public/campaigns/${orgSlug}/${slug}/recent-donors`);
         if (!res.ok) return;
         const json = await res.json();
         const data = json.data ?? json;
@@ -1244,7 +1254,7 @@ function CampaignView({ campaign, slug }: { campaign: CampaignData; slug: string
     load();
     const id = setInterval(load, 30000);
     return () => clearInterval(id);
-  }, [slug]);
+  }, [orgSlug, slug]);
 
   // Mobile sticky CTA visibility
   useEffect(() => {
@@ -1803,6 +1813,7 @@ function CampaignView({ campaign, slug }: { campaign: CampaignData; slug: string
                 }}
               >
                 <DonationCard
+                  orgSlug={orgSlug}
                   slug={slug}
                   campaign={campaign}
                   donationTiers={campaign.donationTiers}
@@ -2119,9 +2130,12 @@ function NotFound() {
 
 // ===== Inner =====
 
-function CampaignPageInner({ slug }: { slug: string }) {
+function CampaignPageInner({ orgSlug, slug }: { orgSlug: string; slug: string }) {
   const paramCampaign = useParamCampaign();
-  const { data: apiCampaign, isLoading } = usePublicCampaignQuery(paramCampaign ? '' : slug);
+  const { data: apiCampaign, isLoading } = usePublicCampaignQuery(
+    paramCampaign ? '' : slug,
+    orgSlug
+  );
 
   const campaign: CampaignData | null =
     paramCampaign ??
@@ -2146,15 +2160,15 @@ function CampaignPageInner({ slug }: { slug: string }) {
 
   if (!paramCampaign && isLoading) return <CampaignSkeleton />;
   if (!campaign) return <NotFound />;
-  return <CampaignView campaign={campaign} slug={slug} />;
+  return <CampaignView campaign={campaign} orgSlug={orgSlug} slug={slug} />;
 }
 
 // ===== Export =====
 
-export default function CampaignPageClient({ slug }: { slug: string }) {
+export default function CampaignPageClient({ orgSlug, slug }: { orgSlug: string; slug: string }) {
   return (
     <Suspense fallback={<CampaignSkeleton />}>
-      <CampaignPageInner slug={slug} />
+      <CampaignPageInner orgSlug={orgSlug} slug={slug} />
     </Suspense>
   );
 }

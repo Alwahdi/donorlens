@@ -5,6 +5,7 @@ vi.mock('../repository.js', () => ({
     findPaginated: vi.fn(),
     findById: vi.fn(),
     findBySlug: vi.fn(),
+    findPublicBySlug: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
     softDelete: vi.fn(),
@@ -195,9 +196,9 @@ describe('FormService', () => {
   describe('getPublicForm', () => {
     it('uses cache with 300s TTL', async () => {
       mockCache.getOrSet.mockResolvedValue(mockForm);
-      const result = await service.getPublicForm('donation-form');
+      const result = await service.getPublicForm('test-org', 'donation-form');
       expect(mockCache.getOrSet).toHaveBeenCalledWith(
-        'form:public:donation-form',
+        'form:public:test-org:donation-form',
         expect.any(Function),
         300
       );
@@ -206,15 +207,15 @@ describe('FormService', () => {
 
   describe('trackView', () => {
     it('increments view count when form exists', async () => {
-      mockRepo.findBySlug.mockResolvedValue(mockForm);
+      mockRepo.findPublicBySlug.mockResolvedValue(mockForm);
       mockRepo.incrementViewCount.mockResolvedValue(undefined);
-      await service.trackView('donation-form');
+      await service.trackView('test-org', 'donation-form');
       expect(mockRepo.incrementViewCount).toHaveBeenCalledWith(FORM_ID);
     });
 
     it('does nothing when form not found', async () => {
-      mockRepo.findBySlug.mockResolvedValue(null);
-      await service.trackView('nonexistent');
+      mockRepo.findPublicBySlug.mockResolvedValue(null);
+      await service.trackView('test-org', 'nonexistent');
       expect(mockRepo.incrementViewCount).not.toHaveBeenCalled();
     });
   });
@@ -241,9 +242,9 @@ describe('FormService', () => {
     it('returns iframe and hosted URL', async () => {
       mockRepo.findById.mockResolvedValue(mockForm);
       const result = await service.getEmbedCode(ORG_ID, FORM_ID);
-      expect(result.hostedUrl).toBe('https://app.example.com/f/donation-form');
+      expect(result.hostedUrl).toBe(`https://app.example.com/f/${ORG_ID}/donation-form`);
       expect(result.iframe).toContain('iframe');
-      expect(result.iframe).toContain('/embed/donation-form');
+      expect(result.iframe).toContain(`/embed/${ORG_ID}/donation-form`);
     });
 
     it('includes width and height attributes', async () => {
@@ -265,7 +266,7 @@ describe('FormService', () => {
     };
 
     it('submits form and increments submission count', async () => {
-      mockRepo.findBySlug.mockResolvedValue({
+      mockRepo.findPublicBySlug.mockResolvedValue({
         ...mockForm,
         id: FORM_ID,
         organization_id: ORG_ID,
@@ -274,6 +275,7 @@ describe('FormService', () => {
       mockRepo.incrementSubmissionCount.mockResolvedValue(undefined);
 
       const result = await service.submitForm(
+        'test-org',
         'donation-form',
         { fields: { name: 'John' } } as any,
         mockMeta
@@ -294,14 +296,14 @@ describe('FormService', () => {
     });
 
     it('throws when form not found by slug', async () => {
-      mockRepo.findBySlug.mockResolvedValue(null);
+      mockRepo.findPublicBySlug.mockResolvedValue(null);
       await expect(
-        service.submitForm('nonexistent', { fields: {} } as any, mockMeta)
+        service.submitForm('test-org', 'nonexistent', { fields: {} } as any, mockMeta)
       ).rejects.toThrow('Form not found');
     });
 
     it('sets payment_status to pending when amountCents provided', async () => {
-      mockRepo.findBySlug.mockResolvedValue({
+      mockRepo.findPublicBySlug.mockResolvedValue({
         ...mockForm,
         id: FORM_ID,
         organization_id: ORG_ID,
@@ -309,7 +311,12 @@ describe('FormService', () => {
       mockRepo.createSubmission.mockResolvedValue({ id: 'sub-2' });
       mockRepo.incrementSubmissionCount.mockResolvedValue(undefined);
 
-      await service.submitForm('donation-form', { fields: {}, amountCents: 5000 } as any, mockMeta);
+      await service.submitForm(
+        'test-org',
+        'donation-form',
+        { fields: {}, amountCents: 5000 } as any,
+        mockMeta
+      );
 
       expect(mockRepo.createSubmission).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -320,7 +327,7 @@ describe('FormService', () => {
     });
 
     it('looks up existing contact by donorEmail', async () => {
-      mockRepo.findBySlug.mockResolvedValue({
+      mockRepo.findPublicBySlug.mockResolvedValue({
         ...mockForm,
         id: FORM_ID,
         organization_id: ORG_ID,
@@ -339,6 +346,7 @@ describe('FormService', () => {
       mockRepo.incrementSubmissionCount.mockResolvedValue(undefined);
 
       const result = await service.submitForm(
+        'test-org',
         'donation-form',
         { fields: {}, donorEmail: 'john@example.com' } as any,
         mockMeta
@@ -348,7 +356,7 @@ describe('FormService', () => {
     });
 
     it('handles missing meta fields gracefully', async () => {
-      mockRepo.findBySlug.mockResolvedValue({
+      mockRepo.findPublicBySlug.mockResolvedValue({
         ...mockForm,
         id: FORM_ID,
         organization_id: ORG_ID,
@@ -356,7 +364,7 @@ describe('FormService', () => {
       mockRepo.createSubmission.mockResolvedValue({ id: 'sub-4' });
       mockRepo.incrementSubmissionCount.mockResolvedValue(undefined);
 
-      await service.submitForm('donation-form', { fields: {} } as any, {});
+      await service.submitForm('test-org', 'donation-form', { fields: {} } as any, {});
 
       expect(mockRepo.createSubmission).toHaveBeenCalledWith(
         expect.objectContaining({

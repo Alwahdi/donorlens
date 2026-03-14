@@ -15,10 +15,12 @@ function formatDonorName(name: string): string {
   return `${parts[0]} ${parts[parts.length - 1][0]}.`;
 }
 
+const BASE = '/public/campaigns';
+
 export async function publicCampaignRoutes(app: FastifyInstance) {
-  app.get('/public/campaigns/:slug', async (request, reply) => {
-    const { slug } = request.params as { slug: string };
-    const campaign = await campaignService.getPublicCampaign(slug);
+  app.get(`${BASE}/:orgSlug/:slug`, async (request, reply) => {
+    const { orgSlug, slug } = request.params as { orgSlug: string; slug: string };
+    const campaign = await campaignService.getPublicCampaign(orgSlug, slug);
     const branding = await brandingService.getResolvedBranding(
       campaign.organizationId,
       'campaign',
@@ -27,9 +29,9 @@ export async function publicCampaignRoutes(app: FastifyInstance) {
     return sendSuccess(reply, { ...campaign, branding });
   });
 
-  app.get('/public/campaigns/:slug/recent-donors', async (request, reply) => {
-    const { slug } = request.params as { slug: string };
-    const campaign = await campaignService.getPublicCampaign(slug);
+  app.get(`${BASE}/:orgSlug/:slug/recent-donors`, async (request, reply) => {
+    const { orgSlug, slug } = request.params as { orgSlug: string; slug: string };
+    const campaign = await campaignService.getPublicCampaign(orgSlug, slug);
 
     const result = await cache.getOrSet(
       `campaigns:${campaign.id}:recent-donors`,
@@ -65,7 +67,8 @@ export async function publicCampaignRoutes(app: FastifyInstance) {
 
         const donors = rows.map((r: any) => {
           const fullName =
-            r.donorName ?? r.donor_name ??
+            r.donorName ??
+            r.donor_name ??
             [r.firstName ?? r.first_name, r.lastName ?? r.last_name].filter(Boolean).join(' ');
           return {
             displayName: fullName ? formatDonorName(fullName) : 'Anonymous',
@@ -85,10 +88,10 @@ export async function publicCampaignRoutes(app: FastifyInstance) {
     return sendSuccess(reply, result);
   });
 
-  app.post('/public/campaigns/:slug/donate-intent', async (request, reply) => {
-    const { slug } = request.params as { slug: string };
+  app.post(`${BASE}/:orgSlug/:slug/donate-intent`, async (request, reply) => {
+    const { orgSlug, slug } = request.params as { orgSlug: string; slug: string };
     const body = publicDonationIntentSchema.parse(request.body);
-    const result = await paymentService.createPublicDonationIntent(slug, body);
+    const result = await paymentService.createPublicDonationIntent(orgSlug, slug, body);
     return sendCreated(reply, result);
   });
 }

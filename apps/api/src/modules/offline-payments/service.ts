@@ -43,8 +43,8 @@ export const offlinePaymentService = {
     return results;
   },
 
-  async getPublicPaymentMethods(slug: string): Promise<PublicPaymentMethod[]> {
-    const campaign = await campaignRepository.findBySlugForPayment(slug);
+  async getPublicPaymentMethods(orgSlug: string, slug: string): Promise<PublicPaymentMethod[]> {
+    const campaign = await campaignRepository.findBySlugForPayment(orgSlug, slug);
     if (!campaign) throw notFound('Campaign not found');
 
     const methods = await offlinePaymentRepository.getEnabledPublicMethods(campaign.organizationId);
@@ -187,6 +187,7 @@ export const offlinePaymentService = {
   // ── Self-Report Flow ──────────────────────────────────────────────────────
 
   async createPublicOfflineReport(
+    orgSlug: string,
     slug: string,
     data: {
       donorName: string;
@@ -199,7 +200,7 @@ export const offlinePaymentService = {
       notes?: string;
     }
   ): Promise<OfflinePaymentReport> {
-    const campaign = await campaignRepository.findBySlugForPayment(slug);
+    const campaign = await campaignRepository.findBySlugForPayment(orgSlug, slug);
     if (!campaign) throw notFound('Campaign not found');
 
     const report = await offlinePaymentRepository.createReport({

@@ -7,6 +7,7 @@ import type { ActionDeps } from './types';
 
 interface UseActionDepsOptions {
   mutations?: Record<string, { mutate: Function; mutateAsync: Function }>;
+  orgSlug?: string;
 }
 
 export interface SheetState {
@@ -60,8 +61,9 @@ export function useActionDeps(
       openSheet,
       closeSheet,
       mutations: options?.mutations ?? {},
+      orgSlug: options?.orgSlug,
     }),
-    [router, openSheet, closeSheet, options?.mutations]
+    [router, openSheet, closeSheet, options?.mutations, options?.orgSlug]
   );
 
   return { ...deps, sheetState };

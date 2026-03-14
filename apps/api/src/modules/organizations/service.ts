@@ -4,6 +4,7 @@ import {
 } from './repositories/organization.repository.js';
 import { cache } from '../../infrastructure/cache/redis.js';
 import { eventBus } from '../../infrastructure/events/bus.js';
+import { db } from '../../infrastructure/database/kysely.js';
 import { NotFoundError, ConflictError } from '../../infrastructure/errors/index.js';
 import type {
   CreateOrganizationDto,
@@ -86,12 +87,34 @@ export class OrganizationService {
   /**
    * Update organization
    */
+  async checkSlugAvailability(slug: string, excludeOrgId?: string): Promise<boolean> {
+    let query = db
+      .selectFrom('organizations')
+      .select('id')
+      .where('slug', '=', slug)
+      .where('deleted_at' as any, 'is', null);
+
+    if (excludeOrgId) {
+      query = query.where('id', '!=', excludeOrgId);
+    }
+
+    const existing = await query.executeTakeFirst();
+    return !existing;
+  }
+
   async updateOrganization(
     organizationId: string,
     data: UpdateOrganizationDto,
     userId: string
   ): Promise<any> {
     const existing = await this.getOrganization(organizationId);
+
+    if (data.slug && data.slug !== (existing as any).slug) {
+      const available = await this.checkSlugAvailability(data.slug, organizationId);
+      if (!available) {
+        throw new ConflictError('This slug is already taken', 'SLUG_TAKEN');
+      }
+    }
 
     const updated = await this.repository.update(organizationId, data as any, userId);
 

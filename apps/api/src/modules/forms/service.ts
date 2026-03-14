@@ -108,12 +108,12 @@ export class FormService {
     );
   }
 
-  async getPublicForm(slug: string) {
-    const cacheKey = `form:public:${slug}`;
+  async getPublicForm(orgSlug: string, formSlug: string) {
+    const cacheKey = `form:public:${orgSlug}:${formSlug}`;
     return cache.getOrSet(
       cacheKey,
       async () => {
-        const form = await this.repo.findBySlug(slug);
+        const form = await this.repo.findPublicBySlug(orgSlug, formSlug);
         if (!form) throw new NotFoundError('Form not found');
         return form;
       },
@@ -121,13 +121,14 @@ export class FormService {
     );
   }
 
-  async trackView(slug: string) {
-    const form = await this.repo.findBySlug(slug);
+  async trackView(orgSlug: string, formSlug: string) {
+    const form = await this.repo.findPublicBySlug(orgSlug, formSlug);
     if (form) await this.repo.incrementViewCount((form as any).id);
   }
 
   async submitForm(
-    slug: string,
+    orgSlug: string,
+    formSlug: string,
     data: SubmitFormDto,
     meta: {
       ipAddress?: string;
@@ -138,7 +139,7 @@ export class FormService {
       utmCampaign?: string;
     }
   ) {
-    const form = await this.repo.findBySlug(slug);
+    const form = await this.repo.findPublicBySlug(orgSlug, formSlug);
     if (!form) throw new NotFoundError('Form not found');
     const f = form as any;
 
@@ -187,9 +188,15 @@ export class FormService {
   async getEmbedCode(organizationId: string, formId: string) {
     const form = await this.getForm(organizationId, formId);
     const f = form as any;
+    const org = await db
+      .selectFrom('organizations')
+      .select('slug')
+      .where('id', '=', organizationId)
+      .executeTakeFirst();
+    const orgSlug = (org as any)?.slug || organizationId;
     const baseUrl = env.FRONTEND_URL || 'http://localhost:3000';
-    const hostedUrl = `${baseUrl}/f/${f.slug}`;
-    const embedUrl = `${baseUrl}/embed/${f.slug}`;
+    const hostedUrl = `${baseUrl}/f/${orgSlug}/${f.slug}`;
+    const embedUrl = `${baseUrl}/embed/${orgSlug}/${f.slug}`;
 
     return {
       iframe: `<iframe src="${embedUrl}" width="100%" height="600" frameborder="0" style="border:none;"></iframe>`,

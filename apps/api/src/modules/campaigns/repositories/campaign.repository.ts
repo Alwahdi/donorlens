@@ -131,21 +131,29 @@ export class CampaignRepository extends BaseRepository<'campaigns', any> {
     return result || null;
   }
 
-  async findBySlugForPayment(slugOrId: string): Promise<any | null> {
-    const bySlug = await this.query()
-      .where('slug', '=', slugOrId)
-      .where('deleted_at', 'is', null)
-      .selectAll()
-      .orderBy('created_at', 'desc')
+  async findPublicBySlug(orgSlug: string, campaignSlug: string): Promise<any | null> {
+    const result = await this.database
+      .selectFrom('campaigns as c')
+      .innerJoin('organizations as o', 'o.id', 'c.organization_id')
+      .where('o.slug', '=', orgSlug)
+      .where('c.slug', '=', campaignSlug)
+      .where('c.status', '=', 'active')
+      .where('c.deleted_at', 'is', null)
+      .selectAll('c')
       .executeTakeFirst();
-    if (bySlug) return bySlug;
+    return result || null;
+  }
 
-    const byId = await this.query()
-      .where('id', '=', slugOrId)
-      .where('deleted_at', 'is', null)
-      .selectAll()
+  async findBySlugForPayment(orgSlug: string, campaignSlug: string): Promise<any | null> {
+    const result = await this.database
+      .selectFrom('campaigns as c')
+      .innerJoin('organizations as o', 'o.id', 'c.organization_id')
+      .where('o.slug', '=', orgSlug)
+      .where('c.slug', '=', campaignSlug)
+      .where('c.deleted_at', 'is', null)
+      .selectAll('c')
       .executeTakeFirst();
-    return byId || null;
+    return result || null;
   }
 
   // ─── Template Operations ────────────────────────────────────────────────────

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion } from 'framer-motion';
 import {
   Settings2,
@@ -31,6 +31,7 @@ import {
   Fingerprint,
   Monitor,
   FileText,
+  Link2,
 } from 'lucide-react';
 import Link from 'next/link';
 import { toast } from 'sonner';
@@ -91,6 +92,7 @@ import {
   useRemoveMember,
   useChangePassword,
 } from '@/hooks/useSettings';
+import { settingsApi } from '@/api/settings';
 import { useConnectAccountQuery, useSubscriptionQuery, usePaymentMutations } from '@dl/api';
 import {
   useNotificationPreferencesQuery,
@@ -104,27 +106,77 @@ import { LocaleSwitcher } from '@/components/settings/LocaleSwitcher';
 // ---------------------------------------------------------------------------
 // General Tab
 // ---------------------------------------------------------------------------
+const SLUG_REGEX = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_FRONTEND_URL || '';
+
 function GeneralTab({ orgId }: { orgId: string }) {
   const { data: org, isLoading } = useOrgQuery(orgId);
   const updateOrg = useUpdateOrg(orgId);
 
   const [name, setName] = useState('');
+  const [slug, setSlug] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [website, setWebsite] = useState('');
+  const [slugStatus, setSlugStatus] = useState<
+    'idle' | 'checking' | 'available' | 'taken' | 'invalid'
+  >('idle');
+  const slugTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const originalSlugRef = useRef('');
 
   useEffect(() => {
     if (org) {
       setName(org.name ?? '');
+      setSlug(org.slug ?? '');
       setEmail(org.email ?? '');
       setPhone(org.phone ?? '');
       setWebsite(org.website ?? '');
+      originalSlugRef.current = org.slug ?? '';
     }
   }, [org]);
 
-  function handleSave() {
-    updateOrg.mutate({ name, email, phone, website });
+  const checkSlug = useCallback((value: string) => {
+    if (slugTimerRef.current) clearTimeout(slugTimerRef.current);
+
+    if (!value || value === originalSlugRef.current) {
+      setSlugStatus('idle');
+      return;
+    }
+    if (value.length < 3 || !SLUG_REGEX.test(value)) {
+      setSlugStatus('invalid');
+      return;
+    }
+
+    setSlugStatus('checking');
+    slugTimerRef.current = setTimeout(async () => {
+      try {
+        const res = await settingsApi.checkSlug(value);
+        setSlugStatus(res.data.available ? 'available' : 'taken');
+      } catch {
+        setSlugStatus('idle');
+      }
+    }, 400);
+  }, []);
+
+  function handleSlugChange(raw: string) {
+    const normalized = raw
+      .toLowerCase()
+      .replace(/[^a-z0-9-]/g, '')
+      .replace(/--+/g, '-');
+    setSlug(normalized);
+    checkSlug(normalized);
   }
+
+  function handleSave() {
+    const payload: Record<string, string> = { name, email, phone, website };
+    if (slug && slug !== originalSlugRef.current) {
+      payload.slug = slug;
+    }
+    updateOrg.mutate(payload);
+  }
+
+  const slugError = slugStatus === 'taken' || slugStatus === 'invalid';
+  const canSave = name.trim() && !slugError && slugStatus !== 'checking';
 
   if (isLoading) {
     return (
@@ -165,6 +217,49 @@ function GeneralTab({ orgId }: { orgId: string }) {
                 placeholder="Your organization"
               />
             </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="org-slug">Organization Slug</Label>
+            <div className="relative">
+              <Link2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                id="org-slug"
+                value={slug}
+                onChange={(e) => handleSlugChange(e.target.value)}
+                className={cn(
+                  'pl-9 pr-9',
+                  slugStatus === 'taken' && 'border-destructive focus-visible:ring-destructive',
+                  slugStatus === 'available' && 'border-emerald-500 focus-visible:ring-emerald-500'
+                )}
+                placeholder="your-org"
+              />
+              {slugStatus === 'checking' && (
+                <AgentDots size="sm" className="absolute right-3 top-1/2 -translate-y-1/2" />
+              )}
+              {slugStatus === 'available' && (
+                <Check className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-emerald-500" />
+              )}
+              {slugStatus === 'taken' && (
+                <XIcon className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-destructive" />
+              )}
+              {slugStatus === 'invalid' && (
+                <AlertCircle className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-destructive" />
+              )}
+            </div>
+            {slugStatus === 'taken' && (
+              <p className="text-xs text-destructive">This slug is already taken</p>
+            )}
+            {slugStatus === 'invalid' && (
+              <p className="text-xs text-destructive">
+                Min 3 chars, lowercase letters, numbers, and hyphens only
+              </p>
+            )}
+            {slug && slugStatus !== 'invalid' && slugStatus !== 'taken' && (
+              <p className="text-xs text-muted-foreground truncate">
+                {APP_URL}/c/<span className="font-medium">{slug}</span>/your-campaign
+              </p>
+            )}
           </div>
 
           <div className="space-y-2">
@@ -225,7 +320,7 @@ function GeneralTab({ orgId }: { orgId: string }) {
 
         <PermissionGate permission={Permission.ORG_UPDATE}>
           <div className="flex justify-end">
-            <Button onClick={handleSave} disabled={updateOrg.isPending || !name.trim()}>
+            <Button onClick={handleSave} disabled={updateOrg.isPending || !canSave}>
               {updateOrg.isPending && <AgentDots size="sm" />}
               Save Changes
             </Button>

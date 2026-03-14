@@ -51,6 +51,7 @@ export function useUpdateOrg(orgId: string | undefined) {
     mutationFn: (data: UpdateOrgPayload) => settingsApi.updateOrg(orgId!, data),
     onSuccess: (res) => {
       queryClient.setQueryData(settingsKeys.org(orgId!), res.data);
+      queryClient.invalidateQueries({ queryKey: ['auth', 'me'] });
       toast.success('Organization updated');
     },
     onError: (err: Error) => toast.error(err.message || 'Failed to update organization'),

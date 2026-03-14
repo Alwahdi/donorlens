@@ -23,10 +23,11 @@ export const paymentApi = {
     apiClient.post('/api/payments/donation-intent', data),
 
   createPublicDonationIntent: (
+    orgSlug: string,
     slug: string,
     data: { amountCents: number; donorEmail?: string; donorName?: string; coverFees?: boolean }
   ): Promise<PaymentIntentResult> =>
-    apiClient.post(`/public/campaigns/${slug}/donate-intent`, data),
+    apiClient.post(`/public/campaigns/${orgSlug}/${slug}/donate-intent`, data),
 
   createTicketIntent: (data: CreateTicketIntentInput): Promise<PaymentIntentResult> =>
     apiClient.post('/api/payments/ticket-intent', data),

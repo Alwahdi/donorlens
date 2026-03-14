@@ -7,6 +7,7 @@ vi.mock('../repositories/campaign.repository.js', () => ({
     findPaginated: vi.fn(),
     findById: vi.fn(),
     findBySlug: vi.fn(),
+    findPublicBySlug: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
     softDelete: vi.fn(),
@@ -194,27 +195,29 @@ describe('CampaignService', () => {
   describe('getPublicCampaign', () => {
     it('returns active campaign by slug', async () => {
       mockCache.getOrSet.mockImplementationOnce(async (_k: string, f: () => Promise<any>) => f());
-      mockRepo.findBySlug.mockResolvedValueOnce(mockCampaign);
+      mockRepo.findPublicBySlug.mockResolvedValueOnce(mockCampaign);
 
-      const result = await service.getPublicCampaign('spring-appeal');
+      const result = await service.getPublicCampaign('test-org', 'spring-appeal');
 
       expect(result).toEqual(mockCampaign);
     });
 
     it('throws NotFoundError for unknown slug', async () => {
       mockCache.getOrSet.mockImplementationOnce(async (_k: string, f: () => Promise<any>) => f());
-      mockRepo.findBySlug.mockResolvedValueOnce(null);
+      mockRepo.findPublicBySlug.mockResolvedValueOnce(null);
 
-      await expect(service.getPublicCampaign('nonexistent')).rejects.toThrow(NotFoundError);
+      await expect(service.getPublicCampaign('test-org', 'nonexistent')).rejects.toThrow(
+        NotFoundError
+      );
     });
 
     it('caches public campaign with 1-minute TTL', async () => {
       mockCache.getOrSet.mockResolvedValueOnce(mockCampaign);
 
-      await service.getPublicCampaign('spring-appeal');
+      await service.getPublicCampaign('test-org', 'spring-appeal');
 
       expect(mockCache.getOrSet).toHaveBeenCalledWith(
-        'campaigns:public:slug:spring-appeal',
+        'campaigns:public:test-org:spring-appeal',
         expect.any(Function),
         60
       );

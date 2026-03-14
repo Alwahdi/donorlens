@@ -54,69 +54,75 @@ describe('Onboard → Create Campaign → Add Donor → Record Donation → Veri
       method: 'PUT',
       url: '/api/onboarding/steps/profile',
       headers,
-      body: JSON.stringify({ name: 'Fresh Nonprofit', website: 'https://fresh.org' }),
+      payload: { name: 'Fresh Nonprofit', website: 'https://fresh.org' },
     });
 
     await app.inject({
       method: 'PUT',
       url: '/api/onboarding/steps/nonprofit',
       headers,
-      body: JSON.stringify({
+      payload: {
         nonprofitType: '501c3',
         missionStatement:
           'We help fresh nonprofits get started with their mission of helping communities thrive worldwide.',
         foundedYear: 2020,
-      }),
+      },
     });
 
     await app.inject({
       method: 'PUT',
       url: '/api/onboarding/steps/address',
       headers,
-      body: JSON.stringify({
+      payload: {
         addressLine1: '100 First St',
         city: 'Denver',
         state: 'CO',
         postalCode: '80202',
         country: 'US',
-      }),
+      },
     });
 
     await app.inject({
       method: 'PUT',
       url: '/api/onboarding/steps/leadership',
       headers,
-      body: JSON.stringify({
+      payload: {
         title: 'Founder',
         firstName: 'Sam',
         lastName: 'Leader',
         email: 'sam@fresh.org',
-      }),
+      },
     });
 
     const submitRes = await app.inject({
       method: 'POST',
       url: '/api/onboarding/submit',
       headers,
-      body: JSON.stringify({
+      payload: {
         termsAccepted: true,
         privacyAccepted: true,
         attestOrganizationLegitimate: true,
-      }),
+      },
     });
     expect(submitRes.statusCode).toBe(201);
 
-    // 3. Admin approves (simulate by setting verified status)
+    // 3. Admin approves (simulate by setting verified status) + setup Stripe
     await pool.query(`UPDATE organizations SET verification_status = 'verified' WHERE id = $1`, [
       org.id,
     ]);
+    await pool.query(
+      `INSERT INTO stripe_accounts (organization_id, stripe_account_id, charges_enabled, onboarding_complete)
+       VALUES ($1, 'acct_test_fake', true, true)
+       ON CONFLICT DO NOTHING`,
+      [org.id]
+    );
 
     // 4. Create a campaign
     const campaignRes = await app.inject({
       method: 'POST',
       url: '/api/campaigns',
       headers: { ...headers, 'Idempotency-Key': `idem-camp-${Date.now()}` },
-      body: JSON.stringify({ name: 'Annual Fund 2026', status: 'active' }),
+      payload: { name: 'Annual Fund 2026', status: 'active' },
     });
     expect(campaignRes.statusCode).toBe(201);
 
@@ -125,12 +131,12 @@ describe('Onboard → Create Campaign → Add Donor → Record Donation → Veri
       method: 'POST',
       url: '/api/contacts',
       headers: { ...headers, 'Idempotency-Key': `idem-contact-${Date.now()}` },
-      body: JSON.stringify({
+      payload: {
         firstName: 'Jane',
         lastName: 'Generous',
         email: 'jane@example.com',
         donorStatus: 'prospect',
-      }),
+      },
     });
     expect(contactRes.statusCode).toBe(201);
 
@@ -139,13 +145,13 @@ describe('Onboard → Create Campaign → Add Donor → Record Donation → Veri
       method: 'POST',
       url: '/api/donations',
       headers: { ...headers, 'Idempotency-Key': `idem-don-${Date.now()}` },
-      body: JSON.stringify({
+      payload: {
         donorName: 'Jane Generous',
         amount: 500,
-        date: new Date().toISOString(),
+        date: new Date().toISOString().split('T')[0],
         paymentMethod: 'card',
         campaign: 'Annual Fund 2026',
-      }),
+      },
     });
     expect(donationRes.statusCode).toBe(201);
 
@@ -182,12 +188,12 @@ describe('Event lifecycle: create → tickets → attendee → check-in → stat
       method: 'POST',
       url: '/api/events',
       headers: { ...headers, 'Idempotency-Key': `idem-event-${Date.now()}` },
-      body: JSON.stringify({
+      payload: {
         name: 'Annual Gala',
         start_date: futureDate,
         status: 'published',
         capacity: 200,
-      }),
+      },
     });
     expect(eventRes.statusCode).toBe(201);
     const eventId = eventRes.json().data.id;
@@ -197,7 +203,7 @@ describe('Event lifecycle: create → tickets → attendee → check-in → stat
       method: 'POST',
       url: `/api/events/${eventId}/tickets`,
       headers,
-      body: JSON.stringify({ name: 'General Admission', price: 50, capacity: 100 }),
+      payload: { name: 'General Admission', price: 50, capacity: 100 },
     });
     expect(ticketRes.statusCode).toBe(201);
     const ticketId = ticketRes.json().data.id;
@@ -207,12 +213,12 @@ describe('Event lifecycle: create → tickets → attendee → check-in → stat
       method: 'POST',
       url: `/api/events/${eventId}/attendees`,
       headers: { ...headers, 'Idempotency-Key': `idem-att-${Date.now()}` },
-      body: JSON.stringify({
+      payload: {
         first_name: 'Bob',
         last_name: 'Guest',
         email: 'bob@example.com',
         ticket_id: ticketId,
-      }),
+      },
     });
     expect(attendeeRes.statusCode).toBe(201);
     const attendeeId = attendeeRes.json().data.id;
@@ -302,11 +308,11 @@ describe('Donor lifecycle: prospect → active', () => {
       method: 'POST',
       url: '/api/contacts',
       headers: { ...headers, 'Idempotency-Key': `idem-c-${Date.now()}` },
-      body: JSON.stringify({
+      payload: {
         firstName: 'Tom',
         lastName: 'Prospect',
         donorStatus: 'prospect',
-      }),
+      },
     });
     expect(contactRes.statusCode).toBe(201);
 
@@ -315,12 +321,12 @@ describe('Donor lifecycle: prospect → active', () => {
       method: 'POST',
       url: '/api/donations',
       headers: { ...headers, 'Idempotency-Key': `idem-d-${Date.now()}` },
-      body: JSON.stringify({
+      payload: {
         donorName: 'Tom Prospect',
         amount: 100,
-        date: new Date().toISOString(),
+        date: new Date().toISOString().split('T')[0],
         paymentMethod: 'check',
-      }),
+      },
     });
     expect(donRes.statusCode).toBe(201);
 

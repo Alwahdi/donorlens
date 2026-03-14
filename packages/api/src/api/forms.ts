@@ -62,15 +62,22 @@ export const formApi = {
 
 // Public form API (no auth)
 export const publicFormApi = {
-  getBySlug(slug: string): Promise<Form> {
-    return apiClient.get<Form>(`/public/forms/${slug}`);
+  getBySlug(orgSlug: string, slug: string): Promise<Form> {
+    return apiClient.get<Form>(`/public/forms/${orgSlug}/${slug}`);
   },
 
-  trackView(slug: string): Promise<void> {
-    return apiClient.post<void>(`/public/forms/${slug}/view`, {});
+  trackView(orgSlug: string, slug: string): Promise<void> {
+    return apiClient.post<void>(`/public/forms/${orgSlug}/${slug}/view`, {});
   },
 
-  submit(slug: string, data: Record<string, any>): Promise<{ submissionId: string }> {
-    return apiClient.post<{ submissionId: string }>(`/public/forms/${slug}/submit`, data);
+  submit(
+    orgSlug: string,
+    slug: string,
+    data: Record<string, any>
+  ): Promise<{ submissionId: string }> {
+    return apiClient.post<{ submissionId: string }>(
+      `/public/forms/${orgSlug}/${slug}/submit`,
+      data
+    );
   },
 };

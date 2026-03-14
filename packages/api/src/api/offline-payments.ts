@@ -60,13 +60,14 @@ export const offlinePaymentApi = {
     apiClient.put('/api/organizations/payment-methods', { configs }),
 
   // Public: Get enabled methods for campaign
-  getPublicPaymentMethods: (slug: string): Promise<PublicPaymentMethod[]> =>
-    apiClient.get(`/public/campaigns/${slug}/payment-methods`),
+  getPublicPaymentMethods: (orgSlug: string, slug: string): Promise<PublicPaymentMethod[]> =>
+    apiClient.get(`/public/campaigns/${orgSlug}/${slug}/payment-methods`),
 
   // Public: Donor self-report
   submitOfflineReport: (
+    orgSlug: string,
     slug: string,
     data: OfflineSelfReportInput
   ): Promise<OfflinePaymentReport> =>
-    apiClient.post(`/public/campaigns/${slug}/offline-report`, data),
+    apiClient.post(`/public/campaigns/${orgSlug}/${slug}/offline-report`, data),
 };

@@ -130,12 +130,7 @@ export async function offlinePaymentRoutes(app: FastifyInstance) {
       const { organizationId, userId } = request.tenant!;
       const { id } = request.params as { id: string };
       const data = reviewReportSchema.parse(request.body);
-      const report = await offlinePaymentService.reviewReport(
-        organizationId,
-        id,
-        data,
-        userId
-      );
+      const report = await offlinePaymentService.reviewReport(organizationId, id, data, userId);
       return sendSuccess(reply, report);
     }
   );
@@ -145,11 +140,7 @@ export async function offlinePaymentRoutes(app: FastifyInstance) {
   app.get(
     '/api/organizations/payment-methods',
     {
-      preHandler: [
-        requireAuth,
-        requireTenantContext(),
-        requirePermission(Permission.ORG_READ),
-      ],
+      preHandler: [requireAuth, requireTenantContext(), requirePermission(Permission.ORG_READ)],
     },
     async (request, reply) => {
       const { organizationId } = request.tenant!;
@@ -183,24 +174,18 @@ export async function offlinePaymentRoutes(app: FastifyInstance) {
 
   // ── Public: Get enabled payment methods for campaign ────────────────────
 
-  app.get(
-    '/public/campaigns/:slug/payment-methods',
-    async (request, reply) => {
-      const { slug } = request.params as { slug: string };
-      const methods = await offlinePaymentService.getPublicPaymentMethods(slug);
-      return sendSuccess(reply, methods);
-    }
-  );
+  app.get('/public/campaigns/:orgSlug/:slug/payment-methods', async (request, reply) => {
+    const { orgSlug, slug } = request.params as { orgSlug: string; slug: string };
+    const methods = await offlinePaymentService.getPublicPaymentMethods(orgSlug, slug);
+    return sendSuccess(reply, methods);
+  });
 
   // ── Public: Donor self-reports offline payment ──────────────────────────
 
-  app.post(
-    '/public/campaigns/:slug/offline-report',
-    async (request, reply) => {
-      const { slug } = request.params as { slug: string };
-      const data = offlineSelfReportSchema.parse(request.body);
-      const report = await offlinePaymentService.createPublicOfflineReport(slug, data);
-      return sendCreated(reply, report);
-    }
-  );
+  app.post('/public/campaigns/:orgSlug/:slug/offline-report', async (request, reply) => {
+    const { orgSlug, slug } = request.params as { orgSlug: string; slug: string };
+    const data = offlineSelfReportSchema.parse(request.body);
+    const report = await offlinePaymentService.createPublicOfflineReport(orgSlug, slug, data);
+    return sendCreated(reply, report);
+  });
 }

@@ -38,11 +38,11 @@ export function useOrgPaymentMethodsQuery() {
   });
 }
 
-export function usePublicPaymentMethodsQuery(slug: string) {
+export function usePublicPaymentMethodsQuery(orgSlug: string, slug: string) {
   return useQuery({
-    queryKey: ['public-payment-methods', slug],
-    queryFn: () => offlinePaymentApi.getPublicPaymentMethods(slug),
-    enabled: !!slug,
+    queryKey: ['public-payment-methods', orgSlug, slug],
+    queryFn: () => offlinePaymentApi.getPublicPaymentMethods(orgSlug, slug),
+    enabled: !!orgSlug && !!slug,
     staleTime: 60_000,
   });
 }

@@ -59,9 +59,9 @@ beforeEach(() => {
 describe('getPublicPaymentMethods', () => {
   it('throws notFound for missing campaign', async () => {
     campaignRepo.findBySlugForPayment.mockResolvedValueOnce(null);
-    await expect(offlinePaymentService.getPublicPaymentMethods('no-such-slug')).rejects.toThrow(
-      'Campaign not found'
-    );
+    await expect(
+      offlinePaymentService.getPublicPaymentMethods('test-org', 'no-such-slug')
+    ).rejects.toThrow('Campaign not found');
   });
 
   it('returns mapped public methods', async () => {
@@ -80,7 +80,7 @@ describe('getPublicPaymentMethods', () => {
       },
     ]);
 
-    const result = await offlinePaymentService.getPublicPaymentMethods('my-campaign');
+    const result = await offlinePaymentService.getPublicPaymentMethods('test-org', 'my-campaign');
     expect(result).toEqual([
       {
         method: 'check',
@@ -132,7 +132,7 @@ describe('createPublicOfflineReport', () => {
   it('throws notFound for missing campaign', async () => {
     campaignRepo.findBySlugForPayment.mockResolvedValueOnce(null);
     await expect(
-      offlinePaymentService.createPublicOfflineReport('no-slug', {
+      offlinePaymentService.createPublicOfflineReport('test-org', 'no-slug', {
         donorName: 'Test',
         paymentMethod: 'zelle',
         amountCents: 1000,
@@ -155,11 +155,15 @@ describe('createPublicOfflineReport', () => {
     };
     repo.createReport.mockResolvedValueOnce(mockReport);
 
-    const result = await offlinePaymentService.createPublicOfflineReport('my-campaign', {
-      donorName: 'Donor',
-      paymentMethod: 'cash',
-      amountCents: 2500,
-    });
+    const result = await offlinePaymentService.createPublicOfflineReport(
+      'test-org',
+      'my-campaign',
+      {
+        donorName: 'Donor',
+        paymentMethod: 'cash',
+        amountCents: 2500,
+      }
+    );
 
     expect(result.id).toBe('rpt-1');
     expect(repo.createReport).toHaveBeenCalledWith(

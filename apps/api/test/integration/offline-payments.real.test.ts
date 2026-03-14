@@ -119,6 +119,10 @@ describe('Payment method config CRUD', () => {
 
 describe('Manual donation recording', () => {
   it('records donation and creates contact + payment record', async () => {
+    await pool.query(`UPDATE organizations SET verification_status = 'verified' WHERE id = $1`, [
+      orgId,
+    ]);
+
     const res = await app.inject({
       method: 'POST',
       url: '/api/donations/manual',
@@ -126,7 +130,7 @@ describe('Manual donation recording', () => {
       payload: {
         donorName: 'Alice Johnson',
         donorEmail: 'alice@example.com',
-        amount: 250.50,
+        amount: 250.5,
         date: '2026-01-15',
         paymentMethod: 'check',
         checkNumber: '1234',
@@ -254,10 +258,9 @@ describe('Self-report + reject flow', () => {
     expect(rejectRes.json().data.reviewNotes).toBe('Could not verify');
 
     // No donation should exist
-    const donations = await pool.query(
-      `SELECT * FROM donations WHERE organization_id = $1`,
-      [orgId]
-    );
+    const donations = await pool.query(`SELECT * FROM donations WHERE organization_id = $1`, [
+      orgId,
+    ]);
     expect(donations.rows).toHaveLength(0);
   });
 });

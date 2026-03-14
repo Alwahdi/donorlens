@@ -392,10 +392,7 @@ export async function seedSegment(
   return { id, organizationId, name };
 }
 
-export async function seedSegmentMember(
-  segmentId: string,
-  contactId: string
-): Promise<void> {
+export async function seedSegmentMember(segmentId: string, contactId: string): Promise<void> {
   await pool.query(
     `INSERT INTO segment_members (segment_id, contact_id, added_at) VALUES ($1, $2, NOW())`,
     [segmentId, contactId]
@@ -586,10 +583,804 @@ export async function seedOfflineReport(
 }
 
 // =============================================================================
+// API Key Seeding
+// =============================================================================
+
+export async function seedApiKey(
+  organizationId: string,
+  userId: string,
+  overrides?: Partial<{
+    id: string;
+    name: string;
+    keyPrefix: string;
+    keyHash: string;
+    scopes: string[];
+    isActive: boolean;
+  }>
+): Promise<{ id: string; organizationId: string; name: string }> {
+  const id = overrides?.id || randomUUID();
+  const name = overrides?.name || 'Test API Key';
+  const keyPrefix = overrides?.keyPrefix || 'dlk_test';
+  const keyHash = overrides?.keyHash || randomUUID();
+
+  await pool.query(
+    `INSERT INTO api_keys (id, organization_id, name, key_prefix, key_hash, scopes, is_active, created_by, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW())`,
+    [
+      id,
+      organizationId,
+      name,
+      keyPrefix,
+      keyHash,
+      overrides?.scopes ?? ['contacts:read'],
+      overrides?.isActive ?? true,
+      userId,
+    ]
+  );
+
+  return { id, organizationId, name };
+}
+
+// =============================================================================
+// Webhook Endpoint Seeding
+// =============================================================================
+
+export async function seedWebhookEndpoint(
+  organizationId: string,
+  overrides?: Partial<{
+    id: string;
+    url: string;
+    secret: string;
+    events: string[];
+    description: string;
+    enabled: boolean;
+  }>
+): Promise<{ id: string; organizationId: string; url: string }> {
+  const id = overrides?.id || randomUUID();
+  const url = overrides?.url || 'https://example.com/webhook';
+  const secret = overrides?.secret || `whsec_${randomUUID()}`;
+
+  await pool.query(
+    `INSERT INTO webhook_endpoints (id, organization_id, url, secret, events, description, enabled, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())`,
+    [
+      id,
+      organizationId,
+      url,
+      secret,
+      JSON.stringify(overrides?.events ?? ['donation.created']),
+      overrides?.description ?? null,
+      overrides?.enabled ?? true,
+    ]
+  );
+
+  return { id, organizationId, url };
+}
+
+// =============================================================================
+// Form Seeding
+// =============================================================================
+
+export async function seedForm(
+  organizationId: string,
+  overrides?: Partial<{
+    id: string;
+    name: string;
+    slug: string;
+    type: string;
+    status: string;
+    fields: any;
+    settings: any;
+    campaignId: string;
+    createdBy: string;
+  }>
+): Promise<{ id: string; organizationId: string; name: string; slug: string; status: string }> {
+  const id = overrides?.id || randomUUID();
+  const name = overrides?.name || 'Test Form';
+  const slug = overrides?.slug || `test-form-${randomUUID().substring(0, 8)}`;
+  const status = overrides?.status || 'active';
+
+  await pool.query(
+    `INSERT INTO forms (id, organization_id, name, slug, type, status, fields, settings, campaign_id, created_by, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW(), NOW())`,
+    [
+      id,
+      organizationId,
+      name,
+      slug,
+      overrides?.type ?? 'donation',
+      status,
+      JSON.stringify(overrides?.fields ?? []),
+      JSON.stringify(overrides?.settings ?? {}),
+      overrides?.campaignId ?? null,
+      overrides?.createdBy ?? null,
+    ]
+  );
+
+  return { id, organizationId, name, slug, status };
+}
+
+export async function seedFormSubmission(
+  formId: string,
+  organizationId: string,
+  overrides?: Partial<{
+    id: string;
+    data: any;
+    contactId: string;
+    ipAddress: string;
+  }>
+): Promise<{ id: string; formId: string }> {
+  const id = overrides?.id || randomUUID();
+
+  await pool.query(
+    `INSERT INTO form_submissions (id, form_id, organization_id, data, contact_id, ip_address, created_at)
+     VALUES ($1, $2, $3, $4, $5, $6, NOW())`,
+    [
+      id,
+      formId,
+      organizationId,
+      JSON.stringify(overrides?.data ?? { name: 'Test' }),
+      overrides?.contactId ?? null,
+      overrides?.ipAddress ?? null,
+    ]
+  );
+
+  return { id, formId };
+}
+
+// =============================================================================
+// Pledge Seeding
+// =============================================================================
+
+export async function seedPledge(
+  organizationId: string,
+  contactId: string,
+  overrides?: Partial<{
+    id: string;
+    totalAmount: number;
+    paidAmount: number;
+    status: string;
+    schedule: string;
+    campaignId: string;
+    startDate: string;
+    createdBy: string;
+  }>
+): Promise<{
+  id: string;
+  organizationId: string;
+  contactId: string;
+  totalAmount: number;
+  status: string;
+}> {
+  const id = overrides?.id || randomUUID();
+  const totalAmount = overrides?.totalAmount ?? 1000;
+  const status = overrides?.status ?? 'active';
+
+  await pool.query(
+    `INSERT INTO pledges (id, organization_id, contact_id, campaign_id, total_amount, paid_amount, status, schedule, start_date, created_by, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW(), NOW())`,
+    [
+      id,
+      organizationId,
+      contactId,
+      overrides?.campaignId ?? null,
+      totalAmount,
+      overrides?.paidAmount ?? 0,
+      status,
+      overrides?.schedule ?? 'monthly',
+      overrides?.startDate ?? new Date().toISOString().split('T')[0],
+      overrides?.createdBy ?? null,
+    ]
+  );
+
+  return { id, organizationId, contactId, totalAmount, status };
+}
+
+export async function seedPledgeInstallment(
+  pledgeId: string,
+  organizationId: string,
+  overrides?: Partial<{
+    id: string;
+    amount: number;
+    dueDate: string;
+    status: string;
+    paidAmount: number;
+  }>
+): Promise<{ id: string; pledgeId: string }> {
+  const id = overrides?.id || randomUUID();
+
+  await pool.query(
+    `INSERT INTO pledge_installments (id, pledge_id, organization_id, amount, due_date, status, paid_amount, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())`,
+    [
+      id,
+      pledgeId,
+      organizationId,
+      overrides?.amount ?? 100,
+      overrides?.dueDate ?? new Date().toISOString().split('T')[0],
+      overrides?.status ?? 'pending',
+      overrides?.paidAmount ?? 0,
+    ]
+  );
+
+  return { id, pledgeId };
+}
+
+// =============================================================================
+// Recurring Donation Seeding
+// =============================================================================
+
+export async function seedRecurringDonation(
+  organizationId: string,
+  overrides?: Partial<{
+    id: string;
+    contactId: string;
+    campaignId: string;
+    stripeSubscriptionId: string;
+    stripeCustomerId: string;
+    stripeAccountId: string;
+    amountCents: number;
+    frequency: string;
+    status: string;
+    donorEmail: string;
+    donorName: string;
+    portalTokenHash: string;
+  }>
+): Promise<{ id: string; organizationId: string; status: string }> {
+  const id = overrides?.id || randomUUID();
+  const status = overrides?.status ?? 'active';
+
+  await pool.query(
+    `INSERT INTO recurring_donation_subscriptions (id, organization_id, contact_id, campaign_id, stripe_subscription_id, stripe_customer_id, stripe_account_id, amount_cents, frequency, currency, status, donor_email, donor_name, portal_token_hash, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'usd', $10, $11, $12, $13, NOW(), NOW())`,
+    [
+      id,
+      organizationId,
+      overrides?.contactId ?? null,
+      overrides?.campaignId ?? null,
+      overrides?.stripeSubscriptionId ?? `sub_test_${randomUUID().substring(0, 8)}`,
+      overrides?.stripeCustomerId ?? `cus_test_${randomUUID().substring(0, 8)}`,
+      overrides?.stripeAccountId ?? `acct_test_${randomUUID().substring(0, 8)}`,
+      overrides?.amountCents ?? 5000,
+      overrides?.frequency ?? 'monthly',
+      status,
+      overrides?.donorEmail ?? 'donor@example.com',
+      overrides?.donorName ?? 'Test Donor',
+      overrides?.portalTokenHash ?? null,
+    ]
+  );
+
+  return { id, organizationId, status };
+}
+
+// =============================================================================
+// Matching Gift Seeding
+// =============================================================================
+
+export async function seedMatchingGiftCompany(
+  overrides?: Partial<{
+    id: string;
+    name: string;
+    domain: string;
+    matchRatio: number;
+    isActive: boolean;
+  }>
+): Promise<{ id: string; name: string }> {
+  const id = overrides?.id || randomUUID();
+  const name = overrides?.name || 'Test Corp';
+
+  await pool.query(
+    `INSERT INTO matching_gift_companies (id, name, domain, match_ratio, is_active, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, NOW(), NOW())`,
+    [
+      id,
+      name,
+      overrides?.domain ?? 'testcorp.com',
+      overrides?.matchRatio ?? 1.0,
+      overrides?.isActive ?? true,
+    ]
+  );
+
+  return { id, name };
+}
+
+export async function seedMatchingGiftRequest(
+  organizationId: string,
+  donationId: string,
+  companyId: string,
+  overrides?: Partial<{
+    id: string;
+    contactId: string;
+    companyName: string;
+    status: string;
+    estimatedAmount: number;
+    createdBy: string;
+  }>
+): Promise<{ id: string; organizationId: string; status: string }> {
+  const id = overrides?.id || randomUUID();
+  const status = overrides?.status ?? 'pending';
+
+  await pool.query(
+    `INSERT INTO matching_gift_requests (id, organization_id, donation_id, contact_id, company_id, company_name, status, estimated_amount, created_by, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NOW())`,
+    [
+      id,
+      organizationId,
+      donationId,
+      overrides?.contactId ?? null,
+      companyId,
+      overrides?.companyName ?? 'Test Corp',
+      status,
+      overrides?.estimatedAmount ?? null,
+      overrides?.createdBy ?? null,
+    ]
+  );
+
+  return { id, organizationId, status };
+}
+
+// =============================================================================
+// Notification Seeding
+// =============================================================================
+
+export async function seedNotification(
+  organizationId: string,
+  overrides?: Partial<{
+    id: string;
+    userId: string;
+    type: string;
+    title: string;
+    message: string;
+    category: string;
+    read: boolean;
+    data: any;
+  }>
+): Promise<{ id: string; organizationId: string; title: string }> {
+  const id = overrides?.id || randomUUID();
+  const title = overrides?.title || 'Test Notification';
+
+  await pool.query(
+    `INSERT INTO notifications (id, organization_id, user_id, type, title, message, category, read, data, created_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW())`,
+    [
+      id,
+      organizationId,
+      overrides?.userId ?? null,
+      overrides?.type ?? 'info',
+      title,
+      overrides?.message ?? 'Test notification message',
+      overrides?.category ?? 'system',
+      overrides?.read ?? false,
+      overrides?.data ? JSON.stringify(overrides.data) : null,
+    ]
+  );
+
+  return { id, organizationId, title };
+}
+
+// =============================================================================
+// Saved View Seeding
+// =============================================================================
+
+export async function seedSavedView(
+  userId: string,
+  organizationId: string,
+  overrides?: Partial<{
+    id: string;
+    module: string;
+    name: string;
+    state: any;
+    isDefault: boolean;
+    sortOrder: number;
+  }>
+): Promise<{ id: string; module: string; name: string }> {
+  const id = overrides?.id || randomUUID();
+  const name = overrides?.name || 'Test View';
+  const module = overrides?.module || 'contacts';
+
+  await pool.query(
+    `INSERT INTO saved_views (id, user_id, organization_id, module, name, state, is_default, sort_order, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW())`,
+    [
+      id,
+      userId,
+      organizationId,
+      module,
+      name,
+      JSON.stringify(overrides?.state ?? {}),
+      overrides?.isDefault ?? false,
+      overrides?.sortOrder ?? 0,
+    ]
+  );
+
+  return { id, module, name };
+}
+
+// =============================================================================
+// SSO Configuration Seeding
+// =============================================================================
+
+export async function seedSsoConfiguration(
+  organizationId: string,
+  overrides?: Partial<{
+    id: string;
+    provider: string;
+    providerType: string;
+    clientId: string;
+    issuerUrl: string;
+    enabled: boolean;
+  }>
+): Promise<{ id: string; organizationId: string }> {
+  const id = overrides?.id || randomUUID();
+
+  await pool.query(
+    `INSERT INTO sso_configurations (id, organization_id, provider, provider_type, client_id, issuer_url, enabled, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())`,
+    [
+      id,
+      organizationId,
+      overrides?.provider ?? 'test-provider',
+      overrides?.providerType ?? 'oidc',
+      overrides?.clientId ?? 'test-client-id',
+      overrides?.issuerUrl ?? 'https://idp.example.com',
+      overrides?.enabled ?? false,
+    ]
+  );
+
+  return { id, organizationId };
+}
+
+// =============================================================================
+// Active Session Seeding
+// =============================================================================
+
+export async function seedActiveSession(
+  userId: string,
+  organizationId: string,
+  overrides?: Partial<{
+    id: string;
+    deviceType: string;
+    browser: string;
+    os: string;
+    ipAddress: string;
+  }>
+): Promise<{ id: string; userId: string }> {
+  const id = overrides?.id || randomUUID();
+
+  await pool.query(
+    `INSERT INTO active_sessions (id, user_id, organization_id, device_type, browser, os, ip_address, last_active_at, created_at, expires_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW(), NOW() + INTERVAL '30 days')`,
+    [
+      id,
+      userId,
+      organizationId,
+      overrides?.deviceType ?? 'desktop',
+      overrides?.browser ?? 'Chrome',
+      overrides?.os ?? 'Windows',
+      overrides?.ipAddress ?? '127.0.0.1',
+    ]
+  );
+
+  return { id, userId };
+}
+
+// =============================================================================
+// Tour Progress Seeding
+// =============================================================================
+
+export async function seedTourProgress(
+  userId: string,
+  organizationId: string,
+  overrides?: Partial<{
+    id: string;
+    track: string;
+    currentStep: number;
+    completedSteps: number[];
+    status: string;
+  }>
+): Promise<{ id: string; track: string; status: string }> {
+  const id = overrides?.id || randomUUID();
+  const track = overrides?.track ?? 'getting-started';
+  const status = overrides?.status ?? 'not_started';
+
+  await pool.query(
+    `INSERT INTO tour_progress (id, user_id, organization_id, track, current_step, completed_steps, status, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())`,
+    [
+      id,
+      userId,
+      organizationId,
+      track,
+      overrides?.currentStep ?? 0,
+      JSON.stringify(overrides?.completedSteps ?? []),
+      status,
+    ]
+  );
+
+  return { id, track, status };
+}
+
+// =============================================================================
+// Receipt Settings Seeding
+// =============================================================================
+
+export async function seedReceiptSettings(
+  organizationId: string,
+  overrides?: Partial<{
+    id: string;
+    headerText: string;
+    footerText: string;
+    legalText: string;
+    receiptPrefix: string;
+  }>
+): Promise<{ id: string; organizationId: string }> {
+  const id = overrides?.id || randomUUID();
+
+  await pool.query(
+    `INSERT INTO receipt_settings (id, organization_id, header_text, footer_text, legal_text, receipt_prefix, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())
+     ON CONFLICT (organization_id) DO UPDATE SET header_text = EXCLUDED.header_text`,
+    [
+      id,
+      organizationId,
+      overrides?.headerText ?? null,
+      overrides?.footerText ?? null,
+      overrides?.legalText ?? null,
+      overrides?.receiptPrefix ?? 'RCP',
+    ]
+  );
+
+  return { id, organizationId };
+}
+
+// =============================================================================
+// Compliance Seeding
+// =============================================================================
+
+export async function seedDataRequest(
+  organizationId: string,
+  userId: string,
+  overrides?: Partial<{
+    id: string;
+    contactId: string;
+    contactEmail: string;
+    type: string;
+    status: string;
+  }>
+): Promise<{ id: string; organizationId: string; type: string; status: string }> {
+  const id = overrides?.id || randomUUID();
+  const type = overrides?.type ?? 'export';
+  const status = overrides?.status ?? 'pending';
+
+  await pool.query(
+    `INSERT INTO data_requests (id, organization_id, contact_id, contact_email, type, status, requested_by, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())`,
+    [
+      id,
+      organizationId,
+      overrides?.contactId ?? null,
+      overrides?.contactEmail ?? 'test@example.com',
+      type,
+      status,
+      userId,
+    ]
+  );
+
+  return { id, organizationId, type, status };
+}
+
+export async function seedConsentRecord(
+  organizationId: string,
+  contactId: string,
+  overrides?: Partial<{
+    id: string;
+    consentType: string;
+    granted: boolean;
+    source: string;
+  }>
+): Promise<{ id: string }> {
+  const id = overrides?.id || randomUUID();
+
+  await pool.query(
+    `INSERT INTO consent_records (id, organization_id, contact_id, consent_type, granted, granted_at, source, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, NOW(), $6, NOW(), NOW())`,
+    [
+      id,
+      organizationId,
+      contactId,
+      overrides?.consentType ?? 'email_marketing',
+      overrides?.granted ?? true,
+      overrides?.source ?? 'dashboard',
+    ]
+  );
+
+  return { id };
+}
+
+// =============================================================================
+// Email Preferences Seeding
+// =============================================================================
+
+export async function seedEmailSuppression(
+  organizationId: string,
+  overrides?: Partial<{
+    id: string;
+    email: string;
+    reason: string;
+  }>
+): Promise<{ id: string; email: string }> {
+  const id = overrides?.id || randomUUID();
+  const email = overrides?.email || `suppressed-${Date.now()}@example.com`;
+
+  await pool.query(
+    `INSERT INTO email_suppressions (id, organization_id, email, reason, created_at)
+     VALUES ($1, $2, $3, $4, NOW())`,
+    [id, organizationId, email, overrides?.reason ?? 'hard_bounce']
+  );
+
+  return { id, email };
+}
+
+export async function seedEmailPreference(
+  organizationId: string,
+  overrides?: Partial<{
+    id: string;
+    email: string;
+    donationReceipts: boolean;
+    campaignUpdates: boolean;
+    eventInvites: boolean;
+    newsletters: boolean;
+    frequency: string;
+  }>
+): Promise<{ id: string; email: string }> {
+  const id = overrides?.id || randomUUID();
+  const email = overrides?.email || `prefs-${Date.now()}@example.com`;
+
+  await pool.query(
+    `INSERT INTO email_preferences (id, organization_id, email, donation_receipts, campaign_updates, event_invites, newsletters, frequency, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())`,
+    [
+      id,
+      organizationId,
+      email,
+      overrides?.donationReceipts ?? true,
+      overrides?.campaignUpdates ?? true,
+      overrides?.eventInvites ?? true,
+      overrides?.newsletters ?? true,
+      overrides?.frequency ?? 'immediate',
+    ]
+  );
+
+  return { id, email };
+}
+
+// =============================================================================
+// Bulk Operation Seeding
+// =============================================================================
+
+export async function seedBulkOperation(
+  organizationId: string,
+  userId: string,
+  overrides?: Partial<{
+    id: string;
+    operation: string;
+    resourceType: string;
+    totalCount: number;
+    processedCount: number;
+    status: string;
+    input: any;
+  }>
+): Promise<{ id: string; organizationId: string; status: string }> {
+  const id = overrides?.id || randomUUID();
+  const status = overrides?.status ?? 'completed';
+
+  await pool.query(
+    `INSERT INTO bulk_operations (id, organization_id, user_id, operation, resource_type, total_count, processed_count, status, input, created_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW())`,
+    [
+      id,
+      organizationId,
+      userId,
+      overrides?.operation ?? 'update',
+      overrides?.resourceType ?? 'contact',
+      overrides?.totalCount ?? 10,
+      overrides?.processedCount ?? 10,
+      status,
+      JSON.stringify(overrides?.input ?? {}),
+    ]
+  );
+
+  return { id, organizationId, status };
+}
+
+// =============================================================================
+// Platform Admin Seeding
+// =============================================================================
+
+export async function seedPlatformAdmin(userId: string): Promise<void> {
+  await pool.query(
+    `INSERT INTO platform_admins (id, user_id, granted_at) VALUES ($1, $2, NOW()) ON CONFLICT (user_id) DO NOTHING`,
+    [randomUUID(), userId]
+  );
+}
+
+// =============================================================================
+// Upload Seeding
+// =============================================================================
+
+export async function seedUpload(
+  organizationId: string,
+  userId: string,
+  overrides?: Partial<{
+    id: string;
+    originalFilename: string;
+    storageKey: string;
+    mimeType: string;
+    fileSize: number;
+  }>
+): Promise<{ id: string; organizationId: string }> {
+  const id = overrides?.id || randomUUID();
+
+  await pool.query(
+    `INSERT INTO uploads (id, organization_id, uploaded_by, original_filename, storage_key, mime_type, file_size, created_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())`,
+    [
+      id,
+      organizationId,
+      userId,
+      overrides?.originalFilename ?? 'test.png',
+      overrides?.storageKey ?? `uploads/${randomUUID()}.png`,
+      overrides?.mimeType ?? 'image/png',
+      overrides?.fileSize ?? 1024,
+    ]
+  );
+
+  return { id, organizationId };
+}
+
+// =============================================================================
 // Cleanup
 // =============================================================================
 
 const TRUNCATE_ORDER = [
+  // New module tables (child tables first)
+  'notification_channel_deliveries',
+  'notification_channels',
+  'notification_digest_queue',
+  'notification_settings',
+  'notification_preferences',
+  'notifications',
+  'webhook_deliveries',
+  'webhook_endpoints',
+  'sso_sessions',
+  'sso_configurations',
+  'active_sessions',
+  'form_submissions',
+  'forms',
+  'pledge_installments',
+  'pledges',
+  'dunning_events',
+  'recurring_donation_subscriptions',
+  'matching_gift_requests',
+  'matching_gift_companies',
+  'tax_receipt_log',
+  'receipt_settings',
+  'saved_views',
+  'data_requests',
+  'consent_records',
+  'data_retention_policies',
+  'email_suppressions',
+  'email_preferences',
+  'tour_events',
+  'tour_progress',
+  'setup_checklist',
+  'bulk_operations',
+  'early_access_requests',
+  'uploads',
+  'api_keys',
+  'compliance_requests',
+  'dashboard_layouts',
+  // Existing tables
   'offline_payment_reports',
   'organization_payment_methods',
   'workflow_runs',
@@ -615,11 +1406,13 @@ const TRUNCATE_ORDER = [
   'report_schedules',
   'report_definitions',
   'idempotency_keys',
+  'admin_audit_logs',
   'audit_logs',
   'mfa_recovery_codes',
   'mfa_secrets',
   'user_sessions',
   'token_blocklist',
+  'platform_admins',
   'organization_members',
   'users',
   'organizations',

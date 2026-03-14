@@ -60,7 +60,7 @@ async function publicRequest<T>(endpoint: string): Promise<T> {
 }
 
 export const publicCampaignApi = {
-  getBySlug(slug: string) {
-    return publicRequest<PublicCampaign>(`/public/campaigns/${slug}`);
+  getBySlug(orgSlug: string, slug: string) {
+    return publicRequest<PublicCampaign>(`/public/campaigns/${orgSlug}/${slug}`);
   },
 };

@@ -78,6 +78,7 @@ import {
 import { ContextualInsightBar } from '@/components/ai/ContextualInsightBar';
 import { useDonationsByCampaign, type Donation } from '@/hooks/use-donations';
 import { useActionDeps } from '@/lib/actions';
+import { useAuth } from '@/providers/AuthProvider';
 import { useStreamPanel } from '@/providers/StreamPanelProvider';
 import { PresenceAvatars } from '@/components/collaboration/PresenceAvatars';
 import {
@@ -163,6 +164,7 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
   const [templateName, setTemplateName] = useState('');
   const [recordDonationOpen, setRecordDonationOpen] = useState(false);
 
+  const { user } = useAuth();
   const { sendAndOpen } = useStreamPanel();
   const { data: apiCampaign, isLoading, isError } = useCampaignQuery(id);
   const { data: campaignAIInsights = [] } = useCampaignInsightsQuery(id);
@@ -173,7 +175,10 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
   const { data: connectAccount } = useConnectAccountQuery();
   const stripeReady = !!connectAccount?.chargesEnabled;
 
-  const actionDeps = useActionDeps({ mutations: { update, remove, clone } });
+  const actionDeps = useActionDeps({
+    mutations: { update, remove, clone },
+    orgSlug: user?.orgSlug,
+  });
   const { sheetState } = actionDeps;
 
   const campaign = apiCampaign
@@ -373,7 +378,11 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
               Record Donation
             </Button>
             {campaign.status === 'active' && campaign.slug && (
-              <a href={`${appUrl}/c/${campaign.slug}`} target="_blank" rel="noopener noreferrer">
+              <a
+                href={`${appUrl}/c/${user?.orgSlug}/${campaign.slug}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
                 <Button size="sm" className="bg-emerald-500 hover:bg-emerald-600 text-white">
                   <Heart className="mr-1.5 h-3.5 w-3.5" />
                   Donate
@@ -421,7 +430,7 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
                 {campaign.status === 'active' && campaign.slug && (
                   <DropdownMenuItem asChild>
                     <a
-                      href={`${appUrl}/c/${campaign.slug}`}
+                      href={`${appUrl}/c/${user?.orgSlug}/${campaign.slug}`}
                       target="_blank"
                       rel="noopener noreferrer"
                     >
@@ -476,7 +485,7 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
                 </p>
               </div>
               <a
-                href={`${appUrl}/c/${campaign.slug}`}
+                href={`${appUrl}/c/${user?.orgSlug}/${campaign.slug}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center gap-1 text-[12px] font-medium text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-300 transition-colors shrink-0"
@@ -632,6 +641,7 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
         open={shareOpen}
         onClose={() => setShareOpen(false)}
         campaign={apiCampaign}
+        orgSlug={user?.orgSlug}
       />
 
       <Dialog open={templateDialogOpen} onOpenChange={setTemplateDialogOpen}>

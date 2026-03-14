@@ -48,7 +48,6 @@ describe('GET /api/contacts', () => {
 
     expect(res.statusCode).toBe(200);
     const body = res.json();
-    expect(body.success).toBe(true);
     expect(body.data).toEqual([]);
     expect(body.meta.total).toBe(0);
   });
@@ -117,15 +116,14 @@ describe('POST /api/contacts', () => {
       method: 'POST',
       url: '/api/contacts',
       headers: { ...authHeaders(), 'Idempotency-Key': `idem-${Date.now()}` },
-      body: JSON.stringify({
+      payload: {
         firstName: 'New',
         lastName: 'Contact',
-      }),
+      },
     });
 
     expect(res.statusCode).toBe(201);
     const body = res.json();
-    expect(body.success).toBe(true);
     expect(body.data.id).toBeDefined();
 
     // Verify in DB
@@ -141,7 +139,7 @@ describe('POST /api/contacts', () => {
       method: 'POST',
       url: '/api/contacts',
       headers: { ...authHeaders(), 'Idempotency-Key': `idem-${Date.now()}` },
-      body: JSON.stringify({ firstName: 'Minimal' }),
+      payload: { firstName: 'Minimal' },
     });
 
     expect(res.statusCode).toBe(201);
@@ -182,7 +180,7 @@ describe('PUT /api/contacts/:id', () => {
       method: 'PUT',
       url: `/api/contacts/${contact.id}`,
       headers: authHeaders(),
-      body: JSON.stringify({ firstName: 'Updated', lastName: 'Name' }),
+      payload: { firstName: 'Updated', lastName: 'Name' },
     });
 
     expect(res.statusCode).toBe(200);

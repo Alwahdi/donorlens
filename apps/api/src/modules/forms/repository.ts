@@ -62,6 +62,18 @@ export class FormRepository {
       .executeTakeFirst();
   }
 
+  async findPublicBySlug(orgSlug: string, formSlug: string) {
+    return db
+      .selectFrom('forms as f')
+      .innerJoin('organizations as o', 'o.id', 'f.organization_id')
+      .where('o.slug', '=', orgSlug)
+      .where('f.slug', '=', formSlug)
+      .where('f.status', '=', 'active')
+      .where('f.deleted_at', 'is', null)
+      .selectAll('f')
+      .executeTakeFirst();
+  }
+
   async create(data: Record<string, any>) {
     return db
       .insertInto('forms')

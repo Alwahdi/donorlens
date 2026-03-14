@@ -30,8 +30,15 @@ export function useOfflinePaymentMutations() {
   });
 
   const submitOfflineReport = useMutation({
-    mutationFn: ({ slug, data }: { slug: string; data: OfflineSelfReportInput }) =>
-      offlinePaymentApi.submitOfflineReport(slug, data),
+    mutationFn: ({
+      orgSlug,
+      slug,
+      data,
+    }: {
+      orgSlug: string;
+      slug: string;
+      data: OfflineSelfReportInput;
+    }) => offlinePaymentApi.submitOfflineReport(orgSlug, slug, data),
   });
 
   return {

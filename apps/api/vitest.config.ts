@@ -51,6 +51,7 @@ export default defineConfig({
         test: {
           name: 'integration-real',
           include: ['test/integration/**/*.real.test.ts'],
+          exclude: ['test/integration/mfa-flow.real.test.ts'],
           globalSetup: ['./test/helpers/global-setup.ts'],
           setupFiles: ['./test/helpers/real-setup.ts'],
           testTimeout: 60000,

@@ -2,12 +2,7 @@
 
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import {
-  Banknote,
-  FileCheck,
-  ChevronDown,
-  HandCoins,
-} from 'lucide-react';
+import { Banknote, FileCheck, ChevronDown, HandCoins } from 'lucide-react';
 import { Button } from '@dl/ui/components/ui/button';
 import { AgentDots } from '@/components/ui/agent-loader';
 import { usePublicPaymentMethodsQuery } from '@dl/api';
@@ -23,20 +18,19 @@ const METHOD_META: Record<string, { label: string; icon: React.ReactNode }> = {
 };
 
 interface Props {
+  orgSlug: string;
   slug: string;
   className?: string;
 }
 
-export function OfflinePaymentOptions({ slug, className }: Props) {
-  const { data: methods = [], isLoading } = usePublicPaymentMethodsQuery(slug);
+export function OfflinePaymentOptions({ orgSlug, slug, className }: Props) {
+  const { data: methods = [], isLoading } = usePublicPaymentMethodsQuery(orgSlug, slug);
   const [expandedMethod, setExpandedMethod] = useState<PaymentMethodType | null>(null);
   const [showSelfReport, setShowSelfReport] = useState(false);
   const [reportMethod, setReportMethod] = useState<string | null>(null);
 
   // Filter out stripe methods — they're handled by DonationCheckout
-  const offlineMethods = methods.filter(
-    (m) => !m.method.startsWith('stripe_')
-  );
+  const offlineMethods = methods.filter((m) => !m.method.startsWith('stripe_'));
 
   if (isLoading) {
     return (
@@ -51,6 +45,7 @@ export function OfflinePaymentOptions({ slug, className }: Props) {
   if (showSelfReport && reportMethod) {
     return (
       <OfflineSelfReportForm
+        orgSlug={orgSlug}
         slug={slug}
         preselectedMethod={reportMethod}
         onBack={() => {
@@ -82,9 +77,7 @@ export function OfflinePaymentOptions({ slug, className }: Props) {
               >
                 <div className="flex items-center gap-3">
                   <div className="text-muted-foreground">{meta.icon}</div>
-                  <span className="text-sm font-medium">
-                    {method.displayName || meta.label}
-                  </span>
+                  <span className="text-sm font-medium">{method.displayName || meta.label}</span>
                 </div>
                 <ChevronDown
                   className={`h-4 w-4 text-muted-foreground transition-transform ${

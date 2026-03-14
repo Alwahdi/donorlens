@@ -41,6 +41,7 @@ const selfReportSchema = z.object({
 type SelfReportValues = z.infer<typeof selfReportSchema>;
 
 interface Props {
+  orgSlug: string;
   slug: string;
   preselectedMethod?: string;
   onBack?: () => void;
@@ -55,7 +56,13 @@ const METHOD_LABELS: Record<string, string> = {
   check: 'Check',
 };
 
-export function OfflineSelfReportForm({ slug, preselectedMethod, onBack, className }: Props) {
+export function OfflineSelfReportForm({
+  orgSlug,
+  slug,
+  preselectedMethod,
+  onBack,
+  className,
+}: Props) {
   const [submitted, setSubmitted] = useState(false);
   const { submitOfflineReport } = useOfflinePaymentMutations();
 
@@ -75,6 +82,7 @@ export function OfflineSelfReportForm({ slug, preselectedMethod, onBack, classNa
   const handleSubmit = form.handleSubmit(async (values) => {
     submitOfflineReport.mutate(
       {
+        orgSlug,
         slug,
         data: {
           donorName: values.donorName,
@@ -105,7 +113,8 @@ export function OfflineSelfReportForm({ slug, preselectedMethod, onBack, classNa
         </div>
         <h3 className="text-lg font-semibold">Thank you!</h3>
         <p className="text-sm text-muted-foreground max-w-xs">
-          Your payment report has been submitted. The organization will review and confirm it shortly.
+          Your payment report has been submitted. The organization will review and confirm it
+          shortly.
         </p>
         {onBack && (
           <Button variant="outline" size="sm" onClick={onBack} className="mt-2">
@@ -151,7 +160,12 @@ export function OfflineSelfReportForm({ slug, preselectedMethod, onBack, classNa
                 <FormItem>
                   <FormLabel className="text-[12px]">Email</FormLabel>
                   <FormControl>
-                    <Input className="h-8 text-[13px]" type="email" placeholder="jane@example.com" {...field} />
+                    <Input
+                      className="h-8 text-[13px]"
+                      type="email"
+                      placeholder="jane@example.com"
+                      {...field}
+                    />
                   </FormControl>
                   <FormMessage className="text-[11px]" />
                 </FormItem>
@@ -186,7 +200,9 @@ export function OfflineSelfReportForm({ slug, preselectedMethod, onBack, classNa
                     </FormControl>
                     <SelectContent>
                       {Object.entries(METHOD_LABELS).map(([k, v]) => (
-                        <SelectItem key={k} value={k}>{v}</SelectItem>
+                        <SelectItem key={k} value={k}>
+                          {v}
+                        </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
@@ -200,7 +216,14 @@ export function OfflineSelfReportForm({ slug, preselectedMethod, onBack, classNa
                 <FormItem>
                   <FormLabel className="text-[12px]">Amount (USD) *</FormLabel>
                   <FormControl>
-                    <Input type="number" min={1} step={0.01} className="h-8 text-[13px]" placeholder="100.00" {...field} />
+                    <Input
+                      type="number"
+                      min={1}
+                      step={0.01}
+                      className="h-8 text-[13px]"
+                      placeholder="100.00"
+                      {...field}
+                    />
                   </FormControl>
                   <FormMessage className="text-[11px]" />
                 </FormItem>
@@ -215,7 +238,11 @@ export function OfflineSelfReportForm({ slug, preselectedMethod, onBack, classNa
               <FormItem>
                 <FormLabel className="text-[12px]">Transaction Reference</FormLabel>
                 <FormControl>
-                  <Input className="h-8 text-[13px]" placeholder="Confirmation or transaction ID" {...field} />
+                  <Input
+                    className="h-8 text-[13px]"
+                    placeholder="Confirmation or transaction ID"
+                    {...field}
+                  />
                 </FormControl>
               </FormItem>
             )}
@@ -238,14 +265,8 @@ export function OfflineSelfReportForm({ slug, preselectedMethod, onBack, classNa
             )}
           />
 
-          <Button
-            type="submit"
-            className="w-full"
-            disabled={submitOfflineReport.isPending}
-          >
-            {submitOfflineReport.isPending ? (
-              <AgentDots size="sm" />
-            ) : null}
+          <Button type="submit" className="w-full" disabled={submitOfflineReport.isPending}>
+            {submitOfflineReport.isPending ? <AgentDots size="sm" /> : null}
             Submit Payment Report
           </Button>
         </form>

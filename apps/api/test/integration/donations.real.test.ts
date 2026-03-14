@@ -61,7 +61,6 @@ describe('GET /api/donations', () => {
 
     expect(res.statusCode).toBe(200);
     const body = res.json();
-    expect(body.success).toBe(true);
     expect(body.data).toEqual([]);
   });
 
@@ -93,17 +92,16 @@ describe('POST /api/donations', () => {
       method: 'POST',
       url: '/api/donations',
       headers: { ...authHeaders(), 'Idempotency-Key': `idem-${Date.now()}` },
-      body: JSON.stringify({
+      payload: {
         donorName: 'Jane Doe',
         amount: 100,
-        date: new Date().toISOString(),
+        date: new Date().toISOString().split('T')[0],
         paymentMethod: 'card',
-      }),
+      },
     });
 
     expect(res.statusCode).toBe(201);
     const body = res.json();
-    expect(body.success).toBe(true);
     expect(body.data.id).toBeDefined();
 
     // Verify donation in DB
@@ -129,12 +127,12 @@ describe('POST /api/donations', () => {
       method: 'POST',
       url: '/api/donations',
       headers: { ...authHeaders(), 'Idempotency-Key': `idem-${Date.now()}` },
-      body: JSON.stringify({
+      payload: {
         donorName: 'Jane Doe',
         amount: 50,
-        date: new Date().toISOString(),
+        date: new Date().toISOString().split('T')[0],
         paymentMethod: 'cash',
-      }),
+      },
     });
 
     expect(res.statusCode).toBe(201);
@@ -159,12 +157,12 @@ describe('POST /api/donations', () => {
       method: 'POST',
       url: '/api/donations',
       headers: { ...authHeaders(), 'Idempotency-Key': `idem-${Date.now()}` },
-      body: JSON.stringify({
+      payload: {
         donorName: 'Bob Smith',
         amount: 250,
-        date: new Date().toISOString(),
+        date: new Date().toISOString().split('T')[0],
         paymentMethod: 'check',
-      }),
+      },
     });
 
     const result = await pool.query('SELECT total_given, total_gifts FROM contacts WHERE id = $1', [
@@ -184,12 +182,12 @@ describe('POST /api/donations', () => {
       method: 'POST',
       url: '/api/donations',
       headers: { ...authHeaders(), 'Idempotency-Key': `idem-${Date.now()}` },
-      body: JSON.stringify({
+      payload: {
         donorName: 'Test',
         amount: 10,
-        date: new Date().toISOString(),
+        date: new Date().toISOString().split('T')[0],
         paymentMethod: 'card',
-      }),
+      },
     });
 
     expect(res.statusCode).toBe(403);

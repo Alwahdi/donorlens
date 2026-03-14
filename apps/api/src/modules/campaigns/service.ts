@@ -182,10 +182,14 @@ export class CampaignService {
     return clone;
   }
 
-  async getPublicCampaign(slug: string): Promise<any> {
-    const cacheKey = `campaigns:public:slug:${slug}`;
+  async getPublicCampaign(orgSlug: string, campaignSlug: string): Promise<any> {
+    const cacheKey = `campaigns:public:${orgSlug}:${campaignSlug}`;
 
-    const campaign = await cache.getOrSet(cacheKey, () => this.repository.findBySlug(slug), 60);
+    const campaign = await cache.getOrSet(
+      cacheKey,
+      () => this.repository.findPublicBySlug(orgSlug, campaignSlug),
+      60
+    );
 
     if (!campaign) {
       throw new NotFoundError('Campaign not found', 'CAMPAIGN_NOT_FOUND');

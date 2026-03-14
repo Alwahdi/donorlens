@@ -1,4 +1,5 @@
 import { runTestMigrations } from './migrate.js';
+import pg from 'pg';
 
 const TEST_DB_URL = 'postgresql://donorlens:donorlens_test@localhost:5433/donorlens_test';
 
@@ -17,6 +18,21 @@ export async function setup() {
 
   console.log('Running test migrations...');
   await runTestMigrations(TEST_DB_URL);
+
+  // Fix schema gaps: migration 002 creates api_keys without columns that
+  // migration 083 (CREATE IF NOT EXISTS) assumes it can add. Add them here.
+  const pool = new pg.Pool({ connectionString: TEST_DB_URL, max: 2 });
+  try {
+    await pool.query(
+      "ALTER TABLE api_keys ADD COLUMN IF NOT EXISTS key_prefix VARCHAR(10) NOT NULL DEFAULT ''"
+    );
+    await pool.query('ALTER TABLE api_keys ADD COLUMN IF NOT EXISTS revoked_at TIMESTAMPTZ');
+  } catch {
+    // Columns may already exist
+  } finally {
+    await pool.end();
+  }
+
   console.log('Test migrations complete.');
 }
 
