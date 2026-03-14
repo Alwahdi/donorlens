@@ -112,10 +112,16 @@ export function AddressForm({
           placeholder="123 Main St"
           className={cn(inputClass, errors.street1 && 'border-destructive')}
           autoComplete="street-address"
+          aria-invalid={!!errors.street1}
+          aria-describedby={errors.street1 ? 'error-street1' : undefined}
           value={value.street1}
           onChange={(e) => onChange({ ...value, street1: e.target.value })}
         />
-        {errors.street1 && <p className="text-[11px] text-destructive">{errors.street1}</p>}
+        {errors.street1 && (
+          <p id="error-street1" role="alert" className="text-[11px] text-destructive">
+            {errors.street1}
+          </p>
+        )}
       </div>
 
       {/* Street 2 */}
@@ -139,10 +145,16 @@ export function AddressForm({
             placeholder="San Francisco"
             className={cn(inputClass, errors.city && 'border-destructive')}
             autoComplete="address-level2"
+            aria-invalid={!!errors.city}
+            aria-describedby={errors.city ? 'error-city' : undefined}
             value={value.city}
             onChange={(e) => onChange({ ...value, city: e.target.value })}
           />
-          {errors.city && <p className="text-[11px] text-destructive">{errors.city}</p>}
+          {errors.city && (
+            <p id="error-city" role="alert" className="text-[11px] text-destructive">
+              {errors.city}
+            </p>
+          )}
         </div>
 
         <div className="space-y-1.5">
@@ -150,7 +162,11 @@ export function AddressForm({
             State <span className="text-destructive">*</span>
           </label>
           <Select value={value.state} onValueChange={(v) => onChange({ ...value, state: v })}>
-            <SelectTrigger className={cn(inputClass, errors.state && 'border-destructive')}>
+            <SelectTrigger
+              className={cn(inputClass, errors.state && 'border-destructive')}
+              aria-invalid={!!errors.state}
+              aria-describedby={errors.state ? 'error-state' : undefined}
+            >
               <SelectValue placeholder="Select" />
             </SelectTrigger>
             <SelectContent className="max-h-64">
@@ -161,7 +177,11 @@ export function AddressForm({
               ))}
             </SelectContent>
           </Select>
-          {errors.state && <p className="text-[11px] text-destructive">{errors.state}</p>}
+          {errors.state && (
+            <p id="error-state" role="alert" className="text-[11px] text-destructive">
+              {errors.state}
+            </p>
+          )}
         </div>
       </div>
 
@@ -178,6 +198,8 @@ export function AddressForm({
               autoComplete="postal-code"
               inputMode="numeric"
               maxLength={10}
+              aria-invalid={!!errors.zip}
+              aria-describedby={errors.zip ? 'error-zip' : undefined}
               value={value.zip}
               onChange={(e) => handleZipChange(e.target.value)}
             />
@@ -194,7 +216,11 @@ export function AddressForm({
               {validationState === 'error' && <XCircle className="h-3.5 w-3.5 text-destructive" />}
             </div>
           </div>
-          {errors.zip && <p className="text-[11px] text-destructive">{errors.zip}</p>}
+          {errors.zip && (
+            <p id="error-zip" role="alert" className="text-[11px] text-destructive">
+              {errors.zip}
+            </p>
+          )}
         </div>
 
         {!usOnly && (
@@ -213,7 +239,10 @@ export function AddressForm({
 
       {/* Validation feedback */}
       {validationState === 'error' && validationResult && validationResult.errors.length > 0 && (
-        <div className="rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 space-y-1">
+        <div
+          role="alert"
+          className="rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 space-y-1"
+        >
           {validationResult.errors.map((e, i) => (
             <p key={i} className="text-[12px] text-destructive flex items-start gap-1.5">
               <XCircle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
@@ -226,7 +255,10 @@ export function AddressForm({
       {validationState === 'warning' &&
         validationResult &&
         validationResult.warnings.length > 0 && (
-          <div className="rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-700 px-3 py-2.5 space-y-2">
+          <div
+            role="alert"
+            className="rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-700 px-3 py-2.5 space-y-2"
+          >
             {validationResult.warnings.map((w, i) => (
               <p
                 key={i}
@@ -270,7 +302,10 @@ export function AddressForm({
         )}
 
       {validationState === 'valid' && (
-        <div className="flex items-center gap-1.5 text-[12px] text-emerald-600 dark:text-emerald-400">
+        <div
+          role="status"
+          className="flex items-center gap-1.5 text-[12px] text-emerald-600 dark:text-emerald-400"
+        >
           <CheckCircle2 className="h-3.5 w-3.5" />
           Address verified
         </div>

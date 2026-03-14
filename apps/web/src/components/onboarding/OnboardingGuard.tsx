@@ -33,8 +33,9 @@ export function OnboardingGuard({ children }: OnboardingGuardProps) {
 
     // User has an org — check if onboarding is done
     if (user.organizationId && !user.onboardingCompleted) {
+      const status = user.verificationStatus ?? 'not_started';
       // Orgs that are pending or verified don't need to go through the wizard
-      if (user.verificationStatus === 'pending' || user.verificationStatus === 'verified') {
+      if (status === 'pending' || status === 'verified') {
         return;
       }
       router.replace('/onboarding');

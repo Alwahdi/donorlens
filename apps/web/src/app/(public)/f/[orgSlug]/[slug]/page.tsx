@@ -36,6 +36,8 @@ function RenderField({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={field.placeholder}
+          aria-invalid={!!error}
+          aria-describedby={error ? `${id}-error` : undefined}
           className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm resize-none min-h-[80px] focus:outline-none focus:ring-2 focus:ring-ring"
         />
       ) : field.type === 'select' ? (
@@ -43,6 +45,8 @@ function RenderField({
           id={id}
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          aria-invalid={!!error}
+          aria-describedby={error ? `${id}-error` : undefined}
           className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm h-10 focus:outline-none focus:ring-2 focus:ring-ring"
         >
           <option value="">{field.placeholder || 'Select...'}</option>
@@ -59,9 +63,13 @@ function RenderField({
             type="checkbox"
             checked={value === 'true'}
             onChange={(e) => onChange(String(e.target.checked))}
+            aria-invalid={!!error}
+            aria-describedby={error ? `${id}-error` : undefined}
             className="h-4 w-4 rounded border-input"
           />
-          <span className="text-sm text-muted-foreground">{field.placeholder}</span>
+          <label htmlFor={id} className="text-sm text-muted-foreground">
+            {field.placeholder}
+          </label>
         </div>
       ) : (
         <Input
@@ -80,11 +88,17 @@ function RenderField({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={field.placeholder}
+          aria-invalid={!!error}
+          aria-describedby={error ? `${id}-error` : undefined}
           className="h-10"
         />
       )}
 
-      {error && <p className="text-xs text-red-500">{error}</p>}
+      {error && (
+        <p id={`${id}-error`} role="alert" className="text-xs text-red-500">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
@@ -152,8 +166,22 @@ export default function PublicFormPage() {
         donorName: donorName || undefined,
       });
       setSubmitted(true);
-    } catch {
-      setErrors({ _form: 'Something went wrong. Please try again.' });
+    } catch (err: any) {
+      if (err?.status === 422 && err?.details) {
+        const fieldErrors: Record<string, string> = {};
+        for (const fe of err.details.fieldErrors ?? []) {
+          fieldErrors[fe.field] = fe.message;
+        }
+        setErrors(
+          Object.keys(fieldErrors).length > 0
+            ? fieldErrors
+            : { _form: 'Please check your input and try again.' }
+        );
+      } else if (err?.message?.toLowerCase().includes('network') || err?.name === 'TypeError') {
+        setErrors({ _form: 'Network error. Please check your connection and try again.' });
+      } else {
+        setErrors({ _form: err?.message || 'Something went wrong. Please try again.' });
+      }
     } finally {
       setSubmitting(false);
     }
@@ -282,7 +310,11 @@ export default function PublicFormPage() {
             />
           ))}
 
-          {errors._form && <p className="text-sm text-red-500 text-center">{errors._form}</p>}
+          {errors._form && (
+            <p role="alert" className="text-sm text-red-500 text-center">
+              {errors._form}
+            </p>
+          )}
 
           <Button
             type="submit"

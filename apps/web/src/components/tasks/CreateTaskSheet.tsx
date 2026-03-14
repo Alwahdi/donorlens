@@ -442,14 +442,17 @@ export function CreateTaskSheet({
             render={({ field }) => (
               <FormItem>
                 <FormLabel className="text-[12px]">Linked Campaign</FormLabel>
-                <Select onValueChange={field.onChange} value={field.value || ''}>
+                <Select
+                  onValueChange={(v) => field.onChange(v === '__none__' ? '' : v)}
+                  value={field.value || '__none__'}
+                >
                   <FormControl>
                     <SelectTrigger className="h-8 text-[13px]">
                       <SelectValue placeholder="None" />
                     </SelectTrigger>
                   </FormControl>
                   <SelectContent>
-                    <SelectItem value="">None</SelectItem>
+                    <SelectItem value="__none__">None</SelectItem>
                     {campaigns.map((c) => (
                       <SelectItem key={c.id} value={c.id}>
                         {c.name}
@@ -467,14 +470,17 @@ export function CreateTaskSheet({
             render={({ field }) => (
               <FormItem>
                 <FormLabel className="text-[12px]">Linked Event</FormLabel>
-                <Select onValueChange={field.onChange} value={field.value || ''}>
+                <Select
+                  onValueChange={(v) => field.onChange(v === '__none__' ? '' : v)}
+                  value={field.value || '__none__'}
+                >
                   <FormControl>
                     <SelectTrigger className="h-8 text-[13px]">
                       <SelectValue placeholder="None" />
                     </SelectTrigger>
                   </FormControl>
                   <SelectContent>
-                    <SelectItem value="">None</SelectItem>
+                    <SelectItem value="__none__">None</SelectItem>
                     {events.map((e) => (
                       <SelectItem key={e.id} value={e.id}>
                         {e.name}

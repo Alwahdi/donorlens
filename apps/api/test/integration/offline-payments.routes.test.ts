@@ -74,8 +74,7 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-const ownerToken = () =>
-  createTestToken({ sub: 'user-1', organizationId: ORG_ID, role: 'owner' });
+const ownerToken = () => createTestToken({ sub: 'user-1', organizationId: ORG_ID, role: 'owner' });
 
 // =============================================================================
 // POST /api/donations/manual
@@ -367,12 +366,12 @@ describe('GET /public/campaigns/:slug/payment-methods', () => {
 
     const res = await app.inject({
       method: 'GET',
-      url: '/public/campaigns/spring-2026/payment-methods',
+      url: '/public/campaigns/test-org/spring-2026/payment-methods',
     });
 
     expect(res.statusCode).toBe(200);
     expect(res.json().data).toHaveLength(1);
-    expect(svc.getPublicPaymentMethods).toHaveBeenCalledWith('spring-2026');
+    expect(svc.getPublicPaymentMethods).toHaveBeenCalledWith('test-org', 'spring-2026');
   });
 });
 
@@ -391,7 +390,7 @@ describe('POST /public/campaigns/:slug/offline-report', () => {
   it('422 with missing required fields', async () => {
     const res = await app.inject({
       method: 'POST',
-      url: '/public/campaigns/spring-2026/offline-report',
+      url: '/public/campaigns/test-org/spring-2026/offline-report',
       payload: { donorName: 'John' },
     });
     expect(res.statusCode).toBe(422);
@@ -400,7 +399,7 @@ describe('POST /public/campaigns/:slug/offline-report', () => {
   it('422 with invalid payment method', async () => {
     const res = await app.inject({
       method: 'POST',
-      url: '/public/campaigns/spring-2026/offline-report',
+      url: '/public/campaigns/test-org/spring-2026/offline-report',
       payload: { ...validReport, paymentMethod: 'stripe_card' },
     });
     expect(res.statusCode).toBe(422);
@@ -412,11 +411,15 @@ describe('POST /public/campaigns/:slug/offline-report', () => {
 
     const res = await app.inject({
       method: 'POST',
-      url: '/public/campaigns/spring-2026/offline-report',
+      url: '/public/campaigns/test-org/spring-2026/offline-report',
       payload: validReport,
     });
 
     expect(res.statusCode).toBe(201);
-    expect(svc.createPublicOfflineReport).toHaveBeenCalledWith('spring-2026', expect.any(Object));
+    expect(svc.createPublicOfflineReport).toHaveBeenCalledWith(
+      'test-org',
+      'spring-2026',
+      expect.any(Object)
+    );
   });
 });

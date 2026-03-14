@@ -127,16 +127,24 @@ export function RegisterForm() {
     if (!emailRegex.test(email)) return;
 
     setEmailValidation({ checking: true });
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
         const result = await authApi.validateEmail(email);
-        setEmailValidation(result.data);
+        if (!controller.signal.aborted) {
+          setEmailValidation(result.data);
+        }
       } catch {
-        setEmailValidation({});
+        if (!controller.signal.aborted) {
+          setEmailValidation({});
+        }
       }
     }, 800);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [email]);
 
   const handleCapsLock = (e: React.KeyboardEvent) => {

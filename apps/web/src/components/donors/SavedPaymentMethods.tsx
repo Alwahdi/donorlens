@@ -21,7 +21,8 @@ import type { SavedPaymentMethod } from '@dl/api';
 import { loadStripe } from '@stripe/stripe-js';
 import { Elements, useStripe, useElements, PaymentElement } from '@stripe/react-stripe-js';
 
-const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '');
+const STRIPE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
+const stripePromise = STRIPE_KEY ? loadStripe(STRIPE_KEY) : null;
 
 const BRAND_LABELS: Record<string, string> = {
   visa: 'Visa',
@@ -88,7 +89,7 @@ export function SavedPaymentMethods({ contactId, contactEmail, contactName }: Pr
 
   return (
     <>
-      <Card className="border-border/60 shadow-none bg-card">
+      <Card className="border-border/60">
         <CardHeader className="pb-2 flex flex-row items-center justify-between">
           <CardTitle className="text-[13px] font-semibold flex items-center gap-1.5">
             <CreditCard className="h-3.5 w-3.5 text-muted-foreground" />
@@ -239,9 +240,11 @@ function AddCardDialog({
 }) {
   const connectedStripe = useMemo(
     () =>
-      loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '', {
-        stripeAccount: stripeAccountId,
-      }),
+      STRIPE_KEY
+        ? loadStripe(STRIPE_KEY, {
+            stripeAccount: stripeAccountId,
+          })
+        : null,
     [stripeAccountId]
   );
 

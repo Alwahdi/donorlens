@@ -11,6 +11,11 @@ export function useAutoSave() {
   const { save } = useDashboardLayoutMutations();
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const pendingRef = useRef<{
+    widgets: WidgetInstance[];
+    globalFilters: Record<string, unknown>;
+  } | null>(null);
+
   const scheduleSave = useCallback(
     (widgets: WidgetInstance[], globalFilters: Record<string, unknown>) => {
       // Immediately write to localStorage for fast reload
@@ -20,20 +25,36 @@ export function useAutoSave() {
         // localStorage unavailable
       }
 
+      pendingRef.current = { widgets, globalFilters };
+
       // Debounced API save
       if (timerRef.current) clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => {
         save.mutate({ widgets, globalFilters });
+        pendingRef.current = null;
       }, DEBOUNCE_MS);
     },
     [save]
   );
 
   useEffect(() => {
-    return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
+    const flush = () => {
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+      if (pendingRef.current) {
+        save.mutate(pendingRef.current);
+        pendingRef.current = null;
+      }
     };
-  }, []);
+
+    window.addEventListener('beforeunload', flush);
+    return () => {
+      window.removeEventListener('beforeunload', flush);
+      flush();
+    };
+  }, [save]);
 
   return { scheduleSave };
 }

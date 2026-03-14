@@ -13,7 +13,8 @@ import type { RecurringFrequency } from '@dl/api';
 import { formatCurrency } from '@/lib/format';
 import { useBranding } from '@/providers/BrandingProvider';
 
-const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '');
+const STRIPE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
+const stripePromise = STRIPE_KEY ? loadStripe(STRIPE_KEY) : null;
 
 // ── Frequency selector ────────────────────────────────────────────────────────
 
@@ -81,7 +82,7 @@ function PaymentForm({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!stripe || !elements) return;
+    if (!stripe || !elements || status === 'processing') return;
 
     setStatus('processing');
     setErrorMessage(null);
@@ -147,7 +148,10 @@ function PaymentForm({
       )}
 
       {status === 'error' && errorMessage && (
-        <div className="flex items-center gap-2 text-destructive text-sm p-3 rounded-lg bg-destructive/10 border border-destructive/20">
+        <div
+          role="alert"
+          className="flex items-center gap-2 text-destructive text-sm p-3 rounded-lg bg-destructive/10 border border-destructive/20"
+        >
           <XCircle className="h-4 w-4 shrink-0" />
           {errorMessage}
         </div>
@@ -259,6 +263,25 @@ export function DonationCheckout({
     paymentType,
   ]);
 
+  if (!stripePromise) {
+    return (
+      <div
+        className={cn(
+          'rounded-lg border border-destructive/20 bg-destructive/10 p-4 text-center',
+          className
+        )}
+      >
+        <XCircle className="h-6 w-6 text-destructive mx-auto mb-2" />
+        <p className="text-sm font-medium text-destructive">
+          Payment processing is temporarily unavailable.
+        </p>
+        <p className="text-xs text-muted-foreground mt-1">
+          Please try again later or contact support.
+        </p>
+      </div>
+    );
+  }
+
   if (!clientSecret) {
     return (
       <div className={cn('space-y-4', className)}>
@@ -306,7 +329,10 @@ export function DonationCheckout({
         </div>
 
         {error && (
-          <div className="flex items-center gap-2 text-destructive text-sm p-3 rounded-lg bg-destructive/10 border border-destructive/20">
+          <div
+            role="alert"
+            className="flex items-center gap-2 text-destructive text-sm p-3 rounded-lg bg-destructive/10 border border-destructive/20"
+          >
             <XCircle className="h-4 w-4 shrink-0" />
             {error}
           </div>

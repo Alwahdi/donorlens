@@ -107,13 +107,15 @@ const STRIPE_APPEARANCE = {
 
 // ── Stripe loader with connected account support ──────────────────────────────
 
+const STRIPE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
 const stripeCache = new Map<string, Promise<Stripe | null>>();
 function getStripe(connectedAccountId: string) {
+  if (!STRIPE_KEY) return Promise.resolve(null);
   if (!stripeCache.has(connectedAccountId)) {
     stripeCache.set(
       connectedAccountId,
       import('@stripe/stripe-js').then((m) =>
-        m.loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '', {
+        m.loadStripe(STRIPE_KEY, {
           stripeAccount: connectedAccountId,
         })
       )

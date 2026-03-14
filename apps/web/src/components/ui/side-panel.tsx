@@ -57,7 +57,7 @@ export function SidePanel({
         />
         <div
           className={cn(
-            'fixed top-0 right-0 bottom-0 z-[61] bg-background flex flex-col border-l shadow-2xl transition-transform duration-300 ease-out',
+            'fixed top-0 right-0 bottom-0 z-[61] bg-background/60 backdrop-blur-xl flex flex-col border-l shadow-2xl transition-transform duration-300 ease-out',
             visible ? 'translate-x-0' : 'translate-x-full',
             className
           )}
@@ -87,15 +87,16 @@ export function SidePanel({
       {showToggle && visible && (
         <button
           onClick={onClose}
-          className="absolute -left-3 top-6 z-10 flex h-6 w-6 items-center justify-center rounded-full border bg-background shadow-sm hover:bg-muted transition-all duration-200 hover:scale-110"
+          aria-label="Close panel"
+          className="absolute -left-3.5 top-6 z-10 flex h-7 w-7 items-center justify-center rounded-full border border-border bg-card shadow-md hover:bg-accent hover:shadow-lg transition-all duration-200 hover:scale-110"
         >
-          <ChevronRight className="h-3.5 w-3.5 text-muted-foreground rotate-180 transition-transform duration-300 ease-out" />
+          <ChevronRight className="h-3.5 w-3.5 text-foreground/70" />
         </button>
       )}
 
       <div
         className={cn(
-          'absolute inset-y-0 right-0 z-[51] bg-background flex flex-col border-l transition-transform duration-300 ease-out overflow-hidden',
+          'absolute inset-y-0 right-0 z-[51] bg-background/60 backdrop-blur-xl flex flex-col border-l transition-transform duration-300 ease-out overflow-hidden',
           visible ? 'translate-x-0' : 'translate-x-full',
           className
         )}

@@ -5,37 +5,43 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../../lib/utils';
 
 /**
- * Card Component - Clean Minimal Design
+ * Card Component - Aurora Glass Design
  *
- * Design decisions:
- * - No shadows, clean 1px borders for a flat, modern look
- * - Sharper border radius (rounded-[10px]) for precision
- * - Border-only design with subtle hover states
- * - No lift effects - calm, confident interactions
+ * Light mode: translucent white over gradient mesh — visible frosted glass
+ * Dark mode: deep navy glass (unchanged)
+ * Cards blur the aurora mesh behind them for a premium frosted effect
  */
-const cardVariants = cva(
-  // Base styles - rounded-lg for crisp edges, clean border
-  'rounded-lg border border-border bg-card text-card-foreground transition-all duration-150 ease-out',
-  {
-    variants: {
-      variant: {
-        // Default/Outlined - clean 1px border, no shadow
-        default: 'shadow-none',
-        // Outlined - explicit outlined style (same as default)
-        outlined: 'shadow-none',
-        // Interactive - subtle background change on hover, no lift
-        interactive: 'shadow-none hover:border-border hover:bg-muted/30 cursor-pointer',
-        // Elevated - kept for backward compatibility but no shadow
-        elevated: 'shadow-none',
-        // Ghost - minimal border, no shadow
-        ghost: 'border-transparent shadow-none',
-      },
+const cardVariants = cva('rounded-xl text-card-foreground transition-all duration-200 ease-out', {
+  variants: {
+    variant: {
+      default: [
+        'bg-white/35 backdrop-blur-md border border-white/30',
+        'shadow-[0_1px_6px_-2px_rgba(30,20,80,0.06),inset_0_1px_0_rgba(255,255,255,0.5)]',
+        'dark:bg-transparent dark:border-white/[0.06] dark:backdrop-blur-sm dark:shadow-none dark:rounded-lg',
+      ].join(' '),
+      outlined: [
+        'bg-white/25 backdrop-blur-sm border border-white/25',
+        'shadow-[0_1px_3px_rgba(30,20,80,0.04),inset_0_1px_0_rgba(255,255,255,0.4)]',
+        'dark:bg-transparent dark:border-white/[0.06] dark:backdrop-blur-sm dark:shadow-none dark:rounded-lg',
+      ].join(' '),
+      interactive: [
+        'bg-white/35 backdrop-blur-md border border-white/30 cursor-pointer',
+        'shadow-[0_1px_6px_-2px_rgba(30,20,80,0.06),inset_0_1px_0_rgba(255,255,255,0.5)]',
+        'hover:bg-white/50 hover:shadow-[0_2px_12px_-2px_rgba(30,20,80,0.09),inset_0_1px_0_rgba(255,255,255,0.6)] hover:border-white/45',
+        'dark:bg-transparent dark:border-white/[0.06] dark:backdrop-blur-sm dark:shadow-none dark:hover:bg-white/[0.04] dark:rounded-lg',
+      ].join(' '),
+      elevated: [
+        'bg-white/45 backdrop-blur-lg border border-white/35',
+        'shadow-[0_2px_12px_-2px_rgba(30,20,80,0.08),inset_0_1px_0_rgba(255,255,255,0.6)]',
+        'dark:bg-white/[0.03] dark:border-white/[0.06] dark:backdrop-blur-sm dark:shadow-none dark:rounded-lg',
+      ].join(' '),
+      ghost: 'border-transparent shadow-none backdrop-blur-none dark:rounded-lg',
     },
-    defaultVariants: {
-      variant: 'default',
-    },
-  }
-);
+  },
+  defaultVariants: {
+    variant: 'default',
+  },
+});
 
 export interface CardProps
   extends React.HTMLAttributes<HTMLDivElement>, VariantProps<typeof cardVariants> {}

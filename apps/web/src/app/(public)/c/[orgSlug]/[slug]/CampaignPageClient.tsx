@@ -36,15 +36,17 @@ import { useBranding } from '@/providers/BrandingProvider';
 
 // ===== Stripe =====
 
+const STRIPE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
 const stripeCache = new Map<string, Promise<Stripe | null>>();
 function getStripe(connectedAccountId?: string | null) {
+  if (!STRIPE_KEY) return Promise.resolve(null);
   const key = connectedAccountId ?? '__platform__';
   if (!stripeCache.has(key)) {
     stripeCache.set(
       key,
       import('@stripe/stripe-js').then((m) =>
         m.loadStripe(
-          process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '',
+          STRIPE_KEY,
           connectedAccountId ? { stripeAccount: connectedAccountId } : undefined
         )
       )
@@ -274,7 +276,7 @@ function StripePaymentForm({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!stripe || !elements) return;
+    if (!stripe || !elements || status === 'processing') return;
     setStatus('processing');
     setErrorMsg(null);
     const { error } = await stripe.confirmPayment({
@@ -2137,34 +2139,31 @@ function CampaignPageInner({
   initialCampaign?: CampaignData;
 }) {
   const paramCampaign = useParamCampaign();
-  const { data: apiCampaign, isLoading } = usePublicCampaignQuery(
-    paramCampaign || initialCampaign ? '' : slug,
-    orgSlug
-  );
+  const { data: apiCampaign, isLoading } = usePublicCampaignQuery(slug, orgSlug);
 
-  const campaign: CampaignData | null =
-    paramCampaign ??
-    initialCampaign ??
-    (apiCampaign
-      ? {
-          name: apiCampaign.name,
-          slug: apiCampaign.slug,
-          description: apiCampaign.description,
-          goalAmount: Number(apiCampaign.goalAmount) || undefined,
-          raisedAmount: Number(apiCampaign.raisedAmount) || undefined,
-          donorCount: apiCampaign.donorCount,
-          startDate: apiCampaign.startDate,
-          endDate: apiCampaign.endDate,
-          imageUrl: apiCampaign.imageUrl,
-          orgName: (apiCampaign as any).orgName,
-          orgLogo: (apiCampaign as any).orgLogo,
-          isVerified: (apiCampaign as any).isVerified,
-          ein: (apiCampaign as any).ein,
-          donationTiers: apiCampaign.donationTiers ?? null,
-        }
-      : null);
+  // Priority: API (freshest) > SSR initial > URL params (fallback only)
+  const mappedApiCampaign: CampaignData | null = apiCampaign
+    ? {
+        name: apiCampaign.name,
+        slug: apiCampaign.slug,
+        description: apiCampaign.description,
+        goalAmount: Number(apiCampaign.goalAmount) || undefined,
+        raisedAmount: Number(apiCampaign.raisedAmount) || undefined,
+        donorCount: apiCampaign.donorCount,
+        startDate: apiCampaign.startDate,
+        endDate: apiCampaign.endDate,
+        imageUrl: apiCampaign.imageUrl,
+        orgName: (apiCampaign as any).orgName,
+        orgLogo: (apiCampaign as any).orgLogo,
+        isVerified: (apiCampaign as any).isVerified,
+        ein: (apiCampaign as any).ein,
+        donationTiers: apiCampaign.donationTiers ?? null,
+      }
+    : null;
 
-  if (!paramCampaign && !initialCampaign && isLoading) return <CampaignSkeleton />;
+  const campaign: CampaignData | null = mappedApiCampaign ?? initialCampaign ?? paramCampaign;
+
+  if (!campaign && isLoading) return <CampaignSkeleton />;
   if (!campaign) return <NotFound />;
   return <CampaignView campaign={campaign} orgSlug={orgSlug} slug={slug} />;
 }

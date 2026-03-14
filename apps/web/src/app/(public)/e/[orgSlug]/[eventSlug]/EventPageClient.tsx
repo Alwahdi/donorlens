@@ -34,15 +34,17 @@ import { useBranding } from '@/providers/BrandingProvider';
 
 // ===== Stripe =====
 
+const STRIPE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
 const stripeCache = new Map<string, Promise<Stripe | null>>();
 function getStripe(connectedAccountId?: string | null) {
+  if (!STRIPE_KEY) return Promise.resolve(null);
   const key = connectedAccountId ?? '__platform__';
   if (!stripeCache.has(key)) {
     stripeCache.set(
       key,
       import('@stripe/stripe-js').then((m) =>
         m.loadStripe(
-          process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '',
+          STRIPE_KEY,
           connectedAccountId ? { stripeAccount: connectedAccountId } : undefined
         )
       )

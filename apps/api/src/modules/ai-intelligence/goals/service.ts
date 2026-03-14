@@ -126,8 +126,8 @@ export async function computeCurrentValue(
       let q = db
         .selectFrom('donations')
         .where('organization_id', '=', orgId)
-        .where('donation_date' as any, '>=', startDate)
-        .where('donation_date' as any, '<=', endDate);
+        .where('date' as any, '>=', startDate)
+        .where('date' as any, '<=', endDate);
       if (campaignId) q = q.where('campaign_id', '=', campaignId);
       const result = await q
         .select(sql<number>`COALESCE(SUM(amount), 0)`.as('total'))
@@ -139,8 +139,8 @@ export async function computeCurrentValue(
       let q = db
         .selectFrom('donations')
         .where('organization_id', '=', orgId)
-        .where('donation_date' as any, '>=', startDate)
-        .where('donation_date' as any, '<=', endDate);
+        .where('date' as any, '>=', startDate)
+        .where('date' as any, '<=', endDate);
       if (campaignId) q = q.where('campaign_id', '=', campaignId);
       const result = await q
         .select(sql<number>`COUNT(DISTINCT contact_id)`.as('total'))
@@ -174,8 +174,8 @@ export async function computeCurrentValue(
       let q = db
         .selectFrom('donations')
         .where('organization_id', '=', orgId)
-        .where('donation_date' as any, '>=', startDate)
-        .where('donation_date' as any, '<=', endDate);
+        .where('date' as any, '>=', startDate)
+        .where('date' as any, '<=', endDate);
       if (campaignId) q = q.where('campaign_id', '=', campaignId);
       const result = await q
         .select(sql<number>`COALESCE(AVG(amount), 0)`.as('total'))

@@ -125,7 +125,7 @@ function DashboardBuilderInner() {
     }
 
     setInitialData({ widgets: DEFAULT_WIDGETS, filters: {} });
-  }, [isLoading, serverLayout]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isLoading, serverLayout, initialData]);
 
   if (!initialData) {
     return (
