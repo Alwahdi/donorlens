@@ -6,6 +6,8 @@ export interface Task {
   id: string;
   organizationId: string;
   contactId: string | null;
+  campaignId: string | null;
+  eventId: string | null;
   assignedTo: string | null;
   createdBy: string | null;
   title: string;
@@ -26,6 +28,8 @@ export interface CreateTaskInput {
   title: string;
   description?: string;
   contactId?: string;
+  campaignId?: string;
+  eventId?: string;
   assignedTo?: string;
   priority?: TaskPriority;
   dueDate?: string;

@@ -1,10 +1,10 @@
 import type { HttpClient } from '../client.js';
 import type {
-  Donor,
-  CreateDonorInput,
-  UpdateDonorInput,
-  DonorListFilters,
-  DonorListResponse,
+  Contact,
+  CreateContactInput,
+  UpdateContactInput,
+  ContactListParams,
+  PaginatedResponse,
 } from '../types.js';
 
 interface SuccessResponse<T> {
@@ -14,20 +14,27 @@ interface SuccessResponse<T> {
 export class ContactsResource {
   constructor(private readonly client: HttpClient) {}
 
-  async list(filters?: DonorListFilters, signal?: AbortSignal): Promise<DonorListResponse> {
-    const params: Record<string, string | number | boolean | undefined> = {
-      page: filters?.page,
-      limit: filters?.limit,
-      search: filters?.search,
-      donorStatus: filters?.donorStatus,
-      tag: filters?.tag,
+  async list(
+    params?: ContactListParams,
+    signal?: AbortSignal
+  ): Promise<PaginatedResponse<Contact>> {
+    const query: Record<string, string | number | boolean | undefined> = {
+      page: params?.page,
+      limit: params?.limit,
+      search: params?.search,
+      donorStatus: params?.donorStatus,
+      tag: params?.tag,
     };
-    const { data } = await this.client.get<DonorListResponse>('/api/contacts', params, signal);
+    const { data } = await this.client.get<PaginatedResponse<Contact>>(
+      '/api/contacts',
+      query,
+      signal
+    );
     return data;
   }
 
-  async get(id: string, signal?: AbortSignal): Promise<Donor> {
-    const { data } = await this.client.get<SuccessResponse<Donor>>(
+  async get(id: string, signal?: AbortSignal): Promise<Contact> {
+    const { data } = await this.client.get<SuccessResponse<Contact>>(
       `/api/contacts/${id}`,
       undefined,
       signal
@@ -35,13 +42,17 @@ export class ContactsResource {
     return data.data;
   }
 
-  async create(input: CreateDonorInput, signal?: AbortSignal): Promise<Donor> {
-    const { data } = await this.client.post<SuccessResponse<Donor>>('/api/contacts', input, signal);
+  async create(input: CreateContactInput, signal?: AbortSignal): Promise<Contact> {
+    const { data } = await this.client.post<SuccessResponse<Contact>>(
+      '/api/contacts',
+      input,
+      signal
+    );
     return data.data;
   }
 
-  async update(id: string, input: UpdateDonorInput, signal?: AbortSignal): Promise<Donor> {
-    const { data } = await this.client.put<SuccessResponse<Donor>>(
+  async update(id: string, input: UpdateContactInput, signal?: AbortSignal): Promise<Contact> {
+    const { data } = await this.client.put<SuccessResponse<Contact>>(
       `/api/contacts/${id}`,
       input,
       signal

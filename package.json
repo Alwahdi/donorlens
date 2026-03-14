@@ -12,6 +12,8 @@
     "lint:apps": "turbo run lint",
     "format": "prettier --write \"**/*.{ts,tsx,js,json,md}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,json,md}\"",
+    "storybook": "pnpm --filter @dl/ui storybook",
+    "build-storybook": "pnpm --filter @dl/ui build-storybook",
     "clean": "turbo run clean && rm -rf node_modules",
     "gen": "tsx tools/cli.ts",
     "gen:api": "tsx tools/scripts/generate-api-client.ts",

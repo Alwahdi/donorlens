@@ -4,6 +4,8 @@ export const createTaskSchema = z.object({
   title: z.string().min(1).max(500),
   description: z.string().max(10000).optional(),
   contactId: z.string().uuid().optional(),
+  campaignId: z.string().uuid().optional(),
+  eventId: z.string().uuid().optional(),
   assignedTo: z.string().uuid().optional(),
   priority: z.enum(['low', 'medium', 'high', 'urgent']).default('medium'),
   dueDate: z.string().datetime({ offset: true }).optional(),

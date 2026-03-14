@@ -2,45 +2,35 @@ import type { HttpClient } from '../client.js';
 import type {
   Donation,
   CreateDonationInput,
-  UpdateDonationInput,
-  DonationListFilters,
+  DonationListParams,
+  PaginatedResponse,
 } from '../types.js';
 
 interface SuccessResponse<T> {
   data: T;
 }
 
-interface PaginatedResponse<T> {
-  data: T[];
-  meta: {
-    page: number;
-    limit: number;
-    total: number;
-    totalPages: number;
-  };
-}
-
 export class DonationsResource {
   constructor(private readonly client: HttpClient) {}
 
   async list(
-    filters?: DonationListFilters,
+    params?: DonationListParams,
     signal?: AbortSignal
   ): Promise<PaginatedResponse<Donation>> {
-    const params: Record<string, string | number | boolean | undefined> = {
-      page: filters?.page,
-      limit: filters?.limit,
-      search: filters?.search,
-      contactId: filters?.contactId,
-      campaignId: filters?.campaignId,
-      isRecurring: filters?.isRecurring,
-      status: filters?.status,
-      from: filters?.from,
-      to: filters?.to,
+    const query: Record<string, string | number | boolean | undefined> = {
+      page: params?.page,
+      limit: params?.limit,
+      search: params?.search,
+      contactId: params?.contactId,
+      campaignId: params?.campaignId,
+      isRecurring: params?.isRecurring,
+      status: params?.status,
+      from: params?.from,
+      to: params?.to,
     };
     const { data } = await this.client.get<PaginatedResponse<Donation>>(
       '/api/donations',
-      params,
+      query,
       signal
     );
     return data;
@@ -62,18 +52,5 @@ export class DonationsResource {
       signal
     );
     return data.data;
-  }
-
-  async update(id: string, input: UpdateDonationInput, signal?: AbortSignal): Promise<Donation> {
-    const { data } = await this.client.put<SuccessResponse<Donation>>(
-      `/api/donations/${id}`,
-      input,
-      signal
-    );
-    return data.data;
-  }
-
-  async delete(id: string, signal?: AbortSignal): Promise<void> {
-    await this.client.delete(`/api/donations/${id}`, signal);
   }
 }

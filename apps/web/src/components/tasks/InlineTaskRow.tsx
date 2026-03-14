@@ -24,6 +24,7 @@ import { cn } from '@dl/ui/lib/utils';
 import { formatShortDate } from '@/lib/format';
 import type { Task, TaskPriority, UpdateTaskInput } from '@dl/api';
 import { PRIORITY_CONFIG } from './TaskCard';
+import { type LinkedEntity } from './EntityLinker';
 
 const PRIORITY_OPTIONS: TaskPriority[] = ['low', 'medium', 'high', 'urgent'];
 
@@ -225,6 +226,29 @@ export function InlineTaskRow({
           )}
         </PopoverContent>
       </Popover>
+
+      {/* Entity link */}
+      <div className="hidden sm:block shrink-0">
+        <EntityLinker
+          compact
+          value={
+            task.contactId
+              ? { type: 'donor', id: task.contactId, label: '' }
+              : task.campaignId
+                ? { type: 'campaign', id: task.campaignId, label: '' }
+                : task.eventId
+                  ? { type: 'event', id: task.eventId, label: '' }
+                  : null
+          }
+          onChange={(entity) => {
+            onInlineUpdate(task.id, {
+              contactId: entity?.type === 'donor' ? entity.id : undefined,
+              campaignId: entity?.type === 'campaign' ? entity.id : undefined,
+              eventId: entity?.type === 'event' ? entity.id : undefined,
+            });
+          }}
+        />
+      </div>
 
       {/* Tags */}
       <div className="hidden sm:flex items-center gap-1 shrink-0">

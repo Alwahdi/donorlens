@@ -13,3 +13,9 @@ export const localeFlags: Record<Locale, string> = {
   es: '🇪🇸',
   fr: '🇫🇷',
 };
+
+export const localeDirection: Record<Locale, 'ltr' | 'rtl'> = {
+  en: 'ltr',
+  es: 'ltr',
+  fr: 'ltr',
+};

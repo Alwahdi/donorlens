@@ -1,5 +1,5 @@
 import type { Preview } from '@storybook/react';
-import '../src/globals.css';
+import '../src/styles/globals.css';
 
 const preview: Preview = {
   parameters: {
@@ -13,10 +13,17 @@ const preview: Preview = {
       default: 'light',
       values: [
         { name: 'light', value: '#ffffff' },
-        { name: 'dark', value: '#1a1a1a' },
+        { name: 'dark', value: '#0f172a' },
       ],
     },
   },
+  decorators: [
+    (Story) => (
+      <div className="p-6">
+        <Story />
+      </div>
+    ),
+  ],
 };
 
 export default preview;

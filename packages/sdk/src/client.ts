@@ -1,39 +1,16 @@
 export interface DonorLensConfig {
-  /** Base URL of the DonorLens API (e.g. https://api.donorlens.ai) */
-  baseUrl: string;
-  /** Bearer token for authentication */
-  token?: string;
-  /** API key (alternative to bearer token) */
-  apiKey?: string;
-  /** Maximum number of retries for failed requests (default: 3) */
+  apiKey: string;
+  baseUrl?: string;
+  timeout?: number;
   maxRetries?: number;
-  /** Base delay in ms for exponential backoff (default: 500) */
   retryDelay?: number;
-  /** Custom fetch implementation (defaults to global fetch) */
   fetch?: typeof globalThis.fetch;
-  /** Default headers to include with every request */
-  headers?: Record<string, string>;
-}
-
-export interface RequestOptions {
-  method?: string;
-  body?: unknown;
-  headers?: Record<string, string>;
-  params?: Record<string, string | number | boolean | undefined>;
-  signal?: AbortSignal;
-}
-
-export interface ApiResponse<T> {
-  data: T;
-  status: number;
-  headers: Headers;
 }
 
 export interface ApiError {
   message: string;
   code: string;
   requestId?: string;
-  traceId?: string;
   details?: Record<string, unknown>;
 }
 
@@ -51,37 +28,42 @@ export class DonorLensApiError extends Error {
   }
 }
 
+export interface RequestOptions {
+  method?: string;
+  body?: unknown;
+  headers?: Record<string, string>;
+  params?: Record<string, string | number | boolean | undefined>;
+  signal?: AbortSignal;
+}
+
+export interface ApiResponse<T> {
+  data: T;
+  status: number;
+  headers: Headers;
+}
+
 const RETRYABLE_STATUS = new Set([408, 429, 500, 502, 503, 504]);
+const SDK_VERSION = '2.0.0';
 
 export class HttpClient {
   private readonly baseUrl: string;
+  private readonly timeout: number;
   private readonly maxRetries: number;
   private readonly retryDelay: number;
   private readonly _fetch: typeof globalThis.fetch;
   private readonly defaultHeaders: Record<string, string>;
 
-  constructor(private readonly config: DonorLensConfig) {
-    this.baseUrl = config.baseUrl.replace(/\/+$/, '');
+  constructor(readonly config: DonorLensConfig) {
+    this.baseUrl = (config.baseUrl || 'https://api.donorlens.com').replace(/\/+$/, '');
+    this.timeout = config.timeout ?? 30_000;
     this.maxRetries = config.maxRetries ?? 3;
     this.retryDelay = config.retryDelay ?? 500;
     this._fetch = config.fetch ?? globalThis.fetch;
     this.defaultHeaders = {
       'Content-Type': 'application/json',
-      'User-Agent': 'DonorLens-SDK/2.0',
-      ...config.headers,
+      'User-Agent': `DonorLens-SDK/${SDK_VERSION}`,
+      Authorization: `Bearer ${config.apiKey}`,
     };
-  }
-
-  private buildHeaders(extra?: Record<string, string>): Record<string, string> {
-    const headers = { ...this.defaultHeaders, ...extra };
-
-    if (this.config.token) {
-      headers['Authorization'] = `Bearer ${this.config.token}`;
-    } else if (this.config.apiKey) {
-      headers['X-API-Key'] = this.config.apiKey;
-    }
-
-    return headers;
   }
 
   private buildUrl(
@@ -100,9 +82,9 @@ export class HttpClient {
   }
 
   async request<T>(path: string, options: RequestOptions = {}): Promise<ApiResponse<T>> {
-    const { method = 'GET', body, headers, params, signal } = options;
+    const { method = 'GET', body, headers, params, signal: externalSignal } = options;
     const url = this.buildUrl(path, params);
-    const reqHeaders = this.buildHeaders(headers);
+    const reqHeaders = { ...this.defaultHeaders, ...headers };
 
     let lastError: Error | undefined;
 
@@ -113,20 +95,34 @@ export class HttpClient {
         await new Promise((r) => setTimeout(r, delay + jitter));
       }
 
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), this.timeout);
+
+      if (externalSignal?.aborted) {
+        clearTimeout(timeoutId);
+        throw new Error('Request aborted');
+      }
+
+      const onAbort = () => controller.abort();
+      externalSignal?.addEventListener('abort', onAbort, { once: true });
+
       try {
         const response = await this._fetch(url, {
           method,
           headers: reqHeaders,
           body: body !== undefined ? JSON.stringify(body) : undefined,
-          signal,
+          signal: controller.signal,
         });
+
+        clearTimeout(timeoutId);
+        externalSignal?.removeEventListener('abort', onAbort);
 
         if (!response.ok) {
           const errorBody = await response.json().catch(() => ({
             error: { message: response.statusText, code: 'UNKNOWN_ERROR' },
           }));
 
-          const apiError = errorBody.error as ApiError;
+          const apiError = (errorBody.error ?? errorBody) as ApiError;
 
           if (RETRYABLE_STATUS.has(response.status) && attempt < this.maxRetries) {
             const retryAfter = response.headers.get('Retry-After');
@@ -140,9 +136,15 @@ export class HttpClient {
           throw new DonorLensApiError(response.status, apiError);
         }
 
+        if (response.status === 204) {
+          return { data: undefined as T, status: response.status, headers: response.headers };
+        }
+
         const data = (await response.json()) as T;
         return { data, status: response.status, headers: response.headers };
       } catch (err) {
+        clearTimeout(timeoutId);
+        externalSignal?.removeEventListener('abort', onAbort);
         if (err instanceof DonorLensApiError) throw err;
         lastError = err as Error;
         if (attempt >= this.maxRetries) break;
@@ -172,7 +174,7 @@ export class HttpClient {
     return this.request<T>(path, { method: 'PATCH', body, signal });
   }
 
-  delete<T>(path: string, signal?: AbortSignal) {
+  delete<T = void>(path: string, signal?: AbortSignal) {
     return this.request<T>(path, { method: 'DELETE', signal });
   }
 }

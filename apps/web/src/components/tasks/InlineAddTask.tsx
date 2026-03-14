@@ -8,8 +8,9 @@ import { Calendar } from '@dl/ui/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@dl/ui/components/ui/popover';
 import { cn } from '@dl/ui/lib/utils';
 import { toast } from 'sonner';
-import { useTaskMutations, type TaskPriority, type TaskStatus, type Task } from '@dl/api';
+import { useTaskMutations, type TaskPriority, type TaskStatus } from '@dl/api';
 import { PRIORITY_CONFIG } from './TaskCard';
+import { EntityLinker, type LinkedEntity } from './EntityLinker';
 import { formatShortDate } from '@/lib/format';
 
 const PRIORITY_OPTIONS: TaskPriority[] = ['low', 'medium', 'high', 'urgent'];
@@ -23,6 +24,7 @@ export function InlineAddTask({ defaultStatus }: InlineAddTaskProps) {
   const [title, setTitle] = useState('');
   const [priority, setPriority] = useState<TaskPriority>('medium');
   const [dueDate, setDueDate] = useState<string>('');
+  const [linkedEntity, setLinkedEntity] = useState<LinkedEntity | null>(null);
   const [priorityOpen, setPriorityOpen] = useState(false);
   const [dateOpen, setDateOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -32,6 +34,7 @@ export function InlineAddTask({ defaultStatus }: InlineAddTaskProps) {
     setTitle('');
     setPriority('medium');
     setDueDate('');
+    setLinkedEntity(null);
   };
 
   const collapse = () => {
@@ -48,6 +51,9 @@ export function InlineAddTask({ defaultStatus }: InlineAddTaskProps) {
         title: trimmed,
         priority,
         dueDate: dueDate ? new Date(dueDate).toISOString() : undefined,
+        ...(linkedEntity?.type === 'donor' && { contactId: linkedEntity.id }),
+        ...(linkedEntity?.type === 'campaign' && { campaignId: linkedEntity.id }),
+        ...(linkedEntity?.type === 'event' && { eventId: linkedEntity.id }),
       });
       if (defaultStatus !== 'open' && created?.id) {
         await update.mutateAsync({ id: created.id, data: { status: defaultStatus } });
@@ -58,7 +64,7 @@ export function InlineAddTask({ defaultStatus }: InlineAddTaskProps) {
     } catch {
       toast.error('Failed to create task');
     }
-  }, [title, priority, dueDate, defaultStatus, create, update]);
+  }, [title, priority, dueDate, defaultStatus, create, update, linkedEntity]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter') {
@@ -178,6 +184,9 @@ export function InlineAddTask({ defaultStatus }: InlineAddTaskProps) {
             )}
           </PopoverContent>
         </Popover>
+
+        {/* Entity linker */}
+        <EntityLinker value={linkedEntity} onChange={setLinkedEntity} />
 
         <div className="flex-1" />
 

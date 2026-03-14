@@ -35,7 +35,14 @@ import {
 import { Button } from '@dl/ui/components/ui';
 import { toast } from 'sonner';
 import { EntityFormSheet } from '@/components/ui/entity-form-sheet';
-import { useTaskMutations, useDonorListQuery, type Task, type Donor } from '@dl/api';
+import {
+  useTaskMutations,
+  useDonorListQuery,
+  useCampaignListQuery,
+  useEventListQuery,
+  type Task,
+  type Donor,
+} from '@dl/api';
 import { ContentAssistButton } from '@/components/content-assist';
 
 const taskFormSchema = z.object({
@@ -46,6 +53,8 @@ const taskFormSchema = z.object({
   dueDate: z.string().optional(),
   assignedTo: z.string().optional(),
   contactId: z.string().optional(),
+  campaignId: z.string().optional(),
+  eventId: z.string().optional(),
   tags: z.string().optional(),
 });
 
@@ -79,6 +88,8 @@ export function CreateTaskSheet({
   const [selectedDonorName, setSelectedDonorName] = useState('');
 
   const { data: donors = [], isLoading: donorsLoading } = useDonorListQuery({ limit: 100 });
+  const { data: campaigns = [] } = useCampaignListQuery({});
+  const { data: events = [] } = useEventListQuery({});
 
   const filteredDonors = useMemo(() => {
     if (!donorSearch) return donors;
@@ -99,6 +110,8 @@ export function CreateTaskSheet({
       dueDate: '',
       assignedTo: '',
       contactId: defaultContactId ?? '',
+      campaignId: '',
+      eventId: '',
       tags: '',
     },
   });
@@ -114,6 +127,8 @@ export function CreateTaskSheet({
           dueDate: task.dueDate ? task.dueDate.slice(0, 10) : '',
           assignedTo: task.assignedTo ?? '',
           contactId: task.contactId ?? '',
+          campaignId: task.campaignId ?? '',
+          eventId: task.eventId ?? '',
           tags: task.tags.join(', '),
         });
         if (task.contactId) {
@@ -131,6 +146,8 @@ export function CreateTaskSheet({
           dueDate: '',
           assignedTo: '',
           contactId: defaultContactId ?? '',
+          campaignId: '',
+          eventId: '',
           tags: '',
         });
         if (defaultContactId) {
@@ -155,6 +172,8 @@ export function CreateTaskSheet({
       dueDate: values.dueDate ? new Date(values.dueDate).toISOString() : undefined,
       assignedTo: values.assignedTo || undefined,
       contactId: values.contactId || undefined,
+      campaignId: values.campaignId || undefined,
+      eventId: values.eventId || undefined,
       tags: values.tags
         ? values.tags
             .split(',')
@@ -415,6 +434,58 @@ export function CreateTaskSheet({
             </FormItem>
           )}
         />
+
+        <div className="grid grid-cols-2 gap-3">
+          <FormField
+            control={form.control}
+            name="campaignId"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel className="text-[12px]">Linked Campaign</FormLabel>
+                <Select onValueChange={field.onChange} value={field.value || ''}>
+                  <FormControl>
+                    <SelectTrigger className="h-8 text-[13px]">
+                      <SelectValue placeholder="None" />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    <SelectItem value="">None</SelectItem>
+                    {campaigns.map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FormItem>
+            )}
+          />
+
+          <FormField
+            control={form.control}
+            name="eventId"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel className="text-[12px]">Linked Event</FormLabel>
+                <Select onValueChange={field.onChange} value={field.value || ''}>
+                  <FormControl>
+                    <SelectTrigger className="h-8 text-[13px]">
+                      <SelectValue placeholder="None" />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    <SelectItem value="">None</SelectItem>
+                    {events.map((e) => (
+                      <SelectItem key={e.id} value={e.id}>
+                        {e.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FormItem>
+            )}
+          />
+        </div>
 
         <FormField
           control={form.control}

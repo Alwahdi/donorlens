@@ -1,0 +1,22 @@
+# Extends the test docker-compose to add chaos capabilities
+version: '3.8'
+services:
+  postgres:
+    image: postgres:16-alpine
+    ports: ["5433:5432"]
+    environment:
+      POSTGRES_DB: donorlens_chaos
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: chaos_test
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready"]
+      interval: 5s
+      timeout: 3s
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6380:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s

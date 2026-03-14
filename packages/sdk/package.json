@@ -1,7 +1,7 @@
 {
-  "name": "@dl/sdk",
+  "name": "@donorlens/sdk",
   "version": "2.0.0",
-  "description": "DonorLens API TypeScript SDK",
+  "description": "Official DonorLens API SDK for TypeScript and JavaScript",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -22,10 +22,8 @@
   "scripts": {
     "build": "tsc",
     "dev": "tsc --watch",
-    "clean": "rm -rf dist"
-  },
-  "dependencies": {
-    "@dl/api": "workspace:*"
+    "clean": "rm -rf dist",
+    "prepublishOnly": "npm run build"
   },
   "devDependencies": {
     "typescript": "^5.7.2"
@@ -33,5 +31,19 @@
   "engines": {
     "node": ">=18"
   },
-  "license": "UNLICENSED"
+  "keywords": [
+    "donorlens",
+    "nonprofit",
+    "donations",
+    "fundraising",
+    "crm",
+    "sdk",
+    "api"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/donorlens/donorlens-sdk"
+  },
+  "license": "MIT",
+  "sideEffects": false
 }

@@ -41,6 +41,8 @@ export class TaskService {
       title: data.title,
       description: data.description ?? null,
       contact_id: data.contactId ?? null,
+      campaign_id: data.campaignId ?? null,
+      event_id: data.eventId ?? null,
       assigned_to: data.assignedTo ?? null,
       priority: data.priority,
       due_date: data.dueDate ?? null,
@@ -75,6 +77,8 @@ export class TaskService {
     if (data.title !== undefined) dbData.title = data.title;
     if (data.description !== undefined) dbData.description = data.description;
     if (data.contactId !== undefined) dbData.contact_id = data.contactId;
+    if (data.campaignId !== undefined) dbData.campaign_id = data.campaignId;
+    if (data.eventId !== undefined) dbData.event_id = data.eventId;
     if (data.assignedTo !== undefined) dbData.assigned_to = data.assignedTo;
     if (data.priority !== undefined) dbData.priority = data.priority;
     if (data.dueDate !== undefined) dbData.due_date = data.dueDate;
