@@ -27,7 +27,7 @@
     "@fullcalendar/list": "^6.1.20",
     "@fullcalendar/react": "^6.1.20",
     "@fullcalendar/timegrid": "^6.1.20",
-    "@hookform/resolvers": "^3.10.0",
+    "@hookform/resolvers": "^5.2.2",
     "@maily-to/core": "^0.3.7",
     "@maily-to/render": "^0.2.3",
     "@react-email/components": "^1.0.7",
