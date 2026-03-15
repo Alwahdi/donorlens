@@ -91,7 +91,7 @@
     "@types/bcrypt": "^6.0.0",
     "@types/bull": "^4.10.4",
     "@types/jsonwebtoken": "^9.0.10",
-    "@types/node": "^22.10.0",
+    "@types/node": "^25.5.0",
     "@types/pdf-parse": "^1.1.5",
     "@types/pg": "^8.11.0",
     "@types/qrcode": "^1.5.6",
