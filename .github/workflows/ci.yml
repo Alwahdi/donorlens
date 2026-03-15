@@ -54,14 +54,14 @@ jobs:
         run: pnpm --filter @dl/api-server test:routes -- --reporter=default --reporter=junit --outputFile=test-results/routes.xml --coverage --coverage.reporter=lcov --coverage.reportsDirectory=coverage/routes
       - name: Upload test results
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-results-unit
           path: apps/api/test-results/
           retention-days: 14
       - name: Upload coverage
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: coverage-report
           path: apps/api/coverage/
@@ -139,7 +139,7 @@ jobs:
           STRIPE_SECRET_KEY: sk_test_placeholder
           STRIPE_WEBHOOK_SECRET: whsec_placeholder
       - name: Upload OpenAPI spec
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: openapi-spec
           path: docs/api/openapi.json
