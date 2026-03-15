@@ -38,7 +38,7 @@ jobs:
 
       - name: API image metadata
         id: meta-api
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/api-staging
           tags: |
@@ -57,7 +57,7 @@ jobs:
 
       - name: Web image metadata
         id: meta-web
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/web-staging
           tags: |
