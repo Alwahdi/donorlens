@@ -13,8 +13,8 @@
     "@dl/shared": "workspace:*",
     "@dl/ui": "workspace:*",
     "@dl/api": "workspace:*",
-    "@tanstack/react-query": "^5.62.13",
-    "next": "^15.1.8",
+    "@tanstack/react-query": "^5.100.5",
+    "next": "^15.5.15",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
@@ -22,8 +22,8 @@
     "@types/node": "^22.10.0",
     "@types/react": "^18.3.28",
     "@types/react-dom": "^18.3.7",
-    "autoprefixer": "^10.4.20",
-    "postcss": "^8.4.49",
+    "autoprefixer": "^10.5.0",
+    "postcss": "^8.5.12",
     "tailwindcss": "^4.1.18",
     "typescript": "^5.7.2"
   }

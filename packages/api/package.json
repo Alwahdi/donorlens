@@ -19,7 +19,7 @@
   },
   "dependencies": {
     "@dl/shared": "workspace:*",
-    "@tanstack/react-query": "^5.62.13"
+    "@tanstack/react-query": "^5.100.5"
   },
   "peerDependencies": {
     "react": "^18.3.1"
