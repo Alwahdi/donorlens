@@ -1,4 +1,4 @@
-FROM node:20-alpine AS base
+FROM node:26-alpine AS base
 RUN npm install -g pnpm@9
 
 FROM base AS deps
@@ -40,7 +40,7 @@ ENV NODE_OPTIONS="--max-old-space-size=4096"
 
 RUN pnpm --filter @dl/web build
 
-FROM node:20-alpine AS runtime
+FROM node:26-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
