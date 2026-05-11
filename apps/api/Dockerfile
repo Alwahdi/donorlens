@@ -1,4 +1,4 @@
-FROM node:20-alpine AS base
+FROM node:26-alpine AS base
 RUN npm install -g pnpm@9
 
 FROM base AS deps
@@ -22,7 +22,7 @@ COPY turbo.json ./
 RUN pnpm --filter @dl/shared build && \
     cd apps/api && npx tsc
 
-FROM node:20-alpine AS runtime
+FROM node:26-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 RUN addgroup -g 1001 -S nodejs && adduser -S appuser -u 1001 -G nodejs
